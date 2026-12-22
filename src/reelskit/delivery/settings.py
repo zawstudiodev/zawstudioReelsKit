@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from reelskit.delivery.advice import Advice, advise
+from reelskit.delivery.footage import scan
+from reelskit.delivery.profiles import (
+    AUTO,
+    CONTENT,
+    PLATFORMS,
+    QUALITIES,
+    SIZES,
+    Content,
+    Platform,
+    Quality,
+    Size,
+    parse_size,
+    pick,
+)
+from reelskit.standards import FRAME_RATES
+
+ENGINE_FILES = ("motion.json", "film.json")
+
+
+@dataclass(frozen=True, slots=True)
+class Choice:
+    """Settings given on the command line. They win over every file."""
+
+    fps: int | None = None
+    size: str | None = None
+    quality: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    """Final render settings. The sources say where the frame rate and the size came from."""
+
+    fps: int
+    size: Size
+    quality: Quality
+    platform: Platform
+    fps_source: str
+    size_source: str
+
+    def __str__(self) -> str:
+        return f"{self.fps} fps ({self.fps_source}), {self.size} ({self.size_source}), {self.quality.name} quality"
+
+
+def read_json(path: Path) -> dict[str, Any]:
+    """Read a JSON object. A missing file counts as empty."""
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path.name} must hold a JSON object")
+    return data
+
+
+def engine_file(project: Path) -> Path | None:
+    paths = (project / "data" / name for name in ENGINE_FILES)
+    return next((path for path in paths if path.is_file()), None)
+
+
+def _content(config: Mapping[str, Any]) -> Content | None:
+    name = config.get("content", AUTO)
+    return None if name == AUTO else pick(CONTENT, str(name), "content")
+
+
+def _platform(config: Mapping[str, Any]) -> Platform:
+    return pick(PLATFORMS, str(config.get("platform", "all")), "platform")
+
+
+def problems(config: Mapping[str, Any]) -> list[str]:
+    """Return the delivery fields of ``reel.json`` that hold unknown values."""
+    found: list[str] = []
+    if config.get("fps", AUTO) not in (AUTO, *FRAME_RATES):
+        found.append(f"fps must be one of: {AUTO}, {', '.join(map(str, FRAME_RATES))}")
+    for check in (
+        lambda: parse_size(config.get("resolution", AUTO)),
+        lambda: _content(config),
+        lambda: _platform(config),
+        lambda: pick(QUALITIES, str(config.get("quality", "standard")), "quality"),
+    ):
+        try:
+            check()
+        except ValueError as error:
+            found.append(str(error))
+    return found
+
+
+def recommend(project: Path, content: str | None = None, platform: str | None = None) -> Advice:
+    config = read_json(project / "data" / "reel.json")
+    config |= {key: value for key, value in (("content", content), ("platform", platform)) if value is not None}
+    return advise(_content(config), _platform(config), scan(project / "video"))
+
+
+def _first(*options: tuple[Any, str]) -> tuple[Any, str]:
+    return next((option for option in options if option[0] is not None), (None, ""))
+
+
+def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Settings:
+    """Pick each setting from the command line, the engine file, ``reel.json`` or the recommendation, in that order.
+
+    The footage is analysed only when a setting is still open.
+    """
+    config = read_json(project / "data" / "reel.json")
+    if found := problems(config):
+        raise ValueError(f"reel.json: {'; '.join(found)}")
+    path = engine_file(project)
+    engine = read_json(path) if path else {}
+    quality = pick(QUALITIES, choice.quality or str(config.get("quality", "standard")), "quality")
+
+    fps, fps_source = _first(
+        (choice.fps, "your choice"),
+        (engine.get("fps"), f"set in {path.name if path else ''}"),
+        (None if config.get("fps", AUTO) == AUTO else config["fps"], "set in reel.json"),
+    )
+    size, size_source = _first(
+        (parse_size(choice.size or AUTO), "your choice"),
+        (SIZES["720p"] if quality.name == "draft" else None, "draft"),
+        (parse_size(config.get("resolution", AUTO)), "set in reel.json"),
+    )
+    if fps is None or size is None:
+        advice = advice or recommend(project)
+        fps, fps_source = _first((fps, fps_source), (advice.fps, "recommended"))
+        size, size_source = _first((size, size_source), (advice.size, "recommended"))
+    return Settings(int(fps), size, quality, _platform(config), fps_source, size_source)
