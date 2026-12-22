@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from reelskit.agents import skills
+from reelskit.project import assets, config, workspace
+
+MIN_PYTHON = (3, 14)
+
+
+@dataclass(frozen=True, slots=True)
+class CheckResult:
+    name: str
+    ok: bool
+    message: str
+
+
+def _run(command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        command, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
+    )
+
+
+def check_python() -> CheckResult:
+    major, minor = sys.version_info[:2]
+    required = ".".join(map(str, MIN_PYTHON))
+    return CheckResult("python", (major, minor) >= MIN_PYTHON, f"{major}.{minor} (requires {required}+)")
+
+
+def check_tests(root: Path) -> CheckResult:
+    completed = _run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], root)
+    summary = (completed.stderr.strip().splitlines() or ["no output"])[-1]
+    return CheckResult("tests", completed.returncode == 0, summary)
+
+
+def check_compile(root: Path) -> CheckResult:
+    completed = _run([sys.executable, "-m", "compileall", "-q", "src", "tests"], root)
+    ok = completed.returncode == 0
+    return CheckResult("compile", ok, "bytecode compiles cleanly" if ok else completed.stdout[-300:])
+
+
+def check_skills(root: Path) -> CheckResult:
+    found, problems = skills.discover(root)
+    return CheckResult("skills", not problems, "; ".join(problems) or f"{len(found)} skills in .agents/skills")
+
+
+def check_projects(root: Path) -> CheckResult:
+    configs = sorted((root / workspace.PROJECTS).glob("*/data/reel.json"))
+    if not configs:
+        return CheckResult("projects", True, "no projects in work/projects (nothing to check)")
+    folders = [path.parents[1] for path in configs]
+    problems = [f"{folder.name}: {problem}" for folder in folders for problem in config.check_project(folder)]
+    return CheckResult("projects", not problems, "; ".join(problems) or f"{len(folders)} checked, all follow the rules")
+
+
+def check_assets(root: Path) -> CheckResult:
+    store = root / workspace.ASSETS
+    if not (store / assets.MANIFEST_NAME).exists():
+        return CheckResult("assets", True, "no manifest (nothing to check)")
+    records = assets.load_manifest(store)
+    problems = assets.verify(store, records, require_files=False)
+    return CheckResult("assets", not problems, "; ".join(problems) or f"{len(records)} entries match the manifest")
+
+
+def check_privacy(root: Path) -> CheckResult:
+    """Fail when anything from the private work folder is tracked by git."""
+    listed = _run(["git", "ls-files", "--", workspace.WORK.as_posix()], root)
+    if listed.returncode != 0:
+        return CheckResult("privacy", True, "not a git repository (nothing to check)")
+    if tracked := listed.stdout.splitlines():
+        return CheckResult("privacy", False, f"private files are tracked by git: {', '.join(tracked[:3])}")
+    return CheckResult("privacy", True, "nothing from the work folder is tracked by git")
+
+
+def run(root: Path, include_tests: bool = True) -> list[CheckResult]:
+    return [
+        check_python(),
+        *([check_tests(root)] if include_tests else []),
+        check_compile(root),
+        check_skills(root),
+        check_projects(root),
+        check_assets(root),
+        check_privacy(root),
+    ]
