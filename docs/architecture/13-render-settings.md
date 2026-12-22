@@ -1,0 +1,88 @@
+# 13. Render settings
+
+The kit recommends a frame rate and an output size, explains why, and leaves the decision to you. The code is in `src/reelskit/delivery/`.
+
+```mermaid
+flowchart LR
+    content[Content type] --> advice[Recommendation]
+    platform[Platform limits] --> advice
+    footage[Clips in video/] --> advice
+    advice --> settings[Render settings]
+    files[reel.json, motion.json] --> settings
+    flags[--fps --size --quality] --> settings
+    settings --> engine[Render engine]
+```
+
+```sh
+reels profiles
+reels recommend work/projects/<slug>
+reels render work/projects/<slug> --fps 60 --size 1080p --quality standard
+```
+
+## Who decides
+
+The first source that names a value wins:
+
+1. the flag of `reels render`,
+2. `fps` in `motion.json` or `film.json`,
+3. `fps` and `resolution` in `reel.json`,
+4. the recommendation, when the value is `auto`.
+
+`--quality draft` renders at 720p unless you also give `--size`. The render prints every value with its source.
+
+## Frame rate
+
+| Content | Frame rate | Why |
+|---|---|---|
+| `gaming`, `sport`, `screen-recording`, `fast-graphics` | 60 | fast motion in smaller steps |
+| `brand`, `talking-head`, `cinematic`, `slideshow` | 30 | calm motion; extra frames add only file size |
+
+Footage can change the result:
+
+- 60 fps is recommended only when at least half of the footage has that many **real** frames. `fast-graphics` is drawn by the engine, so footage does not limit it.
+- The output divides evenly into the footage: 24 fps for a 24 fps film, 25 or 50 fps for European cameras. This avoids stutter.
+- Without a content type the footage decides, and without footage the answer is 30 fps.
+
+### Real frames
+
+A file saved as 60 fps may show each picture twice. `delivery/footage.py` compares neighbouring frames in the middle six seconds of a clip.
+A frame that changes four times less than its neighbours counts as a repeat. Pauses are left out. The result is an estimate, so check a surprising one by eye.
+
+## Size
+
+| Size | Pixels | Peak bitrate | Recommended when |
+|---|---|---|---|
+| `720p` | 720 × 1280 | 12 Mbps | drafts |
+| `1080p` | 1080 × 1920 | 25 Mbps | always, unless the row below applies |
+| `4k` | 2160 × 3840 | 68 Mbps | the platform is `youtube` and every clip is at least 2160 px wide after a vertical crop |
+
+Scenes are always laid out on 1080 × 1920. The size changes only the output, so margins and positions stay valid.
+Text and vector shapes are drawn again at the chosen size. A WebGL canvas stays at 1080p unless the page calls `renderer.setPixelRatio(devicePixelRatio)`.
+
+## Quality
+
+| Quality | CRF | Motion blur samples at 30 / 60 fps |
+|---|---|---|
+| `draft` | 23 | 1 / 1 |
+| `standard` | 16 | 16 / 8 |
+| `master` | 12 | 24 / 12 |
+
+The time between samples is constant, so blur looks equally smooth at every frame rate. `samples` in `motion.json` is used until you pass `--fps` or `--quality`.
+When the first and last sample of a frame are identical, nothing moves and the samples in between are not captured.
+
+## Platform limits
+
+Read on 2026-12-22. Check the source before you rely on a limit.
+
+| Platform | Limits for video | Source |
+|---|---|---|
+| Instagram | 23 to 60 fps, width up to 1920 px, 25 Mbps, 300 MB | [Reel specifications](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media) |
+| TikTok | 23 to 60 fps, 360 to 4096 px, 4 GB | [Media requirements](https://developers.tiktok.com/doc/content-posting-api-media-requirements) |
+| YouTube | no limits stated; recommends the recorded frame rate, 8 or 12 Mbps for 1080p and 35 to 68 Mbps for 4K | [Upload settings](https://support.google.com/youtube/answer/1722171?hl=en) |
+
+The Instagram and TikTok limits describe uploads through their APIs. The apps may behave differently.
+A size that breaks a limit gives a note before the render. A file that is too large fails the check after it.
+
+## Adding a choice
+
+Add an entry to `CONTENT`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit needs an official source.

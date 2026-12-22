@@ -1,0 +1,35 @@
+# 08. Terminal UI and UX
+
+The interface is the terminal, because the agent and the human work in the same place. The helpers are in `src/reelskit/cli/console.py`.
+
+## Rules
+
+1. **Text labels:** `[OK]` and `[FAIL]`. No emoji, because a Windows console may not show them.
+2. **One message per line.** The result first, then the detail.
+3. **An error says what to do.** A missing token names the variable to set.
+4. **Failures go to standard error**, except for summaries such as `reels ci`.
+5. **Machine output only where needed.** `reels events` prints JSON Lines.
+6. **Exit codes:** `0` success, `1` a check failed, `2` wrong usage or a missing program.
+7. **Plain English** without jargon.
+
+## Tables
+
+`console.table(headers, rows)` aligns columns to the widest cell.
+
+```text
+Skill          Description
+-------------  ------------------------------------------
+reel-brief     Collects the brief before a reel is written
+reel-loudness  Measures the loudness of a finished file
+```
+
+## Sample output
+
+```text
+[OK] configuration and margins are valid
+[FAIL] scene 2: right edge at 980 px, maximum is 950 px
+```
+
+## Browser
+
+The project page in `site/` is static, without scripts or external fonts. There is no dashboard. Adding one needs a separate decision and a section here.
