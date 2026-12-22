@@ -1,0 +1,69 @@
+name: Live tests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - src/**
+      - tests/**
+      - templates/**
+      - examples/**
+      - pyproject.toml
+      - .github/actions/**
+      - .github/workflows/live-tests.yml
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    name: Real renders (${{ matrix.os }})
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci')) && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          extras: motion,ci
+          media: "true"
+
+      - name: Render, listen and look
+        env:
+          REELS_LIVE_OUTPUT: ${{ runner.temp }}/live
+        run: coverage run -m unittest discover -s tests -p "live_*.py" -v
+
+      - name: Report coverage of the live tests
+        if: always()
+        run: |
+          coverage combine --quiet
+          {
+            echo "### Live coverage on ${RUNNER_OS}"
+            coverage report --format=markdown --skip-covered --fail-under=0
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Keep the films of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-${{ matrix.os }}
+          path: ${{ runner.temp }}/live
+          retention-days: 3
