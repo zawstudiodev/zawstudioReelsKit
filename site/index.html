@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ZAWStudio Reels Kit: 9:16 reels for AI agents</title>
+  <meta name="description" content="Open source skills and tools for making vertical 9:16 reels with Claude Code and Codex.">
+  <style>
+    :root { color-scheme: dark; --bg: #0b0b0f; --fg: #f4f4f6; --muted: #a0a0ad; --accent: #ffb703; --card: #15151d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.55; }
+    header, section { max-width: 960px; margin: 0 auto; padding: 48px 24px; }
+    h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin: 0 0 16px; line-height: 1.1; }
+    h2 { font-size: 1.6rem; margin: 0 0 16px; }
+    p { color: var(--muted); margin: 0 0 12px; }
+    .accent { color: var(--accent); }
+    .cta { display: inline-block; margin-top: 18px; padding: 12px 20px; border-radius: 10px; background: var(--accent); color: #111; font-weight: 700; text-decoration: none; }
+    .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .card { background: var(--card); border-radius: 14px; padding: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 1.05rem; }
+    code { background: #22222c; padding: 2px 6px; border-radius: 6px; color: var(--fg); }
+    pre { background: #22222c; padding: 16px; border-radius: 12px; overflow-x: auto; }
+    footer { max-width: 960px; margin: 0 auto; padding: 24px; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="accent">ZAWStudio · open source</p>
+    <h1>9:16 reels your AI agent makes with you, step by step.</h1>
+    <p>ZAWStudio Reels Kit is a set of skills, tools and CI checks for Claude Code and Codex. It guides you from the brief to the final cut
+       and checks safe margins, format and −14 LUFS loudness for you.</p>
+    <a class="cta" href="https://github.com/">View on GitHub</a>
+  </header>
+
+  <section>
+    <h2>What you get</h2>
+    <div class="grid">
+      <div class="card"><h3>Agent skills</h3><p>Fifteen ready instructions in <code>.agents/skills</code>, covering editing, animation, music and film review.</p></div>
+      <div class="card"><h3>Two render engines</h3><p>Full 2D and 3D animation from <code>data/motion.json</code> or simple text from <code>data/film.json</code>. No cloud needed.</p></div>
+      <div class="card"><h3>Render settings</h3><p><code>reels recommend</code> suggests fps and size from the content, footage and platform. You can always choose otherwise.</p></div>
+      <div class="card"><h3>Margin checks</h3><p>Every element must stay between 130 and 950 px. You see the mistake before the render.</p></div>
+      <div class="card"><h3>CI Runner</h3><p><code>reels ci</code> runs the same checks as GitHub Actions.</p></div>
+      <div class="card"><h3>Webhooks</h3><p>Signed with HMAC-SHA256, with a 300 s time window and a receiver bound to 127.0.0.1.</p></div>
+      <div class="card"><h3>Privacy</h3><p>Tokens come only from environment variables. Analytics events carry no personal data.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Quick start</h2>
+    <pre><code>git clone https://github.com/zawstudiodev/zawstudioReelsKit.git
+cd zawstudioReelsKit
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -e .
+reels init summer-in-gdansk
+reels check work/projects/summer-in-gdansk</code></pre>
+    <p>Requires Python 3.14 and ffmpeg in PATH. See the README for details.</p>
+  </section>
+
+  <footer>
+    MIT · Copyright (c) 2026 ZAWStudio contributors · This page loads no external scripts or fonts.
+  </footer>
+</body>
+</html>
