@@ -9,6 +9,11 @@ from reelskit.motion.spec import MotionSpec
 
 START_TIMEOUT_MS = 30_000
 JPEG_QUALITY = 96
+_WATCH_ERRORS = """
+for (const type of ['error', 'unhandledrejection']) {
+  addEventListener(type, (event) => { window.filmFailed ||= event instanceof ErrorEvent || type !== 'error' });
+}
+"""
 _BROWSER_ARGS = ["--ignore-gpu-blocklist", "--force-color-profile=srgb"]
 _WINDOWS_GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu"]
 
@@ -28,9 +33,11 @@ class Camera:
         self._page = self._browser.new_page(viewport=viewport, device_scale_factor=scale)
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
         self._page.on("requestfailed", lambda request: self.errors.append(f"{request.url}: {request.failure}"))
+        self._page.add_init_script(_WATCH_ERRORS)
         self._page.goto(url, timeout=START_TIMEOUT_MS)
         try:
-            self._page.wait_for_function("window.film !== undefined", timeout=START_TIMEOUT_MS)
+            self._page.wait_for_function("window.film !== undefined || window.filmFailed", timeout=START_TIMEOUT_MS)
+            self._page.evaluate("if (window.film === undefined) throw new Error('window.film is missing')")
         except Exception as error:
             raise MotionError(f"the film page did not start: {'; '.join(self.errors) or error}") from error
         self._page.evaluate("window.film.ready")
