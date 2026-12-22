@@ -57,10 +57,11 @@ playwright install chromium
 
 ### macOS
 
-Uses [Homebrew](https://brew.sh).
+Uses [Homebrew](https://brew.sh). The plain `ffmpeg` formula cannot draw text, so the kit needs `ffmpeg-full`.
 
 ```sh
-brew install python@3.14 ffmpeg
+brew install python@3.14 ffmpeg-full
+brew link --overwrite --force ffmpeg-full
 
 python3.14 -m venv .venv
 source .venv/bin/activate
