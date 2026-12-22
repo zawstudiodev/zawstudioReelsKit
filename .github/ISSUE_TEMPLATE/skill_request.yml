@@ -1,0 +1,38 @@
+name: New skill
+description: Suggest a new agent skill or an improvement to an existing one
+title: "[Skill] "
+labels: ["skill"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Skill name
+      description: Lowercase letters and hyphens, e.g. reel-hook-writer
+      placeholder: reel-hook-writer
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: What should it do?
+    validations:
+      required: true
+  - type: textarea
+    id: triggers
+    attributes:
+      label: Phrases that should activate it
+      placeholder: "e.g. \"a hook at the start\", \"the first 3 seconds\""
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: What must it NOT do?
+      description: For example publish, invent numbers or render without consent.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources or documentation
+      description: Links to the official documentation of any tool the skill uses.

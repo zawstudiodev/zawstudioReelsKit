@@ -1,0 +1,60 @@
+name: Bug report
+description: Report a problem with the `reels` command or the documentation
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. Add as much detail as you can so the problem is easy to reproduce.
+        Do not paste cookies, API keys or private recordings.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. reels init test-reel
+        2. reels check work/projects/test-reel
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: reels version
+      placeholder: output of `reels version`
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: output of `python --version`
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message
+      render: text
