@@ -1,0 +1,37 @@
+enhancement:
+  - head-branch: ["^feat/"]
+bug:
+  - head-branch: ["^fix/"]
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "*.md", "site/**", "templates/**/*.md"]
+github_actions:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**", "scripts/**"]
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file: [pyproject.toml]
+tests:
+  - changed-files:
+      - any-glob-to-any-file: ["tests/**"]
+"area: cli":
+  - changed-files:
+      - any-glob-to-any-file: ["src/reelskit/cli/**"]
+"area: engines":
+  - changed-files:
+      - any-glob-to-any-file: ["src/reelskit/film/**", "src/reelskit/motion/**"]
+"area: sound":
+  - changed-files:
+      - any-glob-to-any-file: ["src/reelskit/sound/**"]
+"area: delivery":
+  - changed-files:
+      - any-glob-to-any-file: ["src/reelskit/delivery/**"]
+"area: project":
+  - changed-files:
+      - any-glob-to-any-file: ["src/reelskit/project/**", "templates/**", "examples/**"]
+"area: integrations":
+  - changed-files:
+      - any-glob-to-any-file: ["src/reelskit/integrations/**"]
+"area: skills":
+  - changed-files:
+      - any-glob-to-any-file: [".agents/**", "src/reelskit/agents/**"]
