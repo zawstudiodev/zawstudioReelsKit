@@ -3,37 +3,108 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release_check.py
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Compare the tag, the package and the changelog
+        if: github.ref_type == 'tag'
+        run: |
+          python3 scripts/release_check.py "${GITHUB_REF_NAME}"
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/master
+
+  ci:
+    if: github.ref_type == 'tag'
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  live:
+    if: github.ref_type == 'tag'
+    needs: version
+    uses: ./.github/workflows/live-tests.yml
+
+  installer:
+    if: github.ref_type == 'tag'
+    needs: version
+    uses: ./.github/workflows/installer-e2e.yml
+
   build:
+    name: Build the files
+    needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
 
-      - name: Install the package and run the CI Runner
+      - name: Build the packages, the archive and the checksums
         run: |
-          python -m pip install -e ".[dev]"
-          reels ci
-
-      - name: Build the distributions
-        run: |
-          python -m pip install build
+          python -m pip install --quiet build twine
           python -m build
+          twine check --strict dist/*
           git archive --prefix=zawstudioReelsKit/ --output=dist/zawstudioReelsKit.zip HEAD
+          cd dist
+          sha256sum -- * | tee SHA256SUMS.txt
 
-      - name: Publish the GitHub release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [ci, live, installer, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: dist
+
+      - name: Verify the checksums
+        working-directory: dist
+        run: sha256sum --check SHA256SUMS.txt
+
+      - name: Sign the origin of the files
+        if: github.repository_visibility == 'public'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Create the release with What's Changed
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/* --generate-notes --title "${GITHUB_REF_NAME}"
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --generate-notes --verify-tag --title "${GITHUB_REF_NAME}"
