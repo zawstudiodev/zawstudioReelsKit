@@ -27,7 +27,10 @@ runs:
       shell: bash
       run: |
         case "${RUNNER_OS}" in
-          Linux) sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg ;;
+          Linux)
+            printf 'Acquire::Retries "5";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/80-reels > /dev/null
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+            ;;
           macOS) brew install --quiet ffmpeg-full && brew link --overwrite --force ffmpeg-full ;;
           Windows) choco install ffmpeg --yes --no-progress --limit-output ;;
         esac
