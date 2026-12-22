@@ -3,6 +3,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from reelskit import ci
 from reelskit.project import workspace
@@ -18,6 +19,10 @@ class PrivacyCheckTests(unittest.TestCase):
         self.assertTrue(ci.check_privacy(root).ok)
         subprocess.run(["git", "add", "-f", "work/secret.txt"], cwd=root, check=True, capture_output=True)
         self.assertFalse(ci.check_privacy(root).ok)
+
+    def test_missing_git_is_not_an_error(self) -> None:
+        with patch("reelskit.ci.shutil.which", return_value=None):
+            self.assertTrue(ci.check_privacy(Path()).ok)
 
 
 class EmptyRepositoryTests(unittest.TestCase):

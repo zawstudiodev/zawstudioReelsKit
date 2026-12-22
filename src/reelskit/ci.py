@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -67,6 +68,8 @@ def check_assets(root: Path) -> CheckResult:
 
 def check_privacy(root: Path) -> CheckResult:
     """Fail when anything from the private work folder is tracked by git."""
+    if not shutil.which("git"):
+        return CheckResult("privacy", True, "git is not installed (nothing to check)")
     listed = _run(["git", "ls-files", "--", workspace.WORK.as_posix()], root)
     if listed.returncode != 0:
         return CheckResult("privacy", True, "not a git repository (nothing to check)")
