@@ -1,0 +1,110 @@
+export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+export const lerp = (a, b, p) => a + (b - a) * p;
+
+export const ease = {
+  linear: (p) => p,
+  in: (p) => p ** 3,
+  out: (p) => 1 - (1 - p) ** 3,
+  inOut: (p) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2),
+  expoIn: (p) => (p <= 0 ? 0 : 2 ** (10 * p - 10)),
+  expoOut: (p) => (p >= 1 ? 1 : 1 - 2 ** (-10 * p)),
+  expoInOut: (p) => (p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? 2 ** (20 * p - 10) / 2 : (2 - 2 ** (-20 * p + 10)) / 2),
+  backOut: (p) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2,
+};
+
+export const tween = (t, at, duration, curve = ease.expoOut) => curve(clamp((t - at) / duration));
+
+export function track(t, keys) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i += 1) {
+    const [end, value, curve = ease.inOut] = keys[i];
+    const [start, previous] = keys[i - 1];
+    if (t < end) return lerp(previous, value, curve((t - start) / (end - start)));
+  }
+  return keys.at(-1)[1];
+}
+
+export function spring(t, at, frequency = 2.4, damping = 7) {
+  const x = t - at;
+  return x <= 0 ? 0 : 1 - Math.exp(-damping * x) * Math.cos(2 * Math.PI * frequency * x);
+}
+
+export const pulse = (t, at, decay = 0.12) => (t < at ? 0 : Math.exp(-(t - at) / decay));
+
+const hash = (n) => {
+  const x = Math.sin(n * 127.1) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+export const random = (seed) => hash(seed + 0.37);
+
+export function wobble(t, seed = 0) {
+  const i = Math.floor(t);
+  const f = t - i;
+  return lerp(hash(i + seed * 57), hash(i + 1 + seed * 57), f * f * (3 - 2 * f)) * 2 - 1;
+}
+
+export function el(parent, selector, html = '') {
+  const [tag, ...classes] = selector.split('.');
+  const node = document.createElement(tag || 'div');
+  node.className = classes.join(' ');
+  node.innerHTML = html;
+  parent.append(node);
+  return node;
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+export function svg(parent, tag, attributes = {}) {
+  const node = document.createElementNS(SVG, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  parent.append(node);
+  return node;
+}
+
+export function split(node) {
+  const text = node.textContent;
+  node.textContent = '';
+  return [...text].map((character) => {
+    const mask = el(node, 'span.mask');
+    const inner = el(mask, 'span.char');
+    inner.textContent = character === ' ' ? '\u00a0' : character;
+    return inner;
+  });
+}
+
+export function fit(node, width) {
+  node.style.fontSize = '100px';
+  node.style.fontSize = `${(100 * width) / node.offsetWidth}px`;
+}
+
+export function pose(node, { x = 0, y = 0, z = 0, s = 1, sx = 1, sy = 1, rx = 0, ry = 0, rz = 0, skew = 0, o, blur }) {
+  node.style.transform =
+    `translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) ` +
+    `skewX(${skew}deg) scale(${s * sx},${s * sy})`;
+  if (o !== undefined) node.style.opacity = o;
+  if (blur !== undefined) node.style.filter = blur > 0.05 ? `blur(${blur}px)` : 'none';
+}
+
+export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 110, rotate = 0, out, outTo = -110 }) {
+  chars.forEach((node, i) => {
+    const enter = tween(t, at + i * stagger, duration);
+    const leave = out === undefined ? 0 : tween(t, out + i * stagger * 0.5, 0.25, ease.in);
+    node.style.transform = `translateY(${from * (1 - enter) + outTo * leave}%) rotate(${rotate * (1 - enter)}deg)`;
+  });
+}
+
+export function createFilm({ duration, scenes, always, ready }) {
+  window.film = {
+    duration,
+    ready,
+    seek(t) {
+      for (const scene of scenes) {
+        const active = t >= scene.from && t < scene.to;
+        scene.root.style.display = active ? 'block' : 'none';
+        if (active) scene.update(t - scene.from, t);
+      }
+      always?.(t);
+    },
+  };
+}
