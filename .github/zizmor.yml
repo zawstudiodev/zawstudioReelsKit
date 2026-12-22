@@ -1,0 +1,7 @@
+rules:
+  self-repository:
+    disable: true
+  dangerous-triggers:
+    ignore:
+      - labeler.yml
+      - retry.yml
