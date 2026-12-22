@@ -1,0 +1,9 @@
+"""Production rules shared by every engine and check."""
+
+LAYOUT_SIZE = (1080, 1920)
+FRAME_RATES = (24, 25, 30, 50, 60)
+SAFE_MARGIN = 130
+MIN_DURATION_S = 3
+MAX_DURATION_S = 180
+TARGET_LUFS = -14.0
+LOUDNESS_TOLERANCE_LU = 1.0

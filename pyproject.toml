@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zawstudioReelsKit"
+version = "0.2.0"
+description = "Tools and agent skills for producing vertical 9:16 reels."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "MIT" }
+authors = [{ name = "ZAWStudio contributors" }]
+keywords = ["reels", "shorts", "video", "claude-code", "codex", "ffmpeg", "agent-skills", "ci"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.14",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["ruff>=0.15", "mypy>=1.19"]
+motion = ["numpy>=2.3", "scipy>=1.17", "playwright>=1.55"]
+
+[project.scripts]
+reels = "reelskit.cli.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/reelskit"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "A", "RUF"]
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["scipy.*", "playwright.*"]
+ignore_missing_imports = true
