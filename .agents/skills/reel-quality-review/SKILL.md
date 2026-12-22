@@ -1,0 +1,36 @@
+---
+name: reel-quality-review
+description: >-
+  Reviews a finished film like a critical editor: frames, cuts, readability, sync, sound and file. Use before showing a film
+  to the user, after every full render, and when the user asks for a review, fixes or why the film looks weak.
+---
+
+# Quality review
+
+Goal: find the flaws before the viewer does. A render without errors is not yet a good film.
+
+## Steps
+
+1. **Whole film:** `reels frames work/projects/<slug>` saves 24 frames. Open the image and describe what you really see.
+2. **Cuts:** `reels frames work/projects/<slug> --at 3.9 4.0 4.1` for every transition.
+3. **Finished file:** extract frames from the MP4 as well. Only there can you see motion blur and compression.
+4. **File data:** `ffprobe` should show the agreed size and fps, `yuv420p`, AAC and the expected length.
+5. **Sound:** `reels loudness <file>`.
+6. List the flaws in a table with time, problem and fix. Correct every serious one and go back to step 1.
+
+## Questions
+
+- [ ] Does the first frame stop the scroll?
+- [ ] Could each of the 24 frames be a poster? Which one is the weakest?
+- [ ] Is anything cut off, covering text or outside x 130 to 950?
+- [ ] Is the text readable on a phone, at a width of 360 px?
+- [ ] Do any two neighbouring scenes look the same?
+- [ ] Do picture hits land within 2 frames of the beat?
+- [ ] Does every number, name and client work have a source?
+- [ ] Is there one clear call to action at the end, visible for at least 2 s?
+
+## Rules
+
+- Judge the picture, not the code. Never call a film finished without looking at its frames.
+- Say plainly what you did not check, e.g. that the sound was measured but not heard.
+- Compare with a professional ad, not with the previous version.

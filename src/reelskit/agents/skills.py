@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+SKILLS_DIR = Path(".agents") / "skills"
+
+
+@dataclass(frozen=True, slots=True)
+class Skill:
+    name: str
+    description: str
+    path: Path
+
+
+def parse_frontmatter(text: str) -> dict[str, str]:
+    """Parse the flat YAML subset used in SKILL.md headers."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise ValueError("the file must start with a --- header")
+    if "---" not in lines[1:]:
+        raise ValueError("the header is not closed with ---")
+    fields: dict[str, str] = {}
+    current: str | None = None
+    for line in lines[1 : lines.index("---", 1)]:
+        if line.startswith(" ") and current:
+            fields[current] = f"{fields[current]} {line.strip()}".strip()
+        elif ":" in line:
+            key, _, value = line.partition(":")
+            current = key.strip()
+            fields[current] = value.strip().removeprefix(">-").strip()
+    return fields
+
+
+def discover(root: Path) -> tuple[list[Skill], list[str]]:
+    """Return all skills together with any header problems."""
+    base = root / SKILLS_DIR
+    if not base.is_dir():
+        return [], [f"missing folder {SKILLS_DIR.as_posix()}"]
+    skills: list[Skill] = []
+    problems: list[str] = []
+    for path in sorted(base.glob("*/SKILL.md")):
+        folder = path.parent.name
+        try:
+            fields = parse_frontmatter(path.read_text(encoding="utf-8"))
+        except ValueError as error:
+            problems.append(f"{folder}: {error}")
+            continue
+        if fields.get("name") != folder:
+            problems.append(f"{folder}: name must match the folder")
+        if not fields.get("description"):
+            problems.append(f"{folder}: missing description")
+        skills.append(Skill(folder, fields.get("description", ""), path))
+    return skills, problems

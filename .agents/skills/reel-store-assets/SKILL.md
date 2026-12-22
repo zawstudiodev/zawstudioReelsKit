@@ -1,0 +1,28 @@
+---
+name: reel-store-assets
+description: >-
+  Manages shared assets in work/assets (fonts, music, photos, video, logos, texts) and their manifest. Use when the user adds
+  a file to the project, asks about a font or music license, wants to verify SHA-256 sums or asks where assets are stored.
+---
+
+# Store assets
+
+Shared files live in `work/assets/<folder>/` and are listed in `work/assets/manifest.json`.
+Files of one reel belong in `work/projects/<slug>/assets/` and its footage in `work/projects/<slug>/video/`.
+The whole `work/` folder is private. Details: `docs/architecture/09-store-assets.md`.
+
+## Steps
+
+1. Choose the kind: `brand`, `font`, `music`, `photo`, `video` or `copy`.
+2. Put the file in `brand/`, `fonts/`, `music/`, `photos/`, `video/` or `copy/`.
+3. Run `reels assets scan` to build the entries with SHA-256 sums.
+4. Fill in `license` (name and link) and `source` in the manifest. Fonts, music, photos and video require a license.
+5. Run `reels assets verify`. It must print `[OK]`.
+
+## Rules
+
+- Do not save files outside `work/` and do not use paths with `..`. The code rejects them.
+- Never force anything from `work/` into git. `reels ci` guards this.
+- Fonts: prefer the OFL, e.g. from Google Fonts. System fonts such as Arial and Calibri have a Microsoft license and must not be published with the project.
+- Music: check the right to publish on the platforms. "Free to download" does not mean commercial use.
+- Keep client content and personal data out of the manifest.

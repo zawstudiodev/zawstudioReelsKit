@@ -1,0 +1,64 @@
+---
+name: reel-motion-design
+description: >-
+  Builds advanced reel animation in HTML, CSS, SVG and WebGL (Three.js) and renders it with the motion engine, with motion
+  blur. Use when the user wants animation, 3D effects, camera moves, motion design or high-end editing instead of
+  plain text cards.
+---
+
+# Motion design
+
+Goal: a film where everything has weight, depth and a reason to move.
+
+## Project files
+
+| File | Role |
+|---|---|
+| `data/motion.json` | film page, length, soundtrack |
+| `film/index.html` | entry page that imports `motion` from `/@reelskit/motion.js` |
+| `film/scenes/*.js` | scenes: `{ root, from, to, update(local, t) }` |
+| `film/score.py` | music with a `compose()` function |
+
+A working example is in `templates/project/`. Copy `film/` and `data/motion.json` to the project and correct `page`.
+
+## Steps
+
+1. Take the time grid from `reel-hook-pacing`, and the colors and fonts from the brand. Do not choose your own.
+2. Name one main movement per scene. Everything else supports it and is smaller.
+3. Write each scene as a **pure function of time**. Forbidden: `Date.now`, `Math.random`, `requestAnimationFrame`, CSS transitions
+   and CSS animations. Use `random(seed)` for randomness and `wobble(t, seed)` for camera drift.
+4. Compose movement from ready blocks:
+
+   | Block | Use |
+   |---|---|
+   | `tween(t, at, duration, ease.expoOut)` | entrance: fast start, soft landing |
+   | `spring(t, at)` | an object with mass and a slight overshoot |
+   | `pulse(t, at, decay)` | hit on the beat: scale, flash, shake |
+   | `track(t, keys)` | camera path through several points |
+   | `split` and `reveal` | letters rising from a mask |
+
+5. Build depth: background, middle and foreground move at different speeds. The camera never stops completely.
+6. Look at frames with `reels frames work/projects/<slug> --at 0.2 0.8 1.6` and fix problems before the render.
+7. Render with `reels render work/projects/<slug> --workers 6`.
+
+## Rules
+
+- Entrances take 0.3 to 0.6 s (`expoOut`), exits 0.15 to 0.3 s (`ease.in`). Linear motion is only for the camera and tickers.
+- Elements of a group start 0.02 to 0.06 s apart, never all at once.
+- Flash, shake and color split only on strong hits, fading in under 0.2 s.
+- No more than three full flashes per second, for viewers sensitive to light.
+- Text and key elements stay between x 130 and 950 px (`reel-safe-margins`).
+- Leave `fps` and `samples` out of `motion.json`. `reel-render-settings` chooses them, and `--quality draft` gives a fast preview.
+- Three.js: call `renderer.setPixelRatio(devicePixelRatio)`, so that 3D stays sharp in 4K.
+- **Logo:** keep the flat mark in its own colors. Move the camera, light or background, not the shape. Avoid thick extrusion, glossy or
+  glowing material, colored side lights, endless swinging and light streaks. They look like a cheap ad.
+- A shake reveals the frame edges, so scale the scene up with the strength of the hit.
+
+## Common mistakes
+
+| Symptom | Cause |
+|---|---|
+| frames jump at random | a scene remembers state from the previous frame |
+| it looks like a slideshow | only text moves while the background and camera stand still |
+| it looks cheap | everything has the same speed and the same entrance |
+| missing font or photo | the file was not loaded before `createFilm` |

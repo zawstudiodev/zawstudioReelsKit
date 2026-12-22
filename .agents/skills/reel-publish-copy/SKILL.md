@@ -1,0 +1,27 @@
+---
+name: reel-publish-copy
+description: >-
+  Writes the publishing copy for a reel: caption, hashtags, alternative text and a cover idea. Use when the user says
+  "caption for the reel", "hashtags" or "post copy". Never publishes anything itself.
+---
+
+# Publishing copy
+
+## Rules
+
+- **Never publish or send anything yourself.** Publishing needs the user's explicit consent in this conversation.
+- **Never invent numbers, quotes, client reviews or results.** Use only facts from the brief.
+- **Write in the tone from the brief** and in the language of the audience. Keep the author's voice.
+- **Attribution:** when the reel uses someone's material, music or photos, credit the author.
+- **Accessibility:** add a short text description of what can be seen and heard.
+
+## Contents
+
+1. Caption of 1 to 3 sentences, with a first line that grabs attention.
+2. 3 to 5 hashtags related to the topic, without unrelated popular tags.
+3. Alternative text for blind and low-vision people.
+4. Cover idea: a frame from the film with a short text in the safe area.
+
+## Approval
+
+Show the copy in one block and ask whether to save it as `publish.md` in the project. Publishing on a platform is a separate decision.
