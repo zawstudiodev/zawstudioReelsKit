@@ -47,7 +47,7 @@ jobs:
       - name: Unpack the release archive
         run: |
           git archive --format=zip --prefix=zawstudioReelsKit/ --output="${RUNNER_TEMP}/kit.zip" HEAD
-          unzip -q "${RUNNER_TEMP}/kit.zip" -d "${RUNNER_TEMP}"
+          python3 -m zipfile -e "${RUNNER_TEMP}/kit.zip" "${RUNNER_TEMP}"
           mv "${RUNNER_TEMP}/zawstudioReelsKit" "${GITHUB_WORKSPACE}/kit"
 
       - name: Install the programs
@@ -75,7 +75,7 @@ jobs:
       - name: Check the film and the ffmpeg build
         working-directory: kit
         run: |
-          stream="$(ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,nb_frames -of csv=p=0 work/sample.mp4 | tr -d '\r')"
+          stream="$(ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,nb_frames -of default=nw=1:nk=1 work/sample.mp4 | tr -d '\r' | paste -sd, -)"
           echo "${stream}"
           [ "${stream}" = "h264,720,1280,120" ]
           ffmpeg -hide_banner -filters | grep -E ' (drawtext|loudnorm|tmix) '
