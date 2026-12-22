@@ -16,7 +16,7 @@ python -m pip install -e ".[dev,motion]"
 reels ci
 ```
 
-The tests do not need `ffmpeg`. Type checks and sound tests need the `motion` extra.
+The tests do not need `ffmpeg`. Type checks and sound tests need the `motion` extra. If you change a render engine, also run the [live tests](docs/architecture/10-ci-runner.md#live-tests), which make real films.
 
 ## Code
 
@@ -38,7 +38,7 @@ The tests do not need `ffmpeg`. Type checks and sound tests need the `motion` ex
 1. Name the branch after the change, for example `feat/skill-hook-writer`.
 2. Write the title as one clear sentence, for example `Add a margin check for captions`. The release notes use it as is.
 3. Fill in the pull request template.
-4. Make sure CI passes.
+4. Make sure CI passes. The **Contribution rules** check explains what is missing in the title, description, commits, files or changelog.
 5. Keep one change per commit and start the message with its type, for example `feat: add a margin check for captions`:
 
 | Type | Use it for |
@@ -54,7 +54,7 @@ Nobody commits to `master` directly. Every change goes through a pull request.
 
 1. Update `version` in `pyproject.toml` and `src/reelskit/__init__.py`, and move the `[Unreleased]` entries in `CHANGELOG.md` under the new version.
 2. Merge the change and push a tag, for example `v0.3.0`.
-3. The `release.yml` workflow publishes the packages, `zawstudioReelsKit.zip` and the **What's Changed** list built from merged pull requests:
+3. The `release.yml` workflow tests everything again on every system, then publishes the packages, `zawstudioReelsKit.zip`, checksums and the **What's Changed** list built from merged pull requests:
 
 ```text
 * Add a margin check for captions by @author in #12

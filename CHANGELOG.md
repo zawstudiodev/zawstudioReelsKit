@@ -18,6 +18,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reels ci` checks that nothing from the private `work/` folder is tracked by git.
 - Working animation example in `templates/project/film/`.
 - The package ships type information (`py.typed`). CI also checks formatting and types.
+- Live tests that render real films and check their picture, sound and loudness.
+- Installer test that runs the README commands on clean Windows, macOS and Linux machines.
+- Workflows for security checks, contribution rules, labels and an automatic retry when GitHub has no free machine.
+- Checksums in every release, and a check that the tag, package version and changelog agree.
 
 ### Changed
 - The project is named `zawstudioReelsKit`.
@@ -37,6 +41,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reel-promo-film` covers the whole process with the new engine.
 
 ### Fixed
+- The macOS instructions install `ffmpeg-full`, because the plain Homebrew `ffmpeg` cannot draw text.
+- A film page with a script error is reported at once instead of after 30 seconds.
 - `reels ci` no longer stops with an error when git is not installed.
 - `reels assets scan` reads the `fonts/` and `photos/` folders and keeps the licenses and sources you entered.
 - `reels ci` passes on a fresh clone when the assets exist only locally.
