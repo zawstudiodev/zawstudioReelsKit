@@ -311,7 +311,7 @@ class MotionFilmTests(LiveTestCase):
         film = self.project / "film"
         film.rename(self.project / "50%20 C# film")
         page = "work/projects/motion/50%20 C# film/index.html"
-        self.write("work/projects/motion/data/motion.json", {"page": page, "duration": 2})
+        self.write("work/projects/motion/data/motion.json", {"page": page, "duration": 3})
         self.assertIn("[OK]", self.reels("frames", self.project, "--at", "0.5"))
 
     def test_review_sheet_has_every_requested_frame(self) -> None:
