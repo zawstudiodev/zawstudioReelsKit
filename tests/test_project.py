@@ -10,7 +10,7 @@ from reelskit.project.assets import AssetRecord, save_manifest
 from reelskit.project.config import check_project, default_config, validate_config, warnings
 from reelskit.project.margins import Element, covered, violations
 from reelskit.project.scaffold import FOLDERS, scaffold
-from support import scene, touch
+from support import scene, tiny_font, touch
 
 
 class ScaffoldTests(unittest.TestCase):
@@ -104,6 +104,20 @@ class ConfigTests(unittest.TestCase):
         touch(self.project / "Main.ttf")
         film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
         self.assertEqual(self.film_problems(film | {"scenes": [scene()]}), [])
+
+    def test_characters_missing_in_a_font_are_problems_and_an_unreadable_font_is_a_warning(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        touch(self.project / "Main.ttf", tiny_font("A"))
+        problems = self.film_problems(film | {"scenes": [scene(), scene(text="Ą")]})
+        self.assertEqual(len(problems), 1)
+        self.assertTrue(problems[0].startswith("film.json: scene 2: characters missing in Main.ttf, "))
+        touch(self.project / "Main.ttf", b"wOFF")
+        self.assertEqual(self.film_problems(film | {"scenes": [scene(text="Ą")]}), [])
+        self.assertEqual(
+            warnings(self.project),
+            ["film.json: Main.ttf is not a TrueType or OpenType font, so its characters were not checked"],
+        )
 
     def test_audio_without_a_license_gives_a_warning(self) -> None:
         self.enterContext(contextlib.chdir(self.project))
