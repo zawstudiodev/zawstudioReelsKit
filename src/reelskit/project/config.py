@@ -100,11 +100,21 @@ def _engine_problems(data: Path) -> list[str]:
     return problems
 
 
+def _film_file_notes(project_dir: Path) -> list[str]:
+    found = [name for name in ENGINES if (project_dir / "data" / name).is_file()]
+    if not found:
+        return ["no film to render yet: data/ needs motion.json for an animation or film.json for a text film"]
+    if len(found) > 1:
+        return ["motion.json is rendered and film.json is not: delete data/motion.json to render film.json"]
+    return []
+
+
 def warnings(project_dir: Path) -> list[str]:
     """Return what a person should look at in a project without problems. It does not stop a render."""
     texts, path = (project_dir / "data" / name for name in (captions.FILE_NAME, "film.json"))
     items = captions.load(texts) if texts.is_file() else []
     notes = [f"{texts.name}: {note}" for note in captions.reading_problems(items)]
+    notes += _film_file_notes(project_dir)
     audio = film.load_spec(path).audio if path.is_file() else None
     if audio is not None and not has_license(Path.cwd(), Path(audio.file)):
         advice = "run `reels assets scan` and fill in its license"
