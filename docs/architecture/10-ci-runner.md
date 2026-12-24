@@ -57,7 +57,7 @@ Pull requests run them on Linux. Add the `full-ci` label to run them on all thre
 
 A tag starts these steps, and each one has to pass before the next:
 
-1. The tag matches `pyproject.toml`, `src/reelskit/__init__.py` and a section in `CHANGELOG.md`, nothing is left under `[Unreleased]`, and its commit is on `master`.
+1. The tag matches `pyproject.toml`, `src/reelskit/__init__.py` and a section in `CHANGELOG.md`, nothing is left in `changelog/` or under `[Unreleased]`, and its commit is on `master`.
 2. CI, the live tests and the installer test pass on every system.
 3. The packages, `zawstudioReelsKit.zip` and `SHA256SUMS.txt` are built once and published. `scripts/release_notes.py` writes What's Changed: one line for every commit since the previous release, with its author and pull request.
 
