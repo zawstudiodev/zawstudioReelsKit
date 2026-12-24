@@ -8,6 +8,7 @@ from typing import Any
 from reelskit.motion.spec import MotionSpec
 
 START_TIMEOUT_MS = 30_000
+SEEK_TIMEOUT_MS = 30_000
 JPEG_QUALITY = 96
 CAPTURE_ATTEMPTS = 5
 CAPTURE_PAUSE_MS = 200
@@ -46,15 +47,27 @@ class Camera:
         self._clip = {"x": 0, "y": 0, **viewport, "scale": scale}
         self._session = self._page.context.new_cdp_session(self._page)
 
+    def _seek(self, time: float) -> None:
+        """Show one moment. Only Chrome itself can stop a page that never answers, so it gets the time limit."""
+        command = {"expression": f"void window.film.seek({time})", "timeout": SEEK_TIMEOUT_MS}
+        try:
+            failure = self._session.send("Runtime.evaluate", command).get("exceptionDetails")
+        except Exception as error:
+            if "Execution was terminated" not in str(error):
+                raise MotionError(f"the film page failed at {time:g} s: {error}") from error
+            limit = f"needs more than {SEEK_TIMEOUT_MS // 1000} s to draw {time:g} s of the film"
+            raise MotionError(f"the film page {limit}, look for an endless loop in its code") from error
+        if failure:
+            thrown = failure.get("exception", {})
+            reason = thrown.get("description") or thrown.get("value") or failure["text"]
+            raise MotionError(f"the film page failed at {time:g} s: {reason}")
+
     def _screenshot(self, time: float, options: dict[str, Any]) -> bytes:
         """Capture one moment. Chrome ignores the device scale here, so the clip sets the output size.
 
         Chrome sometimes refuses a single screenshot, so a refused one is taken again after a short pause.
         """
-        try:
-            self._page.evaluate("t => { window.film.seek(t) }", time)
-        except Exception as error:
-            raise MotionError(f"the film page failed at {time:g} s: {error}") from error
+        self._seek(time)
         for attempt in range(1, CAPTURE_ATTEMPTS + 1):
             try:
                 answer = self._session.send("Page.captureScreenshot", options | {"clip": self._clip})
