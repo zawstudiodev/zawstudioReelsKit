@@ -7,6 +7,9 @@ from typing import Any
 
 from reelskit.motion.spec import MotionSpec
 
+CHROMIUM_FIX = {"linux": "playwright install --with-deps chromium"}
+CHROMIUM_FIX |= dict.fromkeys(("win32", "darwin"), "playwright install chromium")
+NOT_INSTALLED = "Executable doesn't exist"
 START_TIMEOUT_MS = 30_000
 JPEG_QUALITY = 96
 CAPTURE_ATTEMPTS = 5
@@ -24,13 +27,24 @@ class MotionError(RuntimeError):
     """Raised when an animated film cannot be rendered."""
 
 
+def _launch(playwright: Any) -> Any:
+    """Start the browser or name the command that repairs it on this system."""
+    arguments = _BROWSER_ARGS + (_WINDOWS_GPU_ARGS if sys.platform == "win32" else [])
+    try:
+        return playwright.chromium.launch(args=arguments)
+    except Exception as error:
+        fix = CHROMIUM_FIX.get(sys.platform, CHROMIUM_FIX["linux"])
+        if NOT_INSTALLED in str(error):
+            raise MotionError(f"Chromium is not installed. Run: {fix}") from error
+        raise MotionError(f"Chromium is installed but does not start. Run: {fix}\n{str(error)[-1500:]}") from error
+
+
 class Camera:
     """Headless browser tab that captures the film at arbitrary times."""
 
     def __init__(self, playwright: Any, url: str, spec: MotionSpec, scale: float = 1.0) -> None:
-        arguments = _BROWSER_ARGS + (_WINDOWS_GPU_ARGS if sys.platform == "win32" else [])
         self.errors: list[str] = []
-        self._browser = playwright.chromium.launch(args=arguments)
+        self._browser = _launch(playwright)
         viewport = {"width": spec.width, "height": spec.height}
         self._page = self._browser.new_page(viewport=viewport, device_scale_factor=scale)
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
