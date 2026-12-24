@@ -27,9 +27,13 @@ All engines take their encoder settings from `delivery/encoding.py`: H.264 High,
 a bitrate cap from the size, a keyframe every two seconds with closed GOPs, 48 kHz audio and `+faststart`.
 See [13-render-settings.md](13-render-settings.md).
 
+The last picture filter is shared too. `video_filter` converts RGB to limited range BT.709 and writes the tags `bt709` and `tv` into the file,
+so a hex color is the same color in every engine and in every player that reads the tags. Rounding to 8-bit YUV moves it by a few levels at most.
+A cover from `film.json` keeps the exact hex value, because it never becomes YUV.
+
 ## `ffmpeg` (ready, tested)
 
-- Background: the `color` filter.
+- Background: the `color` filter. Every layer is drawn in RGB, because the drawing filters convert hex colors to YUV with BT.601.
 - Text: `drawtext` with `textfile`, one filter per line. `alpha=clip((t-S)/F\,0\,1)` fades it in and `enable=between(t\,S\,E)` limits its time.
 - Boxes and logo: `drawbox` and `overlay` with the time limits of their scene.
 - Sound: your own track from `audio`, measured first and then brought to `audio_lufs`. Without it, two sine waves at 110 and 165 Hz.
@@ -72,6 +76,7 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
 - **License:** [Apache 2.0](https://github.com/heygen-com/hyperframes/blob/main/LICENSE), which allows this use. Checked on 2026-12-22 for version 0.10.63.
 - **Layout:** the root element is 1080 × 1920. HyperFrames draws 4K itself; 720p is scaled down.
 - **Encoding:** HyperFrames writes a nearly lossless file, and the kit encodes it with the settings of every other engine.
+  The file is always SDR. An HDR clip in the page is converted to SDR by HyperFrames, so the colors around it stay the same.
 - **Sound** comes from the `<audio>` elements of the page. A whole film is brought to `audio_lufs`. A preview keeps its own volume, because the rest of the film is unknown.
 - **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
 - `scenes`, `logo` and `audio` are not used with a composition.

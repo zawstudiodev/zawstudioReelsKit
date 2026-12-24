@@ -12,7 +12,7 @@ import threading
 from pathlib import Path
 from typing import BinaryIO, cast
 
-from reelskit.delivery.encoding import video_arguments
+from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.timing import Span
 from reelskit.motion.camera import Camera, MotionError
@@ -134,9 +134,7 @@ def render(
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(listing)]
         if audio is not None:
             command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
-        picture = f"scale={size.width}:{size.height}:out_color_matrix=bt709:out_range=tv,format=yuv420p"
-        command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
-        command += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+        command += ["-vf", video_filter(size.width, size.height), *video_arguments(spec.fps, size, quality)]
         command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(out)]
         _run(command)
     return out

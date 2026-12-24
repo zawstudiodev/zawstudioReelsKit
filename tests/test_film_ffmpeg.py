@@ -50,6 +50,12 @@ class FilterGraphTests(unittest.TestCase):
         graph = build_filter_graph(film_spec(scenes=[scene(start=1, end=3, boxes=[box])]))
         self.assertIn("drawbox=x=130:y=620:w=140:h=8:color=0x2563EB:t=fill:enable=between(t\\,1\\,3)", graph)
 
+    def test_every_layer_is_drawn_in_rgb(self) -> None:
+        graph = build_filter_graph(film_spec(logo="brand/logo.png", scenes=[scene(logo=LOGO)]))
+        self.assertIn("color=c=0x0B0B0F:s=1080x1920:r=30:d=15,format=rgb24[v0]", graph)
+        self.assertRegex(graph, r"overlay=[^;]*:format=rgb\[v1\]")
+        self.assertIn("[v2]scale=1080:1920:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=", graph)
+
     def test_logo_is_scaled_and_overlaid(self) -> None:
         graph = build_filter_graph(film_spec(logo="brand/logo.png", scenes=[scene(end=4, logo=LOGO)]))
         self.assertIn("[0:v]split=1[src0]", graph)
@@ -86,7 +92,7 @@ class CommandTests(unittest.TestCase):
         joined = " ".join(command)
         for part in ("s=2160x3840", "format=rgb24[vout]", "-ss 2.500000 -frames:v 1"):
             self.assertIn(part, joined)
-        for part in ("libx264", "aout", "yuv420p"):
+        for part in ("libx264", "aout", "yuv420p", "bt709"):
             self.assertNotIn(part, joined)
 
     def test_logo_input_is_added_only_when_needed(self) -> None:
