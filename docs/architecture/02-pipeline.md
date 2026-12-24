@@ -118,6 +118,7 @@ The track is cut to the film, measured, and brought to `audio_lufs` with one con
 | Problem | Result |
 |---|---|
 | captions overlap, end before they start or after the film | `[FAIL]`, nothing is imported |
+| a caption without text, or one in `captions.json` that starts before 0 | `[FAIL]` |
 | text without a time, an unreadable time, a missing empty line | `[FAIL]`, nothing is imported |
 | more than 20 characters per second, 17 when the text has Polish letters | `[WARN]`, the import continues |
 

@@ -85,7 +85,8 @@ def film_length(project_dir: Path) -> float | None:
 
 
 def _captions_problems(path: Path) -> list[str]:
-    found = captions.timing_problems(captions.load(path), film_length(path.parents[1]))
+    items = captions.load(path)
+    found = captions.text_problems(items) + captions.timing_problems(items, film_length(path.parents[1]))
     return [f"{path.name}: {problem}" for problem in found]
 
 

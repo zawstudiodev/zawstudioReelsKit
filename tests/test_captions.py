@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from reelskit.cli.app import main
-from reelskit.project.captions import Caption, decode, parse_srt, reading_problems, timing_problems
+from reelskit.project.captions import Caption, decode, parse_srt, reading_problems, text_problems, timing_problems
 from reelskit.project.config import check_project, warnings
 
 SRT = """1
@@ -76,6 +76,19 @@ class TimingTests(unittest.TestCase):
             ],
         )
 
+    def test_caption_before_the_film_is_reported(self) -> None:
+        self.assertEqual(
+            timing_problems([Caption(-5, 2, "a")], 60), ["caption 1 (-0:05.000 to 0:02.000): starts before the film"]
+        )
+
+
+class TextTests(unittest.TestCase):
+    def test_caption_without_text_is_reported(self) -> None:
+        self.assertEqual(text_problems(CAPTIONS), [])
+        self.assertEqual(
+            text_problems([Caption(0, 1, "a"), Caption(1, 2, " \n")]), ["caption 2 (0:01.000 to 0:02.000): has no text"]
+        )
+
 
 class ReadingTests(unittest.TestCase):
     def test_long_text_in_a_short_time_is_reported(self) -> None:
@@ -119,6 +132,16 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(content["captions"][0], {"start": 0.5, "end": 2, "text": "Zażółć gęślą"})
         self.assertEqual(self.captions(), 0)
         self.assertEqual(self.captions(SRT), 0)
+
+    def test_captions_written_by_hand_are_checked_by_both_commands(self) -> None:
+        wrong = [{"start": -5, "end": 1, "text": "A"}, {"start": 1, "end": 2, "text": ""}]
+        self.target.write_text(json.dumps({"captions": wrong}), encoding="utf-8")
+        for command in ("captions", "check"):
+            with self.subTest(command):
+                errors = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+                self.assertEqual(main([command, str(self.project)]), 1)
+                self.assertIn("caption 1 (-0:05.000 to 0:01.000): starts before the film", errors.getvalue())
+                self.assertIn("caption 2 (0:01.000 to 0:02.000): has no text", errors.getvalue())
 
     def test_problems_stop_the_import(self) -> None:
         self.assertEqual(self.captions(SRT.replace("00:00:04,250", "00:00:44,250")), 1)
