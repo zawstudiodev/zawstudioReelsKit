@@ -42,14 +42,23 @@ class Camera:
             self._browser.close()
             raise
 
+    def _open_files(self) -> str:
+        """Name the files that the page still waits for."""
+        addresses = ", ".join(sorted({request.url for request in self._open_requests}))
+        return f"Check the requests that are still open: {addresses}" if addresses else ""
+
+    def _load(self, url: str) -> None:
+        try:
+            self._page.goto(url, timeout=START_TIMEOUT_MS)
+        except Exception as error:
+            reason = str(error).partition("\n")[0]
+            raise MotionError(f"the film page did not start: {reason} {self._open_files()}".rstrip()) from error
+
     def _wait_until_ready(self) -> None:
         try:
             if self._page.evaluate(_READY, READY_TIMEOUT_MS):
                 return
-            addresses = ", ".join(sorted({request.url for request in self._open_requests}))
-            hint = f"Check the requests that are still open: {addresses}"
-            if not addresses:
-                hint = "No request is open, so check the promises in ready"
+            hint = self._open_files() or "No request is open, so check the promises in ready"
             reason = f"window.film.ready did not finish within {READY_TIMEOUT_MS / 1000:g} s. {hint}"
         except Exception as error:
             reason = str(error)
@@ -67,7 +76,7 @@ class Camera:
         self._page.on("request", self._open_requests.add)
         self._page.on("requestfinished", self._open_requests.discard)
         self._page.on("requestfailed", self._open_requests.discard)
-        self._page.goto(url, timeout=START_TIMEOUT_MS)
+        self._load(url)
         try:
             self._page.wait_for_function("window.film !== undefined || window.filmFailed", timeout=START_TIMEOUT_MS)
             self._page.evaluate("if (window.film === undefined) throw new Error('window.film is missing')")

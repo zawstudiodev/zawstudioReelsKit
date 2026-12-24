@@ -72,6 +72,23 @@ class PageStartTests(unittest.TestCase):
                 self.start()
             self.assertEqual(str(error.exception), f"the film page did not start: {expected}")
 
+    def test_page_that_does_not_load_names_the_open_requests(self) -> None:
+        def goto(url: str, timeout: int) -> None:
+            for request in requests:
+                self.emit("request", request)
+            raise ValueError("Page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating")
+
+        self.page.goto.side_effect = goto
+        reason = "the film page did not start: Page.goto: Timeout 30000ms exceeded."
+        script = mock.Mock(url="https://example.com/slow.js")
+        for requests, expected in (
+            ([], reason),
+            ([script], f"{reason} Check the requests that are still open: https://example.com/slow.js"),
+        ):
+            with self.subTest(requests=requests), self.assertRaises(MotionError) as error:
+                self.start()
+            self.assertEqual(str(error.exception), expected)
+
     def test_browser_is_closed_after_every_failed_start(self) -> None:
         self.start()
         self.browser.close.assert_not_called()

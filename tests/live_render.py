@@ -418,6 +418,11 @@ class MotionFilmTests(LiveTestCase):
                 self.assertEqual(result.returncode, code, output)
                 self.assertIn(expected, output)
                 self.assertNotIn("Traceback", output)
+        self.write("work/projects/motion/film/index.html", f"<script src='{address}'></script>")
+        start_wait = SHORT_WAIT.replace("READY", "START")
+        result = run(sys.executable, "-c", start_wait, "frames", self.project, "--at", "1", cwd=self.root)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(f"exceeded. Check the requests that are still open: {address}", result.stdout + result.stderr)
 
 
 class FootageTests(LiveTestCase):
