@@ -32,6 +32,9 @@ flowchart LR
 | `reels ci` | quality | runs all CI checks |
 | `reels version` | info | shows the version |
 
+`--out` saves the result somewhere else: `render` needs a name that ends with `.mp4`, `frames` one that ends with `.png`, and `cover` one that ends with `.png`, `.jpg` or `.jpeg`.
+Another name or a folder stops the command before any work starts.
+
 ## `data/reel.json`
 
 | Field | Required | Rule |
