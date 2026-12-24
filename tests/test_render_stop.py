@@ -11,8 +11,7 @@ import time
 import unittest
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
-from types import ModuleType
-from typing import ClassVar
+from typing import Any
 from unittest import mock
 
 from reelskit.motion import render
@@ -25,16 +24,6 @@ SLOW_FFMPEG = "import sys, time; target = open(sys.argv[-1], 'wb'); time.sleep(8
 FAILED_FFMPEG = "import sys; open(sys.argv[-1], 'wb').close(); sys.exit('encoder is missing')"
 STOP_LIMIT_S = 5
 UNSTOPPED_S = 8
-
-
-class Process(subprocess.Popen[bytes]):
-    """Child process that the test can ask later whether it was ended and waited for."""
-
-    started: ClassVar[list[Process]] = []
-
-    def __init__(self, *arguments: object, **options: object) -> None:
-        super().__init__(*arguments, **options)  # type: ignore[call-overload]
-        self.started.append(self)
 
 
 class FakeCamera:
@@ -65,19 +54,23 @@ class RenderStopTests(unittest.TestCase):
         self.out = self.root / "film.mp4"
         self.busy = threading.Event()
         self.closing_s = 0.0
-        Process.started.clear()
-        playwright = ModuleType("playwright.sync_api")
-        playwright.sync_playwright = self.browser  # type: ignore[attr-defined]
-        modules = {"playwright": ModuleType("playwright"), playwright.__name__: playwright}
-        self.enterContext(mock.patch.dict(sys.modules, modules))
+        self.processes: list[subprocess.Popen[bytes]] = []
+        self.popen = subprocess.Popen
+        api = mock.Mock(sync_playwright=self.browser)
+        self.enterContext(mock.patch.dict(sys.modules, {"playwright": mock.Mock(), "playwright.sync_api": api}))
         self.enterContext(mock.patch.object(tempfile, "tempdir", str(self.root)))
-        self.enterContext(mock.patch.object(subprocess, "Popen", Process))
+        self.enterContext(mock.patch.object(subprocess, "Popen", side_effect=self.start_process))
         self.enterContext(mock.patch.object(render, "_require_tools"))
         self.enterContext(mock.patch.object(render, "serve", return_value=contextlib.nullcontext("http://127.0.0.1")))
         self.use_ffmpeg(FAKE_FFMPEG)
 
     def use_ffmpeg(self, code: str) -> None:
         self.enterContext(mock.patch.object(render, "FFMPEG", [PYTHON, "-c", code]))
+
+    def start_process(self, *arguments: Any, **options: Any) -> subprocess.Popen[bytes]:
+        process = self.popen(*arguments, **options)
+        self.processes.append(process)
+        return process
 
     @contextlib.contextmanager
     def browser(self) -> Iterator[asyncio.AbstractEventLoop]:
@@ -132,7 +125,7 @@ class RenderStopTests(unittest.TestCase):
                 presser.join()
         self.assertLess(seconds, STOP_LIMIT_S)
         self.assertEqual(list(self.root.glob("reels-*")), [])
-        self.assertEqual([process.args for process in Process.started if process.returncode is None], [])
+        self.assertEqual([process.args for process in self.processes if process.returncode is None], [])
         self.assertEqual(threading.active_count(), threads)
         return error
 
