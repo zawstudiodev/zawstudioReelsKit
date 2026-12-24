@@ -158,7 +158,10 @@ def _supervise(threads: list[threading.Thread], stop: _Stop) -> None:
 
 
 def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path, stop: _Stop) -> None:
-    """Capture a run of frames and average their shutter samples into a near-lossless segment."""
+    """Capture a run of frames and average their shutter samples into a near-lossless segment.
+
+    When ffmpeg ends early, the pipe breaks. The capture then stops and the message of ffmpeg is the one to show.
+    """
     count = spec.samples
     blend = f"tmix=frames={count},select='eq(mod(n,{count}),{count - 1})'," if count > 1 else ""
     command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(spec.fps), "-i", "-"]
@@ -166,10 +169,13 @@ def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path,
     command += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", str(target)]
     with _ffmpeg(command, stdin=subprocess.PIPE) as process:
         pipe = cast(BinaryIO, process.stdin)
-        with contextlib.suppress(BrokenPipeError):
-            for frame in frames:
-                stop.check()
-                pipe.write(b"".join(camera.expose(spec.sample_times(frame))))
+        for frame in frames:
+            stop.check()
+            samples = b"".join(camera.expose(spec.sample_times(frame)))
+            try:
+                pipe.write(samples)
+            except OSError:
+                break
         errors = _errors(process, check=stop.check)
     if process.returncode != 0:
         raise MotionError(errors)
