@@ -7,7 +7,7 @@ from reelskit.delivery import settings
 from reelskit.delivery.profiles import AUTO
 from reelskit.film import spec as film
 from reelskit.film.providers import get_provider
-from reelskit.film.validation import validate_film
+from reelskit.film.validation import overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.project import captions
 from reelskit.project.assets import has_license
@@ -105,7 +105,9 @@ def warnings(project_dir: Path) -> list[str]:
     texts, path = (project_dir / "data" / name for name in (captions.FILE_NAME, "film.json"))
     items = captions.load(texts) if texts.is_file() else []
     notes = [f"{texts.name}: {note}" for note in captions.reading_problems(items)]
-    audio = film.load_spec(path).audio if path.is_file() else None
+    spec = film.load_spec(path) if path.is_file() else None
+    notes += [f"film.json: {note}" for note in (overlapping_texts(spec) if spec is not None else [])]
+    audio = spec.audio if spec is not None else None
     if audio is not None and not has_license(Path.cwd(), Path(audio.file)):
         advice = "run `reels assets scan` and fill in its license"
         notes.append(f"film.json: {audio.file} has no license in an asset manifest, {advice}")

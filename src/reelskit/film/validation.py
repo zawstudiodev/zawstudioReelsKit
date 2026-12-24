@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+from itertools import combinations
 from pathlib import Path
 
+from reelskit.film.ffmpeg import LINE_SPACING
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
-from reelskit.film.spec import FilmSpec, Scene, is_hex_color
+from reelskit.film.picture import picture_size, scaled_height
+from reelskit.film.spec import FilmSpec, Logo, Scene, is_hex_color
 from reelskit.project.margins import Element, violations
 from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MIN_DURATION_S
 
@@ -49,7 +52,21 @@ def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
     return problems
 
 
-def _scene_problems(index: int, scene: Scene, spec: FilmSpec) -> list[str]:
+def _logo_problems(index: int, logo: Logo, picture: tuple[int, int] | None) -> list[str]:
+    """Check the whole box of a logo. The height counts only when the size of the picture is known."""
+    width, height = LAYOUT_SIZE
+    problems: list[str] = []
+    if logo.w <= 0:
+        problems.append(f"scene {index}: logo w is {logo.w}, it must be at least 1 px")
+    logo_height = scaled_height(picture, logo.w) if picture is not None and logo.w > 0 else None
+    if min(logo.x, logo.y) < 0 or logo.x + max(logo.w, 1) > width or logo.y + (logo_height or 1) > height:
+        size = f"{logo.w} px wide" if logo_height is None else f"{logo.w} x {logo_height} px"
+        place = f"{size} at x {logo.x} and y {logo.y}, the frame is {width} x {height} px"
+        problems.append(f"the logo in scene {index} leaves the frame: {place}")
+    return problems
+
+
+def _scene_problems(index: int, scene: Scene, spec: FilmSpec, picture: tuple[int, int] | None) -> list[str]:
     width, height = LAYOUT_SIZE
     problems: list[str] = []
     if scene.end > spec.duration_s:
@@ -60,8 +77,7 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec) -> list[str]:
     if scene.logo is not None:
         if spec.logo is None:
             problems.append(f"scene {index} shows a logo, but the film has no logo file")
-        if scene.logo.x < 0 or scene.logo.y < 0 or scene.logo.x + scene.logo.w > width:
-            problems.append(f"the logo in scene {index} leaves the frame")
+        problems += _logo_problems(index, scene.logo, picture)
     return problems
 
 
@@ -71,9 +87,30 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     if spec.composition is not None:
         return problems + _composition_problems(spec, root / spec.composition)
     problems += _text_problems(spec, root)
+    picture = picture_size(root / spec.logo) if spec.logo is not None else None
     elements: list[Element] = []
     for index, scene in enumerate(spec.scenes, start=1):
-        problems += _scene_problems(index, scene, spec)
+        problems += _scene_problems(index, scene, spec, picture)
         width = scene.estimated_width()
         elements.append(Element(name=f"scene {index}", x=(LAYOUT_SIZE[0] - width) / 2, width=width))
     return problems + violations(elements)
+
+
+def _line_boxes(scene: Scene) -> list[range]:
+    """Return the rows of each line with text. Its letters are about as high as the font size."""
+    tops = {index: scene.y + round(index * scene.size * LINE_SPACING) for index, _ in enumerate(scene.lines)}
+    return [range(tops[index], tops[index] + scene.size) for index, line in enumerate(scene.lines) if line.strip()]
+
+
+def overlapping_texts(spec: FilmSpec) -> list[str]:
+    """Name each pair of scenes whose lines cross. The width does not matter, because every line is centred."""
+    notes: list[str] = []
+    for (number, scene), (later_number, later) in combinations(enumerate(spec.scenes, start=1), 2):
+        start, end = max(scene.start, later.start), min(scene.end, later.end)
+        rows = ((a, b) for a in _line_boxes(scene) for b in _line_boxes(later))
+        if start < end and any(a.start < b.stop and b.start < a.stop for a, b in rows):
+            notes.append(
+                f"the texts of scenes {number} and {later_number} overlap from {start:g} to {end:g} s, "
+                "change y of one of them or its time"
+            )
+    return notes

@@ -83,6 +83,13 @@ A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fad
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.
 
+The whole box of a logo must be inside the frame. `w` is its width, at least 1 px, and the height follows from the size of the picture.
+`reels check` reads that size from PNG, JPEG and WebP files. For another format, such as BMP or TIFF, it checks everything except the height.
+
+`reels check` prints `[WARN]` with both scene numbers and the shared time when the texts of two scenes overlap.
+That means that the scenes share time and a line of one crosses a line of the other. A line counts as `size` high, and its width does not matter, because every line is centred.
+Scenes that only follow each other, texts at different heights and empty lines give no warning. A box that hides the text of another scene is not taken into account.
+
 ### Your own music or voice
 
 ```json
