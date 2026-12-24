@@ -22,6 +22,8 @@ def read_object(path: Path) -> dict[str, Any]:
     """Read a JSON object, also from a file saved with a UTF-8 BOM, as Windows PowerShell 5.1 does."""
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except UnicodeDecodeError:
+        raise SpecError([f"{path.name}: is not saved as UTF-8, save it again with the UTF-8 encoding"]) from None
     except ValueError as error:
         raise SpecError([f"{path.name}: invalid JSON: {error}"]) from None
     if not isinstance(data, dict):

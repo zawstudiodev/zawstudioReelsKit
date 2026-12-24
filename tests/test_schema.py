@@ -79,7 +79,8 @@ class ReadTests(unittest.TestCase):
 
     def test_unreadable_files_are_named(self) -> None:
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        for content, message in ((b"{", "invalid JSON"), (b"\xff", "invalid JSON"), (b"[]", "must hold")):
+        utf_16 = '{"title": "Reel"}'.encode("utf-16")
+        for content, message in ((b"{", "invalid JSON"), (utf_16, "is not saved as UTF-8"), (b"[]", "must hold")):
             with self.subTest(content=content), self.assertRaisesRegex(SpecError, f"a.json: {message}"):
                 read_object(touch(root / "a.json", content))
 
