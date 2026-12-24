@@ -73,7 +73,7 @@ When a project has both files, `reels render` uses `motion.json`.
 | `background` | yes | hex color `#RRGGBB` |
 | `font` | yes | relative path to an existing file |
 | `scenes` | yes | list of scenes, see below |
-| `logo` | no | relative path to an existing file |
+| `logo` | no | relative path to a picture, best a PNG; an animation shows its first frame |
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
