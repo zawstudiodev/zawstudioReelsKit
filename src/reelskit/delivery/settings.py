@@ -61,8 +61,7 @@ def engine_file(project: Path) -> Path | None:
 
 
 def _content(config: Mapping[str, Any]) -> Content | None:
-    name = config.get("content", AUTO)
-    return None if name == AUTO else pick(CONTENT, str(name), "content")
+    return pick({AUTO: None, **CONTENT}, str(config.get("content", AUTO)), "content")
 
 
 def target_platform(config: Mapping[str, Any]) -> Platform:
