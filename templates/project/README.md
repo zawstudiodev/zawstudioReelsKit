@@ -3,6 +3,9 @@
 A minimal animated film with one title scene. Copy `film/` and `data/motion.json` into your own project in
 `work/projects/<slug>/`, then set `page` in `motion.json` to `work/projects/<slug>/film/index.html`.
 
+The film lasts 4 seconds. To change that, set the same length in `duration_s` of `data/reel.json`, `duration` of `data/motion.json`
+and `DURATION` in `film/film.js`. The render uses `motion.json` and warns when the others differ.
+
 | Folder | Contents |
 |---|---|
 | `data/` | configuration: `reel.json` and `motion.json` |

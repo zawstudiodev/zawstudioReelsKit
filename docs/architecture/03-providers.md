@@ -53,6 +53,7 @@ flowchart LR
 ```
 
 - A frame depends only on time, so segments are rendered in parallel and in any order.
+- `duration` in `motion.json` sets the length. A page with another `duration` gives a warning before the first frame, see [one film length](02-pipeline.md#one-film-length).
 - The animation library `motion/runtime/motion.js` is available to the page as `/@reelskit/motion.js`.
 - `reelskit.sound` provides synthesis, buses, sidechain, a limiter and loudness measurement.
 - The browser draws the page at the output size, and still frames skip the inner blur samples.

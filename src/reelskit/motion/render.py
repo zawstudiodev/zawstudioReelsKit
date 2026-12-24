@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import BinaryIO, cast
 
@@ -25,6 +26,8 @@ PACKAGES_FIX = 'python -m pip install -e ".[motion]"'
 CHUNK_FRAMES = 24
 FFMPEG = ["ffmpeg", "-v", "error", "-y"]
 ZONE_COLOR = "color=red@0.35:t=fill"
+
+type LengthReport = Callable[[float | None], None]
 
 
 def _run(command: list[str], data: bytes | None = None) -> None:
@@ -65,8 +68,19 @@ def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path)
         raise MotionError(errors.decode("utf-8", "replace")[-1500:])
 
 
-def _capture(spec: MotionSpec, frames: range, root: Path, folder: Path, workers: int, scale: float) -> list[Path]:
-    """Render the frames with several browsers that pull small chunks from a shared queue."""
+def _capture(
+    spec: MotionSpec,
+    frames: range,
+    root: Path,
+    folder: Path,
+    workers: int,
+    scale: float,
+    on_length: LengthReport | None = None,
+) -> list[Path]:
+    """Render the frames with several browsers that pull small chunks from a shared queue.
+
+    The browser that draws the first frame reports the length of the page before it starts.
+    """
     from playwright.sync_api import sync_playwright
 
     chunks = [frames[start : start + CHUNK_FRAMES] for start in range(0, len(frames), CHUNK_FRAMES)]
@@ -83,6 +97,8 @@ def _capture(spec: MotionSpec, frames: range, root: Path, folder: Path, workers:
                 with contextlib.suppress(queue.Empty):
                     while not failures:
                         chunk, target = jobs.get_nowait()
+                        if on_length is not None and chunk.start == frames.start:
+                            on_length(camera.film_length())
                         _encode_chunk(camera, chunk, spec, target)
                 camera.close()
         except Exception as error:
@@ -120,6 +136,7 @@ def render(
     quality: Quality = QUALITIES["standard"],
     workers: int = 6,
     span: Span | None = None,
+    on_length: LengthReport | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
@@ -128,7 +145,7 @@ def render(
     with tempfile.TemporaryDirectory(prefix="reels-") as temporary:
         folder = Path(temporary)
         audio = _compose_score(spec, root, folder / "score.wav")
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, on_length)
         listing = folder / "segments.txt"
         listing.write_text("".join(f"file '{segment.as_posix()}'\n" for segment in segments), encoding="utf-8")
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(listing)]
