@@ -84,6 +84,12 @@ class CommandTests(unittest.TestCase):
                 )
                 self.assertIn(message, self.errors.getvalue())
 
+    def test_cover_refuses_a_folder_named_like_its_grid_file(self) -> None:
+        touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        Path("cover.grid.png").mkdir()
+        self.assertEqual(main(["cover", "reel", "--at", "1", "--out", "cover.png", "--grid"]), 2)
+        self.assertIn("cannot save to cover.grid.png, it is a folder", self.errors.getvalue())
+
     def test_frames_refuse_a_wrong_output_before_the_browser_starts(self) -> None:
         touch(Path("a.html"))
         touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
