@@ -32,6 +32,10 @@ flowchart LR
 | `reels ci` | quality | runs all CI checks |
 | `reels version` | info | shows the version |
 
+`reels render` writes the new film to a hidden file next to the old one, for example `.my-film-1a2b3c4d.mp4`, and replaces the old film only when the new one is complete.
+After an error or Ctrl+C the hidden file is removed and the old film stays as it was, also with `--out`. A program that is ended by force or a power cut can leave the hidden file behind, and you can delete it.
+A write-protected film is refused before the render starts. The same happens on Windows when another program has the film open, but some players allow the render to start, and then the command reports the open film at the end and keeps it.
+
 ## `data/reel.json`
 
 | Field | Required | Rule |
