@@ -36,8 +36,13 @@ class LengthTests(unittest.TestCase):
     def test_stored_length_is_used(self) -> None:
         self.assertEqual(self.length("index=0\nduration=12.5\n"), 12.5)
 
-    def test_missing_length_is_the_time_of_the_last_packet(self) -> None:
+    def test_missing_length_is_measured_from_the_packets(self) -> None:
         self.assertEqual(self.length("index=0\nduration=N/A\n", "0.000000\n9.980000\nN/A\n9.960000,\n"), 9.98)
+
+    def test_missing_length_does_not_depend_on_the_first_time(self) -> None:
+        for times, length in (("-0.007000\n9.994000\n", 10.001), ("99.993000\n109.994000\n", 10.001)):
+            with self.subTest(times):
+                self.assertAlmostEqual(self.length("index=0\nduration=N/A\n", times), length)
 
     def test_sound_without_any_time_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, r"cannot read the length of voice\.webm, save it as WAV or MP3"):

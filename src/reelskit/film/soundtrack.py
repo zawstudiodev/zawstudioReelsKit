@@ -47,13 +47,13 @@ def _length(file: Path) -> float:
 
 
 def _measured_length(file: Path) -> float:
-    """Find the last packet of a sound that was saved while it was recorded, so its file holds no length."""
+    """Return the time between the first and the last packet of a sound whose file does not store its length."""
     command = ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time"]
     result = subprocess.run([*command, "-of", "csv=p=0", str(file)], capture_output=True, text=True, check=False)
-    times = [float(time) for time in re.findall(r"\d+\.\d+", result.stdout)]
+    times = [float(time) for time in re.findall(r"-?\d+\.\d+", result.stdout)]
     if not times:
         raise ValueError(f"cannot read the length of {file.name}, save it as WAV or MP3")
-    return max(times)
+    return max(times) - min(times)
 
 
 def cut(audio: Audio, length: float, duration: float) -> list[str]:
