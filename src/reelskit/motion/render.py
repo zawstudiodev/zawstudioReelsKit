@@ -107,8 +107,8 @@ def _compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
     sound = run_score(root / spec.score, spec.score)
     try:
         return write_wav(target, sound)
-    except ValueError as error:
-        raise ValueError(f"compose() in {spec.score}: {error}") from None
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
 
 
 def render(

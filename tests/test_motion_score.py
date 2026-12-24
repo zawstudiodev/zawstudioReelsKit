@@ -1,9 +1,14 @@
+import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
 
+from reelskit.motion.render import _compose_score
 from reelskit.motion.score import run_score
+from reelskit.motion.spec import MotionSpec
 from support import touch
+
+HAS_NUMPY = importlib.util.find_spec("numpy") is not None
 
 
 class ScoreTests(unittest.TestCase):
@@ -33,6 +38,17 @@ class ScoreTests(unittest.TestCase):
         touch(self.file, b"volume = 1\ndef compose(:\n    pass\n")
         with self.assertRaisesRegex(ValueError, r"\(score\.py, line 2\)"):
             run_score(self.file, "film/score.py")
+
+    @unittest.skipUnless(HAS_NUMPY, "numpy is not installed")
+    def test_result_that_is_not_a_sound_is_explained(self) -> None:
+        spec = MotionSpec("film.html", 3, score="score.py")
+        for code in ("{'left': [0]}", "(x for x in [0.1])", "{0.1}", "object()", "[{}]", "['a']", "[]"):
+            touch(self.file, f"def compose():\n    return {code}\n".encode())
+            with (
+                self.subTest(code),
+                self.assertRaisesRegex(ValueError, r"^compose\(\) in score\.py returns no usable sound: ."),
+            ):
+                _compose_score(spec, self.file.parent, self.file.with_name("score.wav"))
 
 
 if __name__ == "__main__":
