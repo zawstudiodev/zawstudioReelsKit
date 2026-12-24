@@ -2,10 +2,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from reelskit.film.ffmpeg import LINE_SPACING
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.spec import FilmSpec, Scene, is_hex_color
 from reelskit.project.margins import Element, violations
-from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MIN_DURATION_S
+from reelskit.standards import (
+    DEFAULT_FADE_S,
+    FRAME_RATES,
+    LAYOUT_SIZE,
+    MAX_DURATION_S,
+    MAX_TEXT_SIZE,
+    MIN_DURATION_S,
+    MIN_TEXT_SIZE,
+)
 
 
 def _shared_problems(spec: FilmSpec) -> list[str]:
@@ -34,6 +43,8 @@ def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
     problems: list[str] = []
     if spec.provider == HYPERFRAMES:
         problems.append(f"the provider '{HYPERFRAMES}' needs a composition, the path to its HTML file")
+    elif not spec.scenes:
+        problems.append("scenes is empty, add at least one scene")
     if not is_hex_color(spec.background):
         problems.append(f"invalid background color: {spec.background}")
     for font in spec.fonts:
@@ -54,6 +65,7 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec) -> list[str]:
     problems: list[str] = []
     if scene.end > spec.duration_s:
         problems.append(f"scene {index} ends after the film ({scene.end:g} s > {spec.duration_s:g} s)")
+    problems += [f"scene {index}: {problem}" for problem in _range_problems(scene)]
     for box in scene.boxes:
         if box.x < 0 or box.y < 0 or box.x + box.w > width or box.y + box.h > height:
             problems.append(f"a box in scene {index} leaves the frame")
@@ -62,6 +74,28 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec) -> list[str]:
             problems.append(f"scene {index} shows a logo, but the film has no logo file")
         if scene.logo.x < 0 or scene.logo.y < 0 or scene.logo.x + scene.logo.w > width:
             problems.append(f"the logo in scene {index} leaves the frame")
+    return problems
+
+
+def _has_valid_size(scene: Scene) -> bool:
+    return MIN_TEXT_SIZE <= scene.size <= MAX_TEXT_SIZE
+
+
+def _range_problems(scene: Scene) -> list[str]:
+    """Check the values that decide whether the text can be seen. A wrong size leaves only a rough range for ``y``."""
+    problems: list[str] = []
+    size = scene.size if _has_valid_size(scene) else MIN_TEXT_SIZE
+    if size != scene.size:
+        problems.append(f"size is {scene.size}, it must be from {MIN_TEXT_SIZE} to {MAX_TEXT_SIZE} px")
+    height = round(len(scene.lines) * size * LINE_SPACING)
+    lowest = LAYOUT_SIZE[1] - height
+    if lowest < 0:
+        problems.append(f"the text is {height} px high, more than the frame, use fewer lines or a smaller size")
+    elif not 0 <= scene.y <= lowest:
+        problems.append(f"y is {scene.y}, it must be from 0 to {lowest} px to keep the whole text in the frame")
+    length = round(scene.end - scene.start, 6)
+    if not 0 <= scene.fade_s <= length and scene.fade_s != DEFAULT_FADE_S:
+        problems.append(f"fade_s is {scene.fade_s:g}, it must be from 0 to {length:g} s, the length of the scene")
     return problems
 
 
@@ -75,5 +109,6 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     for index, scene in enumerate(spec.scenes, start=1):
         problems += _scene_problems(index, scene, spec)
         width = scene.estimated_width()
-        elements.append(Element(name=f"scene {index}", x=(LAYOUT_SIZE[0] - width) / 2, width=width))
+        if _has_valid_size(scene):
+            elements.append(Element(name=f"scene {index}", x=(LAYOUT_SIZE[0] - width) / 2, width=width))
     return problems + violations(elements)

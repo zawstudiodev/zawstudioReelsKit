@@ -72,12 +72,27 @@ When a project has both files, `reels render` uses `motion.json`.
 | `size` | yes | layout, exactly `[1080, 1920]` |
 | `background` | yes | hex color `#RRGGBB` |
 | `font` | yes | relative path to an existing file |
-| `scenes` | yes | list of scenes, see below |
+| `scenes` | yes | list of at least one scene, see below |
 | `logo` | no | relative path to an existing file |
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
+
+`reels check` refuses a scene with a value outside these ranges:
+
+| Field | Default | Range |
+|---|---|---|
+| `start` | | 0 or more, lower than `end` |
+| `end` | | at most `duration_s` |
+| `text` | | not empty |
+| `size` | 96 | from 16 to 1464 px: smaller text cannot be read on a phone, and a single larger letter does not fit between the margins |
+| `color` | `#FFFFFF` | `#RRGGBB` |
+| `y` | 860 | top of the text, from 0 to 1920 px minus its height, which is lines × `size` × 1.2 |
+| `fade_s` | 0.4 | from 0 to the length of the scene; the default also works in a shorter scene |
+| `font` | `font` of the film | relative path to an existing file |
+| `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
+| `logo` | none | `x`, `y` and `w`, inside the frame |
 
 A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fade_s`, `font`, `boxes` and `logo`.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
