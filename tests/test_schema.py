@@ -70,6 +70,13 @@ class BuildTests(unittest.TestCase):
 
 
 class ReadTests(unittest.TestCase):
+    def test_a_bom_changes_nothing(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for encoding in ("utf-8", "utf-8-sig"):
+            with self.subTest(encoding=encoding):
+                path = touch(root / "a.json", '{"title": "Żółć"}'.encode(encoding))
+                self.assertEqual(read_object(path), {"title": "Żółć"})
+
     def test_unreadable_files_are_named(self) -> None:
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for content, message in ((b"{", "invalid JSON"), (b"\xff", "invalid JSON"), (b"[]", "must hold")):
