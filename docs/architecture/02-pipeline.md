@@ -59,7 +59,7 @@ flowchart LR
 | `width`, `height` | no | layout of the page, always 1080 and 1920 |
 | `samples` | no | shots per frame averaged into motion blur, default from the quality |
 | `shutter` | no | fraction of the frame with an open shutter, from 0 to 1 |
-| `audio_lufs` | no | default −14 |
+| `audio_lufs` | no | from −70 to −5, default −14 |
 
 When a project has both files, `reels render` uses `motion.json`.
 
@@ -75,7 +75,7 @@ When a project has both files, `reels render` uses `motion.json`.
 | `scenes` | yes | list of scenes, see below |
 | `logo` | no | relative path to an existing file |
 | `provider` | no | default `ffmpeg` |
-| `audio_lufs` | no | default −14 |
+| `audio_lufs` | no | from −70 to −5, default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 

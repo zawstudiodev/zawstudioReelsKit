@@ -5,7 +5,7 @@ from pathlib import Path
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.spec import FilmSpec, Scene, is_hex_color
 from reelskit.project.margins import Element, violations
-from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MIN_DURATION_S
+from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MAX_LUFS, MIN_DURATION_S, MIN_LUFS
 
 
 def _shared_problems(spec: FilmSpec) -> list[str]:
@@ -16,6 +16,8 @@ def _shared_problems(spec: FilmSpec) -> list[str]:
         problems.append("size is the layout and must be 1080 x 1920, choose the output with --size")
     if not MIN_DURATION_S <= spec.duration_s <= MAX_DURATION_S:
         problems.append(f"film length must be from {MIN_DURATION_S} to {MAX_DURATION_S} seconds")
+    if not MIN_LUFS <= spec.audio_lufs <= MAX_LUFS:
+        problems.append(f"audio_lufs must be from {MIN_LUFS:g} to {MAX_LUFS:g}, not {spec.audio_lufs:g}")
     return problems
 
 

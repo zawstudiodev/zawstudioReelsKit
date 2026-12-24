@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.motion.spec import MotionSpec, load_spec, problems
-from support import ROOT
+from support import ROOT, touch
 
 
 class MotionSpecTests(unittest.TestCase):
@@ -46,6 +46,13 @@ class MotionSpecTests(unittest.TestCase):
     def test_missing_files_and_wrong_format_are_reported(self) -> None:
         spec = MotionSpec("a.html", 1, score="s.py", width=1920, fps=29)
         self.assertEqual(len(problems(spec, self.root)), 4)
+
+    def test_loudness_outside_the_range_is_reported(self) -> None:
+        touch(self.root / "a.html")
+        for lufs, expected in ((-70, 0), (-5, 0), (-70.5, 1), (-4.9, 1)):
+            with self.subTest(lufs):
+                found = problems(MotionSpec("a.html", 3, audio_lufs=lufs), self.root)
+                self.assertEqual(found, [f"motion.json: audio_lufs must be from -70 to -5, not {lufs:g}"] * expected)
 
     def test_template_film_is_complete(self) -> None:
         spec = load_spec(ROOT / "templates" / "project" / "data" / "motion.json")
