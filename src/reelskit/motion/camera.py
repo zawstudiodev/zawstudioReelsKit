@@ -8,6 +8,7 @@ from typing import Any
 from reelskit.motion.spec import MotionSpec
 
 START_TIMEOUT_MS = 30_000
+READY_TIMEOUT_MS = START_TIMEOUT_MS
 JPEG_QUALITY = 96
 CAPTURE_ATTEMPTS = 5
 CAPTURE_PAUSE_MS = 200
@@ -16,6 +17,10 @@ for (const type of ['error', 'unhandledrejection']) {
   addEventListener(type, (event) => { window.filmFailed ||= event instanceof ErrorEvent || type !== 'error' });
 }
 """
+_READY = """limit => Promise.race([
+  Promise.resolve(window.film.ready).then(() => true),
+  new Promise((resolve) => setTimeout(resolve, limit, false)),
+])"""
 _BROWSER_ARGS = ["--ignore-gpu-blocklist", "--force-color-profile=srgb"]
 _WINDOWS_GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu"]
 
@@ -31,18 +36,44 @@ class Camera:
         arguments = _BROWSER_ARGS + (_WINDOWS_GPU_ARGS if sys.platform == "win32" else [])
         self.errors: list[str] = []
         self._browser = playwright.chromium.launch(args=arguments)
+        try:
+            self._start(url, spec, scale)
+        except Exception:
+            self._browser.close()
+            raise
+
+    def _wait_until_ready(self) -> None:
+        try:
+            if self._page.evaluate(_READY, READY_TIMEOUT_MS):
+                return
+            addresses = ", ".join(sorted({request.url for request in self._open_requests}))
+            hint = f"Check the requests that are still open: {addresses}"
+            if not addresses:
+                hint = "No request is open, so check the promises in ready"
+            reason = f"window.film.ready did not finish within {READY_TIMEOUT_MS / 1000:g} s. {hint}"
+        except Exception as error:
+            reason = str(error)
+        if not any(known in reason for known in self.errors):
+            self.errors.append(reason)
+        raise MotionError(reason)
+
+    def _start(self, url: str, spec: MotionSpec, scale: float) -> None:
         viewport = {"width": spec.width, "height": spec.height}
         self._page = self._browser.new_page(viewport=viewport, device_scale_factor=scale)
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
         self._page.on("requestfailed", lambda request: self.errors.append(f"{request.url}: {request.failure}"))
         self._page.add_init_script(_WATCH_ERRORS)
+        self._open_requests: set[Any] = set()
+        self._page.on("request", self._open_requests.add)
+        self._page.on("requestfinished", self._open_requests.discard)
+        self._page.on("requestfailed", self._open_requests.discard)
         self._page.goto(url, timeout=START_TIMEOUT_MS)
         try:
             self._page.wait_for_function("window.film !== undefined || window.filmFailed", timeout=START_TIMEOUT_MS)
             self._page.evaluate("if (window.film === undefined) throw new Error('window.film is missing')")
+            self._wait_until_ready()
         except Exception as error:
             raise MotionError(f"the film page did not start: {'; '.join(self.errors) or error}") from error
-        self._page.evaluate("window.film.ready")
         self._clip = {"x": 0, "y": 0, **viewport, "scale": scale}
         self._session = self._page.context.new_cdp_session(self._page)
 

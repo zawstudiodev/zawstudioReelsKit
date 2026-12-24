@@ -54,6 +54,8 @@ flowchart LR
 
 - A frame depends only on time, so segments are rendered in parallel and in any order.
 - The animation library `motion/runtime/motion.js` is available to the page as `/@reelskit/motion.js`.
+- `ready` is a promise that the film waits for before the first frame. When it does not finish within 30 s,
+  the command stops and lists the requests that are still open.
 - `reelskit.sound` provides synthesis, buses, sidechain, a limiter and loudness measurement.
 - The browser draws the page at the output size, and still frames skip the inner blur samples.
 - The file server binds to `127.0.0.1` and runs only during a render.
