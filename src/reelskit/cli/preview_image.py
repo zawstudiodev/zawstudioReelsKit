@@ -9,7 +9,7 @@ from fractions import Fraction
 from functools import partial
 from pathlib import Path
 
-from reelskit.cli import checks, console, params
+from reelskit.cli import checks, console, params, ratio
 from reelskit.cli.arguments import Commands, positive
 from reelskit.defaults import choose
 from reelskit.delivery.footage import UnusableClipError, probe
@@ -27,7 +27,7 @@ from reelskit.delivery.preview_image import (
     require_ending,
     save,
 )
-from reelskit.delivery.profiles import SIZES
+from reelskit.delivery.profiles import SIZES, Ratio
 from reelskit.delivery.settings import Choice, resolve
 from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
@@ -54,8 +54,10 @@ def _rate(text: str) -> Fraction:
     return Fraction(str(_above_zero(text)))
 
 
-def _load(path: Path, given: Given) -> Spec:
-    return motion.load_spec(path, given) if path.name == "motion.json" else film.load_spec(path, given)
+def _load(path: Path, shape: Ratio, given: Given) -> Spec:
+    if path.name == "motion.json":
+        return motion.load_spec(path, shape, given)
+    return film.load_spec(path, shape, given)
 
 
 def _length(spec: Spec) -> float:
@@ -68,21 +70,24 @@ def _finished(args: argparse.Namespace, path: Path, file: Path) -> Source:
     except UnusableClipError as error:
         raise RuntimeError(f"cannot read {file}: {error}. Render the film again with `reels render`") from error
     fps = Fraction(clip.fps).limit_denominator(1001)
-    span = choose_part(args.start, args.end, min(_length(_load(path, params.given(args))), clip.duration), round(fps))
+    spec = _load(path, ratio.chosen(args), params.given(args))
+    span = choose_part(args.start, args.end, min(_length(spec), clip.duration), round(fps))
     return Source(file, clip.width, clip.height, fps, span, span.start)
 
 
-def _draft_size(width: int | None) -> str:
+def _draft_size(width: int | None, shape: Ratio) -> str:
     """Return the smallest size that has the wanted width."""
-    return next((size.name for size in SIZES.values() if size.width >= (width or 0)), "4k")
+    return next((size.name for size in SIZES.values() if size.shaped(shape).width >= (width or 0)), "4k")
 
 
 def _draft(args: argparse.Namespace, path: Path, file: Path) -> tuple[Source, Callable[[], Path]]:
     """Describe a draft of the wanted part, and return the job that renders it."""
-    settings = resolve(args.project_dir, Choice(None, _draft_size(args.width), "draft"))
+    shape = ratio.chosen(args)
+    settings = resolve(args.project_dir, Choice(None, _draft_size(args.width, shape), "draft", shape.name))
     for problem in settings.footage_warnings:
         console.warning(problem)
-    spec, root, size, quality = _load(path, params.given(args)), Path.cwd(), settings.size, settings.quality
+    spec, root = _load(path, shape, params.given(args)), Path.cwd()
+    size, quality = settings.size, settings.quality
     checks.require_renderable(spec)
     span = choose_part(args.start, args.end, _length(spec), settings.fps)
     source = Source(file, size.width, size.height, Fraction(settings.fps), span, 0)
@@ -134,8 +139,9 @@ def _preview_image(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
     kind, usual = FORMATS[args.format], finished_film(project)
-    full = usual.with_name(f"{params.named(usual.stem, params.choose(args, path))}.mp4")
-    out: Path = args.out or full.with_name(f"{full.stem}.preview{kind.endings[0]}")
+    name = params.named(ratio.named(project, usual.stem, ratio.chosen(args)), params.choose(args, path))
+    full = usual.with_name(f"{name}.mp4")
+    out: Path = args.out or full.with_name(f"{name}.preview{kind.endings[0]}")
     require_ending(kind, out)
     encoder = find_encoder(kind)
     request = Request(kind, args.max_mb * 1e6, args.width, args.fps)
@@ -168,6 +174,7 @@ def register(commands: Commands) -> None:
         "--to", dest="end", type=float, metavar="SECOND", help=f"last moment (default: {PREVIEW_IMAGE_S} s later)"
     )
     preview.add_argument("--format", choices=tuple(FORMATS), default="gif", help="file format (default: gif)")
+    ratio.add_option(preview)
     preview.add_argument("--width", type=positive, metavar="PIXELS", help="keep this width")
     preview.add_argument("--fps", type=_rate, help="keep this frame rate")
     preview.add_argument(

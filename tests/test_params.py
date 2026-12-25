@@ -226,7 +226,7 @@ class EngineTests(unittest.TestCase):
     def load(self, name: str, given: dict[str, Entry], params: object = FILM["params"]) -> Any:
         content = self.films[name] | ({} if params is None else {"params": params})
         path = touch(self.root / name, json.dumps(content).encode())
-        return load_film(path, given) if name == "film.json" else load_motion(path, given)
+        return load_film(path, given=given) if name == "film.json" else load_motion(path, given=given)
 
     def test_both_engines_get_the_same_values(self) -> None:
         for name in self.films:

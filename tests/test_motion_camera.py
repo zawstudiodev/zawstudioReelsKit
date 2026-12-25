@@ -29,7 +29,7 @@ class PageStartTests(unittest.TestCase):
         self.page = self.browser.new_page.return_value
 
     def start(self, params: dict[str, Value] | None = None) -> None:
-        spec = mock.Mock(width=1080, height=1920, allow_network=(), params=params or {})
+        spec = MotionSpec("film/index.html", 3, params=params or {})
         Camera(self.playwright, "http://127.0.0.1:5000/film/index.html", spec)
 
     def emit(self, event: str, value: object) -> None:
@@ -42,7 +42,8 @@ class PageStartTests(unittest.TestCase):
         usual = self.page.add_init_script.call_args_list
         self.page.add_init_script.reset_mock()
         self.start({"price": 49})
-        self.assertEqual(self.page.add_init_script.call_args_list, [*usual, mock.call(page_script({"price": 49}))])
+        added = [call for call in self.page.add_init_script.call_args_list if call not in usual]
+        self.assertEqual(added, [mock.call(page_script({"price": 49}))])
 
     def test_ready_that_never_ends_names_the_open_requests(self) -> None:
         requests = [mock.Mock(url=f"https://example.com/{name}.json") for name in ("slow", "loaded", "late")]
@@ -102,6 +103,16 @@ class PageStartTests(unittest.TestCase):
             with self.subTest(requests=requests), self.assertRaises(MotionError) as error:
                 self.start()
             self.assertEqual(str(error.exception), expected)
+
+    def test_page_knows_its_shape_before_it_runs(self) -> None:
+        for name, width, height in (("9:16", 1080, 1920), ("16:9", 1920, 1080)):
+            self.page.add_init_script.reset_mock()
+            Camera(self.playwright, PAGE, MotionSpec("film/index.html", 3, width=width, height=height))
+            scripts = [call.args[0] for call in self.page.add_init_script.call_args_list]
+            with self.subTest(name):
+                shape = f'{{"width": {width}, "height": {height}, "ratio": "{name}"}}'
+                self.assertIn(f"window.film = {{...window.film, ...{shape}}};", scripts)
+                self.assertEqual(self.browser.new_page.call_args.kwargs["viewport"], {"width": width, "height": height})
 
     def test_browser_is_closed_after_every_failed_start(self) -> None:
         self.start()

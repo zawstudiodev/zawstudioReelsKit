@@ -6,6 +6,7 @@ from hashlib import file_digest
 from pathlib import Path
 
 from reelskit.delivery.footage import Clip
+from reelskit.delivery.profiles import VERTICAL, Ratio
 from reelskit.delivery.review_page import SCENE_TEXT_LENGTH, Check, Part, Review
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.film import spec as film
@@ -66,11 +67,11 @@ def steps(duration: float) -> tuple[Part, ...]:
     return tuple(_part(n + 1, n * step, min((n + 1) * step, duration), "", 0) for n in range(count))
 
 
-def parts(project: Path, duration: float) -> tuple[str, tuple[Part, ...]]:
+def parts(project: Path, duration: float, ratio: Ratio) -> tuple[str, tuple[Part, ...]]:
     """Return the scenes of a text film, else the captions, else equal steps, with the name of one such part."""
     texts = project / "data" / captions.FILE_NAME
     path = engine_file(project)
-    if path and path.name == "film.json" and (found := _scenes(film.load_spec(path).scenes, duration)):
+    if path and path.name == "film.json" and (found := _scenes(film.load_spec(path, ratio).scenes, duration)):
         return "scene", found
     if texts.is_file() and (found := _captions(captions.load(texts), duration)):
         return "caption", found
@@ -85,10 +86,11 @@ def length_note(project: Path, clip: Clip) -> str | None:
     return f"the film lasts {clip.duration:.1f} s and the project says {planned:g} s"
 
 
-def _picture(clip: Clip) -> Check:
-    vertical = clip.width * 16 == clip.height * 9
+def _picture(clip: Clip, ratio: Ratio) -> Check:
+    fits = clip.width * ratio.height == clip.height * ratio.width
     result = f"{clip.width} x {clip.height}, {clip.fps:.4g} frames per second"
-    return Check("Picture", result if vertical else f"{result}, it should be vertical 9:16", vertical)
+    shape = f"vertical {ratio.name}" if ratio == VERTICAL else ratio.name
+    return Check("Picture", result if fits else f"{result}, it should be {shape}", fits)
 
 
 def _length(project: Path, clip: Clip) -> Check:
@@ -138,14 +140,14 @@ def _files(problems: list[str], remarks: list[str]) -> Check:
     return Check("Project files", f"no problems{hints}", True)
 
 
-def collect(project: Path, name: str, path: Path, clip: Clip) -> tuple[Review, list[str]]:
+def collect(project: Path, name: str, path: Path, clip: Clip, ratio: Ratio) -> tuple[Review, list[str]]:
     """Return the contents of the page and everything the maker of the film should know before sending it."""
-    problems = check_project(project)
-    remarks = [] if problems else warnings(project)
+    problems = check_project(project, ratio)
+    remarks = [] if problems else warnings(project, ratio)
     note = length_note(project, clip)
-    kind, items = ("part", steps(clip.duration)) if note else parts(project, clip.duration)
+    kind, items = ("part", steps(clip.duration)) if note else parts(project, clip.duration, ratio)
     checks = (
-        _picture(clip),
+        _picture(clip, ratio),
         _length(project, clip),
         _sound(project, path),
         _file_size(project, path),
