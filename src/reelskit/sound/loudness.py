@@ -54,24 +54,25 @@ def loudnorm_after(measured: Loudness, target: float) -> str:
     )
 
 
-def analyse(path: Path, *filters: str, target: float = TARGET_LUFS) -> Loudness:
-    """Measure a media file after optional audio filters."""
+def run_filters(path: Path, chain: str) -> subprocess.CompletedProcess[str]:
+    """Send the sound of a media file through ffmpeg filters that measure it, and keep only what they print."""
     if not path.is_file():
         raise FileNotFoundError(f"the file does not exist: {path}")
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH. Install it and try again.")
-    chain = ",".join([*filters, f"{loudnorm(target)}:print_format=json"])
     command = ["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", chain, "-f", "null", "-"]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
         if "Input #0" in result.stderr and not _AUDIO_STREAM.search(result.stderr):
             raise NoSoundTrackError(f"the file has no sound track: {path.name}")
         raise RuntimeError(f"ffmpeg failed: {result.stderr[-400:]}")
-    return parse_loudnorm_output(result.stderr)
+    return result
 
 
-def measure_integrated_lufs(path: Path) -> float:
-    return analyse(path).integrated
+def analyse(path: Path, *filters: str, target: float = TARGET_LUFS) -> Loudness:
+    """Measure a media file after optional audio filters."""
+    chain = ",".join([*filters, f"{loudnorm(target)}:print_format=json"])
+    return parse_loudnorm_output(run_filters(path, chain).stderr)
 
 
 def within_target(lufs: float, target: float = TARGET_LUFS, tolerance: float = LOUDNESS_TOLERANCE_LU) -> bool:

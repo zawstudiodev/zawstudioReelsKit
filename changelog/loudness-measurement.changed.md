@@ -1,0 +1,1 @@
+`reels loudness` and the check after `reels render` measure with the `ebur128` filter of ffmpeg instead of `loudnorm`, which is less exact for short films. The loudness of the same file can therefore differ from the older number, usually by a few tenths. A sound shorter than 0.4 seconds is now called too short instead of silent.
