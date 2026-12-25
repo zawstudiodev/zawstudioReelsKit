@@ -92,19 +92,19 @@ def _draft(args: argparse.Namespace, path: Path, file: Path) -> tuple[Source, Ca
     return source, partial(motion_render.render, silent, root, file, size=size, quality=quality, span=span)
 
 
-def _draft_reason(project: Path, path: Path, file: Path) -> str | None:
+def _draft_reason(project: Path, file: Path) -> str | None:
     """Say why the finished film cannot be used. None means that it can."""
     if not file.is_file():
         return f"the finished film {file} does not exist"
-    changed = changed_input(project, path, file, Path.cwd())
+    changed = changed_input(project, file, Path.cwd())
     return f"{changed} changed after {file} was rendered" if changed else None
 
 
-def _describe(source: Source, path: Path, reason: str | None) -> str:
+def _describe(source: Source, reason: str | None) -> str:
     part = f"{source.part.start:g} to {source.part.start + source.part.duration:g} s"
     if reason is not None:
         return f"Source: a new draft of {part}, because {reason}"
-    unchecked = f"Not checked: files outside the project that {path.name} does not name"
+    unchecked = "Not checked: files outside the project that none of its files names in full"
     return f"Source: {part} of {source.file}\n{unchecked}. After a change there run `reels render` first."
 
 
@@ -123,14 +123,14 @@ def _preview_image(args: argparse.Namespace) -> int:
     encoder = find_encoder(kind)
     request = Request(kind, args.max_mb * 1e6, args.width, args.fps)
     full = project / "out" / f"{name}.mp4"
-    reason = _draft_reason(project, path, full)
+    reason = _draft_reason(project, full)
     with tempfile.TemporaryDirectory(prefix="reels-preview-") as folder:
         if reason is None:
             source, render = _finished(args, path, full), None
         else:
             source, render = _draft(args, path, Path(folder) / "draft.mp4")
         recipes = plan(request, source)
-        print(_describe(source, path, reason))
+        print(_describe(source, reason))
         with replacing(out) as target:
             if render is not None:
                 render()
