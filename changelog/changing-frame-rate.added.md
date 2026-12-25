@@ -1,0 +1,1 @@
+Phone clips with a changing frame rate stay in sync to the last second, also when the sound of the phone runs on its own clock, and `reels recommend` names such clips and says what the render does with them.
