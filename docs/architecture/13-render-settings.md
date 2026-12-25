@@ -45,8 +45,9 @@ Footage can change the result:
 - Without a content type the footage decides, and without footage the answer is 30 fps.
 
 A file that cannot be used gives one `[WARN]` with its name and the reason, and the other clips decide. This covers files that are
-damaged, not fully copied, empty or locked, and files without a video stream, a frame rate or a duration. When no clip is left, the
-recommendation is the same as without footage, and a second `[WARN]` says so. A missing `ffmpeg` or `ffprobe` is still an error.
+damaged, not fully copied, empty or locked, playlists with the name of a video, and files without a video stream, a frame rate or
+a duration. When no clip is left, the recommendation is the same as without footage, and a second `[WARN]` says so.
+A missing `ffmpeg` or `ffprobe` is still an error.
 
 ### Real frames
 
@@ -91,7 +92,7 @@ A size that breaks a limit gives a note before the render. A file that is too la
 ## Covered zones
 
 Every app draws its buttons, profile name and description over the video. `reels check` reports elements that enter these zones,
-and `reels frames --zones` shades them on the review sheet.
+and `reels frames --zones` shades them on the review sheet. The [named places](02-pipeline.md#position-of-the-texts) of a text film avoid them.
 
 | Platform | Top | Bottom | Free height |
 |---|---|---|---|

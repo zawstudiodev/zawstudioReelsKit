@@ -168,11 +168,9 @@ def _film_file_notes(project_dir: Path) -> list[str]:
 
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
-    notes = font_notes(spec, root) + clip_notes(spec) + overlapping_texts(spec)
-    media = [spec.audio.file] if spec.audio else []
-    media += [scene.clip.file for scene in spec.scenes if scene.clip]
+    notes = font_notes(spec, root) + clip_notes(spec) + overlapping_texts(spec, root)
     advice = "run `reels assets scan` and fill in its license"
-    unlicensed = [file for file in dict.fromkeys(media) if not has_license(root, Path(file))]
+    unlicensed = [file for file in dict.fromkeys(spec.recordings) if not has_license(root, Path(file))]
     return notes + [f"{file} has no license in an asset manifest, {advice}" for file in unlicensed]
 
 
