@@ -82,12 +82,17 @@ def read_recording(file: Path) -> Recording:
     return Recording(source, _shown_size(picture), rate, int(sounds[0].get("channels", 0)) if sounds else 0)
 
 
-def file_comment(file: Path) -> str:
-    """Return the comment in a video file, or nothing for a file that is not a video."""
-    command = ["ffprobe", "-v", "error", "-show_entries", "format_tags=comment", "-of", "json", *video_input(file)]
+def file_tags(file: Path) -> dict[str, str]:
+    """Return the comment and the description in a video file, or nothing for a file that is not a video."""
+    entries = "format_tags=comment,description"
+    command = ["ffprobe", "-v", "error", "-show_entries", entries, "-of", "json", *video_input(file)]
     result = subprocess.run(command, capture_output=True, check=False)
-    answer = json.loads(result.stdout or b"{}")
-    return str(answer.get("format", {}).get("tags", {}).get("comment", ""))
+    tags: dict[str, str] = json.loads(result.stdout or b"{}").get("format", {}).get("tags", {})
+    return tags
+
+
+def file_comment(file: Path) -> str:
+    return file_tags(file).get("comment", "")
 
 
 def same_shape(sizes: Iterable[tuple[int, int]], tolerance: float) -> bool:

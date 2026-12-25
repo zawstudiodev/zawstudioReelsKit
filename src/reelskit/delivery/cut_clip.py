@@ -204,7 +204,7 @@ def _output_size(width: int) -> Size:
     return next((size for size in SIZES.values() if size.width >= width), SIZES["4k"])
 
 
-def _encoder(clip: CutClip, sound: Path | None, quality: Quality, out: Path) -> list[str]:
+def _encoder(clip: CutClip, sound: Path | None, quality: Quality, out: Path, made_from: str) -> list[str]:
     width, height = clip.size
     rate = float(clip.rate)
     pixels = ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-video_size", f"{width}x{height}", "-framerate", f"{clip.rate}"]
@@ -214,7 +214,7 @@ def _encoder(clip: CutClip, sound: Path | None, quality: Quality, out: Path) -> 
         command += ["-c:a", "aac", "-b:a", "320k"]
     command += ["-vf", f"{COLOR_TAGS},{progress.FRAME_FILTER}"]
     command += [*video_arguments(rate, _output_size(min(width, height)), quality), "-metadata", f"comment={MARK}"]
-    return [*command, "-movflags", "+faststart", str(out)]
+    return [*command, "-metadata", f"description={made_from}", "-movflags", "+faststart", str(out)]
 
 
 @contextmanager
@@ -244,14 +244,17 @@ def _encoding(command: list[str], frames: int) -> Iterator[IO[bytes]]:
             raise RuntimeError(f"ffmpeg failed: {errors.read().decode('utf-8', 'replace').strip()[-600:]}")
 
 
-def save(clip: CutClip, quality: Quality, out: Path) -> None:
-    """Write the clip. The recordings are only read, and an old clip stays until the new one is ready."""
+def save(clip: CutClip, quality: Quality, out: Path, made_from: str) -> None:
+    """Write the clip. The recordings are only read, and an old clip stays until the new one is ready.
+
+    ``made_from`` is the mark of the cut list, which the clip keeps in its metadata.
+    """
     require_ffmpeg()
     with replacing(out) as unfinished, work_folder("reels-cut-") as folder:
         sound = folder / "sound.raw" if clip.has_sound else None
         if sound:
             _save_sound(clip, sound)
-        with _encoding(_encoder(clip, sound, quality, unfinished), clip.frames) as pixels:
+        with _encoding(_encoder(clip, sound, quality, unfinished, made_from), clip.frames) as pixels:
             for piece in clip.pieces:
                 filters = _picture_filters(piece, clip)
                 output = ("-map", "0:V:0", "-an", "-vf", filters, "-fps_mode", "passthrough", "-f", "rawvideo")

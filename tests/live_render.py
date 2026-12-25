@@ -42,10 +42,13 @@ from live_support import (
     sound_start,
     stripe_number,
 )
+from reelskit.delivery.cut_clip import MARK
+from reelskit.delivery.cut_freshness import list_mark
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.picture_check import unexpected_parts
 from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, plan
 from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES, VERTICAL
+from reelskit.delivery.recording import file_tags
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg, libplacebo
 from reelskit.film.font import load_font
@@ -57,6 +60,7 @@ from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import sequence
 from reelskit.project.captions import load as load_captions
+from reelskit.project.cut_list import load as load_cuts
 from reelskit.project.sound_picture import ALERT, WIDTH
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
@@ -1830,6 +1834,7 @@ class CutTests(LiveTestCase):
         first = self.clip.read_bytes()
         self.cut(*parts)
         self.assertTrue(first == self.clip.read_bytes(), "the same list gives another clip")
+        self.assertEqual(file_tags(self.clip), {"comment": MARK, "description": list_mark(load_cuts(self.project))})
         self.assertTrue(recorded == self.recording.read_bytes(), "the recording was changed")
 
     def test_no_click_is_heard_where_a_tone_is_cut(self) -> None:

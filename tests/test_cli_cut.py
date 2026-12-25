@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from reelskit.cli import versions
 from reelskit.cli.app import main
-from reelskit.delivery import cut_sources
+from reelskit.delivery import cut_freshness, cut_sources
 from reelskit.delivery.cut_clip import MARK, CutClip
 from reelskit.delivery.profiles import Quality
 from reelskit.delivery.recording import Recording
@@ -18,6 +19,7 @@ from reelskit.film.clips import Source
 from support import touch
 
 PROJECT = Path("work/projects/film ż")
+REEL = {"slug": "reel", "format": "9:16", "fps": 30, "resolution": "720p", "duration_s": 4, "elements": []}
 SRT = b"1\n00:00:01,000 --> 00:00:02,000\nOne\n\n2\n00:00:03,000 --> 00:00:05,000\nTwo\n"
 
 
@@ -30,8 +32,13 @@ def fake_recording(file: Path) -> Recording:
     return Recording(Source(file, size, 6.0, has_sound=True, transfer=transfer), size, Fraction(30), 2)
 
 
-def fake_save(clip: CutClip, quality: Quality, out: Path) -> None:
+def fake_save(clip: CutClip, quality: Quality, out: Path, made_from: str) -> None:
     touch(out, f"{quality.name} {clip.frames}".encode())
+    touch(Path("made_from.txt"), made_from.encode())
+
+
+def fake_tags(file: Path) -> dict[str, str]:
+    return {"comment": MARK, "description": Path("made_from.txt").read_text()}
 
 
 class CutCommandTests(unittest.TestCase):
@@ -59,6 +66,12 @@ class CutCommandTests(unittest.TestCase):
             self.assertEqual(main(["cut", str(PROJECT), *options, "--json"]), code, output.getvalue())
         answer: dict[str, Any] = json.loads(output.getvalue())
         return answer
+
+    def codes(self, command: str) -> list[str]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            main([command, str(PROJECT), "--json"])
+        return [message["code"] for message in json.loads(output.getvalue())["messages"]]
 
     def messages(self, *options: str, code: int = 0) -> list[tuple[str, str]]:
         return [(item["code"], item["text"]) for item in self.run_cut(*options, code=code)["messages"]]
@@ -121,8 +134,32 @@ class CutCommandTests(unittest.TestCase):
         self.assertEqual(found[-1][1], "cuts.json: cuts item 2: to is 6.05 s, but video/talk.mp4 ends at 6.000 s")
         self.assertFalse(self.clip.exists())
 
+    def test_zoom_is_remembered_and_belongs_to_every_cut(self) -> None:
+        self.assertEqual(self.messages("--zoom-cuts")[1][0], "cuts.zoom")
+        self.assertTrue(Path("made_from.txt").read_text().endswith(" with zoom"))
+        self.assertNotIn("cuts.zoom", [code for code, _ in self.messages()])
+        self.assertNotIn("zoom", Path("made_from.txt").read_text())
+
+    def test_old_clip_is_named_until_the_next_cut(self) -> None:
+        self.run_cut()
+        self.enterContext(mock.patch.object(cut_freshness, "file_tags", fake_tags))
+        self.enterContext(mock.patch.object(versions, "run_engine", side_effect=RuntimeError("no render in this test")))
+        page = touch(PROJECT / "page.html").as_posix()
+        touch(PROJECT / "data" / "motion.json", json.dumps({"page": page, "duration": 4}).encode())
+        touch(PROJECT / "data" / "reel.json", json.dumps(REEL).encode())
+        for parts, expected in (((0.5, 2), (4, 6)), []), (((0.5, 2), (4, 5.5)), ["cuts.older_clip"]):
+            self.write(*(self.part(*part) for part in parts))
+            for command in ("check", "render", "credits"):
+                with self.subTest(command, parts=parts):
+                    self.assertEqual([code for code in self.codes(command) if code.startswith("cuts.")], expected)
+
     def test_recording_and_other_videos_are_never_replaced(self) -> None:
-        self.assertEqual(self.messages("--out", str(self.talk), code=2)[0][0], "output.used_by_film")
+        advice = "Choose another --out, or another recording in the list"
+        for name, out in (("video/talk.mp4", self.talk), ("video/cut-01.mp4", touch(self.clip, b"holiday"))):
+            self.write(self.part(0, 1, name))
+            text = f"cuts.json names {out}, the file that this command saves. {advice}"
+            self.assertEqual(self.messages("--out", str(out), code=2), [("cuts.own_clip", text)])
+        self.write(self.part(0, 1))
         self.comment.return_value = ""
         touch(self.clip, b"holiday")
         self.assertEqual(self.messages(code=2)[0][0], "cuts.other_file")

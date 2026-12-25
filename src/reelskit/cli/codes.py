@@ -306,7 +306,10 @@ CATALOGUE = (
     ("logo.outside", rf"^{_FILE}the logo in scene \d+ leaves the frame: "),
     ("logo.unreadable", r"^cannot read the logo "),
     ("audio.missing", rf"^{_FILE}(track \d+: )?missing (audio|voice|music|effect) file: "),
-    ("audio.license", r" has no license in an asset manifest, run `reels assets scan` and fill in its license$"),
+    (
+        "audio.license",
+        r" has no license in an asset manifest, (put it back, )?run `reels assets scan` and fill in its license$",
+    ),
     ("audio.volume", rf"^{_FILE}((audio|voice|music|tracks item \d+): )?volume must be above 0 and at most 1$"),
     (
         "audio.time",
@@ -608,6 +611,14 @@ CATALOGUE = (
     ("cuts.too_long", rf"^{_FIELD}to is \S+ s, but .+ ends at \S+ s$"),
     ("cuts.other_file", r" is not a clip from `reels cut`, so it stays as it is\. Choose another --out$"),
     (
+        "cuts.own_clip",
+        (
+            r"^cuts\.json names .+, the file that this command saves\. Choose another --out, or another recording in "
+            r"the list$"
+        ),
+    ),
+    ("cuts.older_clip", r"^cut-01\.mp4 was made from an older cuts\.json: run `reels cut .+`$"),
+    (
         "cuts.shapes",
         r"^the recordings have different shapes, so each one fills \d+x\d+ and loses its edges$",
     ),
@@ -616,7 +627,8 @@ CATALOGUE = (
         (
             r"^(--remove-silence only writes the cut list, use --.+ in the next run"
             r"|--.+ can only be used with --remove-silence"
-            r"|--min-pause must be more than two margins, so more than \S+ s, not \S+)$"
+            r"|--min-pause must be more than two margins, so more than \S+ s, not \S+"
+            r"|--margin \S+ is too long for pauses of \S+ s: lower it or raise --min-pause)$"
         ),
     ),
     ("cuts.no_sound", r" has no sound, so its parts stay as they are$"),
@@ -628,6 +640,7 @@ CATALOGUE = (
     ("cuts.list_copy", r"^copy of the old cut list saved: (?P<file>[^\n]+)"),
     ("cuts.pauses_removed", r"^\S+ s -> \S+ s, \d+ cuts? saved: (?P<file>[^\n]+)"),
     ("cuts.next", r"^Read the list and change what you like\. `reels cut` without --remove-silence makes the clip\.$"),
+    ("cuts.zoom", r"^Add --zoom-cuts to every `reels cut` of this project, because a cut without it has no zoom\.$"),
     ("cuts.failed", r"^the cut of .+ at \S+ s failed: .*$"),
     ("cuts.saved", r"^clip of \S+ s from \d+ parts? saved: (?P<file>[^\n]+)"),
     ("cuts.captions_moved", r"^\d+ captions? moved to the times of the clip: (?P<file>[^\n]+)"),
@@ -878,7 +891,7 @@ CATALOGUE = (
         "credits.no_license",
         (
             r"( has no license: (write it in the `license` field of"
-            r"|run `reels assets scan` and write the license in) .+"
+            r"|(put it back, )?run `reels assets scan` and write the license in) .+"
             r"|^these files have no license: .+\. Did you make them all yourself\? Then add --own\. .+)$"
         ),
     ),

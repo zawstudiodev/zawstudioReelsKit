@@ -209,6 +209,10 @@ NAMED = (
     ("speech.no_words", "no words found in {}, check its sound, --language and --model"),
     ("speech.incomplete", "{} is not a complete speech model, it needs the files config.json, model.bin"),
     (
+        "cuts.own_clip",
+        "cuts.json names {}, the file that this command saves. Choose another --out, or another recording in the list",
+    ),
+    (
         "cuts.captions_kept",
         "{} was not changed, because no recording has captions of its own. If its times belong to a recording, "
         "copy it to video/talk.captions.json and cut again",

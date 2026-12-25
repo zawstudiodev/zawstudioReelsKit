@@ -1177,7 +1177,8 @@ part  recording       from      to        speed  in the clip           note
 ```
 
 The clip is an ordinary video, so a scene of `film.json` can show it with `"clip": { "file": "work/projects/launch/video/cut-01.mp4", "volume": 1 }`.
-`--out other.mp4` saves it under another name, and `--quality draft` makes a quick version to look at.
+`--quality draft` makes a quick version to look at. `--out other.mp4` saves it under another name, but only `cut-01.mp4` stays connected with the list:
+in a film with `other.mp4`, `reels check` and `reels credits` ask for a license of that file and not of the recordings.
 
 - **Your recordings are only read.** The command replaces its own clips and refuses to replace any other video.
 - **Sound and picture stay together.** Every part gets whole frames and exactly as much sound as its frames last. A part is therefore up to half a frame longer or shorter than in the list, and no difference grows from cut to cut.
@@ -1199,11 +1200,13 @@ Read the list and change what you like. `reels cut` without --remove-silence mak
 ```
 
 - **Which recordings.** Without a list it takes the only video in `video/`. With a list it looks at all its recordings and keeps the order, the speeds and the notes. `--file video/talk.mp4` starts again with a whole recording. The old list stays as `data/cuts.backup-1.json`.
+- **Add B-roll after this step**, because its silent parts are removed too.
 - **What is quiet.** The limit is 35 dB below the loud parts of the voice. In a room with steady noise it is 6 dB above the noise. When the noise is less than 18 dB below the loud parts of the voice, no pause is found, because quiet ends of words would go too. `--threshold -30` sets your own limit in dB of full scale.
 - **What stays.** Only pauses of 0.6 s or more are cut, and 0.2 s of each one stays before and after the words. Change this with `--min-pause` and `--margin`. A smaller margin can cut the end of a quiet word.
 - **Loud breathing, music and other people** count as sound, so a pause with them stays.
 
 After such a cut the picture of the person jumps. `reels cut <folder> --zoom-cuts` enlarges every second part 1.08 times where a recording jumps, so the jump looks like a change of the shot.
+Add `--zoom-cuts` to every `reels cut` of the project, because a cut without it has no zoom.
 
 ### Captions of a cut recording
 
@@ -1219,8 +1222,12 @@ Their times belong to the whole recording. `reels cut` moves them to the times o
 |---|---|
 | a wrong field, time or speed in the list | `[FAIL]` |
 | a missing recording, one that ffmpeg cannot read, or a part that ends after its recording | `[WARN]`, because a finished clip does not need the recordings; `reels cut` stops there |
+| another list than the one that `cut-01.mp4` was made from | `[WARN]` with the command that makes the clip again; `reels render` and `reels credits` say it too |
 
-The licenses of the recordings count for the clip. `reels check` and `reels credits` name the recordings and not `cut-01.mp4`.
+The licenses of the recordings count for the clip. `reels check` and `reels credits` name the recordings and not `cut-01.mp4`, also a recording that you deleted after the cut, so keep its entry in the manifest.
+
+The clip keeps a check sum of its list in its metadata, without the names of your files. A changed `note` does not count, because the clip stays the same.
+A text film takes over no metadata of its clips and sounds, so nothing of this is in the finished film.
 
 ## `data/captions.json`
 

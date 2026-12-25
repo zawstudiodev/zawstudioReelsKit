@@ -8,10 +8,11 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
-from reelskit.project.assets import safe_relative_path
+from reelskit.project.assets import find_record, safe_relative_path
 from reelskit.project.backup import write_file
 from reelskit.schema import build, read_object
 from reelskit.standards import MAX_CUT_SPEED, MIN_CUT_SPEED
@@ -125,8 +126,21 @@ def recording_of(project_dir: Path, file: str) -> Path | None:
     return next((path for folder in (project_dir, Path()) if (path := folder / name).is_file()), None)
 
 
+def _place_of(project_dir: Path, file: str) -> Path:
+    """Return the path of a recording. A deleted one lies where a manifest still knows it, or where its folder is."""
+    if found := recording_of(project_dir, file):
+        return found
+    name, folders = safe_relative_path(file), (project_dir, Path())
+    known = (folder / name for folder in folders if find_record(Path.cwd(), folder / name))
+    likely = (folder / name for folder in folders if (folder / name.parts[0]).is_dir())
+    return next(chain(known, likely), project_dir / name)
+
+
 def sources(clip: Path) -> list[Path]:
-    """Return the recordings behind the clip of a cut list, or the file itself when it is another video."""
+    """Return the recordings behind the clip of a cut list, or the file itself when it is another video.
+
+    A deleted recording stays in the answer, because the clip still shows it and its license still counts.
+    """
     project_dir = clip.parent.parent
     if clip != clip_of(project_dir) or not path_of(project_dir).is_file():
         return [clip]
@@ -134,4 +148,4 @@ def sources(clip: Path) -> list[Path]:
         files = dict.fromkeys(cut.file for cut in load(project_dir))
     except ValueError:
         return [clip]
-    return [path for file in files if (path := recording_of(project_dir, file))] or [clip]
+    return [_place_of(project_dir, file) for file in files]

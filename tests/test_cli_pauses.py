@@ -12,10 +12,12 @@ from typing import Any
 from unittest import mock
 
 from reelskit.cli.app import main
-from reelskit.delivery import cut_sources
+from reelskit.delivery import cut_freshness, cut_sources
 from reelskit.delivery.cut_clip import MARK
+from reelskit.delivery.cut_freshness import list_mark
 from reelskit.delivery.recording import Recording
 from reelskit.film.clips import Source
+from reelskit.project import cut_list
 from reelskit.sound import pauses
 from reelskit.sound.levels import Levels
 from support import touch
@@ -97,6 +99,16 @@ class PausesCommandTests(unittest.TestCase):
         self.assertEqual(codes, ["cuts.list_copy", "cuts.pauses_removed", "cuts.next"])
         self.assertEqual(LIST.with_name("cuts.backup-1.json").read_bytes(), before)
 
+    def test_clip_is_old_as_soon_as_the_list_is_written(self) -> None:
+        self.write({"file": "video/talk ż.mp4", "from": 0, "to": 6.5})
+        touch(PROJECT / "video" / "cut-01.mp4")
+        tags = {"comment": MARK, "description": list_mark(cut_list.load(PROJECT), zoom=True)}
+        self.enterContext(mock.patch.object(cut_freshness, "file_tags", return_value=tags))
+        self.assertEqual(cut_freshness.notes(PROJECT), [])
+        self.run_cut()
+        text = f'cut-01.mp4 was made from an older cuts.json: run `reels cut "{PROJECT.as_posix()}" --zoom-cuts`'
+        self.assertEqual(cut_freshness.notes(PROJECT), [text])
+
     def test_smaller_margin_shortens_the_same_cuts(self) -> None:
         self.run_cut()
         text = self.run_cut("--margin", "0.1")["messages"][1]["text"]
@@ -145,8 +157,12 @@ class PausesCommandTests(unittest.TestCase):
             self.assertEqual(self.failure()[0], "program.missing")
 
     def test_options_that_do_not_fit(self) -> None:
-        text = "--min-pause must be more than two margins, so more than 0.6 s, not 0.6"
+        text = "--margin 0.3 is too long for pauses of 0.6 s: lower it or raise --min-pause"
         self.assertEqual(self.failure("--margin", "0.3"), ("cuts.options", text))
+        text = "--min-pause must be more than two margins, so more than {} s, not {}"
+        self.assertEqual(self.failure("--min-pause", "0.3"), ("cuts.options", text.format("0.4", "0.3")))
+        both = ("--margin", "0.3", "--min-pause", "0.6")
+        self.assertEqual(self.failure(*both), ("cuts.options", text.format("0.6", "0.6")))
         text = "--remove-silence only writes the cut list, use --out and --zoom-cuts in the next run"
         self.assertEqual(self.failure("--out", "a.mp4", "--zoom-cuts"), ("cuts.options", text))
         with contextlib.redirect_stdout(io.StringIO()) as output:
