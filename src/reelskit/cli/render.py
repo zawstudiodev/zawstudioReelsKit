@@ -161,7 +161,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
         )
 
     _logged(args, "motion", settings, span, job)
-    return spec.audio_lufs if spec.score is not None and _measures_loudness(args) else None
+    return spec.audio_lufs if _measures_loudness(args) and (spec.score is not None or has_sound(out)) else None
 
 
 def _report_voice(spec: film.FilmSpec, root: Path) -> None:
