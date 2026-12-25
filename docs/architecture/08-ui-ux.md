@@ -39,10 +39,10 @@ reel-loudness  Measures the loudness of a finished file
 
 ```text
 [FAIL] my-film.mp4 from 2.10 to 3.18 s: 7 flashes in one second, the limit is 3
-Frames of these moments (4): work/projects/my-film/out/my-film-flashing
+Frames of these moments (4): work/projects/my-film/out/my-film.mp4-flashing
 ```
 
-The exit code is `1` when the film fails. The saved frames show the light and the dark state in turns, and their names hold the second of the film. The next check of the same film replaces them.
+The exit code is `1` when the film fails. The saved frames show the light and the dark state in turns, and their names hold the second of the film. The next check of the same film replaces them. The folder has the full name of the film, so `clip.mov` and `clip.mp4` keep their own frames and their own softened copies.
 `reels render` does not start this check. It needs ffmpeg and `numpy` from the `motion` extra, and one minute of a 1080 x 1920 film took about 10 seconds on the computer where it was written.
 
 ### What counts as a flash
@@ -71,8 +71,8 @@ The limits come from [WCAG 2.2, success criterion 2.3.1](https://www.w3.org/TR/W
 
 ### Softening
 
-The best repair is in the film: fewer, smaller, slower or weaker flashes. `--soften` offers a quick one. It asks first, or takes `--yes` as the answer, and writes `<name>.softened.mp4` next to the film with the [`photosensitivity`](https://ffmpeg.org/ffmpeg-filters.html#photosensitivity) filter of ffmpeg.
-The film itself never changes. The copy is checked again, and the exit code is `0` only when it passes.
+The best repair is in the film: fewer, smaller, slower or weaker flashes. `--soften` offers a quick one. It asks first, or takes `--yes` as the answer, and writes `<file>.softened.mp4`, for example `my-film.mp4.softened.mp4`, next to the film with the [`photosensitivity`](https://ffmpeg.org/ffmpeg-filters.html#photosensitivity) filter of ffmpeg.
+The film itself never changes. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
 The filter mixes neighbouring frames, so a strobe turns into an almost still gray picture and text in it loses contrast. Watch the whole copy before you publish it.
 
 ## Browser

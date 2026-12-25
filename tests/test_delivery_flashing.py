@@ -5,11 +5,14 @@ import tempfile
 import unittest
 import weakref
 from collections.abc import Iterable, Iterator
+from itertools import pairwise
 from pathlib import Path
+from subprocess import CompletedProcess
 from typing import TYPE_CHECKING
 from unittest import mock
 
 from reelskit import standards
+from reelskit.delivery.footage import Clip
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
 
@@ -183,6 +186,35 @@ class FileTests(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "ffmpeg and ffprobe not found"),
         ):
             flashing.measure(self.film)
+
+    def test_films_with_the_same_name_and_another_ending_share_no_results(self) -> None:
+        films = [self.film.with_name(name) for name in ("film.mp4", "film.mov", "film.mkv", "film.mov.mp4", "film")]
+        for place in (flashing.frames_folder, flashing.softened_file):
+            with self.subTest(place=place.__name__):
+                self.assertEqual(len({place(film) for film in films}), len(films))
+
+    def test_copy_keeps_aac_and_turns_other_sound_into_aac(self) -> None:
+        sounds: dict[str, list[str]] = {
+            "aac\n": ["copy"],
+            "pcm_u8\n": ["aac"],
+            "aac\r\nvorbis\r\n": ["copy", "aac"],
+            "": [],
+        }
+        commands: list[list[str]] = []
+
+        def tool(command: list[str], **_: object) -> CompletedProcess[bytes]:
+            commands.append(command)
+            if command[0] == "ffmpeg":
+                Path(command[-1]).touch()
+            return CompletedProcess(command, 0, answer.encode(), b"")
+
+        check = flashing.Check(self.film, Clip("film.mp4", 720, 1280, 4, 30, None), ())
+        for answer, expected in sounds.items():
+            with self.subTest(sounds=answer), mock.patch("subprocess.run", side_effect=tool):
+                self.assertTrue(flashing.soften(check).is_file())
+                command = commands[-1]
+                chosen = {name: value for name, value in pairwise(command) if name.startswith("-c:a")}
+                self.assertEqual(chosen, {f"-c:a:{number}": codec for number, codec in enumerate(expected)})
 
     def test_old_frames_are_removed_and_other_files_stay(self) -> None:
         folder = flashing.frames_folder(self.film)

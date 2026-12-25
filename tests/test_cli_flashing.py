@@ -49,7 +49,7 @@ class FlashingAnswerTests(FlashingCase):
         from reelskit.delivery import flashing
 
         self.film = touch(Path("reel/out/reel.mp4"))
-        self.copy = self.film.with_name("reel.softened.mp4")
+        self.copy = self.film.with_name("reel.mp4.softened.mp4")
         clip = Clip("reel.mp4", 720, 1280, 4, 30, None)
         self.passing = flashing.Check(self.film, clip, ())
         parts = (
@@ -58,12 +58,12 @@ class FlashingAnswerTests(FlashingCase):
         )
         self.failing = flashing.Check(self.film, clip, parts)
         self.measure = self.enterContext(mock.patch.object(flashing, "measure", return_value=self.failing))
-        saved = [Path("reel/out/reel-flashing/flash-001.000s.jpg")]
+        saved = [Path("reel/out/reel.mp4-flashing/flash-001.000s.jpg")]
         self.enterContext(mock.patch.object(flashing, "save_frames", return_value=saved))
         self.soften = self.enterContext(mock.patch.object(flashing, "soften", return_value=self.copy))
 
     def test_passing_film_gives_zero_and_says_what_the_check_is_not(self) -> None:
-        old = touch(Path("reel/out/reel-flashing/flash-001.000s.jpg"))
+        old = touch(Path("reel/out/reel.mp4-flashing/flash-001.000s.jpg"))
         self.measure.return_value = self.passing
         self.assertEqual(main(["flashing", "reel", "--soften"]), 0)
         self.measure.assert_called_once_with(self.film)
@@ -77,7 +77,7 @@ class FlashingAnswerTests(FlashingCase):
         first, second = self.errors.getvalue().splitlines()
         self.assertEqual(first, "[FAIL] reel.mp4 from 1.00 to 2.00 s: 10 flashes in one second, the limit is 3")
         self.assertIn("from 3.00 to 4.00 s and on when the film starts again: 3.5 flashes between red", second)
-        self.assertIn(f"(1): {Path('reel/out/reel-flashing')}", self.output.getvalue())
+        self.assertIn(f"(1): {Path('reel/out/reel.mp4-flashing')}", self.output.getvalue())
         self.assertIn("not a medical test and not a certified analysis", self.output.getvalue())
         self.soften.assert_not_called()
 
@@ -101,7 +101,7 @@ class FlashingAnswerTests(FlashingCase):
         touch(self.copy)
         with mock.patch("builtins.input", return_value="n") as question:
             main(["flashing", "reel", "--soften"])
-        self.assertIn("It replaces the older reel.softened.mp4", question.call_args.args[0])
+        self.assertIn("It replaces the older reel.mp4.softened.mp4", question.call_args.args[0])
 
     def test_copy_that_still_flashes_gives_one(self) -> None:
         with mock.patch("builtins.input", side_effect=AssertionError("--yes must not ask")):

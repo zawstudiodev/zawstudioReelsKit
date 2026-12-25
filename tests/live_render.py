@@ -761,15 +761,28 @@ class FlashingTests(LiveTestCase):
         before = film.read_bytes()
         output = self.reels("flashing", film, code=1)
         self.assertRegex(output, r"\[FAIL\] błysk\.mp4 from 1\.00 to 1\.9\d s: 10 flashes in one second")
-        frames = sorted((self.root / "błysk-flashing").iterdir())
+        frames = sorted((self.root / "błysk.mp4-flashing").iterdir())
         light = [raw_picture(frame, 0, (1, 1))[0] > 127 for frame in frames]
         self.assertIn(light, ([True, False, True, False], [False, True, False, True]))
-        self.assertIn("[OK] błysk.softened.mp4 passes", self.reels("flashing", film, "--soften", "--yes"))
+        self.assertIn("[OK] błysk.mp4.softened.mp4 passes", self.reels("flashing", film, "--soften", "--yes"))
         self.assertEqual(film.read_bytes(), before)
-        copy = probe(self.root / "błysk.softened.mp4")
+        copy = probe(self.root / "błysk.mp4.softened.mp4")
         self.assertEqual((copy["video"]["width"], copy["video"]["height"]), (360, 640))
         self.assertEqual((copy["video"]["nb_frames"], copy["video"]["color_space"]), ("90", "bt709"))
         self.assertEqual(copy["audio"]["codec_name"], "aac")
+
+    def test_softened_copy_has_sound_that_mp4_can_hold(self) -> None:
+        flash = "drawbox=color=white:thickness=fill:enable='between(n,30,59)*lt(mod(n,3),1)'"
+        film = self.film("film.mp4", "color=black:rate=30", flash)
+        for name, codec in (("film.avi", "pcm_u8"), ("film.mkv", "vorbis")):
+            with self.subTest(sound=codec):
+                encoder = ("-c:a", codec, "-strict", "experimental", "-ac", "2")
+                result = run("ffmpeg", "-v", "error", "-i", film, "-c:v", "copy", *encoder, self.root / name)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"[OK] {name}.softened.mp4 passes", self.reels("flashing", name, "--soften", "--yes"))
+                copy = probe(self.root / f"{name}.softened.mp4")
+                self.assertEqual(copy["audio"]["codec_name"], "aac")
+                self.assertAlmostEqual(float(copy["audio"]["duration"]), 3, delta=0.1)
 
     def test_red_flashes_fail_and_a_small_area_passes(self) -> None:
         box = "drawbox=color=0xE60000:thickness=fill:enable='lt(mod(n,6),3)'"

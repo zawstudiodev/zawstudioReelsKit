@@ -267,10 +267,15 @@ def measure(film: Path) -> Check:
         return Check(film, clip, tuple(find(frames, rate)))
 
 
-def _refuse_hdr(film: Path) -> None:
-    command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer"]
+def _stream_values(film: Path, streams: str, entry: str) -> list[str]:
+    """Return what ffprobe says about each of the chosen streams, for example the names of their codecs."""
+    command = ["ffprobe", "-v", "error", "-select_streams", streams, "-show_entries", f"stream={entry}"]
     result = subprocess.run([*command, "-of", "csv=p=0", str(film)], capture_output=True, check=False)
-    if HDR_TRANSFERS & set(result.stdout.decode("utf-8", "replace").replace(",", " ").split()):
+    return result.stdout.decode("utf-8", "replace").replace(",", " ").split()
+
+
+def _refuse_hdr(film: Path) -> None:
+    if HDR_TRANSFERS & set(_stream_values(film, "v:0", "color_transfer")):
         raise ValueError(f"cannot check {film}: WCAG measures HDR in another way, so convert the film to SDR first")
 
 
@@ -298,7 +303,8 @@ def _run(command: list[str]) -> None:
 
 
 def frames_folder(film: Path) -> Path:
-    return film.with_name(f"{film.stem}-flashing")
+    """Return the folder for the pictures. The full name keeps ``a.mov`` and ``a.mp4`` apart."""
+    return film.with_name(f"{film.name}-flashing")
 
 
 def remove_frames(film: Path) -> None:
@@ -329,11 +335,14 @@ def save_frames(check: Check) -> list[Path]:
 
 
 def softened_file(film: Path) -> Path:
-    return film.with_name(f"{film.stem}.softened.mp4")
+    return film.with_name(f"{film.name}.softened.mp4")
 
 
 def soften(check: Check) -> Path:
-    """Write a copy with weaker flashes next to the film. The film itself is never changed."""
+    """Write a copy with weaker flashes next to the film. The film itself is never changed.
+
+    AAC sound is copied. Any other sound becomes AAC, because MP4 cannot hold every codec.
+    """
     clip, fps = check.clip, max(1, round(check.clip.fps))
     size = next((size for size in SIZES.values() if size.height >= max(clip.width, clip.height)), SIZES["4k"])
     window = min(max(fps, SOFTEN_FRAMES[0]), SOFTEN_FRAMES[1])
@@ -342,5 +351,7 @@ def soften(check: Check) -> Path:
     with replacing(out) as target:
         command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(check.film), "-map", "0:v:0", "-map", "0:a?"]
         command += ["-vf", filters, *video_arguments(fps, size, QUALITIES["standard"])]
-        _run([*command, "-c:a", "copy", "-movflags", "+faststart", str(target)])
+        for number, codec in enumerate(_stream_values(check.film, "a", "codec_name")):
+            command += [f"-c:a:{number}", "copy" if codec == "aac" else "aac"]
+        _run([*command, "-b:a", "320k", "-ar", "48000", "-movflags", "+faststart", str(target)])
     return out
