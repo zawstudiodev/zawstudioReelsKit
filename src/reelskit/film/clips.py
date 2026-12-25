@@ -4,12 +4,13 @@ import json
 import shutil
 import subprocess
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
+from reelskit.film.clip_fill import background, blur_size, on_background
 from reelskit.film.soundtrack import IN_PLACE, SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
 from reelskit.standards import HD_MIN_WIDTH, SD_MAX_LINES
@@ -109,6 +110,12 @@ def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
     return [Part(clip, read_source((root / clip.file).resolve()), frames) for clip, frames in parts]
 
 
+def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
+    """Return the parts with the clips of the scaled film, whose places fit its size."""
+    clips = (scene.clip for scene in spec.scenes if scene.clip is not None)
+    return [replace(part, clip=clip) for part, clip in zip(parts, clips, strict=True)]
+
+
 def _opened_at(clip: Clip) -> float:
     """Return where reading starts, a moment early or at the beginning.
 
@@ -169,27 +176,37 @@ def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     return [scale, f"crop={width}:{height}"] if fit == "cover" else [scale]
 
 
-def _treatment(part: Part, size: tuple[int, int], fps: int) -> ClipChain:
+def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[str]:
+    """Scale the clip into the place below its ``y``, and put it on its background when it has a ``fill``."""
+    picture = _fit(clip.fit, (size[0], size[1] - (clip.y or 0)))
+    if clip.fill is None:
+        return picture
+    cover = _fit("cover", blur_size(size) if clip.fill == "blur" else size)
+    return [on_background(clip, picture, background(clip, cover, size, fps, number), number)]
+
+
+def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
     source = part.source
     conversion = to_bt709(is_hdr=source.is_hdr) if source.has_wide_colors else []
     return ClipChain(
         frame_rate=_frame_rate(part, fps),
         colors=[*_color_tags(source), *conversion],
-        fit=_fit(part.clip.fit, size),
+        fit=_filled(part.clip, size, fps, number),
     )
 
 
 def chains(parts: Sequence[Part], first_input: int, size: tuple[int, int], fps: int) -> list[str]:
     """Return the filters that turn each video into RGB pictures at the size, frame rate and time of its scene."""
     return [
-        f"[{first_input + index}:V:0]{_treatment(part, size, fps)},{','.join(_place(part.frames))}[clip{index}]"
+        f"[{first_input + index}:V:0]{_treatment(part, size, fps, index)},{','.join(_place(part.frames))}[clip{index}]"
         for index, part in enumerate(parts)
     ]
 
 
 def layers(parts: Sequence[Part]) -> list[str]:
-    """Return the filters that paint the videos in the middle of the frame."""
-    return [f"[clip{index}]overlay=x=(W-w)/2:y=(H-h)/2:eof_action=pass:format=rgb" for index, _ in enumerate(parts)]
+    """Return the filters that paint the videos in the frame. A filled clip is already as large as the frame."""
+    tops = ["0" if part.clip.fill else part.clip.top for part in parts]
+    return [f"[clip{index}]overlay=x=(W-w)/2:y={top}:eof_action=pass:format=rgb" for index, top in enumerate(tops)]
 
 
 def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
@@ -260,6 +277,7 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
                 found = _source_problems(scene, scene.clip, read_source(file), spec.fps)
             except ValueError as error:
                 found = [str(error)]
+        found += scene.clip.problems(root, spec.size[1])
         problems += [f"scene {index}: {problem}" for problem in found]
     return problems
 
