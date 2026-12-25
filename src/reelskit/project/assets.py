@@ -126,14 +126,19 @@ def load_manifest(root: Path) -> list[AssetRecord]:
     return records
 
 
-def has_license(root: Path, file: Path) -> bool:
+def find_record(root: Path, file: Path) -> tuple[Path, AssetRecord] | None:
     """Look the file up in the nearest manifest above it, but never outside the repository root."""
     root, file = root.resolve(), (root / file).resolve()
     for folder in file.parents:
         if folder.is_relative_to(root) and (folder / MANIFEST_NAME).is_file():
-            path = file.relative_to(folder).as_posix()
-            return any(record.path == path and record.license.strip() for record in load_manifest(folder))
-    return False
+            path, manifest = file.relative_to(folder).as_posix(), folder.relative_to(root) / MANIFEST_NAME
+            return next(((manifest, record) for record in load_manifest(folder) if record.path == path), None)
+    return None
+
+
+def has_license(root: Path, file: Path) -> bool:
+    found = find_record(root, file)
+    return found is not None and bool(found[1].license.strip())
 
 
 def save_manifest(root: Path, records: list[AssetRecord]) -> None:
