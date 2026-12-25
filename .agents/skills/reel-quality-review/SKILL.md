@@ -11,18 +11,18 @@ Goal: find the flaws before the viewer does. A render without errors is not yet 
 
 ## Steps
 
-1. **Whole film:** `reels frames work/projects/<slug>` saves 24 frames. Open the image and describe what you really see.
+1. **Whole film:** `reels frames work/projects/<slug>` saves a sheet of up to 24 frames. Open the image and describe what you really see.
 2. **Safe area:** `reels check work/projects/<slug> --deep` finds text of an animated film that stays outside the safe area.
 3. **Cuts:** `reels frames work/projects/<slug> --at 3.9 4.0 4.1` for every transition.
 4. **Finished file:** extract frames from the MP4 as well. Only there can you see motion blur and compression.
 5. **File data:** `ffprobe` should show the agreed size and fps, `yuv420p`, AAC and the expected length.
-6. **Sound:** `reels loudness <file>`.
+6. **Sound:** `reels loudness <file>`, without `[FAIL]` and `[WARN]`. Listen to the loudest and quietest moments that it names.
 7. List the flaws in a table with time, problem and fix. Correct every serious one and go back to step 1.
 
 ## Questions
 
 - [ ] Does the first frame stop the scroll?
-- [ ] Could each of the 24 frames be a poster? Which one is the weakest?
+- [ ] Could each frame of the sheet be a poster? Which one is the weakest?
 - [ ] Is anything cut off, covering text or outside x 130 to 950?
 - [ ] Is the text readable on a phone, at a width of 360 px?
 - [ ] Do any two neighbouring scenes look the same?

@@ -66,6 +66,16 @@ class SafeAreaCommandTests(unittest.TestCase):
                 self.set_platform(name)
                 self.assertEqual(main(["check", str(PROJECT), "--deep"]), code)
 
+    def test_deep_check_names_what_the_page_may_use_only_once(self) -> None:
+        Path("brand").mkdir()
+        path = PROJECT / "data" / "motion.json"
+        allowed = {"allow_network": ["https://example.com"], "allow_folders": ["brand"]}
+        path.write_text(json.dumps(json.loads(path.read_text(encoding="utf-8")) | allowed), encoding="utf-8")
+        self.assertEqual(main(["check", str(PROJECT), "--deep"]), 0)
+        warning = "[WARN] motion.json allows the film page to use https://example.com\n"
+        self.assertEqual(self.errors.getvalue(), warning)
+        self.assertEqual(self.output.getvalue().count("The film page may also read: brand\n"), 1)
+
     def test_wrong_files_are_reported_before_the_browser_starts(self) -> None:
         self.set_platform("cinema")
         self.assertEqual(main(["check", str(PROJECT), "--deep"]), 1)
