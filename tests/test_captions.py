@@ -11,8 +11,10 @@ from reelskit.project.captions import (
     Word,
     decode,
     font_problems,
+    load,
     parse_srt,
     reading_problems,
+    save,
     text_problems,
     timing_problems,
 )
@@ -106,6 +108,18 @@ class TimingTests(unittest.TestCase):
                 words = tuple(Word(text, start) for text, start in zip("abc", starts, strict=True))
                 expected = [f"caption 1 (0:01.000 to 0:02.000): the word {limits}"] if limits else []
                 self.assertEqual(timing_problems([Caption(1, 2, "a b c", words)], None), expected)
+
+    def test_known_end_of_a_word_is_checked(self) -> None:
+        for end, limits in (
+            (None, None),
+            (2, None),
+            (1.4, "from 0:01.500 to 0:02.000, not at 0:01.400"),
+            (2.1, "from 0:01.500 to 0:02.000, not at 0:02.100"),
+        ):
+            with self.subTest(end=end):
+                caption = Caption(1, 2, "a b", (Word("a", 1, 1.7), Word("b", 1.5, end)))
+                expected = [f"caption 1 (0:01.000 to 0:02.000): the word 'b' must end {limits}"] if limits else []
+                self.assertEqual(timing_problems([caption], None), expected)
 
 
 class TextTests(unittest.TestCase):
@@ -243,6 +257,28 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), before)
         self.assertEqual(self.captions(SRT.replace("druga", "inna"), "--replace"), 0)
         self.assertNotEqual(self.target.read_bytes(), before)
+        backup = self.target.with_name("captions.backup-1.json")
+        self.assertEqual(backup.read_bytes(), before)
+        self.assertIn(f"copy of the old captions saved: {backup}", self.output.getvalue())
+
+    def test_the_same_captions_need_no_copy(self) -> None:
+        for _ in range(2):
+            self.assertEqual(self.captions(SRT, "--replace"), 0)
+        self.assertEqual(list(self.target.parent.glob("captions.backup*")), [])
+
+    def test_saved_file_has_only_the_word_times_that_are_known(self) -> None:
+        with_ends = [Caption(0, 2, "a b", (Word("a", 0, 0.5), Word("b", 1, 2)))]
+        without = [Caption(0, 2, "a b", (Word("a", 0), Word("b", 1))), Caption(2, 3, "c")]
+        for items, words in (
+            (with_ends, [{"text": "a", "start": 0, "end": 0.5}, {"text": "b", "start": 1, "end": 2}]),
+            (without, [{"text": "a", "start": 0}, {"text": "b", "start": 1}]),
+        ):
+            with self.subTest(words=words):
+                save(self.target, items)
+                self.assertEqual(load(self.target), items)
+                content = json.loads(self.target.read_text(encoding="utf-8"))["captions"]
+                self.assertEqual(content[0]["words"], words)
+        self.assertEqual(content[1], {"start": 2, "end": 3, "text": "c"})
 
     def test_replace_repairs_a_damaged_file(self) -> None:
         self.target.write_text('{"captions": [', encoding="utf-8")
