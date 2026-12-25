@@ -6,7 +6,7 @@ import os
 import shutil
 import tempfile
 import unittest
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -15,12 +15,26 @@ from unittest import mock
 from reelskit.cli.app import main
 from reelskit.delivery.output import replacing
 from reelskit.film.providers import FfmpegProvider
-from reelskit.project import versions, workspace
+from reelskit.project import sources, versions, workspace
 from reelskit.project.assets import sha256_file
 from reelskit.sound.loudness import NoSoundTrackError
 from support import scene, touch
+from test_sources import link_folder
 
 FONT = "work/assets/fonts/Main.ttf"
+
+
+@contextlib.contextmanager
+def locked(*names: str) -> Iterator[None]:
+    """Refuse to read files with these names, as Windows does while another program holds them open."""
+
+    def read(path: Path) -> str:
+        if path.name in names:
+            raise PermissionError(13, "Permission denied", str(path))
+        return sha256_file(path)
+
+    with mock.patch.object(sources, "sha256_file", read), mock.patch.object(versions, "sha256_file", read):
+        yield
 
 
 class VersionTestCase(unittest.TestCase):
@@ -137,11 +151,19 @@ class KeepTests(VersionTestCase):
 
         self.render("half", "--keep", code=2, then=fail)
         self.assertEqual(self.files(), {"reel.mp4": "old"})
-        with mock.patch.object(versions, "save", side_effect=OSError("the disk is full")):
-            self.assertIn("the disk is full", self.render("whole", "--keep", code=2))
-        self.assertEqual(self.files(), {"reel.mp4": "old"})
         self.render("first", "--keep")
         self.assertEqual(self.description(1)["version"], 1)
+
+    def test_finished_film_stays_when_the_work_after_the_render_stops(self) -> None:
+        touch(self.out / "reel.mp4", b"old")
+        with mock.patch.object(versions, "measure", side_effect=KeyboardInterrupt):
+            self.render("whole", "--keep", code=130)
+        self.assertEqual(self.files(), {"reel-v01.mp4": "whole", "reel.mp4": "old"})
+        with mock.patch.object(versions, "save", side_effect=OSError("the disk is full")):
+            self.assertIn("the disk is full", self.render("other", "--keep", code=2))
+        self.assertEqual(self.files(), {"reel-v01.mp4": "whole", "reel-v02.mp4": "other", "reel.mp4": "old"})
+        self.render("last", "--keep")
+        self.assertEqual([version.number for version in versions.load(self.out)[0]], [3])
 
     def test_renders_at_the_same_time_take_different_numbers(self) -> None:
         def second() -> None:
@@ -181,9 +203,59 @@ class KeepTests(VersionTestCase):
     def test_version_cannot_be_the_output_of_a_render(self) -> None:
         self.render("first", "--keep")
         self.job.reset_mock()
-        output = self.render("second", "--out", str(self.out / "reel-v01.mp4"), code=2)
-        self.assertIn("is a saved version, choose another --out", output)
+        names = ["reel-v01.mp4"]
+        if (self.out / "REEL-V01.MP4").exists():
+            names += ["reel-V01.mp4", "REEL-V01.MP4"]
+        for name in names:
+            with self.subTest(name):
+                output = self.render("second", "--out", str(self.out / name), code=2)
+                self.assertIn("is a saved version, choose another --out", output)
         self.job.assert_not_called()
+
+    def test_film_made_by_hand_keeps_its_number_in_other_letters(self) -> None:
+        touch(self.out / "reel-V01.mp4", b"by hand")
+        self.render("first", "--keep")
+        self.assertEqual(self.files(), {"reel-V01.mp4": "by hand", **self.version_files(2, "first")})
+
+    def version_files(self, number: int, picture: str) -> dict[str, str]:
+        """Return what the folder holds after one render with ``--keep``."""
+        return {f"reel-v{number:02d}.mp4": picture, f"reel-v{number:02d}.json": "JSON", "reel.mp4": picture}
+
+    def test_files_that_cannot_be_read_do_not_stop_the_render_or_the_list(self) -> None:
+        touch(self.project / "recordings" / "b.mov")
+        touch(self.project / "recordings" / "a.mov")
+        warning = (
+            "[WARN] cannot read recordings/a.mov, recordings/b.mov, so a change there will not be noticed. "
+            "Close the program that uses it, or connect its disk\n"
+        )
+        with locked("a.mov", "b.mov"):
+            self.assertEqual(self.render("first", "--keep").count(warning), 1)
+            self.assertEqual(self.files(), self.version_files(1, "first"))
+            output = self.versions()
+            self.assertEqual((output.count("[WARN]"), output.count(warning)), (1, 1))
+            self.assertRegex(output, r"(?m)^1 .* not certain$")
+        sums = {file["path"]: file["sha256"] for file in self.description(1)["sources"]["project_files"]}
+        self.assertEqual((sums["recordings/a.mov"], sums["recordings/b.mov"]), (None, None))
+        self.assertIsNotNone(sums["data/film.json"])
+        output = self.versions()
+        self.assertNotIn("[WARN]", output)
+        self.assertIn("Since version 1: cannot compare recordings/a.mov, cannot compare recordings/b.mov\n", output)
+        self.film(text="B")
+        self.assertRegex(self.versions(), r"(?m)^1 .* changed since$")
+        self.assertRegex(self.versions("--version", "1"), r"Since then +cannot compare recordings/a\.mov\n")
+
+    def test_linked_folder_is_part_of_the_version(self) -> None:
+        clip = touch(self.root / "footage" / "a.mov")
+        link_folder(self.project / "recordings" / "raw", clip.parent)
+        self.assertNotIn("cannot read", self.render("first", "--keep"))
+        self.assertRegex(self.versions(), r"(?m)^1 .* same as now$")
+        touch(clip, b"other")
+        self.assertIn("Since version 1: changed recordings/raw/a.mov\n", self.versions())
+        clip.unlink()
+        clip.parent.rmdir()
+        output = self.versions()
+        self.assertIn("[WARN] cannot read recordings/raw, so", output)
+        self.assertIn("Since version 1: cannot compare recordings/raw\n", output)
 
 
 class MeasureTests(unittest.TestCase):
@@ -291,6 +363,27 @@ class ListTests(VersionTestCase):
         output = self.versions()
         self.assertIn("[WARN] reel-v01.mp4 is missing, --remove 1 deletes its description", output)
         self.assertIn("[WARN] reel-v02.mp4 is not the saved film any more", output)
+
+    def test_open_version_does_not_stop_the_list(self) -> None:
+        with locked("reel-v01.mp4"):
+            output = self.versions()
+        self.assertIn("[WARN] reel-v01.mp4 cannot be read, so nobody knows whether it is still the saved", output)
+        self.assertEqual([row[0] for row in output.splitlines() if row[:1].isdigit()], ["1", "2"])
+        with mock.patch.object(versions, "read_object", side_effect=PermissionError):
+            saved, problems = versions.load(self.out)
+        self.assertEqual((saved, len(problems)), ([], 2))
+        self.assertIn("reel-v01.json: cannot be read, close the program that has it open", problems)
+
+    def test_number_of_two_projects_is_not_guessed(self) -> None:
+        for kind in ("mp4", "json"):
+            shutil.copyfile(self.out / f"reel-v01.{kind}", self.out / f"trailer-v01.{kind}")
+        before = self.files()
+        for options in (("--remove", "1", "--yes"), ("--version", "1", "--note", "a"), ("--version", "1")):
+            with self.subTest(options=options):
+                output = self.versions(*options, code=2)
+                self.assertRegex(output, r"these films have the same number 1: (reel|trailer)-v01.*Move the ones")
+        self.assertEqual(self.files(), before)
+        self.versions("--version", "2")
 
     def test_wrong_questions_get_an_answer(self) -> None:
         self.assertIn("there is no version 7, only: 1, 2", self.versions("--version", "7", code=2))

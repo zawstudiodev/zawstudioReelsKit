@@ -12,7 +12,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.settings import Settings
 from reelskit.film import spec as film_spec
 from reelskit.project import versions
-from reelskit.project.sources import OUTPUT_FOLDER, differences, snapshot
+from reelskit.project.sources import OUTPUT_FOLDER, Sources, differences, not_compared, snapshot
 from reelskit.project.versions import Description, RenderSettings, SavedVersion
 
 type Engine = Callable[[argparse.Namespace, Path, Path, Settings], float | None]
@@ -44,26 +44,43 @@ def _render_settings(args: argparse.Namespace, path: Path, settings: Settings) -
     return RenderSettings(engine, settings.fps, size.name, size.width, size.height, settings.quality.name, options)
 
 
+def _shortened(items: Sequence[str]) -> str:
+    more = [f"{len(items) - SHOWN_DIFFERENCES} more"] if len(items) > SHOWN_DIFFERENCES else []
+    return ", ".join([*items[:SHOWN_DIFFERENCES], *more])
+
+
+def _snapshot(project: Path) -> Sources:
+    """Take the state of the project and name the files that cannot be read. They never stop a render or the list."""
+    sources = snapshot(project, Path.cwd())
+    if sources.unread:
+        console.warning(
+            f"cannot read {_shortened(sorted(sources.unread))}, so a change there will not be noticed. "
+            "Close the program that uses it, or connect its disk"
+        )
+    return sources
+
+
 def run_engine(
     engine: Engine, name: str, args: argparse.Namespace, path: Path, out: Path, settings: Settings
 ) -> float | None:
     """Render the film, and save it as a version when the user or the project asks for it.
 
     A version is rendered to its numbered file. The finished film then gets its usual name as well, so two renders at
-    the same time cannot mix up their films.
+    the same time cannot mix up their films. After the render nothing deletes the film, also when the user stops the
+    measurement.
     """
     if args.out is not None:
         versions.refuse_kept_film(args.out)
     if not _wanted(args, settings):
         return engine(args, path, out, settings)
-    sources = snapshot(args.project_dir, Path.cwd())
+    sources = _snapshot(args.project_dir)
     choices = _render_settings(args, path, settings)
     with replacing(out) as usual:
         with versions.next_version(args.project_dir / OUTPUT_FOLDER, name) as (number, film):
             target = engine(args, path, film, settings)
-            now = datetime.now(UTC).astimezone().isoformat(timespec="seconds")
-            facts = versions.measure(film, with_loudness=target is not None)
-            versions.save(film, Description(number, now, __version__, choices, facts, sources))
+        now = datetime.now(UTC).astimezone().isoformat(timespec="seconds")
+        facts = versions.measure(film, with_loudness=target is not None)
+        versions.save(film, Description(number, now, __version__, choices, facts, sources))
         versions.link_or_copy(film, usual)
     console.success(f"saved as version {number}, the same film is in {out}")
     return target
@@ -82,26 +99,33 @@ def _megabytes(version: SavedVersion) -> str:
     return f"{version.details.film.bytes / 1e6:.1f} MB"
 
 
+def _compared(before: Sources, now: Sources) -> tuple[str, list[str]]:
+    """Return one word about all sources of a version and what is known about each file."""
+    changes = differences(before, now)
+    unclear = [f"cannot compare {path}" for path in not_compared(before, now)]
+    state = "changed since" if changes else "not certain" if unclear else "same as now"
+    return state, changes + unclear
+
+
 def _list(project: Path, saved: Sequence[SavedVersion]) -> None:
     """Print a table and, below it, which files differ from the ones that a version was made from."""
-    now = snapshot(project, Path.cwd())
-    changes = {version.number: differences(version.details.sources, now) for version in saved}
+    now = _snapshot(project)
+    compared = [_compared(version.details.sources, now) for version in saved]
     rows = [
         (
             str(version.number),
             _date(version),
             _length(version),
             _megabytes(version),
-            "changed since" if changes[version.number] else "same as now",
+            state,
             version.details.note,
         )
-        for version in saved
+        for version, (state, _) in zip(saved, compared, strict=True)
     ]
     print(console.table(("Version", "Date", "Length", "Size", "Sources", "Note"), rows))
-    for number, found in changes.items():
+    for version, (_, found) in zip(saved, compared, strict=True):
         if found:
-            more = [f"{len(found) - SHOWN_DIFFERENCES} more"] if len(found) > SHOWN_DIFFERENCES else []
-            print(f"Since version {number}: {', '.join(found[:SHOWN_DIFFERENCES] + more)}")
+            print(f"Since version {version.number}: {_shortened(found)}")
 
 
 def _show(project: Path, version: SavedVersion) -> None:
@@ -117,17 +141,24 @@ def _show(project: Path, version: SavedVersion) -> None:
         ("Commit", f"{sources.commit}{unsaved}" if sources.commit else "none, git does not track this project"),
         ("Note", version.details.note or "none"),
     ]
-    found = differences(sources, snapshot(project, Path.cwd()))
+    _, found = _compared(sources, _snapshot(project))
     rows += [("Since then", change) for change in found or ["no file changed"]]
     print(console.table((f"Version {version.number}", ""), rows))
 
 
+def _film_problem(version: SavedVersion) -> str | None:
+    if version.is_missing:
+        return f"is missing, --remove {version.number} deletes its description"
+    try:
+        return "is not the saved film any more, another program changed it" if version.is_changed else None
+    except OSError:
+        return "cannot be read, so nobody knows whether it is still the saved film. Close the program that uses it"
+
+
 def _warn_about_films(saved: Sequence[SavedVersion]) -> None:
     for version in saved:
-        if version.is_missing:
-            console.warning(f"{version.film.name} is missing, --remove {version.number} deletes its description")
-        elif version.is_changed:
-            console.warning(f"{version.film.name} is not the saved film any more, another program changed it")
+        if problem := _film_problem(version):
+            console.warning(f"{version.film.name} {problem}")
 
 
 def _confirmed(question: str) -> bool:

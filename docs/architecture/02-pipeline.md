@@ -58,6 +58,7 @@ out/my-film-v02.json
 ```
 
 The number is one higher than the highest one in `out/`, also after a change of the project name. A render that fails leaves no version, and two renders at the same time take different numbers.
+After the render the command measures the film. When you stop it there, the finished film stays under its number, but without its JSON file it is not in the list of versions.
 Versions are always saved in `out/` of the project, also when `--out` sends the usual file somewhere else. The `.gitignore` of this repository covers every `out/` folder, so versions are never committed.
 
 | Render | Saved with `--keep` | Saved with `keep_versions` |
@@ -69,13 +70,17 @@ Versions are always saved in `out/` of the project, also when `--out` sends the 
 The JSON file holds the number, the date with its time zone, the version of the kit, the engine, the frame rate, size and quality, the options of the command, and the SHA-256, length and loudness of the film.
 It also holds the state of the project at the start of the render:
 
-- **Project files:** the SHA-256 of every file of the project, except `out/`, hidden files, `__pycache__` and `node_modules`.
+- **Project files:** the SHA-256 of every file of the project, except `out/`, hidden files, the `~$` files that Office programs make next to an open document, `__pycache__` and `node_modules`. The files in a linked folder count too, for example recordings on another disk. A link that leads back to one of its own parent folders is not followed.
 - **Assets:** the SHA-256 of files outside of the project, such as a shared font, that its JSON, HTML, CSS, JavaScript, SVG and Python files name. A name that a program puts together is not found, and a file outside of the folder where you run `reels` is not recorded.
 - **Commit:** only when git tracks the project, with `uncommitted_changes` when the commit alone does not describe it. A project in `work/` has none.
 
 Paths start in the project or in the folder where you run `reels`, so the file has no user name and no folder of your computer. The value of `--out` is left out for the same reason.
 
+A file that another program holds open, or a linked folder whose disk is not connected, does not stop the render. It gets `null` in place of its SHA-256, and one `[WARN]` names it.
+Reading 1 GB takes between one and two seconds on a fast disk, so a large linked folder makes `--keep` and `reels versions` slower.
+
 `reels versions work/projects/<slug>` compares these sums with the files as they are now. Run it in the same folder as the render. `--version 1` shows everything about one version.
+`not certain` in the table means that no change was found, but some files had no SHA-256 then or have none now. The line below the table says `cannot compare` with their names.
 
 ```text
 Version  Date              Length  Size    Sources        Note

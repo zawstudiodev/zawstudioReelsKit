@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,8 +10,20 @@ from unittest import mock
 
 from reelskit.project import sources
 from reelskit.project.assets import sha256_file
-from reelskit.project.sources import Sources, differences, snapshot
+from reelskit.project.sources import SourceFile, Sources, differences, not_compared, snapshot
 from support import ROOT, touch
+
+if sys.platform == "win32":
+    import _winapi
+
+
+def link_folder(link: Path, target: Path) -> None:
+    """Make a link to a folder. Windows allows a junction to everybody, but a symbolic link only to some users."""
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
 
 
 def paths(files: tuple[sources.SourceFile, ...]) -> list[str]:
@@ -94,6 +107,72 @@ class SnapshotTests(SourcesTestCase):
         self.write("data/film.json", "{")
         touch(self.project / "film/film.js", b"\xff\xfe\x00'")
         self.assertEqual(paths(self.snapshot().project_files), ["data/film.json", "film/film.js"])
+
+
+class UnreadableTests(SourcesTestCase):
+    def test_linked_folders_are_entered_and_never_followed_in_a_circle(self) -> None:
+        footage = self.root / "footage"
+        for name in ("a.mov", "day 2/b.mov"):
+            touch(footage / name)
+        link_folder(self.project / "video/raw", footage)
+        link_folder(self.project / "video/all", self.root / "work")
+        link_folder(self.project / "video/itself", self.project / "video")
+        link_folder(footage / "day 2/up", footage)
+        link_folder(footage / "film", self.project)
+        self.assertEqual(
+            self.sums(), dict.fromkeys(["video/raw/a.mov", "video/raw/day 2/b.mov"], sha256_file(footage / "a.mov"))
+        )
+
+    def sums(self) -> dict[str, str | None]:
+        """Return the sums without the file that every test has."""
+        found = {file.path: file.sha256 for file in self.snapshot().project_files}
+        del found["data/film.json"]
+        return found
+
+    def test_two_folders_that_link_each_other_are_entered_once(self) -> None:
+        first, second = touch(self.root / "first/a.mov"), touch(self.root / "second/b.mov")
+        link_folder(first.parent / "other", second.parent)
+        link_folder(second.parent / "other", first.parent)
+        link_folder(self.project / "video", first.parent)
+        self.assertEqual(list(self.sums()), ["video/a.mov", "video/other/b.mov"])
+
+    def test_link_to_a_missing_folder_has_no_sum(self) -> None:
+        target = self.root / "disk"
+        target.mkdir()
+        link_folder(self.project / "video/raw", target)
+        target.rmdir()
+        self.assertEqual(self.sums(), {"video/raw": None})
+        self.assertEqual(self.snapshot().unread, {"video/raw"})
+
+    def test_open_file_has_no_sum_and_names_no_assets(self) -> None:
+        self.asset("work/assets/A.ttf")
+        self.write("data/film.json", json.dumps(["work/assets/A.ttf"]))
+        before = self.snapshot()
+        with mock.patch.object(Path, "open", side_effect=PermissionError):
+            found = self.snapshot()
+        self.assertEqual((found.project_files, found.assets), ((SourceFile("data/film.json", None),), ()))
+        self.assertEqual(not_compared(before, found), ["data/film.json"])
+
+    def test_folder_that_cannot_be_opened_stands_for_its_files(self) -> None:
+        self.write("video/a.mov", "")
+        self.write("videos.txt", "")
+        before = self.snapshot()
+        real = os.scandir
+
+        def scandir(path: str) -> object:
+            if Path(path).name == "video":
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path)
+
+        with mock.patch.object(os, "scandir", scandir):
+            found = self.snapshot()
+        self.assertEqual(paths(found.project_files), ["data/film.json", "video", "videos.txt"])
+        for old, new in ((before, found), (found, before)):
+            self.assertEqual((differences(old, new), not_compared(old, new)), ([], ["video"]))
+
+    def test_lock_files_of_office_programs_are_left_out(self) -> None:
+        self.write("~$brief.docx", "")
+        self.assertEqual(self.sums(), {})
 
 
 class DifferenceTests(SourcesTestCase):

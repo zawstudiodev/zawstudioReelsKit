@@ -23,7 +23,7 @@ from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.loudness import NoSoundTrackError, measure_integrated_lufs
 
 HOW_TO_KEEP = 'add --keep to `reels render` or "keep_versions": true to reel.json'
-_NUMBERED = re.compile(r".+-v([0-9]{2,})")
+_NUMBERED = re.compile(r".+-v([0-9]{2,})", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +113,7 @@ def _claim(folder: Path, name: str) -> tuple[int, Path]:
 
 @contextmanager
 def next_version(folder: Path, name: str) -> Iterator[tuple[int, Path]]:
-    """Yield a number that no other render can take and the file for its film. Failed work leaves no file."""
+    """Yield a number that no other render can take and the file for its film. A failed render leaves no file."""
     folder.mkdir(parents=True, exist_ok=True)
     number, claim = _claim(folder, name)
     film = folder / f"{name}-v{number:02d}.mp4"
@@ -121,7 +121,6 @@ def next_version(folder: Path, name: str) -> Iterator[tuple[int, Path]]:
         yield number, film
     except BaseException:
         film.unlink(missing_ok=True)
-        description_file(film).unlink(missing_ok=True)
         raise
     finally:
         claim.unlink(missing_ok=True)
@@ -169,8 +168,9 @@ def keeps_versions(project: Path) -> bool:
 
 
 def refuse_kept_film(out: Path) -> None:
-    """Protect a saved version from a render that names it as its output."""
-    if _number(out) is not None and description_file(out).is_file():
+    """Protect a saved version from a render that names it as its output, also in other letters or through a link."""
+    film = out.resolve()
+    if _number(film) is not None and description_file(film).is_file():
         raise ValueError(f"{out} is a saved version, choose another --out")
 
 
@@ -196,6 +196,8 @@ def load(folder: Path) -> tuple[list[SavedVersion], list[str]]:
                 versions.append(_load(file))
             except SpecError as error:
                 problems += error.problems
+            except OSError:
+                problems.append(f"{file.name}: cannot be read, close the program that has it open")
     return sorted(versions, key=lambda version: version.number), problems
 
 
@@ -204,10 +206,14 @@ def find(versions: Sequence[SavedVersion], number: int | None = None) -> SavedVe
     if not versions:
         raise ValueError(f"there are no saved versions yet: {HOW_TO_KEEP}")
     wanted = versions[-1].number if number is None else number
-    for version in versions:
-        if version.number == wanted:
-            return version
-    raise ValueError(f"there is no version {wanted}, only: {', '.join(str(version.number) for version in versions)}")
+    found = [version for version in versions if version.number == wanted]
+    if len(found) > 1:
+        names = ", ".join(version.film.name for version in found)
+        raise ValueError(f"these films have the same number {wanted}: {names}. Move the ones of other projects away")
+    if not found:
+        numbers = ", ".join(str(version.number) for version in versions)
+        raise ValueError(f"there is no version {wanted}, only: {numbers}")
+    return found[0]
 
 
 def add_note(version: SavedVersion, note: str) -> None:
