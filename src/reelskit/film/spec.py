@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from math import log10
+from math import ceil, log10
 from pathlib import Path
 from typing import Any
 
 from reelskit.schema import build, read_object
 from reelskit.standards import DEFAULT_FADE_S, LAYOUT_SIZE, TARGET_LUFS
 
+CLIP_FITS = ("cover", "contain")
 COMPOSITION_DEFAULTS = {
     "provider": "hyperframes",
     "size": list(LAYOUT_SIZE),
@@ -47,10 +48,28 @@ class Logo:
 
 
 @dataclass(frozen=True, slots=True)
+class Clip:
+    """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out."""
+
+    file: str
+    from_s: float = 0
+    fit: str = "cover"
+    volume: float = 0
+
+    def __post_init__(self) -> None:
+        if self.from_s < 0:
+            raise ValueError("from_s cannot be negative")
+        if self.fit not in CLIP_FITS:
+            raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
+        if not 0 <= self.volume <= 1:
+            raise ValueError("volume must be from 0 (no sound) to 1 (full)")
+
+
+@dataclass(frozen=True, slots=True)
 class Scene:
     start: float
     end: float
-    text: str
+    text: str = ""
     size: int = 96
     color: str = "#FFFFFF"
     y: int = 860
@@ -58,12 +77,14 @@ class Scene:
     font: str | None = None
     boxes: tuple[Box, ...] = ()
     logo: Logo | None = None
+    clip: Clip | None = None
 
     def __post_init__(self) -> None:
+        if not self.text.strip() and self.clip is None:
+            raise ValueError("text cannot be empty, only a scene with a clip can go without it")
         if not 0 <= self.start < self.end:
-            raise ValueError(f"scene '{self.text[:20]}': start must be lower than end")
-        if not self.text.strip():
-            raise ValueError("scene text cannot be empty")
+            name = self.text[:20] or (self.clip.file if self.clip else "")
+            raise ValueError(f"scene '{name}': start must be lower than end")
         if not is_hex_color(self.color):
             raise ValueError(f"invalid color: {self.color}")
 
@@ -73,7 +94,12 @@ class Scene:
 
     def estimated_width(self) -> float:
         """Estimate the widest line in pixels from the average glyph width."""
-        return max(map(len, self.lines)) * self.size * CHAR_WIDTH_RATIO
+        return max(map(len, self.lines), default=0) * self.size * CHAR_WIDTH_RATIO
+
+    def frames(self, fps: int) -> range:
+        """Return the film frames from ``start`` up to, not including, ``end``, unmoved by rounded seconds."""
+        first, after = (ceil(round(second * fps, 6)) for second in (self.start, self.end))
+        return range(first, after)
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,8 +137,10 @@ class FilmSpec:
 
     @property
     def expected_lufs(self) -> float:
-        """Loudness of the finished film, with the volume of its own audio."""
-        return self.audio_lufs + (20 * log10(self.audio.volume) if self.audio else 0)
+        """Loudness of the finished film, lowered by the volume of the loudest of its own sounds."""
+        volumes = [scene.clip.volume for scene in self.scenes if scene.clip and scene.clip.volume]
+        volumes += [self.audio.volume] if self.audio else []
+        return self.audio_lufs + 20 * log10(max(volumes, default=1))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> FilmSpec:

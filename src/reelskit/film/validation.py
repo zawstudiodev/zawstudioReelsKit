@@ -4,6 +4,7 @@ from contextlib import suppress
 from itertools import combinations
 from pathlib import Path
 
+from reelskit.film.clips import clip_problems
 from reelskit.film.ffmpeg import LINE_SPACING
 from reelskit.film.font import FontError, describe, load_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
@@ -147,7 +148,7 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     problems = _shared_problems(spec)
     if spec.composition is not None:
         return problems + _composition_problems(spec, root / spec.composition)
-    problems += _text_problems(spec, root) + _character_problems(spec, root)
+    problems += _text_problems(spec, root) + clip_problems(spec, root) + _character_problems(spec, root)
     picture = picture_size(root / spec.logo) if spec.logo is not None else None
     elements: list[Element] = []
     for index, scene in enumerate(spec.scenes, start=1):
