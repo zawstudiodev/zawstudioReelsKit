@@ -32,7 +32,7 @@ from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
-from reelskit.project.results import finished_film
+from reelskit.project.results import claim_results, finished_film
 from reelskit.standards import PREVIEW_IMAGE_MB, PREVIEW_IMAGE_S
 from reelskit.work_folder import work_folder
 
@@ -133,7 +133,7 @@ def _preview_image(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
     kind, full = FORMATS[args.format], finished_film(project)
-    out: Path = args.out or full.with_name(f"{full.stem}.preview{kind.endings[0]}")
+    out: Path = args.out or claim_results(project) / f"{full.stem}.preview{kind.endings[0]}"
     require_ending(kind, out)
     encoder = find_encoder(kind)
     request = Request(kind, args.max_mb * 1e6, args.width, args.fps)

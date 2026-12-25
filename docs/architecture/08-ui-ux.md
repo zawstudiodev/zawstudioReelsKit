@@ -218,6 +218,7 @@ A new command needs no code for this, because every message that it prints with 
 | `config.secret` | `~/reels.toml: a secret does not belong here, move webhook_token to an environment variable, such as REELS_SERVICE_TOKEN` |
 | `config.wrong_value` | `reels.toml: workers must be a whole number, 1 or more` |
 | `config.output_folder` | `reels.toml: output puts the results of work/projects/my-film between its own files, choose another folder` |
+| `config.output_taken` | `the results folder D:/films/offer belongs to D:/shop/work/projects/offer, not to D:/school/work/projects/offer: rename one of the two project folders, or choose another output in reels.toml` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
 | `project.exists` | `project already exists: work/projects/my-film` |

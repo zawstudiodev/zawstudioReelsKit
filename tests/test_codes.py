@@ -30,6 +30,7 @@ from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import safe_area
 from reelskit.motion.score import run_score
 from reelskit.project import beats, workspace
+from reelskit.project.results_owner import claim
 from reelskit.project.timeline import Beats, Timeline
 from reelskit.sound import meter
 from reelskit.sound.levels import Hit, Levels
@@ -80,6 +81,11 @@ QUOTED = (
     (
         "config.output_folder",
         "reels.toml: output puts the results of {} between its own files, choose another folder",
+    ),
+    (
+        "config.output_taken",
+        "the results folder D:/films/offer belongs to {}, not to D:/school/offer: "
+        "rename one of the two project folders, or choose another output in reels.toml",
     ),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
     ("composition.provider", "film.json: composition needs the provider 'hyperframes', not '{}'"),
@@ -344,6 +350,10 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("config"), ["config.syntax"])
         touch(Path("reels.toml"), b"output = '.'")
         self.assertEqual(self.codes("config", PROJECT), ["config.output_folder"])
+        touch(Path("reels.toml"), b"output = 'films'")
+        touch(Path("shop/film/data/reel.json"))
+        claim(Path("films") / PROJECT.name, Path("shop/film"))
+        self.assertEqual(self.codes("versions", PROJECT), ["config.output_taken"])
 
     def test_cleaning(self) -> None:
         with mock.patch("tempfile.tempdir", str(Path("temp").absolute())):

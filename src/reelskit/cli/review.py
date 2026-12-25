@@ -12,7 +12,7 @@ from reelskit.delivery.file_type import require_type
 from reelskit.delivery.footage import Clip, UnusableClipError, probe
 from reelskit.delivery.freshness import changed_input
 from reelskit.project import notes
-from reelskit.project.results import finished_film, project_name, results_folder
+from reelskit.project.results import claim_results, finished_film, project_name, results_folder
 from reelskit.project.review import collect, film_id, length_note
 from reelskit.shell import quoted
 from reelskit.standards import MAX_DURATION_S, REVIEW_PAGE_MEGABYTES
@@ -50,7 +50,7 @@ def _review(args: argparse.Namespace) -> int:
     if not film.is_file():
         advice = f"run `reels render {quoted(project)}` first or name a finished film with --film"
         raise FileNotFoundError(f"there is no film to review at {film}: {advice}")
-    out: Path = args.out or results_folder(project) / f"{name}.review.html"
+    out: Path = args.out or claim_results(project) / f"{name}.review.html"
     require_type(out, ".html")
     clip = _probe(film)
     _warn_about_film(project, film, clip)

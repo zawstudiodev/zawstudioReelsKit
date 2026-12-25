@@ -74,6 +74,22 @@ class ResolveTests(ProjectCase):
         self.assertEqual(self.resolve(quality="draft").size.name, "720p")
         self.assertEqual(self.resolve(quality="draft", size="1080p").size.name, "1080p")
 
+    def test_size_of_the_project_wins_over_a_draft_that_only_the_defaults_ask_for(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        touch(Path("reels.toml"), b'quality = "draft"')
+        cases: tuple[tuple[dict[str, str], dict[str, str], str, str], ...] = (
+            ({}, {}, "720p", "draft"),
+            ({"resolution": "4k"}, {}, "4k", "set in reel.json"),
+            ({"resolution": "4k"}, {"size": "1080p"}, "1080p", "your choice"),
+            ({"resolution": "4k"}, {"quality": "draft"}, "720p", "draft"),
+            ({"resolution": "4k", "quality": "draft"}, {}, "720p", "draft"),
+        )
+        for reel, choice, size, source in cases:
+            with self.subTest(reel=reel, choice=choice):
+                self.write("reel.json", **reel)
+                settings = self.resolve(**choice)
+                self.assertEqual((settings.size.name, settings.size_source), (size, source))
+
     def test_footage_is_not_read_when_everything_is_set(self) -> None:
         touch(self.project / "video" / "broken.mp4")
         self.enterContext(mock.patch("reelskit.delivery.settings.scan", side_effect=RuntimeError("footage was read")))

@@ -152,9 +152,7 @@ def _read(label: str, folder: Path, problems: list[str], warnings: list[str]) ->
     except ValueError as error:
         problems.append(f"{label}: {error}")
         return {}
-    if secrets := [f"{label}: {secret}" for secret in _secrets(content)]:
-        problems += secrets
-        return {}
+    problems += [f"{label}: {secret}" for secret in _secrets(content)]
     found = {}
     for name, raw in content.items():
         if name not in SETTINGS:

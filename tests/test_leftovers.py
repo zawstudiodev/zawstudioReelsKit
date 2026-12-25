@@ -9,6 +9,7 @@ from unittest import mock
 from reelskit.delivery.loop_preview import MARK
 from reelskit.project import leftovers
 from reelskit.project.leftovers import Found
+from reelskit.project.results_owner import claim
 from reelskit.work_folder import MARKER, State, work_folder
 from support import left_behind, link, touch
 
@@ -65,6 +66,17 @@ class PlacesTests(LeftoversCase):
         found = self.find()
         self.assertEqual([item.path for item in found.leftovers], [stopped])
         self.assertEqual([project.name for project in found.projects], ["reel"])
+
+    def test_results_of_another_project_are_not_shown_as_own(self) -> None:
+        touch(REEL / "data/reel.json")
+        touch(Path("shop/reel/data/reel.json"))
+        touch(Path("reels.toml"), b"output = 'films'")
+        claim(Path("films/reel"), Path("shop/reel"))
+        touch(Path("films/reel/reel.preview.mp4"))
+        stopped = left_behind(REEL / ".cache/clips")
+        found = self.find()
+        self.assertEqual([item.path for item in found.leftovers], [stopped])
+        self.assertEqual((found.projects[0].results_bytes, found.projects[0].previews), (0, ()))
 
     def test_note_about_the_owner_of_a_results_folder_is_no_leftover(self) -> None:
         touch(REEL / "data/reel.json")
