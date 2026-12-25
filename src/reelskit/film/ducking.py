@@ -16,11 +16,10 @@ from pathlib import Path
 
 from reelskit.film.soundtrack import Track, chosen_part, prepare, to_target
 from reelskit.film.spec import Audio, FilmSpec
-from reelskit.sound.loudness import TRUE_PEAK_DB
+from reelskit.sound.loudness import SILENCE_LUFS, TRUE_PEAK_DB
 from reelskit.standards import DUCK_ATTACK_S, DUCK_DB, DUCK_MIN_PAUSE_S, DUCK_RELEASE_S, MUSIC_BELOW_VOICE_DB
 
 VOICE_LUFS = -20.0
-SILENCE_LUFS = -70.0
 SPEECH_PEAK_DB = -14.0
 SAMPLE_RATE = 48_000
 CURVE_RATE = 1000

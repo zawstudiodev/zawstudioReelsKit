@@ -1,6 +1,7 @@
 import itertools
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -8,11 +9,14 @@ import sys
 import time
 import unittest
 from dataclasses import replace
+from math import log10
 from pathlib import Path
 from unittest import mock
 
 from live_support import (
+    DASH_LIST,
     LiveTestCase,
+    bright_rows,
     picture_distance,
     probe,
     raw_picture,
@@ -22,14 +26,16 @@ from live_support import (
     sound_levels,
     sound_start,
 )
-from reelskit.delivery.profiles import QUALITIES, SIZES
+from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
+from reelskit.film.font import load_font
 from reelskit.film.spec import load_spec
 from reelskit.motion import render as motion
 from reelskit.motion.camera import MotionError
 from reelskit.motion.spec import MotionSpec
-from reelskit.sound.loudness import measure_integrated_lufs
+from reelskit.sound.loudness import analyse
+from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
 from support import ROOT
 
 SCORE = """
@@ -313,6 +319,14 @@ class TextFilmTests(PaletteTestCase):
         self.assertLess(max(empty) - min(empty), 10, "the second scene shows too early")
         self.assertIn("render_finished", self.reels("events"))
 
+    def test_own_sound_that_grows_louder_passes_the_check_of_the_film(self) -> None:
+        self.write("work/projects/text/data/film.json", self.film | {"duration_s": 6, "audio": {"file": "song.wav"}})
+        chord = "+".join(f"sin({tone}*2*PI*t)" for tone in (220, 277, 330))
+        source = f"aevalsrc=exprs='if(lt(t,3),0.1,0.4)*({chord})/3':d=6:s=48000"
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, self.root / "song.wav")
+        output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        self.assertIn("[OK] loudness -14.0 LUFS", output)
+
     def test_preview_matches_the_same_part_of_the_film(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
         self.reels("render", self.project, "--quality", "draft")
@@ -368,6 +382,52 @@ class TextFilmTests(PaletteTestCase):
         self.reels("render", self.project, *options, "--from", "1.4", "--to", "1.6")
         shown = list(map(visible, raw_pictures(self.project / "out/text.preview.mp4", (54, 96))))
         self.assertEqual(shown, [first] * 3 + [second] * 3)
+
+    def test_lines_keep_an_equal_edge_between_the_margins(self) -> None:
+        text = {"text": "House\nHide the house\nHe", "size": 90, "line_height": 1.6, "place": "middle", "fade_s": 0}
+        cover, film = self.project / "out/cover.png", self.project / "out/text.mp4"
+        for align, side, limits in (("left", 0, range(130, 145)), ("right", 1, range(935, 950))):
+            scene = text | {"start": 0, "end": 2, "align": align}
+            content = self.film | {"duration_s": 3, "scenes": [scene]}
+            spec = load_spec(self.write("work/projects/text/data/film.json", content))
+            block, font = spec.scenes[0], load_font(self.root / spec.font)
+            self.reels("cover", self.project, "--at", "1", "--size", "1080p")
+            self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+            for file, moment, tolerance in ((cover, 0, 1), (film, 1, 2)):
+                rows, edges = bright_rows(file, moment), []
+                for line, top in zip(block.lines, block.line_tops, strict=True):
+                    columns = [rows[row] for row in range(top, top + block.size) if row in rows]
+                    left, right = min(first for first, _ in columns), max(last for _, last in columns)
+                    share = (right - left) / (font.width(line, block.size) or 0)
+                    self.assertTrue(0.85 < share < KERNING_RESERVE, f"{line}: {share}")
+                    edges.append((left, right)[side])
+                with self.subTest(align=align, file=file.name):
+                    self.assertLessEqual(max(edges) - min(edges), tolerance)
+                    self.assertTrue(all(edge in limits for edge in edges), edges)
+
+    def test_three_texts_appear_in_turn_between_the_covered_zones(self) -> None:
+        places = (("top", "left", 0), ("middle", "center", 0.5), ("lower-third", "right", 1))
+        texts = [
+            {"text": f"Type\n{place}", "size": 90, "place": place, "align": align, "start": start, "fade_s": 0}
+            for place, align, start in places
+        ]
+        content = self.film | {"duration_s": 3, "scenes": [{"start": 0, "end": 2, "texts": texts}]}
+        data = self.write("work/projects/text/data/film.json", content)
+        config = json.loads(data.with_name("reel.json").read_text(encoding="utf-8"))
+        cover, film = self.project / "out/cover.png", self.project / "out/text.mp4"
+        for name in ("all", "tiktok"):
+            self.write("work/projects/text/data/reel.json", config | {"platform": name})
+            self.reels("check", self.project)
+            self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+            self.reels("cover", self.project, "--at", "1", "--size", "1080p")
+            zones, blocks = PLATFORMS[name].zones, load_spec(data).scenes[0].blocks
+            for file, moment, count in ((film, 0.25, 1), (film, 0.75, 2), (film, 1.5, 3), (cover, 0, 3)):
+                rows = bright_rows(file, moment)
+                shown = [any(row in rows for row in range(text.top, text.top + text.height)) for text in blocks]
+                with self.subTest(platform=name, file=file.name, moment=moment):
+                    self.assertEqual(shown, [True] * count + [False] * (3 - count))
+                    self.assertAlmostEqual(min(rows), zones.top, delta=2)
+                    self.assertLess(max(rows), LAYOUT_SIZE[1] - zones.bottom)
 
     def test_old_film_survives_an_empty_render_and_a_stop(self) -> None:
         spec = load_spec(self.write("work/projects/text/data/film.json", self.film))
@@ -465,7 +525,7 @@ class TextFilmTests(PaletteTestCase):
         out, part = self.project / "out/text.mp4", self.root / "part.mp4"
         output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
         self.assertIn("[OK] voice is 14 dB above the music", output)
-        self.assertAlmostEqual(measure_integrated_lufs(out), -14, delta=0.5)
+        self.assertAlmostEqual(analyse(out).integrated, -14, delta=0.5)
         music = sound_levels(out, self.ONLY_MUSIC)
         self.assertAlmostEqual(len(music), 800, delta=5)
         for name, start, end in (("start", 0.1, 0.8), ("pause", 3.6, 5.3), ("after the voice", 7.1, 7.9)):
@@ -523,6 +583,50 @@ class TextFilmTests(PaletteTestCase):
         self.write("work/projects/text/data/film.json", self.film | {"audio": audio | {"start_s": 60}})
         self.assertIn("starts at 60 s", self.reels("render", self.project, code=2))
 
+    def write_captions(self, spans: list[tuple[float, float, str]], **film: object) -> None:
+        """Give the film dark captions in white boxes, which cover whole pixels of a small picture."""
+        items = [{"start": start, "end": end, "text": text} for start, end, text in spans]
+        self.write("work/projects/text/data/captions.json", {"captions": items})
+        style = {"file": "work/projects/text/data/captions.json", "size": 60, "color": "#000000", "y": 1000}
+        captions = {"captions": style | {"box_color": "#FFFFFF"}}
+        self.write("work/projects/text/data/film.json", self.film | captions | film)
+
+    def caption_lines(self, pixels: bytes) -> int:
+        """Count the caption lines in a picture that is 20 times smaller than the layout."""
+        return sum(min(pixels[54 * (top // 20) + 25 :][:4]) > 60 for top in (1040, 1112))
+
+    def test_captions_follow_the_voice(self) -> None:
+        voice = "volume=0:enable=not(between(t\\,0.5\\,1.2)+between(t\\,1.3\\,2.5))"
+        self.track("voice.wav", voice, seconds=4)
+        spans = [(0.5, 1.2, "MMMMMMMM"), (1.3, 2.5, "MMMMMMMM\nMMMMMMMM")]
+        self.write_captions(spans, audio={"file": "voice.wav"})
+        self.assertNotIn("[FAIL]", self.reels("check", self.project))
+        self.assertIn("[OK] loudness", self.reels("render", self.project, "--quality", "draft", "--size", "720p"))
+        out = self.project / "out/text.mp4"
+        shown = list(map(self.caption_lines, raw_pictures(out, (54, 96))))
+        self.assertEqual(shown, [0] * 15 + [1] * 21 + [0] * 3 + [2] * 36 + [0] * 45)
+        self.assertAlmostEqual(sound_start(out), 0.5, delta=1 / 30)
+
+    def test_cover_shows_the_caption_of_its_moment(self) -> None:
+        self.write_captions([(0.5, 1, "MMMMMMMM"), (1, 1.5, "MMMMMMMM\nMMMMMMMM")])
+        for moment, size, lines in (("0.4", "720p", 0), ("0.99", "1080p", 1), ("1", "4k", 2)):
+            with self.subTest(moment=moment):
+                self.reels("cover", self.project, "--at", moment, "--size", size)
+                self.assertEqual(self.caption_lines(raw_picture(self.project / "out/cover.png", 0, (54, 96))), lines)
+
+    def test_every_one_of_many_captions_is_drawn(self) -> None:
+        spans = [(index / 10, index / 10 + 0.06, "MMMMMMMM") for index in range(150)]
+        self.write_captions(spans, duration_s=15, scenes=[{"start": 0, "end": 15, "text": "Many", "y": 600}])
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        shown = list(map(self.caption_lines, raw_pictures(self.project / "out/text.mp4", (54, 96))))
+        self.assertEqual(shown, [1, 1, 0] * 150)
+
+    def test_check_names_the_caption_outside_the_safe_area(self) -> None:
+        self.write_captions([(0, 1, "Short"), (1, 2, "Much too long for one line of a film")])
+        wide = "film.json: caption 2 'Much too long for one line of...': left edge at"
+        self.assertIn(wide, self.reels("check", self.project, code=1))
+        self.assertIn("caption 2 'Much too long", self.reels("render", self.project, code=2))
+
     def track(self, name: str, filters: str, seconds: int = 10, frequency: int = 330) -> None:
         path = self.write(name, "")
         source = f"sine=frequency={frequency}:duration={seconds}:sample_rate=44100"
@@ -568,6 +672,200 @@ class TextFilmTests(PaletteTestCase):
             pictures.append(raw_picture(self.root / f"{name}.png", 0, (1080, 1920)))
         self.assertGreater(max(pictures[0]), 200, "no text")
         self.assertTrue(pictures[0] == pictures[1], "a character without a warning draws something")
+
+
+class ClipTests(LiveTestCase):
+    """The test clips draw the number of each frame as eight black or white bars, so every film frame is compared."""
+
+    NUMBERS = "geq=lum='if(bitand(N,pow(2,floor(X/18))),255,0)':cb=128:cr=128"
+    COLORS = ("#804020", "#208040", "#404088", "#808080")
+    DRAFT = ("--quality", "draft", "--size", "720p")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "clips")
+        self.project = self.root / "work/projects/clips"
+        (self.project / "data/motion.json").unlink()
+
+    def video(self, name: str, filters: str, *options: str, source: str = "color=black:s=144x256:r=30:d=4") -> str:
+        """Make a clip and return its path from the workspace."""
+        file = self.write(f"work/assets/video/{name}", "")
+        encoder = ("-c:v", "libx264", "-crf", "12", *options)
+        made = run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-vf", filters, *encoder, file)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        return file.relative_to(self.root).as_posix()
+
+    def film(self, *scenes: dict[str, object], **changes: object) -> None:
+        layout = {"fps": 30, "size": [1080, 1920], "background": "#101018", "font": self.font()}
+        film = {"duration_s": scenes[-1]["end"], "scenes": scenes} | layout | changes
+        self.write("work/projects/clips/data/film.json", film)
+
+    def render(self, *options: str) -> tuple[str, Path]:
+        output = self.reels("render", self.project, *(options or self.DRAFT))
+        return output, self.project / f"out/clips{'.preview' if '--from' in options else ''}.mp4"
+
+    def numbers(self, file: Path) -> list[int]:
+        """Read the number in the lowest quarter of every picture."""
+        pictures = [picture[-8:] for picture in raw_pictures(file, (8, 4))]
+        return [sum((value > 128) << bit for bit, value in enumerate(bars)) for bars in pictures]
+
+    def test_each_film_frame_shows_the_right_frame_of_its_clip(self) -> None:
+        fast = self.video("fast clip.mkv", self.NUMBERS, source="color=black:s=144x256:r=60:d=2")
+        open_gop = ("-x264-params", "keyint=30:min-keyint=30:scenecut=0:open-gop=1")
+        slow = self.video("żółty.mp4", self.NUMBERS, *open_gop, source="color=black:s=144x256:r=30:d=6")
+        self.film(
+            {"start": 0, "end": 1, "clip": {"file": fast, "from_s": 0.5}},
+            {"start": 1, "end": 3, "text": "Second", "y": 200, "clip": {"file": slow, "from_s": 2.9667}},
+        )
+        expected = [*range(30, 90, 2), *range(89, 149)]
+        self.assertEqual(self.numbers(self.render()[1]), expected)
+        preview = self.render("--quality", "draft", "--size", "4k", "--from", "0.9", "--to", "1.2")[1]
+        self.assertEqual(self.numbers(preview), expected[27:36])
+        for moment, size in ((0, "720p"), (1, "4k"), (2.9, "1080p")):
+            with self.subTest(cover=moment, size=size):
+                self.reels("cover", self.project, "--at", str(moment), "--size", size)
+                self.assertEqual(self.numbers(self.project / "out/cover.png"), [expected[round(moment * 30)]])
+
+    def test_phone_clip_with_rotation_and_a_changing_frame_rate(self) -> None:
+        pause = "select='lt(n,30)+gte(n,60)'"
+        file = self.root / self.video("lying.mp4", f"{self.NUMBERS},{pause},transpose=clock", "-fps_mode", "vfr")
+        phone = file.with_name("phone.mp4")
+        run("ffmpeg", "-v", "error", "-display_rotation", "90", "-i", file, "-c", "copy", phone)
+        self.assertEqual((probe(phone)["video"]["width"], probe(phone)["video"]["height"]), (256, 144))
+        self.film({"start": 0, "end": 3, "clip": {"file": "work/assets/video/phone.mp4", "from_s": 0.5}})
+        expected = [*range(15, 30), *[29] * 30, *range(60, 105)]
+        self.assertEqual(self.numbers(self.render()[1]), expected)
+
+    def test_every_kind_of_color_is_converted_to_bt709(self) -> None:
+        bands = [f"drawbox=y={64 * row}:h=64:color={color}:t=fill" for row, color in enumerate(self.COLORS)]
+        drawn = ",".join([*bands, "format=gbrp", "setparams=color_primaries=bt709:color_trc=bt709"])
+        yuv = "out_range=tv,format=yuv420p,setparams=colorspace=unknown:color_primaries=unknown:color_trc=unknown"
+        linear = f"{drawn},zscale=t=linear:npl=203,format=gbrpf32le"
+        kinds = {
+            "small": f"{drawn},scale=out_color_matrix=bt601:{yuv}",
+            "large": f"{drawn},scale=720:1280:out_color_matrix=bt709:{yuv}",
+            "hlg": f"{linear},zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv:npl=203,format=yuv420p10le",
+            "pq": f"{linear},zscale=p=bt2020:t=smpte2084:m=bt2020nc:r=tv:npl=203,format=yuv420p10le",
+        }
+        source = "color=black:s=144x256:r=30:d=1,format=rgb24"
+        clips = [self.video(f"{name}.mp4", filters, source=source) for name, filters in kinds.items()]
+        tags = [probe(self.root / clip)["video"].get("color_transfer") for clip in clips]
+        self.assertEqual(tags, [None, None, "arib-std-b67", "smpte2084"])
+        self.film(*({"start": index, "end": index + 1, "clip": {"file": clip}} for index, clip in enumerate(clips)))
+        film = self.render()[1]
+        points = [(540, 240 + 480 * row) for row in range(4)]
+        for index, clip in enumerate(clips):
+            for name, color in zip(self.COLORS, shown_colors(film, index + 0.5, points), strict=True):
+                with self.subTest(clip=clip, expected=name, shown=color):
+                    distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(name[1:]), strict=True))
+                    self.assertLessEqual(distance, PaletteTestCase.TOLERANCE)
+
+    def talk(self, name: str, sound: str) -> str:
+        """Make a gray clip of 4 s with sound."""
+        return self.video(name, "format=yuv420p", source=f"color=gray:s=144x256:r=30:d=4[out0];{sound}[out1]")
+
+    def test_three_clips_with_text_play_their_sound_off_quiet_and_full(self) -> None:
+        full = self.talk("full.mp4", "sine=frequency=330:duration=4,volume=0.1")
+        quiet = self.talk("quiet.mp4", "sine=frequency=500:duration=4")
+        contain = {"file": full, "fit": "contain"}
+        self.film(
+            {"start": 0, "end": 1.5, "text": "Full", "size": 160, "clip": {"file": full, "volume": 1}},
+            {"start": 1.5, "end": 3, "text": "Quiet", "size": 160, "clip": {"file": quiet, "volume": 0.2}},
+            {"start": 3, "end": 4.5, "text": "Off", "size": 160, "clip": contain},
+        )
+        output, film = self.render()
+        self.assertRegex(output, r"\[OK\] loudness .*target -14")
+        first, second, third = (
+            analyse(film, f"atrim=start={start}:duration=1.4").integrated for start in (0.05, 1.55, 3.05)
+        )
+        self.assertAlmostEqual(first - second, 20 * log10(1 / 0.2), delta=1)
+        self.assertLess(third, -60)
+        for moment in (1, 2.5, 4):
+            text = raw_picture(film, moment, (180, 40), "iw:ih*200/1920:0:ih*860/1920")
+            self.assertGreater(max(text), 240, f"no text on the clip at {moment} s")
+
+    def test_sound_of_a_clip_is_in_time_and_joins_the_own_audio(self) -> None:
+        clip = self.talk("beep.mp4", "sine=frequency=3000:duration=4,volume=0:enable='lt(t,1.5)'")
+        scenes = (
+            {"start": 0, "end": 1, "text": "Before"},
+            {"start": 1, "end": 4, "clip": {"file": clip, "from_s": 1, "volume": 0.5}},
+        )
+        self.film(*scenes)
+        output, film = self.render()
+        self.assertRegex(output, r"\[OK\] loudness .*target -20")
+        self.assertAlmostEqual(sound_start(film), 1.5, delta=0.05)
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=200:duration=4", self.root / "song.wav")
+        self.film(*scenes, audio={"file": "song.wav", "volume": 1})
+        output, film = self.render()
+        self.assertRegex(output, r"\[OK\] loudness .*target -14")
+        for start, tones in ((0.2, [True, False]), (2, [True, True])):
+            part = f"atrim=start={start}:duration=1"
+            heard = [
+                analyse(film, part, f"bandpass=f={tone}:width_type=h:w=50").integrated > -40 for tone in (200, 3000)
+            ]
+            self.assertEqual(heard, tones, f"from {start} s")
+
+    def test_music_goes_down_under_the_voice_and_a_clip_keeps_its_volume(self) -> None:
+        clip = self.talk("street.mp4", "sine=frequency=8000:duration=4")
+        for name, sound in (
+            ("voice.wav", "300:duration=4,volume=0:enable='lt(t,1.5)'"),
+            ("music.wav", "3000:duration=4"),
+        ):
+            run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency={sound}", self.root / name)
+        sounds = {"voice": {"file": "voice.wav"}, "music": {"file": "music.wav"}}
+        self.film({"start": 0, "end": 4, "clip": {"file": clip, "volume": 0.2}}, **sounds)
+        output, film = self.render()
+        self.assertIn("[OK] voice is 14 dB above the music", output)
+        self.assertRegex(output, r"\[OK\] loudness .*target -14")
+        for tone, lowered in ((3000, 12), (8000, 0)):
+            before, under = (
+                analyse(film, f"atrim=start={start}:duration=1", f"bandpass=f={tone}:width_type=h:w=50").integrated
+                for start in (0.3, 2.5)
+            )
+            self.assertAlmostEqual(before - under, lowered, delta=0.5, msg=f"{tone} Hz")
+
+    def test_film_with_silent_clips_keeps_the_plain_tone(self) -> None:
+        self.film({"start": 0, "end": 3, "clip": {"file": self.video("silent.mp4", self.NUMBERS)}})
+        self.assertRegex(self.render()[0], r"\[OK\] loudness .*target -14")
+
+    def test_clips_that_cannot_fill_their_scene_are_explained(self) -> None:
+        clip = self.video("short.mp4", self.NUMBERS)
+        self.write("work/assets/video/note.mp4", "not a video")
+        self.write("work/assets/video/list.mp4", DASH_LIST.format("short.mp4"))
+        self.video("photo.png", "null", "-c:v", "png", "-frames:v", "1")
+        self.film(
+            {"start": 0, "end": 3.5, "clip": {"file": clip, "from_s": 1.5}},
+            {"start": 3.5, "end": 5, "clip": {"file": clip, "volume": 1}},
+            {"start": 5, "end": 6, "clip": {"file": "work/assets/video/note.mp4"}},
+            {"start": 6, "end": 7, "clip": {"file": "work/assets/video/none.mp4"}},
+            {"start": 7, "end": 8, "clip": {"file": "work/assets/video/list.mp4"}},
+            {"start": 8, "end": 9, "clip": {"file": "work/assets/video/photo.png"}},
+        )
+        for command, options, code in (("check", (), 1), ("render", (), 2), ("cover", ("--at", "1"), 2)):
+            with self.subTest(command):
+                output = self.reels(command, self.project, *options, code=code)
+                self.assertIn("2.50 s are left after from_s 1.5, the scene lasts 3.5 s", output)
+                self.assertIn("scene 2: the clip work/assets/video/short.mp4 has no sound", output)
+                self.assertIn("scene 3: cannot read note.mp4", output)
+                self.assertIn("scene 4: missing clip file: work/assets/video/none.mp4", output)
+                self.assertIn("scene 5: cannot read list.mp4", output)
+                self.assertRegex(output, "scene 6: cannot read photo.png, .* not a video")
+
+    def test_render_never_replaces_a_recording_of_the_film(self) -> None:
+        clip = self.video("clip.mp4", self.NUMBERS)
+        voice, music = "work/assets/video/voice.mp4", "work/assets/video/music.mp4"
+        for name in (voice, music):
+            run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=4", "-f", "mp4", self.root / name)
+        for sounds in ({"audio": voice}, {"voice": voice, "music": music}):
+            fields = {name: {"file": file} for name, file in sounds.items()}
+            self.film({"start": 0, "end": 3, "clip": {"file": clip}}, **fields)
+            for name in (clip, *sounds.values()):
+                with self.subTest(sounds=[*sounds], out=name):
+                    file = self.root / name
+                    content = file.read_bytes()
+                    output = self.reels("render", self.project, *self.DRAFT, "--out", file, code=2)
+                    self.assertIn("and the render would replace it. Choose another --out", output)
+                    self.assertEqual(file.read_bytes(), content)
 
 
 class MotionFilmTests(LiveTestCase):
@@ -788,6 +1086,62 @@ class MotionFilmTests(LiveTestCase):
         result = run(sys.executable, "-c", start_wait, "frames", self.project, "--at", "1", cwd=self.root)
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn(f"exceeded. Check the requests that are still open: {address}", result.stdout + result.stderr)
+
+
+class LoudnessTests(LiveTestCase):
+    """Compares the printed levels with the results of ffmpeg itself."""
+
+    def sound(self, name: str, source: str, *options: str) -> Path:
+        file = self.root / name
+        command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, *options, str(file)]
+        subprocess.run(command, check=True)
+        return file
+
+    def filter_output(self, file: Path, filters: str) -> str:
+        return run("ffmpeg", "-hide_banner", "-nostats", "-i", file, "-af", filters, "-f", "null", "-").stderr
+
+    def printed(self, output: str, name: str) -> float:
+        return float(re.findall(rf"{name}:? (-?[\d.]+) L?[dU]", output)[0])
+
+    def test_levels_agree_with_the_summary_of_ffmpeg(self) -> None:
+        loud, quiet, silent = "between(t,4,8)", "between(t,11,15)", "gt(t,18)"
+        level = f"if({loud},0.6,if({quiet},0.02,if({silent},0,0.2)))"
+        file = self.sound("zażółć.wav", f"aevalsrc=exprs='{level}*sin(2*PI*440*t)':d=22:s=44100")
+        output = self.reels("loudness", file, code=1)
+        summary = self.filter_output(file, "ebur128=peak=true")
+        for name, printed in (("I", "loudness"), ("LRA", "Loudness range"), ("Peak", "true peak")):
+            expected = float(re.findall(rf"^\s+{name}:\s+(\S+)", summary, re.MULTILINE)[-1])
+            self.assertAlmostEqual(self.printed(output, printed), expected, delta=0.1, msg=name)
+        self.assertRegex(output, r"Loudest moments?: 4\.\d to 7\.\d s")
+        self.assertRegex(
+            output, r"Quietest moments: 18\.\d to 21\.\d s \(silence\), 11\.\d to 14\.\d s \(-3\d\.\d LUFS\)"
+        )
+
+    def test_steady_sound_agrees_with_loudnorm(self) -> None:
+        file = self.sound(
+            "steady.wav", "sine=frequency=997:duration=12:sample_rate=48000", "-af", "volume=2,pan=stereo|c0=c0|c1=c0"
+        )
+        measured = json.loads(re.findall(r"\{[^{}]*\}", self.filter_output(file, "loudnorm=print_format=json"))[-1])
+        output = self.reels("loudness", file, "--target", measured["input_i"])
+        self.assertAlmostEqual(self.printed(output, "loudness"), float(measured["input_i"]), delta=0.1)
+        self.assertAlmostEqual(self.printed(output, "true peak"), float(measured["input_tp"]), delta=0.1)
+        self.assertAlmostEqual(self.printed(output, "Loudness range"), float(measured["input_lra"]), delta=0.1)
+
+    def test_high_peak_between_two_samples_is_a_warning(self) -> None:
+        for volume, peak, warnings in ((1, 0, 1), (0.7, -3.1, 0)):
+            tone = f"aevalsrc=exprs='{volume}*sin(PI*t/4)*sin(2*PI*12000*t+PI/4)':d=4:s=48000"
+            output = self.reels("loudness", self.sound("tone.wav", tone), code=1)
+            self.assertAlmostEqual(self.printed(output, "true peak"), peak, delta=0.1)
+            self.assertEqual(output.count("[WARN] true peak"), warnings, output)
+
+    def test_silence_and_very_short_sound_are_explained(self) -> None:
+        for source, reason in (
+            ("sine=duration=0.2", "[FAIL] the sound track is shorter than 0.4 seconds, too short to measure: tone.wav"),
+            ("anullsrc=duration=4", "[FAIL] the sound track is silent: tone.wav"),
+            ("sine=duration=2", "Note: loudness range, short-term loudness and the loudest and quietest moments need"),
+        ):
+            with self.subTest(source=source):
+                self.assertIn(reason, self.reels("loudness", self.sound("tone.wav", source), code=1))
 
 
 class FootageTests(LiveTestCase):
