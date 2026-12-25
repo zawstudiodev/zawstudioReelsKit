@@ -5,7 +5,7 @@ import tempfile
 from dataclasses import replace
 from pathlib import Path
 
-from reelskit.cli import checks, console, json_data
+from reelskit.cli import checks, console, json_data, params
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import stills
 from reelskit.delivery.file_type import refuse_folder
@@ -19,15 +19,13 @@ from reelskit.motion import spec as motion
 from reelskit.project.results import results_folder
 
 
-def _motion_still(path: Path, second: float, picture: Path, size: Size) -> None:
-    spec = motion.load_spec(path)
+def _motion_still(spec: motion.MotionSpec, second: float, picture: Path, size: Size) -> None:
     require_moment(second, spec.duration)
     checks.require_renderable(spec)
     motion_render.still(spec, Path.cwd(), second, picture, size)
 
 
-def _film_still(path: Path, second: float, picture: Path, size: Size, fps: int) -> None:
-    spec = replace(film.load_spec(path), fps=fps)
+def _film_still(spec: film.FilmSpec, second: float, picture: Path, size: Size) -> None:
     frame = frame_at(second, spec.duration_s, spec.fps)
     checks.require_renderable(spec)
     require_provider(spec.provider).still(spec, Path.cwd(), frame, picture, size)
@@ -41,7 +39,8 @@ def _choice(path: Path, size: str | None) -> Choice:
 def _cover(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
-    out: Path = args.out or results_folder(project) / "cover.png"
+    name = params.named("cover", params.choose(args, path))
+    out: Path = args.out or results_folder(project) / f"{name}.png"
     if args.grid:
         refuse_folder(stills.grid_file(out), stills.FORMATS)
     stills.require_format(out)
@@ -52,9 +51,10 @@ def _cover(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="reels-cover-") as temporary:
         picture = Path(temporary) / "cover.png"
         if path.name == "motion.json":
-            _motion_still(path, args.at, picture, settings.size)
+            _motion_still(motion.load_spec(path, params.given(args)), args.at, picture, settings.size)
         else:
-            _film_still(path, args.at, picture, settings.size, settings.fps)
+            spec = replace(film.load_spec(path, params.given(args)), fps=settings.fps)
+            _film_still(spec, args.at, picture, settings.size)
         console.success(f"saved the cover, {settings.size}: {stills.export(picture, out)}")
         if args.grid:
             grid = stills.export(picture, stills.grid_file(out), grid=True)
@@ -69,4 +69,5 @@ def register(commands: Commands) -> None:
     cover.add_argument("--out", type=Path, help="PNG or JPEG file (default: out/cover.png)")
     cover.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
     cover.add_argument("--grid", action="store_true", help="also save the part that a 3:4 profile grid shows")
+    params.add_options(cover)
     cover.set_defaults(handler=_cover)

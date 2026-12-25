@@ -28,6 +28,7 @@ from reelskit.schema import SpecError, read_object
 STATUSES = ("damaged", "failed", "outdated", "unchecked", "passed")
 RESULTS = {"check_passed": "passed", "check_failed": "failed", "render_finished": "finished", "render_failed": "failed"}
 STOPPED = "stopped by the user"
+SIDE_WORK = ("preview", "with_values")
 PATH_FIELDS = frozenset({"page", "score", "composition", "font", "logo", "file"})
 LOG_PRECISION_S = 1
 
@@ -127,7 +128,10 @@ def _entry(event: str, moment: str, properties: Mapping[Any, Any]) -> _Entry | N
 
 
 def _history(records: Sequence[Mapping[str, Any]]) -> _History:
-    """Keep the last check and the last full render of every project. Stopped renders and previews say nothing."""
+    """Keep the last check and the last full render of every project. Stopped renders and previews say nothing.
+
+    A film with values of its own is another file than the one in the list, so it says nothing as well.
+    """
     last: _History = {}
     for record in reversed(records):
         match record:
@@ -135,7 +139,7 @@ def _history(records: Sequence[Mapping[str, Any]]) -> _History:
                 "event": str(event),
                 "occurred_at": str(moment),
                 "properties": {"folder": str(folder), **properties},
-            } if event in RESULTS and not properties.get("preview") and properties.get("reason") != STOPPED:
+            } if event in RESULTS and not any(map(properties.get, SIDE_WORK)) and properties.get("reason") != STOPPED:
                 key = (event.partition("_")[0], _key(folder))
                 if key not in last and (entry := _entry(event, moment, properties)) is not None:
                     last[key] = entry
@@ -194,6 +198,7 @@ def _read_film(project: Path, found: _Film) -> None:
         text = film.load_spec(path)
         found.length_s, content = text.duration_s, asdict(text)
         found.engine = "text" if text.composition is None else "animated"
+    content.pop("params")
     names = dict.fromkeys(name for name in _named_files(content) if name)
     if missing := [name for name in names if not (run_folder(project) / name).is_file()]:
         raise SpecError([f"{path.name}: missing file {name}" for name in missing])

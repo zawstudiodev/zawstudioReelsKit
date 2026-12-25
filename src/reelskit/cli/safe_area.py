@@ -10,6 +10,7 @@ from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.render import survey
 from reelskit.motion.safe_area import Edge, look, problems, texts_outside
 from reelskit.motion.spec import MotionSpec, load_spec
+from reelskit.project.params import NOTHING, Given
 from reelskit.shell import quoted
 from reelskit.standards import OUTSIDE_LIMIT_S
 
@@ -18,14 +19,14 @@ def _values(edge: Edge) -> dict[str, object]:
     return {"text": edge.text, "side": edge.side, "outside_px": edge.distance, "at_s": edge.time}
 
 
-def film_problems(project: Path) -> list[str]:
+def film_problems(project: Path, given: Given = NOTHING) -> list[str]:
     """Look at the page of an animated film in a browser and return the texts that stay outside the safe area."""
     path = engine_file(project)
     console.provide(texts_outside=None)
     if path is None or path.name != "motion.json":
         print("Note: --deep looks at the page of an animated film, and this project has no motion.json.")
         return []
-    spec = load_spec(path)
+    spec = load_spec(path, given)
     moments = survey(spec, Path.cwd(), partial(look, spec))
     frames = f"`reels frames {quoted(project.as_posix())} --zones`"
     if any(moment.unread for moment in moments):

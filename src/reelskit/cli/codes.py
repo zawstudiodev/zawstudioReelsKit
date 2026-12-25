@@ -104,6 +104,22 @@ CATALOGUE = (
         ),
     ),
     ("config.output_folder", rf"^{_TOML}output puts the results of .+ between its own files, choose another folder$"),
+    ("param.value", rf"^(--set \w+|{_JSON}\w+): must (be|have) .+, not .+$"),
+    (
+        "param.definition",
+        (
+            rf"^{_JSON}params: (the name '.*' must start with a letter and have only .+|\w+: (type must be one of: .+"
+            r"|(min and max work|max_length works) only with .+|max_length must be 1 or more"
+            r"|min must not be above max|default must (be|have) .+, not .+))$"
+        ),
+    ),
+    (
+        "param.unknown",
+        (
+            rf"^(--set[\w ]*: |{_JSON}([\w ]+(: texts item \d+)?: )?)(there is no parameter '.*', .+"
+            r"|\S+ has no parameters, describe .+ in its params first)$"
+        ),
+    ),
     ("project.created", r"^project created: (?P<file>[^\n]+)"),
     ("project.next_steps", r"^It already has a short sample film\. Next steps:"),
     ("project.exists", r"^project already exists: "),

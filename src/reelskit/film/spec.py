@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass, fields, replace
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, field, fields, replace
 from math import log10
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.settings import default_for, read_json
 from reelskit.delivery.timing import first_frame
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
-from reelskit.project import theme
+from reelskit.project import params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
 
@@ -85,7 +86,8 @@ class Scene(TextBlock):
         if not self.text.strip() and not self.texts and self.clip is None:
             raise ValueError("text cannot be empty, only a scene with a clip can go without it")
         if not 0 <= self.start < self.end:
-            name = self.text[:20] or (self.clip.file if self.clip else "")
+            text = self.text or next((block.text for block in self.texts), "")
+            name = text[:20] or (self.clip.file if self.clip else "")
             raise ValueError(f"scene '{name}': start must be lower than end")
         if self.texts:
             self._check_texts()
@@ -182,6 +184,7 @@ class FilmSpec:
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
+    params: Mapping[str, params.Value] = field(default_factory=dict)
 
     @property
     def sounds(self) -> dict[str, Audio]:
@@ -248,10 +251,14 @@ class FilmSpec:
         return {path: f"font{index}.ttf" for index, path in enumerate(paths)}
 
 
-def load_spec(path: Path) -> FilmSpec:
-    """Read a film. The platform in ``reel.json`` next to it moves the named places.
+def load_spec(path: Path, given: params.Given = params.NOTHING) -> FilmSpec:
+    """Read a film. The platform in ``reel.json`` next to it moves the named places, and ``given`` fills its texts.
 
     A wrong platform counts as all of them, because every command reports it anyway.
     """
     name = default_for(read_json(path.with_name("reel.json")), "platform").value
-    return FilmSpec.from_dict(theme.apply(read_object(path), Path.cwd()), PLATFORMS.get(name, PLATFORMS["all"]))
+    data = read_object(path)
+    chosen = params.choose(data, path.name, given)
+    data = params.fill_texts(params.without_rules(data), chosen.values, path.name)
+    spec = FilmSpec.from_dict(theme.apply(data, Path.cwd()), PLATFORMS.get(name, PLATFORMS["all"]))
+    return replace(spec, params=chosen.values)
