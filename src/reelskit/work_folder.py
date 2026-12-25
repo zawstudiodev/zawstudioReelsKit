@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import shutil
 import signal
+import socket
 import sys
 import tempfile
 import threading
@@ -20,30 +22,20 @@ from enum import StrEnum
 from pathlib import Path
 from uuid import uuid4
 
+from reelskit.file_lock import lock
+
 MARKER = ".reels-work-folder"
 PREFIX = "reels-"
 REMOVE_ATTEMPTS = 30
 RETRY_S = 0.1
+LONGEST_MARKER = 2000
 
 if sys.platform == "win32":
-    import msvcrt
-
-    _LOCKED_BYTE = 1 << 20
-
-    def _lock(file: int) -> None:
-        """Lock one byte behind the text, because Windows lets no other program read a locked byte."""
-        os.lseek(file, _LOCKED_BYTE, os.SEEK_SET)
-        msvcrt.locking(file, msvcrt.LK_NBLCK, 1)
-        os.lseek(file, 0, os.SEEK_SET)
 
     def _is_own(folder: Path) -> bool:
         return True
 
 else:
-    import fcntl
-
-    def _lock(file: int) -> None:
-        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
     def _is_own(folder: Path) -> bool:
         """Leave the folders of other users alone: in a shared temp folder they can put a link in place of their own."""
@@ -53,15 +45,21 @@ else:
 class State(StrEnum):
     STOPPED = "stopped"
     IN_USE = "in use"
+    OTHER_COMPUTER = "other computer"
     NO_MARKER = "no marker"
+
+
+def _this_computer() -> bytes:
+    """Name the computer and its system, because Windows and the Linux inside it share a name but not their locks."""
+    return f"{socket.gethostname()} ({sys.platform})".encode(errors="replace")
 
 
 def _text(folder: Path) -> bytes:
     """Name the folder in its marker, so a folder that somebody renamed to keep it is no longer a temporary one.
 
-    Later versions look for the same text, so it must not change.
+    The name of the computer follows. Later versions look for the same text, so it must not change.
     """
-    return f"{folder.name} is a temporary folder of reels, and `reels clean --yes` deletes it.\n".encode()
+    return f"{folder.name} is a temporary folder of reels, and `reels clean --yes` deletes it on the computer ".encode()
 
 
 @contextlib.contextmanager
@@ -88,8 +86,8 @@ def _marked(folder: Path) -> Iterator[None]:
     """
     with (folder / MARKER).open("xb", buffering=0) as marker:
         with contextlib.suppress(OSError):
-            _lock(marker.fileno())
-            marker.write(_text(folder))
+            lock(marker.fileno())
+            marker.write(_text(folder) + _this_computer() + b"\n")
         yield
 
 
@@ -146,16 +144,22 @@ def work_folder(prefix: str = PREFIX, parent: Path | None = None) -> Iterator[Pa
 
 
 def state(folder: Path) -> State:
-    """Tell if a command still uses the folder. Only an unlocked marker with the name of the folder means stopped."""
+    """Tell if a command still uses the folder. Only an unlocked marker with the name of the folder means stopped.
+
+    A shared or synchronized folder can come from another computer, and nobody here can see the lock of that one.
+    """
     marker = folder / MARKER
     try:
         if is_link(folder) or is_link(marker) or not marker.is_file() or not _is_own(folder):
             return State.NO_MARKER
         with marker.open("r+b", buffering=0) as file:
-            if file.read(len(_text(folder)) + 1) != _text(folder):
+            computer = re.fullmatch(re.escape(_text(folder)) + rb"(.+)\n", file.read(LONGEST_MARKER))
+            if computer is None:
                 return State.NO_MARKER
+            if computer[1] != _this_computer():
+                return State.OTHER_COMPUTER
             try:
-                _lock(file.fileno())
+                lock(file.fileno())
             except OSError:
                 return State.IN_USE
     except OSError:

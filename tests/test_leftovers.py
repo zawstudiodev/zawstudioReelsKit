@@ -9,6 +9,7 @@ from unittest import mock
 from reelskit.delivery.loop_preview import MARK
 from reelskit.project import leftovers
 from reelskit.project.leftovers import Found
+from reelskit.project.results_owner import claim
 from reelskit.work_folder import MARKER, State, work_folder
 from support import left_behind, link, touch
 
@@ -58,6 +59,38 @@ class PlacesTests(LeftoversCase):
         self.assertEqual([item.path for item in found.leftovers], [stopped])
         self.assertEqual((found.projects[0].results_bytes, found.projects[0].sources_bytes), (5, 1))
 
+    def test_project_without_a_folder_for_its_results_does_not_stop_the_search(self) -> None:
+        touch(REEL / "data/reel.json")
+        touch(Path("reels.toml"), f"output = '{(REEL / 'films').as_posix()}'".encode())
+        stopped = left_behind(REEL / ".cache/clips")
+        found = self.find()
+        self.assertEqual([item.path for item in found.leftovers], [stopped])
+        self.assertEqual([project.name for project in found.projects], ["reel"])
+
+    def test_results_of_another_project_are_not_shown_as_own(self) -> None:
+        touch(REEL / "data/reel.json")
+        touch(Path("shop/reel/data/reel.json"))
+        touch(Path("reels.toml"), b"output = 'films'")
+        claim(Path("films/reel"), Path("shop/reel"))
+        touch(Path("films/reel/reel.preview.mp4"))
+        stopped = left_behind(REEL / ".cache/clips")
+        found = self.find()
+        self.assertEqual([item.path for item in found.leftovers], [stopped])
+        self.assertEqual((found.projects[0].results_bytes, found.projects[0].previews), (0, ()))
+
+    def test_note_about_the_owner_of_a_results_folder_is_no_leftover(self) -> None:
+        touch(REEL / "data/reel.json")
+        touch(Path("reels.toml"), b"output = 'films'")
+        touch(Path("films/reel/.reels-project.json"), b'{"project": "work/projects/reel"}')
+        found = self.find(Path("films"), Path("films/reel"))
+        self.assertEqual((found.leftovers, found.projects[0].previews), ((), ()))
+
+    def test_folder_that_was_stopped_before_its_marker_is_only_counted(self) -> None:
+        touch(REEL / "data/reel.json")
+        empty = REEL / "out/.reels-1a2b3c4d"
+        empty.mkdir(parents=True)
+        self.assertEqual(self.states(), {empty: State.NO_MARKER})
+
     def test_other_folder_is_searched_when_it_is_named(self) -> None:
         stopped = left_behind(Path("films"), ".reels-1")
         left_behind(Path("films/deep"), ".reels-2")
@@ -94,9 +127,10 @@ class SizeTests(LeftoversCase):
     def test_project_is_split_into_sources_results_and_previews(self) -> None:
         touch(REEL / "data/reel.json", bytes(10))
         touch(REEL / "video/frames.png", bytes(20))
-        for name in ("reel.mp4", "cover.png", "wave.mp4", "notes.loop.mp4"):
+        for name in ("reel.mp4", "cover.png", "wave.mp4", "notes.loop.mp4", "frames.old.png"):
             touch(REEL / "out" / name, bytes(100))
         previews = ["reel.preview.mp4", "reel.preview.gif", "frames.png", "frames.4x5.png", "wave.png"]
+        previews += ["frames.price-49.png", "frames.4x5.name-hat.0a1b2c.png", "frames.name.0a1b2c.png"]
         for name in previews:
             touch(REEL / "out" / name, bytes(3))
         touch(REEL / "out/reel.loop.mp4", MARK.encode())
@@ -106,11 +140,22 @@ class SizeTests(LeftoversCase):
         touch(Path("work/assets/music/song.mp3"), bytes(7))
         found = self.find()
         (kept,) = found.projects
-        self.assertEqual((kept.name, kept.sources_bytes, kept.results_bytes), ("reel", 30, 400))
+        self.assertEqual((kept.name, kept.sources_bytes, kept.results_bytes), ("reel", 30, 500))
         sizes = {item.path.name: item.bytes for item in kept.previews}
         self.assertEqual(sizes, dict.fromkeys(previews, 3) | {"reel.loop.mp4": len(MARK), "reel.mp4-flashing": 8})
         assert found.assets is not None
         self.assertEqual(found.assets.bytes, 7)
+
+    def test_only_names_that_commands_write_are_previews(self) -> None:
+        touch(REEL / "data/reel.json")
+        own = ["wave-cover.png", "frames-final.png", "my.preview.final.mp4", "a.preview.mov", "client-flashing/raw.mov"]
+        for name in (*own, "client.mp4", "old.mp4-flashing/flash-001.000s.jpg", "reel.softened.mp4"):
+            touch(REEL / "out" / name)
+        written = {"reel.preview.webp", "reel.preview.png", "client.mp4-flashing"}
+        touch(REEL / "out/reel.preview.webp")
+        touch(REEL / "out/reel.preview.png")
+        touch(REEL / "out/client.mp4-flashing/flash-001.000s.jpg")
+        self.assertEqual({item.path.name for item in self.find().projects[0].previews}, written)
 
     def test_version_that_shares_its_space_with_the_film_counts_once(self) -> None:
         touch(REEL / "data/reel.json", bytes(1))
