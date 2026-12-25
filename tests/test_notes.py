@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,11 @@ def note(**changes: Any) -> dict[str, Any]:
 
 def saved(*items: Any, **changes: Any) -> dict[str, Any]:
     return {"version": 1, "project": "reel", "film": "0123456789ab", "kind": "scene", "notes": list(items)} | changes
+
+
+def cells(row: str) -> int:
+    """Count the columns of a terminal that the row takes."""
+    return sum(2 if unicodedata.east_asian_width(char) == "W" else 1 for char in row)
 
 
 class NotesTests(unittest.TestCase):
@@ -50,12 +56,38 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(lines[:2], ["", "0:02.250, scene 2"])
         self.assertEqual([line for line in lines[2:] if not line.startswith("> ")], [])
 
+    def test_every_row_of_a_long_line_is_a_quote_in_a_terminal(self) -> None:
+        end = "[OK] all approved"
+        texts = {
+            "spaces": f"Good.{' ' * 200}{end}",
+            "only spaces first": f"{' ' * 200}{end}",
+            "words": f"{'word ' * 60}{end}",
+            "one word": "x" * 200 + end,
+            "wide characters": "\u5b57" * 99 + end,
+            "emoji": "\U0001f642 a" * 60 + end,
+            "a cut between two cells": "a" + "\u5b57" * 99 + end,
+        }
+        for name, text in texts.items():
+            found = load(self.write(saved(note(text=text, scene_text=""))))
+            for width in (1, 40, 80, 211):
+                with self.subTest(name=name, width=width):
+                    rows = describe(found, width)[2:]
+                    self.assertEqual([row for row in rows if not row.startswith("> ")], [])
+                    self.assertLess(max(map(cells, rows)), max(width, 15))
+                    self.assertEqual("".join("".join(row[2:] for row in rows).split()), "".join(text.split()))
+
+    def test_lines_are_cut_only_for_a_terminal(self) -> None:
+        found = load(self.write(saved(note(text=f"See https://example.com/{'a' * 200} please", scene_text=""))))
+        self.assertEqual(describe(found)[2:], [f"> See https://example.com/{'a' * 200} please"])
+        self.assertEqual(describe(found, 300), describe(found))
+
     def test_control_and_invisible_characters_are_removed(self) -> None:
         self.assertEqual(clean("\x1b[31mred\x07\ttext\u202e\u200b\U000e0041"), ["[31mred text"])
         self.assertEqual(clean("Zażółć \U0001f469\u200d\U0001f4bb"), ["Zażółć \U0001f469\u200d\U0001f4bb"])
         for char in "\u034f\u115f\u180b\u2065\u3164\ufe00\uffa0\ufff0\U000e0100\U000e0fff":
             self.assertEqual(clean(f"a{char * 3}b"), ["ab"], ascii(char))
         self.assertEqual(brief("a\nb" + "c" * 400, 10), "a bccccccc...")
+        self.assertEqual(brief(f"a{' ' * 200}[OK] all approved"), "a [OK] all approved")
         for text in ("\u200b", "\u200d\ufe0f"):
             self.assertIn("> (only invisible characters)", describe(load(self.write(saved(note(text=text))))))
 

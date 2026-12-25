@@ -130,14 +130,11 @@ def _file_size(project: Path, path: Path) -> Check:
 
 
 def _files(problems: list[str], remarks: list[str]) -> Check:
-    """Show messages without a path. A folder name can hold the name of a person or of another client."""
-    found = problems + remarks
-    shown = [message for message in found if not any(char in message for char in "/\\")]
-    hidden = [f"messages with a path: {len(found) - len(shown)}, see `reels check`"] if len(shown) < len(found) else []
-    details = "; ".join(shown + hidden)
+    """Only count the messages. They are for the author, and a path can hold the name of another client."""
     if problems:
-        return Check("Project files", details, False)
-    return Check("Project files", f"no problems, to look at: {details}" if details else "no problems", True)
+        return Check("Project files", f"problems: {len(problems)}, the author of the film has the list", False)
+    hints = f", hints for the author of the film: {len(remarks)}" if remarks else ""
+    return Check("Project files", f"no problems{hints}", True)
 
 
 def collect(project: Path, name: str, path: Path, clip: Clip) -> tuple[Review, list[str]]:

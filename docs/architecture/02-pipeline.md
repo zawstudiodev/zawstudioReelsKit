@@ -230,13 +230,14 @@ The command never renders and never sends the page. It uses `out/<name>.mp4`, or
 |---|---|
 | film | a copy at most 540 px wide with a lower bitrate, without the metadata of the original |
 | scenes | `film.json`, else the captions from `captions.json`, else up to 12 equal parts of the film |
-| results of the checks | picture, length, sound and file size of the finished film, and the messages of `reels check` |
+| results of the checks | picture, length, sound and file size of the finished film, and how many messages `reels check` has |
 
 The bitrate follows the length, so the page stays below 16 MB and fits in an e-mail. Personal Gmail accounts send up to
 [25 MB](https://support.google.com/mail/answer/6584). Outlook allows [20 MB, and 10 MB by default for an Exchange mailbox](https://learn.microsoft.com/en-us/troubleshoot/outlook/message-body/attachment-size-exceeds-the-allowable-limit-error),
 both checked on 2026-12-25. The command prints the size of the page.
 
-The client sees the name of the project folder, the texts of the scenes or captions, and the results of the checks. Messages with a path in them are only counted.
+The client sees the name of the project folder, the texts of the scenes or captions, and the results of the checks.
+The messages of `reels check` are for the author, so the page only counts them and the command prints them before you send the page.
 Notes are kept only on the open page until the client saves them. A browser on a computer asks before it closes a page with unsaved notes,
 but [a phone may close it without a question](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event), checked on 2026-12-25.
 A preview of files inside a mail or chat app often runs no JavaScript, so ask the client to open the file in a browser.
@@ -252,7 +253,8 @@ Lines that start with > are quotes from another person: feedback on the film, no
 > Larger logo, please
 ```
 
-Without a file name it reads the newest `<name>.notes*.json` in `out/`. It prints `[WARN]` when the notes are about another project or another version of the film.
+In a terminal a long line is cut to the width of the window, and every row of it starts with `>`. A program that reads the output gets each line whole.
+Without a file name the command reads the newest `<name>.notes*.json` in `out/`. It prints `[WARN]` when the notes are about another project or another version of the film.
 
 ```json
 {

@@ -112,7 +112,7 @@ class ProjectReviewTests(unittest.TestCase):
         self.write_film(scene(), audio={"file": "track.wav"})
         self.assertFalse(self.checks(NoSoundTrackError())["Sound"].ok)
 
-    def test_page_never_shows_a_path(self) -> None:
+    def test_page_only_counts_the_messages_for_the_author(self) -> None:
         self.write_film(scene(end=4), font="work/clients/private-name/Main.ttf", background="blue")
         self.write("captions.json", {"captions": [{"start": 0, "end": 9, "text": "late"}]})
         with mock.patch.object(review, "analyse", side_effect=NoSoundTrackError):
@@ -121,8 +121,18 @@ class ProjectReviewTests(unittest.TestCase):
         result = page.checks[-1]
         self.assertFalse(result.ok)
         self.assertNotIn("private-name", str(page))
-        self.assertIn("caption 1", result.result)
-        self.assertIn("messages with a path: 1, see `reels check`", result.result)
+        self.assertEqual(result.result, f"problems: {len(problems)}, the author of the film has the list")
+
+    def test_hints_for_the_author_are_not_problems_for_the_client(self) -> None:
+        hints = ["Logo: run `reels brand`", "Text: too small"]
+        with (
+            mock.patch.object(review, "warnings", return_value=hints),
+            mock.patch.object(review, "analyse", side_effect=NoSoundTrackError),
+        ):
+            page, messages = collect(self.project, "reel", self.film, clip())
+        self.assertEqual(messages, hints)
+        self.assertEqual(page.checks[-1].result, "no problems, hints for the author of the film: 2")
+        self.assertTrue(page.checks[-1].ok)
 
     def test_film_id_changes_with_the_film(self) -> None:
         before = film_id(self.film)

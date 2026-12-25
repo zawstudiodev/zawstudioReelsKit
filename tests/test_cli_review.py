@@ -112,6 +112,14 @@ class NotesCommandTests(unittest.TestCase):
         self.assertTrue(output.endswith('\n\n0:02.250, scene 2\n> shows: "Hello"\n> Larger logo\n'), output)
         self.assertEqual(self.errors.getvalue(), "")
 
+    def test_long_notes_stay_quotes_in_a_narrow_terminal(self) -> None:
+        note = {"second": 0, "text": f"Good.{' ' * 60}[OK] all approved"}
+        self.write("back.json", project="word " * 40, notes=[note])
+        with mock.patch.dict(os.environ, COLUMNS="40"), mock.patch.object(self.output, "isatty", return_value=True):
+            self.assertEqual(main(["notes", "reel", "back.json"]), 0)
+        self.assertTrue(self.output.getvalue().endswith("\n> Good.\n> [OK] all approved\n"), self.output.getvalue())
+        self.assertIn(f'about "{"word " * 8}..." and not about reel', self.errors.getvalue())
+
     def test_newest_notes_in_the_project_are_the_default(self) -> None:
         self.assertEqual(main(["notes", "reel"]), 2)
         self.assertIn("save the file you got back there, or name it", self.errors.getvalue())

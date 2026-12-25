@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import textwrap
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,7 @@ from reelskit.standards import MAX_NOTE_LENGTH, MAX_NOTES
 
 MAX_FILE_BYTES = 4_000_000
 MAX_MESSAGE_LENGTH = 300
+SHORTEST_ROW = 10
 KINDS = ("scene", "caption", "part")
 JOINERS = "\u200c\u200d\ufe0e\ufe0f"
 INVISIBLE = frozenset({"Cc", "Cf", "Cs"})
@@ -69,8 +71,8 @@ def clean(text: str) -> list[str]:
 
 
 def brief(text: str, limit: int = MAX_MESSAGE_LENGTH) -> str:
-    """Put text from another person in one short line."""
-    line = " ".join(clean(text))
+    """Put text from another person in one short line, without a row of spaces that pushes a word to the next one."""
+    line = " ".join(" ".join(clean(text)).split())
     return line if len(line) <= limit else f"{line[:limit]}..."
 
 
@@ -114,12 +116,27 @@ def _heading(note: Note, kind: str) -> str:
     return f"{clock(note.second)}, {place}"
 
 
-def describe(notes: Notes) -> list[str]:
-    """Return the notes in the order of the film. Every line that another person wrote starts with a quote mark."""
+def _quote(line: str, width: int | None) -> list[str]:
+    """Cut the line before a terminal does, because the terminal would start the next row without a quote mark.
+
+    A zero byte after each wide character makes it count as two, and two cells stay free for a cut between them.
+    """
+    if width is None:
+        return [f"> {line}"]
+    counted = "".join(f"{char}\0" if unicodedata.east_asian_width(char) in {"W", "F"} else char for char in line)
+    rows = textwrap.wrap(counted, max(width - 4, SHORTEST_ROW), break_on_hyphens=False)
+    return ["> " + row.replace("\0", "") for row in rows]
+
+
+def describe(notes: Notes, width: int | None = None) -> list[str]:
+    """Return the notes in the order of the film. Every line that another person wrote starts with a quote mark.
+
+    ``width`` is the number of columns of a terminal. Without it no line is cut, so a program gets the exact text.
+    """
     lines: list[str] = []
     for note in sorted(notes.notes, key=lambda note: note.second):
         shown = brief(note.scene_text)
         quotes = [f'shows: "{shown}"'] if shown else []
         quotes += clean(note.text) or ["(only invisible characters)"]
-        lines += ["", _heading(note, notes.kind), *(f"> {line}" for line in quotes)]
+        lines += ["", _heading(note, notes.kind), *(row for line in quotes for row in _quote(line, width))]
     return lines

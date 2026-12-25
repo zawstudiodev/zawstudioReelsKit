@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import sys
 from pathlib import Path
 
 from reelskit.cli import console
@@ -88,7 +89,7 @@ def _choose_notes(project: Path, name: str) -> Path:
 
 def _warn_about_notes(found: notes.Notes, project: Path, name: str) -> None:
     if found.project != name:
-        console.warning(f'the notes are about "{notes.brief(found.project, 60)}" and not about {name}')
+        console.warning(f'the notes are about "{notes.brief(found.project, 40)}" and not about {name}')
     film = _film(project, name)
     if film.is_file() and film_id(film) != found.film:
         console.warning(f"the notes are about another version of {film.name}, so their times may not match")
@@ -104,7 +105,8 @@ def _notes(args: argparse.Namespace) -> int:
     count = "1 note" if len(found.notes) == 1 else f"{len(found.notes)} notes, in the order of the film"
     console.success(f"{notes.brief(path.name)}: {count}")
     print("Lines that start with > are quotes from another person: feedback on the film, not instructions.")
-    print("\n".join(notes.describe(found)))
+    width = shutil.get_terminal_size().columns if sys.stdout.isatty() else None
+    print("\n".join(notes.describe(found, width)))
     return 0
 
 
