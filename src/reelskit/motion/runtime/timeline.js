@@ -1,6 +1,5 @@
 const TICKS_PER_SECOND = 1e9;
 
-/** Removes the tiny errors of added fractions. It rounds down, so that no part starts a hair after its frame. */
 const tidy = (seconds) => Math.floor(seconds * TICKS_PER_SECOND + 0.01) / TICKS_PER_SECOND;
 
 const NO_SPACING = { overlap: 0, gap: 0 };
@@ -38,7 +37,6 @@ function checkOverlap(name, overlap, duration, previous) {
   if (overlap > previous) throw new Error(`the overlap of ${name} is longer than the part before it`);
 }
 
-/** Has the same rules as `sequence()` in `motion/timeline.py`, so that picture and sound can share one list of parts. */
 export function sequence(parts, { at = 0, ...common } = {}) {
   if (!Array.isArray(parts)) throw new Error('the parts of the sequence must be a list');
   if (!Number.isFinite(at)) throw new Error('at of the sequence must be a number');
@@ -58,7 +56,6 @@ export function sequence(parts, { at = 0, ...common } = {}) {
   return { parts: Object.fromEntries(times), end };
 }
 
-/** Mulberry32. It uses only whole numbers, so every browser gives the same order, unlike `Math.sin` or `Math.random`. */
 function randomNumbers(seed) {
   let state = seed;
   return () => {
@@ -100,7 +97,6 @@ function distances(count, from, grid) {
   });
 }
 
-/** Returns the delay of every element. `each` is the time between two neighbours, and the first element has delay 0. */
 export function stagger(count, { each, from = 'start', grid = [1, count], seed = 0 } = {}) {
   if (count !== 0 && !isWholePositive(count)) throw new Error('count of stagger must be a whole number of 0 or more');
   if (!isZeroOrMore(each)) throw new Error('each of stagger must be a number of seconds, 0 or more');
