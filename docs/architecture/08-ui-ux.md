@@ -374,6 +374,7 @@ A new command needs no code for this, because every message that it prints with 
 | `cuts.list_copy` | `copy of the old cut list saved: work/projects/my-film/data/cuts.backup-1.json` |
 | `cuts.pauses_removed` | `42.0 s -> 31.5 s, 14 cuts saved: work/projects/my-film/data/cuts.json` |
 | `cuts.next` | `` Read the list and change what you like. `reels cut` without --remove-silence makes the clip. `` |
+| `cuts.zoom` | `` Add --zoom-cuts to every `reels cut` of this project, because a cut without it has no zoom. `` |
 | `cuts.failed` | `the cut of talk.mp4 at 3.5 s failed: Error while decoding` |
 | `cuts.saved` | `clip of 31.5 s from 15 parts saved: work/projects/my-film/video/cut-01.mp4` |
 | `cuts.captions_moved` | `12 captions moved to the times of the clip: work/projects/my-film/data/captions.json` |

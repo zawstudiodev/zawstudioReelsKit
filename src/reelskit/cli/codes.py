@@ -439,7 +439,8 @@ CATALOGUE = (
         (
             r"^(--remove-silence only writes the cut list, use --.+ in the next run"
             r"|--.+ can only be used with --remove-silence"
-            r"|--min-pause must be more than two margins, so more than \S+ s, not \S+)$"
+            r"|--min-pause must be more than two margins, so more than \S+ s, not \S+"
+            r"|--margin \S+ is too long for pauses of \S+ s: lower it or raise --min-pause)$"
         ),
     ),
     ("cuts.no_sound", r" has no sound, so its parts stay as they are$"),
@@ -451,6 +452,7 @@ CATALOGUE = (
     ("cuts.list_copy", r"^copy of the old cut list saved: (?P<file>[^\n]+)"),
     ("cuts.pauses_removed", r"^\S+ s -> \S+ s, \d+ cuts? saved: (?P<file>[^\n]+)"),
     ("cuts.next", r"^Read the list and change what you like\. `reels cut` without --remove-silence makes the clip\.$"),
+    ("cuts.zoom", r"^Add --zoom-cuts to every `reels cut` of this project, because a cut without it has no zoom\.$"),
     ("cuts.failed", r"^the cut of .+ at \S+ s failed: .*$"),
     ("cuts.saved", r"^clip of \S+ s from \d+ parts? saved: (?P<file>[^\n]+)"),
     ("cuts.captions_moved", r"^\d+ captions? moved to the times of the clip: (?P<file>[^\n]+)"),

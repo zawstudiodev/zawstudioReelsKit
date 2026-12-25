@@ -119,7 +119,9 @@ def _cut(args: argparse.Namespace) -> int:
     clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1)
     spans = _spans(cuts, clip)
     _show(cuts, spans)
-    _render(clip, out, args.quality, list_mark(cuts))
+    _render(clip, out, args.quality, list_mark(cuts, args.zoom_cuts))
+    if args.zoom_cuts:
+        console.show("Add --zoom-cuts to every `reels cut` of this project, because a cut without it has no zoom.")
     target = _captions_of(out) if args.out else project / "data" / captions.FILE_NAME
     if texts:
         _save_captions(target, cut_captions.move(spans, texts), files)

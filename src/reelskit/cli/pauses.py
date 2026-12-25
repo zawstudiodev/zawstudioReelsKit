@@ -97,6 +97,8 @@ def choose_parts(project: Path, file: Path | None) -> tuple[Cut, ...]:
 def _times(args: argparse.Namespace) -> tuple[float, float]:
     shortest = MIN_PAUSE_S if args.min_pause is None else args.min_pause
     margin = PAUSE_MARGIN_S if args.margin is None else args.margin
+    if shortest <= 2 * margin and args.min_pause is None:
+        raise ValueError(f"--margin {margin:g} is too long for pauses of {shortest:g} s: lower it or raise --min-pause")
     if shortest <= 2 * margin:
         raise ValueError(f"--min-pause must be more than two margins, so more than {2 * margin:g} s, not {shortest:g}")
     return shortest, margin
