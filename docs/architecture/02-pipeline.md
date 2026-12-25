@@ -32,6 +32,10 @@ flowchart LR
 | `reels ci` | quality | runs all CI checks |
 | `reels version` | info | shows the version |
 
+All JSON files are UTF-8. A BOM, the hidden mark that Windows PowerShell 5.1 and some editors put at the start of a file,
+is accepted in the files below and in `manifest.json`. The kit saves its files without it.
+In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, which every command refuses.
+
 ## `data/reel.json`
 
 | Field | Required | Rule |
@@ -43,8 +47,17 @@ flowchart LR
 | `resolution` | yes | `auto`, `720p`, `1080p`, `4k` or a matching `[width, height]` |
 | `quality` | no | `draft`, `standard` or `master`, default `standard` |
 | `duration_s` | yes | from 3 to 180 s |
-| `loudness_lufs` | yes | loudness target |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
+| `lines` | no | list of texts, a note for you and your agent; no command reads it |
+| `loudness_lufs` | no | a number that older versions wrote; no command reads it |
+
+`reels check` refuses unknown fields and wrong types. For a typing error it names the closest field, also in the other files below:
+
+```text
+[FAIL] reel.json: unknown field platfrom, did you mean platform?
+```
+
+The loudness target of a film is `audio_lufs` in `motion.json` or `film.json`.
 
 [13-render-settings.md](13-render-settings.md) explains how `auto` is resolved.
 
@@ -80,6 +93,8 @@ When a project has both files, `reels render` uses `motion.json`.
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 
 A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fade_s`, `font`, `boxes` and `logo`.
+It is on screen from `start` up to, but not including, `end`, so the next scene can start at the same second.
+Its text fades in from transparent within `fade_s` seconds, default 0.4, so save a cover after the fade. With `fade_s: 0` the text is fully visible from the first frame.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.
 

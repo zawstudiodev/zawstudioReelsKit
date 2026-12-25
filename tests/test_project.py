@@ -2,15 +2,18 @@ import contextlib
 import json
 import tempfile
 import unittest
+from codecs import BOM_UTF8
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from reelskit.delivery.profiles import PLATFORMS
-from reelskit.project.assets import AssetRecord, save_manifest
+from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
+from reelskit.project import captions
+from reelskit.project.assets import AssetRecord, load_manifest, save_manifest
 from reelskit.project.config import check_project, default_config, validate_config, warnings
 from reelskit.project.margins import Element, covered, violations
 from reelskit.project.scaffold import FOLDERS, scaffold
-from support import scene, touch
+from support import ROOT, scene, touch
 
 
 class ScaffoldTests(unittest.TestCase):
@@ -45,8 +48,64 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(check_project(self.project), [])
 
     def test_settings_written_by_older_versions_still_pass(self) -> None:
-        self.configure(resolution=[1080, 1920], fps=60)
+        self.configure(resolution=[1080, 1920], fps=60, loudness_lufs=-14)
         self.assertEqual(check_project(self.project), [])
+
+    def test_every_value_written_by_init_passes(self) -> None:
+        for content in (AUTO, *CONTENT):
+            for platform in PLATFORMS:
+                with self.subTest(content=content, platform=platform):
+                    self.assertEqual(validate_config(default_config("reel", content, platform)), [])
+
+    def test_sample_project_passes(self) -> None:
+        self.enterContext(contextlib.chdir(ROOT))
+        self.assertEqual(check_project(Path("templates/project")), [])
+
+    def test_new_projects_have_no_loudness_field(self) -> None:
+        self.assertNotIn("loudness_lufs", default_config("reel"))
+
+    def test_every_wrong_field_is_named_at_once(self) -> None:
+        self.configure(platfrom="tiktok", mood="calm", loudness_lufs="loud", lines=5, slug=None, fps=29)
+        self.assertEqual(
+            check_project(self.project),
+            [
+                "reel.json: unknown field platfrom, did you mean platform?",
+                "reel.json: unknown fields: mood",
+                "reel.json: slug must be text",
+                "reel.json: lines must be a list",
+                "reel.json: loudness_lufs must be a number",
+                "reel.json: fps must be one of: auto, 24, 25, 30, 50, 60",
+            ],
+        )
+
+    def test_missing_fields_are_reported_once(self) -> None:
+        self.assertEqual(
+            validate_config({"quality": "best"}),
+            [
+                "reel.json: missing fields: duration_s, elements, format, fps, resolution, slug",
+                "reel.json: unknown quality 'best'. Available: draft, standard, master",
+            ],
+        )
+
+    def test_wrong_types_are_refused(self) -> None:
+        length, nan = "duration_s must be a number from 3 to 180", float("nan")
+        for name, value, problem in (
+            ("duration_s", True, length),
+            ("duration_s", nan, length),
+            ("duration_s", "30", length),
+            ("fps", True, "fps must be one of: auto, 24, 25, 30, 50, 60"),
+            ("resolution", 1080, "unknown resolution '1080'. Available: auto, 720p, 1080p, 4k"),
+            ("content", "opera", f"unknown content 'opera'. Available: auto, {', '.join(CONTENT)}"),
+            ("platform", ["tiktok"], "unknown platform '['tiktok']'. Available: all, instagram, tiktok, youtube"),
+            ("format", 9, "format must be 9:16"),
+            ("elements", {}, "elements must be a list"),
+            ("lines", ["Hook", 5], "lines item 2 must be text"),
+            ("loudness_lufs", nan, "loudness_lufs must be a number"),
+            ("loudness_lufs", None, "loudness_lufs must be a number"),
+        ):
+            with self.subTest(field=name, value=value):
+                self.configure(**{name: value})
+                self.assertEqual(check_project(self.project), [f"reel.json: {problem}"])
 
     def test_unknown_delivery_choices_are_reported(self) -> None:
         self.configure(resolution=[1920, 1080], content="opera", platform="radio", quality="best")
@@ -67,14 +126,54 @@ class ConfigTests(unittest.TestCase):
 
     def test_invalid_element_is_reported(self) -> None:
         card = {"name": "card", "x": 130, "width": 300}
-        for element in ({"name": "card"}, card | {"y": 300}, card | {"height": 300}, card | {"y": 300, "height": "x"}):
+        for element, problem in (
+            ({"name": "card"}, "missing fields: width, x"),
+            (card | {"y": 300}, "card: y and height must be set together"),
+            (card | {"height": 300}, "card: y and height must be set together"),
+            (card | {"y": 300, "height": "x"}, "height must be a number"),
+            (card | {"x": "130"}, "x must be a number"),
+            (card | {"heigth": 300}, "unknown field heigth, did you mean height?"),
+        ):
             with self.subTest(element=element):
-                self.configure(elements=[element])
-                self.assertIn("invalid element", check_project(self.project)[0])
+                self.configure(elements=[card, element])
+                self.assertEqual(check_project(self.project), [f"reel.json: elements item 2: {problem}"])
 
     def test_broken_json_is_reported(self) -> None:
         (self.project / "data" / "reel.json").write_text("{", encoding="utf-8")
         self.assertIn("invalid JSON", check_project(self.project)[0])
+
+    def test_project_files_work_with_and_without_a_bom(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        for name in ("Main.ttf", "film.html", "work/assets/music/song.mp3"):
+            touch(Path(name))
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        files = {
+            "data/reel.json": default_config("reel"),
+            "data/film.json": film | {"scenes": [scene()], "audio": {"file": "work/assets/music/song.mp3"}},
+            "data/motion.json": {"page": "film.html", "duration": 15},
+            "data/captions.json": {"captions": [{"start": 0, "end": 2, "text": "Hi"}]},
+            "work/assets/manifest.json": {
+                "assets": [asdict(AssetRecord("song", "music", "music/song.mp3", "", "CC0"))]
+            },
+        }
+        for encoding in ("utf-8", "utf-8-sig"):
+            with self.subTest(encoding=encoding):
+                for name, content in files.items():
+                    Path(name).write_text(json.dumps(content), encoding=encoding)
+                self.assertEqual(check_project(self.project), [])
+                self.assertEqual(warnings(self.project), [])
+
+    def test_files_saved_by_the_kit_have_no_bom(self) -> None:
+        texts, manifest = self.project / "data" / "captions.json", self.project / "manifest.json"
+        captions.save(texts, [captions.Caption(0, 2, "Hi")])
+        save_manifest(self.project, [AssetRecord("song", "music", "music/song.mp3", "")])
+        for path in (texts, manifest):
+            path.write_bytes(BOM_UTF8 + path.read_bytes())
+        captions.save(texts, captions.load(texts))
+        save_manifest(self.project, load_manifest(self.project))
+        saved = [path for path in self.project.rglob("*") if path.is_file()]
+        self.assertEqual(len(saved), 4)
+        self.assertEqual([path.name for path in saved if path.read_bytes().startswith(BOM_UTF8)], [])
 
     def film_problems(self, content: object) -> list[str]:
         text = content if isinstance(content, str) else json.dumps(content)
@@ -86,6 +185,12 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(
             self.film_problems({"fps": 999}),
             ["film.json: missing fields: background, duration_s, font, scenes, size"],
+        )
+
+    def test_old_loudness_field_in_a_film_points_to_the_right_one(self) -> None:
+        self.assertEqual(
+            self.film_problems({"loudness_lufs": -16})[0],
+            "film.json: unknown field loudness_lufs, did you mean audio_lufs?",
         )
 
     def test_wrong_values_and_missing_files_in_a_film_are_reported(self) -> None:
@@ -122,7 +227,9 @@ class ConfigTests(unittest.TestCase):
 
     def test_wrong_fps_and_format_are_reported(self) -> None:
         errors = validate_config(default_config("reel") | {"fps": 29, "format": "16:9"})
-        self.assertEqual(errors, ["format must be 9:16", "fps must be one of: auto, 24, 25, 30, 50, 60"])
+        self.assertEqual(
+            errors, ["reel.json: format must be 9:16", "reel.json: fps must be one of: auto, 24, 25, 30, 50, 60"]
+        )
 
 
 class MarginTests(unittest.TestCase):
