@@ -51,13 +51,13 @@ class LengthTests(unittest.TestCase):
 
 
 class PrepareTests(unittest.TestCase):
-    def prepare(self, integrated: float, volume: float = 1) -> str:
+    def prepare(self, integrated: float, volume: float = 1, file: str = "song.wav") -> str:
         measured = Loudness(integrated, -8, 14, -38, 0.1)
         with (
             mock.patch("reelskit.film.soundtrack.analyse", return_value=measured),
             mock.patch("reelskit.film.soundtrack._length", return_value=30),
         ):
-            return prepare(Audio("song.wav", volume=volume), Path(), 10, -14).filters
+            return prepare(Audio(file, volume=volume), Path(), 10, -14).filters
 
     def test_measured_track_is_levelled_with_one_gain(self) -> None:
         filters = self.prepare(-28)
@@ -67,6 +67,12 @@ class PrepareTests(unittest.TestCase):
     def test_volume_is_applied_after_the_loudness(self) -> None:
         filters = self.prepare(-28, 0.5)
         self.assertGreater(filters.index("volume=0.5"), filters.index("loudnorm"))
+
+    def test_only_the_sound_of_a_video_follows_its_time_stamps(self) -> None:
+        self.assertTrue(
+            self.prepare(-20, file="take 1.MOV").startswith("aresample=48000:async=1000:first_pts=0,atrim=")
+        )
+        self.assertTrue(self.prepare(-20).startswith("atrim="))
 
     def test_silence_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, r"the chosen part of song\.wav is silent"):
