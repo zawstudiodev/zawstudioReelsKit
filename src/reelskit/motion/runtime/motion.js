@@ -1,3 +1,5 @@
+export * from './timeline.js';
+
 export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a, b, p) => a + (b - a) * p;
 
@@ -90,8 +92,9 @@ export function pose(node, { x = 0, y = 0, z = 0, s = 1, sx = 1, sy = 1, rx = 0,
 
 export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 110, rotate = 0, out, outTo = -110 }) {
   chars.forEach((node, i) => {
-    const enter = tween(t, at + i * stagger, duration);
-    const leave = out === undefined ? 0 : tween(t, out + i * stagger * 0.5, 0.25, ease.in);
+    const delay = Array.isArray(stagger) ? stagger[i] : i * stagger;
+    const enter = tween(t, at + delay, duration);
+    const leave = out === undefined ? 0 : tween(t, out + delay * 0.5, 0.25, ease.in);
     node.style.transform = `translateY(${from * (1 - enter) + outTo * leave}%) rotate(${rotate * (1 - enter)}deg)`;
   });
 }
