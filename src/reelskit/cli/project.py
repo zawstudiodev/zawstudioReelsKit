@@ -6,6 +6,7 @@ from pathlib import Path
 from reelskit import doctor
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
+from reelskit.cli.beats import show_distances
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
 from reelskit.project import workspace
 from reelskit.project.config import check_project, warnings
@@ -42,6 +43,8 @@ def _check(args: argparse.Namespace) -> int:
     problems = check_project(args.project_dir)
     for note in [] if problems else warnings(args.project_dir):
         console.warning(note)
+    if args.beats and not problems:
+        show_distances(args.project_dir)
     return console.report(problems, "configuration and margins are valid")
 
 
@@ -55,4 +58,5 @@ def register(commands: Commands) -> None:
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")
     check.add_argument("project_dir", type=Path)
+    check.add_argument("--beats", action="store_true", help="show how far the scene changes are from the beats")
     check.set_defaults(handler=_check)
