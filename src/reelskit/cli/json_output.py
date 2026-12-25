@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import errno
 import inspect
 import io
 import json
 import math
 import os
 import re
+import stat
 import sys
 import threading
 import traceback
@@ -124,10 +124,15 @@ class Parser(argparse.ArgumentParser):
 
 
 def take_option(arguments: Sequence[str]) -> tuple[bool, list[str]]:
-    """Look for the option, also shortened, and return the other arguments. After ``--`` it is a name, not an option."""
+    """Look for the option, also shortened, and return the other arguments. After ``--`` it is a name, not an option.
+
+    ``--json=true`` stays among them, so its error is about this argument, but the error is printed as JSON.
+    """
     end = arguments.index("--") if "--" in arguments else len(arguments)
-    others = [argument for argument in arguments[:end] if len(argument) < 3 or not OPTION.startswith(argument)]
-    return len(others) < end, [*others, *arguments[end:]]
+    names = [argument.partition("=")[0] for argument in arguments[:end]]
+    found = [len(name) > 2 and OPTION.startswith(name) for name in names]
+    others = [text for text, chosen in zip(arguments[:end], found, strict=True) if not chosen or "=" in text]
+    return any(found), [*others, *arguments[end:]]
 
 
 def _divert_output() -> int | None:
@@ -175,10 +180,11 @@ def _print_object(text: str) -> None:
     try:
         print(text, flush=True)
     except OSError as error:
-        if error.errno not in (errno.EPIPE, errno.EINVAL):
+        target = sys.stdout.fileno()
+        if not isinstance(error, BrokenPipeError) and not stat.S_ISFIFO(os.fstat(target).st_mode):
             raise
         with open(os.devnull, "wb") as nowhere:
-            os.dup2(nowhere.fileno(), sys.stdout.fileno())
+            os.dup2(nowhere.fileno(), target)
 
 
 def print_json(command: Callable[[], int]) -> int:

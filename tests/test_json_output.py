@@ -93,6 +93,13 @@ class OptionTests(JsonTestCase):
             with self.subTest(arguments):
                 self.assertEqual(self.run_text(*arguments), expected)
 
+    def test_option_with_a_value_is_an_error_in_json(self) -> None:
+        for arguments in (["--json=true", "check", "reel"], ["check", "reel", "--js=1"]):
+            with self.subTest(arguments):
+                (message,) = self.run_json(*arguments, code=2)["messages"]
+                self.assertEqual((message["level"], message["code"]), ("fail", "argument.invalid"))
+                self.assertIn("ignored explicit argument", message["text"])
+
     def test_name_after_two_dashes_is_not_an_option(self) -> None:
         code, output, errors = self.run_text("check", "--", "--json")
         self.assertEqual((code, output), (1, ""))
