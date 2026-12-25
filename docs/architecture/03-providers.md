@@ -41,6 +41,10 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   `enable=gte(n\,A)*lt(n\,B)` limits its time, where A is the first frame at or after the start of the scene and B the first one at or after its end.
   Scenes that touch therefore never share a frame and leave none empty.
 - Boxes and logo: `drawbox` and `overlay` with the time limits of their scene.
+- Captions: the last layers, one `drawtext` per line with the same time limits and without a fade. The lines stand on a common baseline, so the text does not jump between captions.
+  Boxes are filters of their own below all lines of the caption, so a box never covers the letters of the line above it.
+- Long films: Windows limits a command to 32,767 characters. A filter graph above 30,000 characters, or 120,000 on other systems, goes to ffmpeg in a file.
+  The option for it, [`-/filter_complex`](https://ffmpeg.org/ffmpeg.html#Options), needs ffmpeg 7.0 or newer (checked on 2026-12-25). Shorter graphs also work with older versions.
 - Sound: your own track from `audio`, measured first and then brought to `audio_lufs`. Without it, two sine waves at 110 and 165 Hz.
 - Positions and font sizes are multiplied by the output size, so text stays sharp in 4K.
 - Fonts and texts are copied to a temporary folder, so a Windows drive colon cannot break the filter graph.
@@ -90,7 +94,7 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
   The file is always SDR. An HDR clip in the page is converted to SDR by HyperFrames, so the colors around it stay the same.
 - **Sound** comes from the `<audio>` elements of the page. A whole film is brought to `audio_lufs`. A preview keeps its own volume, because the rest of the film is unknown.
 - **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
-- `scenes`, `logo` and `audio` are not used with a composition.
+- `scenes`, `logo`, `audio` and `captions` are not used with a composition.
 - Telemetry and update checks of HyperFrames are turned off during a render. It leaves a `.hyperframes` folder next to the page.
 
 The live tests render a short film with it on every system in CI. On your computer they are skipped when HyperFrames is not installed.

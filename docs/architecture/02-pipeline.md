@@ -101,6 +101,7 @@ These three commands check the project before they draw: `reel.json`, the rules 
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | from −70 to −5, default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
+| `captions` | no | the lines of a `captions.json` shown over the film, see [captions of a text film](#captions-of-a-text-film) |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 
 `reels check` refuses a scene with a value outside these ranges:
@@ -160,6 +161,44 @@ Scenes that only follow each other, texts at different heights and empty lines g
 The track is cut to the film, measured, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
 `reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
 
+### Captions of a text film
+
+```json
+{
+  "captions": {
+    "file": "work/projects/my-film/data/captions.json",
+    "size": 56,
+    "color": "#FFFFFF",
+    "y": 1100,
+    "box_color": "#14120F"
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `file` | [`captions.json`](#datacaptionsjson) of the film, path from the repository root |
+| `size` | from 16 to 1464 px, default 56 |
+| `color` | `#RRGGBB`, default `#FFFFFF` |
+| `y` | top of the first line, default 1100 |
+| `font` | relative path to an existing file, default the `font` of the film |
+| `box_color` | `#RRGGBB` of a box behind every line; without it there is no box |
+
+The captions are drawn last, over the scenes and the logo, in the frames from `start` up to, but not including, `end`. `reels cover` shows them too.
+Every caption starts at `y`, and each further line of it stands 1.2 × `size` lower. All lines are centred.
+The kit does not wrap a long line. Put a line break in the text of the caption, in `captions.json` or in the SRT file.
+A box is wider than its line by 0.35 × `size` on each side, and it adds 0.15 × `size` above and below the caption.
+
+`reels check` names a caption by its number and its first words:
+
+```text
+[FAIL] film.json: caption 3 'Much too long for one line of...': left edge at -24.5 px, minimum is 130 px, put a line break in its text or use a smaller size
+```
+
+It reports a caption, with its box, that is wider than the safe area or enters a [covered zone](13-render-settings.md#covered-zones) of the platform in `reel.json`.
+The width is an estimate, as for a scene. It also reports a missing file, a caption outside the frame or the film, and characters that the font does not have.
+`reels render` and `reels cover` stop for the same reasons, except for the covered zones.
+
 ## One film length
 
 The length of a film is written in up to three places. The render uses `motion.json` or `film.json`, and the others must agree with it.
@@ -204,6 +243,8 @@ of `film.json`. A character is reported when none of these files has it. It is o
 which looks different and depends on the computer. Nothing is compared when the page has no such rule, when a stylesheet or a font comes from another
 server, or when a font file is missing or has another format such as WOFF2. The check does not know which of the fonts `.caption` uses, and does not see
 fonts loaded by JavaScript or `@import`, or other texts of the page.
+
+A text film shows the captions when `film.json` has a [`captions`](#captions-of-a-text-film) object. Characters that its font does not have are then a `[FAIL]`.
 
 A film page shows the captions with one helper:
 

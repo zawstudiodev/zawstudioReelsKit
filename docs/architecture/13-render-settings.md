@@ -90,7 +90,7 @@ A size that breaks a limit gives a note before the render. A file that is too la
 
 ## Covered zones
 
-Every app draws its buttons, profile name and description over the video. `reels check` reports elements that enter these zones,
+Every app draws its buttons, profile name and description over the video. `reels check` reports elements and [captions of a text film](02-pipeline.md#captions-of-a-text-film) that enter these zones,
 and `reels frames --zones` shades them on the review sheet.
 
 | Platform | Top | Bottom | Free height |

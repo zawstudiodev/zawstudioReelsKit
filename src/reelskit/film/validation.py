@@ -4,6 +4,7 @@ from contextlib import suppress
 from itertools import combinations
 from pathlib import Path
 
+from reelskit.film.captions import caption_problems
 from reelskit.film.ffmpeg import LINE_SPACING
 from reelskit.film.font import FontError, describe, load_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
@@ -42,7 +43,7 @@ def _composition_problems(spec: FilmSpec, page: Path) -> list[str]:
         problems.append(f"composition needs the provider '{HYPERFRAMES}', not '{spec.provider}'")
     if page.suffix.lower() != ".html" or not page.is_file():
         problems.append(f"missing composition: {spec.composition} (give the path to its HTML file)")
-    if unused := [name for name in ("scenes", "logo", "audio") if getattr(spec, name)]:
+    if unused := [name for name in ("scenes", "logo", "audio", "captions") if getattr(spec, name)]:
         problems.append(f"{', '.join(unused)}: not used with a composition, put them in its HTML file")
     return problems
 
@@ -155,7 +156,7 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
         width = scene.estimated_width()
         if _has_valid_size(scene):
             elements.append(Element(name=f"scene {index}", x=(LAYOUT_SIZE[0] - width) / 2, width=width))
-    return problems + violations(elements)
+    return problems + violations(elements) + caption_problems(spec, root)
 
 
 def _line_boxes(scene: Scene) -> list[range]:
