@@ -34,7 +34,7 @@ from reelskit.project.timeline import Beats, Timeline
 from reelskit.sound import meter
 from reelskit.sound.levels import Hit, Levels
 from reelskit.sound.loudness import NoSoundTrackError
-from support import ROOT, scene, tiny_font, touch
+from support import ROOT, left_behind, scene, tiny_font, touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
 ROW = re.compile(r"^\| `([a-z_.]+)` \| (.+) \|$", re.MULTILINE)
@@ -95,6 +95,12 @@ QUOTED = (
     ("page.not_allowed", "motion.json: allow_folders cannot open {}: there is no such folder where reels runs"),
     ("project.damaged", "the project my-film is damaged: {}"),
     ("project.not_recorded", "the result is not saved for `reels list`: {}"),
+    (
+        "clean.not_deleted",
+        "Nothing is deleted yet. To delete what stopped commands left (1 folder, 5 B): `reels clean {} --yes`",
+    ),
+    ("clean.failed", "cannot delete work/projects/my-film/out/.reels-1a2b3c4d: {}"),
+    ("clean.folder_missing", "no such folder: {}"),
     ("film.not_checked", "cannot check out/my-film.mp4: {}"),
     (
         "scene.text_height",
@@ -338,6 +344,16 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("config"), ["config.syntax"])
         touch(Path("reels.toml"), b"output = '.'")
         self.assertEqual(self.codes("config", PROJECT), ["config.output_folder"])
+
+    def test_cleaning(self) -> None:
+        with mock.patch("tempfile.tempdir", str(Path("temp").absolute())):
+            self.assertEqual(self.codes("clean", "none"), ["clean.folder_missing"])
+            self.assertEqual(self.codes("clean"), ["clean.nothing"])
+            left_behind(Path("temp"))
+            self.assertEqual(self.codes("clean"), ["clean.not_deleted"])
+            with mock.patch("reelskit.project.leftovers.remove", side_effect=PermissionError(13, "in use")):
+                self.assertEqual(self.codes("clean", "--yes"), ["clean.failed"])
+            self.assertEqual(self.codes("clean", "--yes"), ["clean.deleted"])
 
     def test_margins(self) -> None:
         wide = {"name": "wide", "x": 100, "width": 900}

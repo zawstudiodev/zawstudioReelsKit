@@ -5,9 +5,7 @@ import contextlib
 import importlib.util
 import queue
 import shutil
-import signal
 import subprocess
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -26,6 +24,7 @@ from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.score import run_score
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
+from reelskit.work_folder import shielded, work_folder
 
 PACKAGES = ("numpy", "scipy", "playwright")
 PACKAGES_FIX = 'python -m pip install -e ".[motion]"'
@@ -33,28 +32,11 @@ CHUNK_FRAMES = 24
 POLL_S = 0.1
 INTERRUPT_GRACE_S = 0.5
 STOP_LIMIT_S = 3.0
-REMOVE_ATTEMPTS = 10
 JOINING_SHARE = 0.3
 FFMPEG = ["ffmpeg", "-v", "error", "-y"]
 
 type LengthReport = Callable[[float | None], None]
 type Inspection[T] = Callable[[Camera], T]
-
-
-@contextlib.contextmanager
-def _shielded() -> Iterator[None]:
-    """Hold Ctrl+C back until the block ends, so that pressing it again cannot break a cleanup that has begun."""
-    if threading.current_thread() is not threading.main_thread():
-        yield
-        return
-    held: list[int] = []
-    previous = signal.signal(signal.SIGINT, lambda number, _: held.append(number))
-    try:
-        yield
-    finally:
-        signal.signal(signal.SIGINT, previous or signal.SIG_DFL)
-    if held:
-        signal.raise_signal(signal.SIGINT)
 
 
 def _await_interrupt() -> None:
@@ -72,7 +54,7 @@ def _ffmpeg(command: list[str], stdin: int | None = None) -> Iterator[subprocess
         try:
             yield process
         except BaseException:
-            with _shielded():
+            with shielded():
                 process.kill()
                 process.wait()
                 if process.stdin is not None:
@@ -163,7 +145,7 @@ def _supervise(threads: list[threading.Thread], stop: _Stop) -> None:
             while thread.is_alive():
                 thread.join(POLL_S)
     finally:
-        with _shielded():
+        with shielded():
             stop.request()
             deadline = time.monotonic() + STOP_LIMIT_S
             for thread in threads:
@@ -265,30 +247,12 @@ def _capture(
 
 
 @contextlib.contextmanager
-def _render_folder(parent: Path | None = None) -> Iterator[str]:
-    """Temporary folder of one render. A file that cannot be removed must not replace the reason of a failure.
-
-    An ffmpeg that was started through a launcher can hold its file for a moment after the launcher has ended.
-    """
-    folder = tempfile.TemporaryDirectory(prefix="reels-", dir=parent, ignore_cleanup_errors=True)
-    try:
-        yield folder.name
-    finally:
-        with _shielded():
-            for _ in range(REMOVE_ATTEMPTS):
-                folder.cleanup()
-                if not Path(folder.name).exists():
-                    break
-                time.sleep(POLL_S)
-
-
-@contextlib.contextmanager
 def _clip_folder(cache: Path) -> Iterator[str]:
     """Folder for the clip pictures of one render. The cache around it goes too, unless another render uses it."""
     cache.mkdir(parents=True, exist_ok=True)
     try:
-        with _render_folder(cache) as folder:
-            yield folder
+        with work_folder(parent=cache) as folder:
+            yield str(folder)
     finally:
         with contextlib.suppress(OSError):
             cache.rmdir()
@@ -346,8 +310,7 @@ def render(
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
     span = span or Span(0, spec.frames, spec.fps)
-    with replacing(out) as target, _render_folder() as temporary:
-        folder = Path(temporary)
+    with replacing(out) as target, work_folder() as folder:
         audio = compose_score(spec, root, folder / "score.wav")
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
         segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
