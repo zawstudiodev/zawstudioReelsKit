@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from reelskit.delivery.profiles import Platform, Ratio
-from reelskit.film.layout import BOX_PADDING_Y, TextBlock, free_height, own_values
+from reelskit.film.layout import BOX_PADDING_Y, TextBlock, free_height, own_values, placed
 from reelskit.standards import MAX_CAPTION_LINES
 
 if TYPE_CHECKING:
@@ -29,7 +29,8 @@ class Change:
     """Step from the ratio in which a film is written to the ratio that is rendered.
 
     The parts of a scene keep their sizes and distances and move together, to the same place between the covered parts
-    of the frame. A position in ``ratios`` wins over that, and a new ``y`` of a text takes the other parts along.
+    of the frame. A position in ``ratios`` wins over that, and a new ``y`` or ``place`` of a text takes the other parts
+    along.
     """
 
     base: Ratio
@@ -61,9 +62,17 @@ class Change:
             parts.append((scene.clip.y, scene.clip.y))
         return (min(top for top, _ in parts), max(bottom for _, bottom in parts)) if parts else None
 
+    def _has_own_y(self, scene: Scene) -> bool:
+        return any(self._own(block).get("y") is not None for block in _texts(scene))
+
     def _given_shift(self, scene: Scene) -> int | None:
-        found = ((block, self._own(block).get("y")) for block in _texts(scene))
-        return next((y - block.top for block, y in found if y is not None), None)
+        """Return how far the first text with an own height moves, from where it is drawn to where it will be drawn."""
+        found = ((block, self._own(block)) for block in _texts(scene))
+        return next((self._drawn_shift(block, own) for block, own in found if "y" in own), None)
+
+    def _drawn_shift(self, block: TextBlock, own: dict[str, Any]) -> int:
+        moved = placed(replace(block, ratios={}, **own), self.platform, self.target)
+        return moved.top - placed(block, self.platform, self.base).top
 
     def _shift(self, scene: Scene) -> tuple[int, int]:
         spare = self.target.width - self.base.width
@@ -118,7 +127,7 @@ class Change:
         found: list[str] = []
         for number, scene in enumerate(scenes, start=1):
             span = None if self.base == self.target else self._span(scene)
-            if span and span[1] - span[0] > free and self._given_shift(scene) is None:
+            if span and span[1] - span[0] > free and not self._has_own_y(scene):
                 size = f"its texts and boxes are {span[1] - span[0]} px high together"
                 advice = f"set their positions for {self.target.name} in ratios"
                 found.append(f"scene {number}: {size}, but {app} only {free} px uncovered, {advice}")
@@ -126,8 +135,10 @@ class Change:
 
     def composition_problem(self) -> str:
         width, height = self.target.layout
-        advice = f"make a film of its own for {self.target.name}, with an HTML file and size [{width}, {height}]"
-        return f"the composition is a {self.base.name} page and cannot change its shape, {advice}"
+        own, wanted = self.base.name, self.target.name
+        kept = f'"format" in reel.json has to be "{own}" too'
+        other = f'{wanted} needs a film of its own with an HTML file, size [{width}, {height}] and "format": "{wanted}"'
+        return f"the composition is a {own} page and cannot change its shape: {kept}, and {other}"
 
 
 def _texts(scene: Scene) -> Sequence[TextBlock]:

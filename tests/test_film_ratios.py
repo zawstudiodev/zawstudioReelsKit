@@ -72,6 +72,15 @@ class AutomaticPositionTests(unittest.TestCase):
                 self.assertEqual(moved.clip.y - moved.top, 130)
                 self.assertLess(moved.top, 300)
 
+    def test_clip_keeps_its_distance_to_a_text_with_a_place(self) -> None:
+        clip = {"file": "work/table.mp4", "fit": "contain", "y": 430}
+        for own in ({"place": "middle"}, {"y": 200}):
+            with self.subTest(own):
+                parts = {"place": "top", "clip": clip, "ratios": {"16:9": own}}
+                written, moved = drawn(RATIOS["9:16"], **parts), drawn(WIDE, **parts)
+                assert moved.clip is not None and moved.clip.y is not None
+                self.assertEqual(moved.clip.y - moved.top, 430 - written.top)
+
     def test_clip_in_the_middle_stays_there(self) -> None:
         moved = drawn(SQUARE, clip={"file": "work/table.mp4", "fit": "contain"})
         assert moved.clip is not None
@@ -124,6 +133,28 @@ class OwnPositionTests(unittest.TestCase):
     def test_new_y_takes_the_other_parts_along(self) -> None:
         moved = drawn(WIDE, y=800, ratios={"16:9": {"y": 400}}, boxes=[box(400, 940, 280, 6)])
         self.assertEqual((moved.top, moved.boxes[0].y), (400, 540))
+
+    def test_parts_keep_their_distance_to_a_text_with_a_place(self) -> None:
+        vertical = RATIOS["9:16"]
+        for name, text in (
+            ("new y, near line", {"place": "top", "ratios": {"16:9": {"y": 200}}, "boxes": [box(400, 420, 280, 8)]}),
+            ("new y, far line", {"place": "top", "ratios": {"16:9": {"y": 200}}, "boxes": [box(400, 900, 280, 8)]}),
+            ("new place", {"y": 300, "ratios": {"16:9": {"place": "middle"}}, "boxes": [box(400, 440, 280, 8)]}),
+            ("other place", {"place": "top", "ratios": {"16:9": {"place": "middle"}}, "boxes": [box(9, 440, 9, 8)]}),
+        ):
+            with self.subTest(name):
+                parts = text | {"logo": {"x": 440, "y": 500, "w": 200}}
+                written, moved = drawn(vertical, **parts), drawn(WIDE, **parts)
+                assert written.logo is not None and moved.logo is not None
+                self.assertEqual(moved.boxes[0].y - moved.top, written.boxes[0].y - written.top)
+                self.assertEqual(moved.logo.y - moved.top, written.logo.y - written.top)
+
+    def test_text_without_a_place_takes_its_line_along_as_written(self) -> None:
+        line = [box(400, 440, 280, 8)]
+        for own, expected in (({}, (140, 280)), ({"16:9": {"y": 200}}, (200, 340)), ({"1:1": {"y": 200}}, (140, 280))):
+            with self.subTest(own):
+                moved = drawn(WIDE, y=300, ratios=own, boxes=line)
+                self.assertEqual((moved.top, moved.boxes[0].y), expected)
 
     def test_boxes_and_logo_of_a_shape_are_used_as_written(self) -> None:
         own = {"boxes": [box(5, 6, 7, 8)], "logo": {"x": 200, "y": 150, "w": 300}}
@@ -179,6 +210,11 @@ class ProblemTests(unittest.TestCase):
         own = [text | {"ratios": {"1:1": {"y": y}}} for text, y in zip(texts, (200, 600), strict=True)]
         self.assertEqual([text.top for text in drawn(SQUARE, text="", texts=own).texts], [200, 600])
 
+    def test_new_place_of_one_text_leaves_the_others_too_high(self) -> None:
+        texts = [{"text": "One", "y": 300, "ratios": {"1:1": {"place": "middle"}}}]
+        texts += [{"text": "Two", "y": 320}, {"text": "Three", "y": 1150}]
+        self.assertIn("are 945 px high together", self.refused(SQUARE, scene(text="", texts=texts)))
+
     def test_composition_stays_in_its_shape(self) -> None:
         data = {"composition": "film/index.html", "provider": "hyperframes", "duration_s": 3, "size": [1920, 1080]}
         self.assertEqual(FilmSpec.from_dict(data, EVERYWHERE, WIDE).size, (1920, 1080))
@@ -187,8 +223,8 @@ class ProblemTests(unittest.TestCase):
         self.assertEqual(
             error.exception.problems,
             [
-                "film.json: the composition is a 16:9 page and cannot change its shape, make a film of its own for 1:1,"
-                " with an HTML file and size [1080, 1080]"
+                'film.json: the composition is a 16:9 page and cannot change its shape: "format" in reel.json has to be'
+                ' "16:9" too, and 1:1 needs a film of its own with an HTML file, size [1080, 1080] and "format": "1:1"'
             ],
         )
 

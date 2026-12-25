@@ -694,7 +694,9 @@ The checks look at each text and name it, for example `scene 1, text 2`.
 - The texts, boxes, the logo and the `y` of a clip move together in a scene. They keep their distances and their place between the [covered zones](13-render-settings.md#covered-zones):
   a scene in the middle stays in the middle.
 - A box or a color that fills the frame fills the new frame, and a box at an edge stays at that edge.
-- `place` and `align` work as before, with the zones and margins of the new shape. A clip fills the new frame by its `fit`.
+  Boxes that fill the frame only together, such as the halves of a split screen, need their own `boxes` in `ratios`.
+- `place` and `align` work as before, with the zones and margins of the new shape. The distance from such a text to a box or the logo can change a little.
+- A clip fills the new frame by its `fit`.
 
 `ratios` holds the values that you want to choose yourself. The names are the shapes:
 
@@ -718,7 +720,8 @@ The checks look at each text and name it, for example `scene 1, text 2`.
 | scene | also `boxes`, a list that replaces all boxes, and `logo` |
 | `captions` | `size` and `y` |
 
-What a shape does not name comes from the scene. A new `y` of a text also takes the other parts of its scene along, so a line under a title stays under it.
+What a shape does not name comes from the scene. A new `y` or `place` of a text also takes the other parts of its scene along, so a line under a title stays under it.
+When several texts of a scene have one, the other parts follow the first of these texts.
 `y` counts in the pixels of that shape: 1350 for 4:5 and 1080 for 1:1 and 16:9.
 A scene that is higher than the free part of the new shape stops the command, and the message names the scene. Give it a smaller `size` or its own positions then.
 
@@ -729,6 +732,7 @@ A scene that is higher than the free part of the new shape stops the command, an
 ```
 
 A film with a [`composition`](03-providers.md#hyperframes-optional-tested) has only the shape of its page.
+For another shape make a film of its own, with an HTML file, its `size` in `film.json` and the same shape as `"format": "1:1"` in `reel.json`.
 
 ### Your own music or voice
 
