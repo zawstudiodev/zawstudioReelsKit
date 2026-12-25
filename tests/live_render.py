@@ -857,7 +857,7 @@ class ClipFilmTests(LiveTestCase):
     def test_render_never_replaces_a_clip_of_the_film(self) -> None:
         clip = self.assets / "numbers.mp4"
         numbered_clip(clip, 2)
-        self.write_film(clip.name, length=1)
+        self.write_film(clip.name, length=3)
         content = clip.read_bytes()
         options = ("--quality", "draft", "--size", "720p", "--out", clip)
         output = self.reels("render", self.project, *options, code=2)
