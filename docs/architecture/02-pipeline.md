@@ -469,13 +469,13 @@ A sound with a `scene` moves with it: change `start` of the scene and nothing el
 - **Short sounds:** a click measures much quieter than it sounds, so the peak of an effect also stays at most 14 dB above the loudness of a voice.
 - **Voice:** all voices together lower all music, exactly as in [a voice with music](#a-voice-with-music). Effects and the sound of clips keep their volume.
 - **Peaks:** the limiter takes at most 12 dB from the highest peak of the mix. A film with only a few short clicks therefore stays quieter than its target.
-  `reels render` and `reels loudness` then say that the loud peaks keep it quiet. Add music or a voice, or choose longer sounds.
+  `reels render` and `reels loudness` then say that the loud peaks keep it quiet. Add music or a voice, or choose longer sounds. A lower `volume` of every click changes nothing, because it sets only the balance.
 
 `reels check` names the track by its place in the list:
 
 | `reels check` finds | Result |
 |---|---|
-| a missing file, or one without sound | `[FAIL]` |
+| a missing file, or one without a sound track | `[FAIL]` |
 | a `scene` that no scene has as its `name` | `[FAIL]` with a similar name |
 | a start before the film or after its end, or a `start_s` after the end of the file | `[FAIL]` with the times |
 | a voice or an effect that the end of the film cuts off without a `fade_out_s` | `[WARN]` with the missing seconds |

@@ -323,7 +323,7 @@ A new command needs no code for this, because every message that it prints with 
 | `loudness.measured` | `loudness -14.1 LUFS (target -14)` |
 | `loudness.peak` | `true peak -1.5 dB (limit -1): the highest point of the sound wave, also between two samples` |
 | `loudness.peak_high` | `true peak -0.2 dB is above the limit of -1 dB, so the sound can distort when an app compresses it again: lower its loudest moments, or make the whole sound at least 0.8 dB quieter` |
-| `loudness.limited` | `the peaks are already at -2.5 dB, so the film cannot be louder: lower the volume of its sharpest sounds, such as clicks, or add music` |
+| `loudness.limited` | `the peaks are already at -2.5 dB, so the film cannot be louder: add music or a voice, or, when other sounds play too, lower the volume of the sharpest ones, such as clicks` |
 | `loudness.too_short` | `the sound track is shorter than 0.4 seconds, too short to measure: my-film.mp4` |
 | `loudness.silent` | `the sound track is silent: my-film.mp4` |
 | `loudness.no_sound` | `the file has no sound track: my-film.mp4` |
