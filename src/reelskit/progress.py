@@ -131,19 +131,22 @@ def _put(stream: TextIO, text: str) -> None:
         stream.flush()
     except (OSError, ValueError) as error:
         with contextlib.suppress(OSError, ValueError):
-            _leave_closed_pipe(stream, error)
+            leave_closed_pipe(stream, error)
 
 
-def _leave_closed_pipe(stream: TextIO, error: Exception) -> None:
+def leave_closed_pipe(stream: TextIO, error: Exception) -> bool:
     """Send the rest of the output to nowhere when its reader has left, as ``head`` does after the lines it wants.
 
     The failed text stays in the stream. Python would write it again at the end, fail and change the exit code.
+    Windows reports a closed pipe in two ways. The result is False when the error has another reason.
     """
     target = stream.fileno()
-    if isinstance(error, BrokenPipeError) or stat.S_ISFIFO(os.fstat(target).st_mode):
-        nowhere = os.open(os.devnull, os.O_WRONLY)
-        os.dup2(nowhere, target)
-        os.close(nowhere)
+    if not isinstance(error, BrokenPipeError) and not stat.S_ISFIFO(os.fstat(target).st_mode):
+        return False
+    nowhere = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(nowhere, target)
+    os.close(nowhere)
+    return True
 
 
 class LogReporter(Reporter):
@@ -152,12 +155,12 @@ class LogReporter(Reporter):
     def __init__(self, stream: TextIO, clock: Clock = time.monotonic) -> None:
         super().__init__(clock)
         self._stream = stream
-        self._printed: tuple[Stage, int] | None = None
+        self._printed: tuple[str, int] | None = None
 
     def _show(self, stage: Stage) -> None:
         step = stage.percent // LOG_STEP
-        if self._printed is None or self._printed[0] is not stage or self._printed[1] < step:
-            self._printed = (stage, step)
+        if self._printed is None or self._printed[0] != stage.name or self._printed[1] < step:
+            self._printed = (stage.name, step)
             _put(self._stream, stage.text() + "\n")
 
 
