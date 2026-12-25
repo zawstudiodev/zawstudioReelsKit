@@ -13,6 +13,7 @@ from reelskit.cli.arguments import Commands
 from reelskit.cli.export_plan import Picture, Target
 from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
 from reelskit.cli.platform_label import concerns
+from reelskit.delivery import cut_freshness
 from reelskit.delivery.output import replacing
 from reelskit.delivery.platform_limits import film_conflicts, listed
 from reelskit.delivery.profiles import PLATFORMS
@@ -167,7 +168,7 @@ def _export(args: argparse.Namespace) -> int:
     require_ffmpeg()
     console.provide(project=project, film_file=path)
     _show_settings(found)
-    for problem in found[0].settings.footage_warnings:
+    for problem in (*found[0].settings.footage_warnings, *cut_freshness.notes(project)):
         console.warning(problem)
     export = Export(args, path, found)
     params.choose(export.args, path)

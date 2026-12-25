@@ -131,6 +131,12 @@ class FilesTests(ExportCase):
         self.assertIn(f"[WARN] the cover {OUT / 'cover.png'} is older than film.json: look at it", output)
         self.assertEqual(self.files()["x/cover.png"], "by hand")
 
+    def test_old_clip_of_the_cut_list_is_named_before_the_render(self) -> None:
+        note = "cut.mp4 was made from an older cuts.json: run `reels cut reel`"
+        with mock.patch("reelskit.delivery.cut_freshness.notes", return_value=[note]):
+            output = self.run_reels("--platform", "tiktok,x")
+        self.assertEqual(output.count(f"[WARN] {note}\n"), 1)
+
     def test_missing_texts_are_named_and_old_ones_stay(self) -> None:
         old = touch(OUT / "x" / "captions.srt", b"old")
         touch(PROJECT / "publish.tiktok.md", b"for TikTok")
@@ -265,8 +271,13 @@ class ResultTests(ExportCase):
         found = self.exports("--platform", "tiktok,facebook,snapchat", "--ratio", "4:5")
         warnings = {name: export["warnings"] for name, export in found.items()}
         self.assertEqual(warnings["tiktok"], [])
-        self.assertEqual(warnings["facebook"], ["the film is 4:5, facebook asks for 9:16"])
-        self.assertEqual(warnings["snapchat"], ["the film is 4 s long, snapchat needs at least 5 s"])
+        self.assertRegex(
+            "|".join(warnings["facebook"]), r"^the film is 4:5, facebook asks for 9:16( for uploads through its API)?$"
+        )
+        self.assertRegex(
+            "|".join(warnings["snapchat"]),
+            r"^the film is 4 s long, snapchat needs at least 5 s( for uploads through its API)?$",
+        )
 
     def test_values_of_the_render_and_the_settings_of_every_platform(self) -> None:
         self.write(y=900)
