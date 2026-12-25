@@ -210,6 +210,10 @@ class PlaceTests(unittest.TestCase):
                 film_spec(tracks=[bell, bell | changes])
             self.assertEqual(caught.exception.problems, [f"film.json: tracks item 2: {problem}"])
 
+    def test_picture_behind_a_clip_is_a_recording_too(self) -> None:
+        clip = {"file": "clip.mp4", "fit": "contain", "fill": "image", "fill_image": "wall.jpg"}
+        self.assertEqual(film_spec(scenes=[scene(clip=clip)]).recordings, ["clip.mp4", "wall.jpg"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -62,6 +62,21 @@ class AutomaticPositionTests(unittest.TestCase):
         self.assertEqual((two.top - one.top, moved.boxes[0].y - one.top, one.top - moved.logo.y), (200, 140, 120))
         self.assertEqual((moved.boxes[0].x, moved.boxes[0].w, moved.logo.x), (840, 240, 860))
 
+    def test_clip_moves_with_the_texts_of_its_scene(self) -> None:
+        clip = {"file": "work/table.mp4", "fit": "contain", "y": 430}
+        for ratio in (PORTRAIT, SQUARE, WIDE):
+            with self.subTest(ratio=ratio.name):
+                moved = drawn(ratio, y=300, size=80, clip=clip)
+                assert moved.clip is not None
+                assert moved.clip.y is not None
+                self.assertEqual(moved.clip.y - moved.top, 130)
+                self.assertLess(moved.top, 300)
+
+    def test_clip_in_the_middle_stays_there(self) -> None:
+        moved = drawn(SQUARE, clip={"file": "work/table.mp4", "fit": "contain"})
+        assert moved.clip is not None
+        self.assertIsNone(moved.clip.y)
+
     def test_side_of_a_scene_follows_the_side_of_its_text(self) -> None:
         for align, x in (("left", 130), ("center", 550), ("right", 970)):
             with self.subTest(align):

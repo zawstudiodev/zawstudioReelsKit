@@ -48,7 +48,7 @@ class Change:
         return new.top + round(share * max(free_height(self.platform, self.target) - height, 0)) - top
 
     def _span(self, scene: Scene) -> tuple[int, int] | None:
-        """Return the top and bottom of all parts that move together. A logo counts only with its top."""
+        """Return the top and bottom of all parts that move together. A logo or a clip counts only with its top."""
         own = self._own(scene)
         texts = [replace(block, ratios={}, **self._own(block)) for block in _texts(scene)]
         parts = [(block.top, block.top + block.height) for block in texts if block.place is None]
@@ -57,6 +57,8 @@ class Change:
             parts += [(box.y, box.y + box.h) for box in inner]
         if scene.logo and "logo" not in own:
             parts.append((scene.logo.y, scene.logo.y))
+        if scene.clip and scene.clip.y is not None:
+            parts.append((scene.clip.y, scene.clip.y))
         return (min(top for top, _ in parts), max(bottom for _, bottom in parts)) if parts else None
 
     def _given_shift(self, scene: Scene) -> int | None:
@@ -95,6 +97,8 @@ class Change:
             moved = replace(moved, boxes=tuple(self._box(box, right, down) for box in scene.boxes))
         if scene.logo and "logo" not in own:
             moved = replace(moved, logo=replace(scene.logo, x=scene.logo.x + right, y=scene.logo.y + down))
+        if scene.clip and scene.clip.y is not None:
+            moved = replace(moved, clip=replace(scene.clip, y=scene.clip.y + down))
         return moved
 
     def captions(self, style: Captions) -> Captions:

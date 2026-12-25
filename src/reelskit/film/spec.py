@@ -10,6 +10,7 @@ from typing import Any
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL, Platform, Ratio, ratio_of
 from reelskit.delivery.settings import default_for, own_ratio, read_json
 from reelskit.delivery.timing import first_frame
+from reelskit.film.clip_fill import Fill
 from reelskit.film.layout import Position, TextBlock, grown, place_problem, placed, require_known
 from reelskit.film.ratios import Change
 from reelskit.project import params, theme
@@ -56,7 +57,7 @@ class Logo:
 
 
 @dataclass(frozen=True, slots=True)
-class Clip:
+class Clip(Fill):
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out."""
 
     file: str
@@ -71,6 +72,10 @@ class Clip:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
+        for name, value in (("fill_color", self.fill_color), ("fill_end_color", self.fill_end_color)):
+            if value is not None and not is_hex_color(value):
+                raise ValueError(f"invalid {name}: {value}")
+        self.check_fill(self.fit)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -250,9 +255,10 @@ class FilmSpec(TargetFields):
 
     @property
     def recordings(self) -> list[str]:
-        """Own video and sound files that the film shows or plays."""
-        clips = [scene.clip.file for scene in self.scenes if scene.clip]
-        return [*clips, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
+        """Own video, picture and sound files that the film shows or plays."""
+        clips = [scene.clip for scene in self.scenes if scene.clip]
+        shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
+        return [*shown, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
 
     @property
     def volume_db(self) -> float:
@@ -315,6 +321,7 @@ class FilmSpec(TargetFields):
                 scene.grown(factor),
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
+                clip=scene.clip.grown(factor) if scene.clip else None,
             )
             for scene in self.scenes
         )
