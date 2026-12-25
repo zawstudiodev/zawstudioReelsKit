@@ -364,6 +364,8 @@ A new command needs no code for this, because every message that it prints with 
 | `cuts.which_recording` | `name a recording with --file, work/projects/my-film/video has oven.mov and talk.mp4` |
 | `cuts.too_long` | `cuts.json: cuts item 1: to is 14.2 s, but video/talk.mp4 ends at 12.000 s` |
 | `cuts.other_file` | `` work/projects/my-film/video/cut-01.mp4 is not a clip from `reels cut`, so it stays as it is. Choose another --out `` |
+| `cuts.own_clip` | `cuts.json names work/projects/my-film/video/cut-01.mp4, the file that this command saves. Choose another --out, or another recording in the list` |
+| `cuts.older_clip` | `` cut-01.mp4 was made from an older cuts.json: run `reels cut work/projects/my-film` `` |
 | `cuts.shapes` | `the recordings have different shapes, so each one fills 1080x1920 and loses its edges` |
 | `cuts.options` | `--margin can only be used with --remove-silence` |
 | `cuts.no_sound` | `video/oven.mov has no sound, so its parts stay as they are` |

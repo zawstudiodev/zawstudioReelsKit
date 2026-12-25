@@ -8,9 +8,9 @@ from pathlib import Path
 from reelskit.cli import console, pauses
 from reelskit.cli.arguments import Commands
 from reelskit.delivery.cut_clip import MARK, CutClip, has_one_shape, plan, save
+from reelskit.delivery.cut_freshness import list_mark
 from reelskit.delivery.cut_sources import PROGRAMS, read_recordings
 from reelskit.delivery.file_type import require_type
-from reelskit.delivery.output import require_unused
 from reelskit.delivery.profiles import QUALITIES
 from reelskit.delivery.recording import Recording, file_comment
 from reelskit.project import captions, cut_captions, cut_list
@@ -38,7 +38,9 @@ def _recordings(project: Path, cuts: Sequence[cut_list.Cut]) -> dict[str, Record
 
 def _require_own_clip(out: Path, recordings: dict[str, Recording]) -> None:
     """Refuse to replace a recording or any other video that this command did not make."""
-    require_unused(out, [recording.file for recording in recordings.values()])
+    if out.exists() and any(out.samefile(recording.file) for recording in recordings.values()):
+        advice = "Choose another --out, or another recording in the list"
+        raise ValueError(f"{cut_list.FILE_NAME} names {out}, the file that this command saves. {advice}")
     if out.exists() and file_comment(out) != MARK:
         raise FileExistsError(f"{out} is not a clip from `reels cut`, so it stays as it is. Choose another --out")
 
@@ -117,7 +119,7 @@ def _cut(args: argparse.Namespace) -> int:
     clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1)
     spans = _spans(cuts, clip)
     _show(cuts, spans)
-    _render(clip, out, args.quality)
+    _render(clip, out, args.quality, list_mark(cuts))
     target = _captions_of(out) if args.out else project / "data" / captions.FILE_NAME
     if texts:
         _save_captions(target, cut_captions.move(spans, texts), files)
@@ -126,12 +128,12 @@ def _cut(args: argparse.Namespace) -> int:
     return 0
 
 
-def _render(clip: CutClip, out: Path, quality: str) -> None:
+def _render(clip: CutClip, out: Path, quality: str, made_from: str) -> None:
     width, height = clip.size
     if not has_one_shape(clip):
         console.warning(f"the recordings have different shapes, so each one fills {width}x{height} and loses its edges")
     with console.progress():
-        save(clip, QUALITIES[quality], out)
+        save(clip, QUALITIES[quality], out, made_from)
     size = {"width": width, "height": height, "fps": round(float(clip.rate), 3), "sound": clip.has_sound}
     console.provide(clip={"file": out, "seconds": round(clip.seconds, 3)} | size)
     parts = "1 part" if len(clip.pieces) == 1 else f"{len(clip.pieces)} parts"

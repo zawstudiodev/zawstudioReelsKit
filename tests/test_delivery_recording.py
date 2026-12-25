@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from reelskit.delivery.recording import file_comment, read_recording, same_shape, usual_rate
+from reelskit.delivery.recording import file_comment, file_tags, read_recording, same_shape, usual_rate
 from reelskit.film.clips import Source
 
 FILE = Path("talk.mp4")
@@ -64,8 +64,9 @@ class RecordingTests(unittest.TestCase):
                 self.assertEqual(usual_rate(measured), rate)
 
     def test_comment_of_a_file(self) -> None:
-        self.answer({"format": {"tags": {"comment": "mine"}}})
+        self.answer({"format": {"tags": {"comment": "mine", "description": "cut list 1"}}})
         self.assertEqual(file_comment(FILE), "mine")
+        self.assertEqual(file_tags(FILE)["description"], "cut list 1")
         self.answer({"format": {}})
         self.assertEqual(file_comment(FILE), "")
         self.answer({}, code=1)

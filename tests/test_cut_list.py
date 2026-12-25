@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit import standards
+from reelskit.project.assets import AssetRecord, save_manifest
 from reelskit.project.cut_list import EXAMPLE, Cut, clip_of, load, path_of, recording_of, save, sources, take_out
 from reelskit.schema import SpecError
 from support import touch
@@ -129,10 +130,18 @@ class CutListTests(unittest.TestCase):
         clip, talk = clip_of(self.project), touch(self.project / "video" / "talk.mp4")
         self.assertEqual(sources(clip), [clip])
         save(self.project, [Cut("video/talk.mp4", 0, 1), Cut("video/lost.mp4", 0, 1), Cut("video/talk.mp4", 2, 3)])
-        self.assertEqual(sources(clip), [talk])
+        self.assertEqual(sources(clip), [talk, talk.with_name("lost.mp4")])
         self.assertEqual(sources(talk), [talk])
         self.write({"cuts": []})
         self.assertEqual(sources(clip), [clip])
+
+    def test_deleted_recording_keeps_its_place(self) -> None:
+        shared, own = Path("work/assets/video/oven.mov"), self.project / "extra" / "talk.mp4"
+        save(self.project, [Cut(shared.as_posix(), 0, 1), Cut("extra/talk.mp4", 0, 1), Cut("lost.mp4", 0, 1)])
+        shared.parent.mkdir(parents=True)
+        self.assertEqual(sources(clip_of(self.project)), [shared, own, self.project / "lost.mp4"])
+        save_manifest(Path(), [AssetRecord("talk", "video", "extra/talk.mp4", "")])
+        self.assertEqual(sources(clip_of(self.project))[1], Path("extra/talk.mp4"))
 
 
 if __name__ == "__main__":

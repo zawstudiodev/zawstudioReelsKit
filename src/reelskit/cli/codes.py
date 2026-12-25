@@ -192,7 +192,10 @@ CATALOGUE = (
     ("logo.outside", rf"^{_FILE}the logo in scene \d+ leaves the frame: "),
     ("logo.unreadable", r"^cannot read the logo "),
     ("audio.missing", rf"^{_FILE}missing (audio|voice|music) file: "),
-    ("audio.license", r" has no license in an asset manifest, run `reels assets scan` and fill in its license$"),
+    (
+        "audio.license",
+        r" has no license in an asset manifest, (put it back, )?run `reels assets scan` and fill in its license$",
+    ),
     ("audio.volume", rf"^{_FILE}((audio|voice|music): )?volume must be above 0 and at most 1$"),
     (
         "audio.time",
@@ -419,6 +422,14 @@ CATALOGUE = (
     ),
     ("cuts.too_long", rf"^{_FIELD}to is \S+ s, but .+ ends at \S+ s$"),
     ("cuts.other_file", r" is not a clip from `reels cut`, so it stays as it is\. Choose another --out$"),
+    (
+        "cuts.own_clip",
+        (
+            r"^cuts\.json names .+, the file that this command saves\. Choose another --out, or another recording in "
+            r"the list$"
+        ),
+    ),
+    ("cuts.older_clip", r"^cut-01\.mp4 was made from an older cuts\.json: run `reels cut .+`$"),
     (
         "cuts.shapes",
         r"^the recordings have different shapes, so each one fills \d+x\d+ and loses its edges$",
@@ -677,7 +688,7 @@ CATALOGUE = (
         "credits.no_license",
         (
             r"( has no license: (write it in the `license` field of"
-            r"|run `reels assets scan` and write the license in) .+"
+            r"|(put it back, )?run `reels assets scan` and write the license in) .+"
             r"|^these files have no license: .+\. Did you make them all yourself\? Then add --own\. .+)$"
         ),
     ),

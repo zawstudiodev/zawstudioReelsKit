@@ -58,8 +58,9 @@ class UsedAssetsTests(unittest.TestCase):
         names = ("video/talk.mp4", "clips/sea.mp4", "video/talk.mp4", "video/lost.mp4")
         cuts = [{"file": name, "from": 0, "to": 1} for name in names]
         self.write("reel/data/cuts.json", json.dumps({"cuts": cuts}))
+        recordings = ["reel/video/talk.mp4", "clips/sea.mp4", "reel/video/lost.mp4"]
         with contextlib.chdir(self.root):
-            self.assertEqual(self.files("film.json", scenes=scenes), ["reel/video/talk.mp4", "clips/sea.mp4"])
+            self.assertEqual(self.files("film.json", scenes=scenes), recordings)
         self.write("reel/data/cuts.json", "broken")
         self.assertEqual(self.files("film.json", scenes=scenes), [clip])
 
