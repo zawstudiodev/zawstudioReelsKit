@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import shutil
@@ -9,11 +10,12 @@ import subprocess
 from array import array
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import pairwise
+from itertools import batched, pairwise
 from pathlib import Path
 
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.footage import UnusableClipError, probe
+from reelskit.delivery.loop_preview import MARK
 from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.film.soundtrack import has_sound
@@ -21,6 +23,7 @@ from reelskit.standards import (
     LOOP_CLEAR_JUMP,
     LOOP_CLICK,
     LOOP_LEVEL_JUMP,
+    LOOP_NOISE_LEVELS,
     LOOP_QUIET_STEP,
     LOOP_SMALL_JUMP,
     LOOP_STEADY_DB,
@@ -44,7 +47,7 @@ BLURRED = round(0.001 * RATE)
 WINDOW = round(0.4 * RATE) * CHANNELS
 WINDOW_STEP = WINDOW // 4
 SILENCE_DB = -60.0
-_CHANGE = re.compile(r"lavfi\.scd\.mafd=(\S+)")
+_CHANGE = re.compile(r"lavfi\.signalstats\.[YUV]AVG=(\S+)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,11 +83,12 @@ def _length(frames: int, fps: float) -> int:
 def judge_picture(changes: Sequence[float], side: int) -> str:
     """Compare the last change, from the last frame to the first one, with the changes within ``side`` frames of it.
 
-    Nine tenths of those changes are below the usual one, so a cut near the join does not hide a jump.
+    The usual one is their third largest, so one or two cuts near the join do not hide a jump, and motion in steps is
+    not a jump. In a film with fewer than 30 frames it is the largest of nine tenths of them.
     """
     *inside, join = changes
-    around = sorted([*inside[-side:], *inside[:side]])
-    usual = around[len(around) * 9 // 10] if around else 0.0
+    around = sorted(inside if len(inside) < 2 * side else [*inside[-side:], *inside[:side]])
+    usual = around[max(len(around) - 3, len(around) * 9 // 10)] if around else 0.0
     ratio = join / max(usual, LOOP_STILL_PERCENT)
     if ratio <= LOOP_SMALL_JUMP:
         return SMOOTH
@@ -129,37 +133,65 @@ def judge_sound(samples: array[int]) -> str:
     return " and ".join(found) or SMOOTH
 
 
-def _ffmpeg(*arguments: str) -> bytes:
-    command = ["ffmpeg", "-y", "-v", "error", *arguments]
+def _run(program: str, *arguments: str) -> bytes:
+    command = [program, "-v", "error", *arguments]
     result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"ffmpeg failed: {result.stderr.decode('utf-8', 'replace')[-400:]}")
+        raise RuntimeError(f"{program} failed: {result.stderr.decode('utf-8', 'replace')[-400:]}")
     return result.stdout
 
 
-def _picture_changes(film: Path) -> list[float]:
-    """Return how much each frame differs from the one before it, in percent, and at the end the first from the last."""
+def _ffmpeg(*arguments: str) -> bytes:
+    return _run("ffmpeg", "-y", *arguments)
+
+
+def _even_frames(fps: float) -> str:
+    """Show every frame for the same time. A phone saves frames of different lengths, so their number tells no time."""
+    return f"setpts=PTS-STARTPTS,fps={fps}"
+
+
+def _picture_changes(film: Path, fps: float) -> list[float]:
+    """Return how much each frame differs from the one before it, in percent, and at the end the first from the last.
+
+    Compression changes a still picture by a few levels, most of all in a draft and at a key frame. The first frame is
+    a key frame and the last one is not, so differences of so few levels do not count.
+    """
+    seen = f"max(val-{LOOP_NOISE_LEVELS}\\,0)"
     graph = (
-        f"[0:v:0]scale={COMPARED_WIDTH}:-2:flags=area,format=rgb24,split[film][copy];[copy]trim=end_frame=1[first];"
-        "[film][first]concat,scdet=threshold=100,metadata=print:key=lavfi.scd.mafd:file=-[out]"
+        f"[0:v:0]{_even_frames(fps)},scale={COMPARED_WIDTH}:-2:flags=area,format=yuv444p,split[film][copy];"
+        "[copy]trim=end_frame=1[first];[film][first]concat,tblend=all_mode=difference,"
+        f"lutyuv=y={seen}:u={seen}:v={seen},signalstats,metadata=print:file=-[out]"
     )
     output = _ffmpeg(
         *("-i", str(film), "-filter_complex", graph, "-map", "[out]"), *("-fps_mode", "passthrough", "-f", "null", "-")
     )
-    return [float(change) for change in _CHANGE.findall(output.decode())][1:]
+    levels = map(float, _CHANGE.findall(output.decode()))
+    return [sum(planes) * 100 / 255 for planes in batched(levels, 3, strict=True)]
 
 
-def _sound_filter(length: int) -> str:
-    """Make the sound exactly as long as the picture.
+def _picture_start(film: Path) -> float:
+    """Return the time from the start of the file to its first frame. In a WebM or TS file the sound starts earlier."""
+    entries = ("-show_entries", "stream=start_time:format=start_time", "-of", "json")
+    answer = json.loads(_run("ffprobe", "-select_streams", "v:0", *entries, str(film)))
+    try:
+        return float(answer["streams"][0]["start_time"]) - float(answer["format"]["start_time"])
+    except LookupError, ValueError:
+        return 0.0
+
+
+def _sound_filter(film: Path, length: int) -> str:
+    """Make the sound start with the picture and last exactly as long.
 
     An AAC stream ends with a full packet, so a decoder returns some samples that are not part of the film.
     """
-    return f"aresample={RATE}:async=1:first_pts=0,apad=whole_len={length},atrim=end_sample={length}"
+    start = f"asetpts=PTS-{_picture_start(film):.6f}/TB,aresample={RATE}:async=1:first_pts=0"
+    return f"{start},apad=whole_len={length},atrim=end_sample={length}"
 
 
 def _samples(film: Path, length: int) -> array[int]:
     output = _ffmpeg(
-        *("-i", str(film), "-map", "0:a:0", "-af", _sound_filter(length)), *("-ac", str(CHANNELS), "-f", "s16le", "-")
+        *("-i", str(film), "-map", "0:a:0", "-af", _sound_filter(film, length)),
+        *("-ac", str(CHANNELS), "-f", "s16le", "-"),
     )
     return array("h", output)
 
@@ -174,22 +206,22 @@ def check(film: Path) -> Loop:
         clip = probe(film)
     except UnusableClipError as error:
         raise ValueError(f"cannot check {film.name}: {error}") from error
-    changes = _picture_changes(film)
+    changes = _picture_changes(film, clip.fps)
     frames = len(changes)
     picture = judge_picture(changes, _side(frames, clip.fps))
     sound = judge_sound(_samples(film, _length(frames, clip.fps))) if has_sound(film) else NO_SOUND
     return Loop(film, clip.width, clip.height, clip.fps, frames, picture, sound)
 
 
-def _preview_graph(loop: Loop, fps: int) -> str:
+def _preview_graph(loop: Loop) -> str:
     """Cut by frames and samples, because a time in seconds can lose or repeat a frame at the join."""
     side, length = _side(loop.frames, loop.fps), _length(loop.frames, loop.fps)
-    part, whole = _length(side, loop.fps), _sound_filter(length)
+    part, whole = _length(side, loop.fps), _sound_filter(loop.film, length)
     finish = video_filter(loop.width // 2 * 2, loop.height // 2 * 2)
     graph = [
-        f"[0:v:0]trim=start_frame={loop.frames - side},setpts=PTS-STARTPTS[end]",
-        f"[1:v:0]trim=end_frame={side},setpts=PTS-STARTPTS[start]",
-        f"[end][start]concat,setpts=N/({fps}*TB),{finish}[picture]",
+        f"[0:v:0]{_even_frames(loop.fps)},trim=start_frame={loop.frames - side},setpts=PTS-STARTPTS[end]",
+        f"[1:v:0]{_even_frames(loop.fps)},trim=end_frame={side},setpts=PTS-STARTPTS[start]",
+        f"[end][start]concat,setpts=N/({loop.fps}*TB),{finish}[picture]",
     ]
     if loop.sound != NO_SOUND:
         graph += [
@@ -204,13 +236,13 @@ def save_preview(loop: Loop, out: Path) -> Path:
     """Save the last two seconds of the film followed by its first two seconds."""
     if out.resolve() == loop.film.resolve():
         raise ValueError(f"a preview cannot replace the film {loop.film}, choose another --out")
-    fps = max(1, round(loop.fps))
     size = next((size for size in SIZES.values() if size.width >= loop.width), SIZES["4k"])
     maps = ["-map", "[picture]", *([] if loop.sound == NO_SOUND else ["-map", "[sound]"])]
     with replacing(out) as target:
         _ffmpeg(
-            *("-i", str(loop.film), "-i", str(loop.film), "-filter_complex", _preview_graph(loop, fps), *maps),
-            *video_arguments(fps, size, QUALITIES["draft"]),
-            *("-c:a", "aac", "-b:a", "320k", "-ar", str(RATE), "-movflags", "+faststart", str(target)),
+            *("-i", str(loop.film), "-i", str(loop.film), "-filter_complex", _preview_graph(loop), *maps),
+            *video_arguments(loop.fps, size, QUALITIES["draft"]),
+            *("-c:a", "aac", "-b:a", "320k", "-ar", str(RATE), "-metadata", f"comment={MARK}"),
+            *("-movflags", "+faststart", str(target)),
         )
     return out

@@ -192,22 +192,28 @@ When a film is repeated, its first frame follows the last one. `reels loop` chec
 
 The command takes a film, or a project folder with a rendered film. The preview plays the last two seconds and then the first two, so the join is in the middle.
 A film shorter than two seconds plays there twice. `--out` saves the preview to another `.mp4` file.
+The preview of `my-film.mov` is `my-film.mov.loop.mp4`, so it never takes the place of the preview of `my-film.mp4`.
+The command replaces only its own earlier preview. When you have another film with that name, it stops and changes nothing.
+A preview with this name is not material, so `reels assets` and `reels recommend` leave it out.
 A film does not have to loop, so a jump is a note and not an error: the exit code is 0.
 
 With `"loop": true` in `data/reel.json`, `reels render` does the same after each full render. Without this field it does not mention the loop.
+A check or a preview that fails there gives only a warning, because the film is ready.
 
-**Picture.** The change between two frames is the average difference of their pixels, measured by [scdet](https://ffmpeg.org/ffmpeg-filters.html#scdet) of ffmpeg on a copy that is 180 px wide.
-The change at the join is compared with the usual change near it: nine tenths of the changes in the two seconds on each side are not larger. So a fast film may change more at the join than a calm one.
-A usual change below 0.05% counts as 0.05%, so compression alone does not make a jump in a still film.
+**Picture.** The change between two frames is the average difference of their pixels in brightness and color, measured on a copy that is 180 px wide.
+Differences of up to 4 of the 255 levels do not count, because compression alone changes a still picture that much. So you can already check a draft.
+The change at the join is compared with the usual change near it, which is the third largest one in the two seconds on each side.
+So a fast film may change more at the join than a calm one, and motion in equal steps is not a jump. A usual change below 0.015% counts as 0.015%.
 
 | Result | Change at the join | Measured films |
 |---|---|---|
-| `smooth` | up to 2 times the usual one | sample film of the template 1.0; a disc that swings across the frame 1.0, without its last frame 1.9 |
-| `small jump` | up to 5 times | the disc without its last 2 frames 2.8, without 3 frames 3.6 |
-| `clear jump` | more | the disc without its last 5 frames 5.2, without 10 frames 8.2; the animated example 16 |
+| `smooth` | up to 2 times the usual one | sample film of the template 0.4; drafts with a calm title on a photo up to 1.4; a disc that swings across the frame 0.7, without its last frame 1.4 |
+| `small jump` | up to 5 times | the disc without its last 2 frames 2.2, without 3 frames 3.0, without 5 frames 4.6 |
+| `clear jump` | more | the disc without its last 10 frames 8.7; the text example 6.2; the animated example 19 |
 
 **Sound.** The sound of the finished film is decoded and cut to the exact length of the picture. An AAC encoder adds silent samples at both ends to fill its packets
 ([Apple](https://developer.apple.com/documentation/quicktime-file-format/background_aac_encoding), checked on 2026-12-25). They are not part of the film and are not reported.
+In a WebM or TS file the sound can start a little before the picture. The check starts both at the first frame.
 
 | Result | Meaning |
 |---|---|
@@ -216,7 +222,14 @@ A usual change below 0.05% counts as 0.05%, so compression alone does not make a
 | `smooth` | neither of them; silence on both sides is smooth |
 | `none` | the film has no sound |
 
-The check compares numbers, so watch the preview too. It does not hear a beat that comes too early, and strong film grain or many cuts near the join can hide a jump.
+The check compares numbers, so watch the preview too. These cases it does not judge well:
+
+- Motion that turns around at the join is `smooth`, because the picture changes there as much as before.
+- Three or more cuts near the join make a cut usual, so one more cut at the join is `smooth`.
+- A whole picture that gets only a little darker, for example by 3%, is `smooth`.
+- Strong film grain can hide a jump or look like one.
+- A beat that comes too early is not heard.
+- A film with a variable frame rate, for example from a phone, is checked and shown at its average rate. Its sound can get a false `click at the join`, and so can AAC sound in an MKV file.
 
 For a loop, let every movement and every tone end after whole periods, for example `Math.sin(2 * Math.PI * t / DURATION)`.
 `mix.master` starts its filters in silence, and notes ring past the end of the film. Write three rounds of the sound, master them together and return the middle one:

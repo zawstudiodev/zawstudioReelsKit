@@ -12,6 +12,7 @@ from unittest import mock
 from reelskit import doctor
 from reelskit.cli import console
 from reelskit.cli.app import main
+from reelskit.delivery.loop import Loop
 from reelskit.delivery.profiles import PLATFORMS
 from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
@@ -496,6 +497,20 @@ class RenderEventTests(unittest.TestCase):
                 self.assertEqual(self.code, 0)
                 self.assertEqual(errors.getvalue().count("[WARN] the loop check stopped: "), count)
                 self.assertEqual(errors.getvalue().count("loop"), count)
+
+    def test_result_of_the_loop_check_is_shown_when_only_the_preview_cannot_be_saved(self) -> None:
+        self.configure_loop(True)
+        own = touch(workspace.PROJECTS / "reel" / "out" / "reel.loop.mp4", b"my own film")
+        loop = Loop(Path("reel.mp4"), 1080, 1920, 30, 90, "smooth", "none")
+        with (
+            mock.patch("reelskit.cli.loop.check", return_value=loop),
+            contextlib.redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.render(lambda *arguments: touch(arguments[2]))
+        self.assertEqual(self.code, 0)
+        self.assertIn(f"[WARN] the loop check saved no preview: {own} is not a preview", errors.getvalue())
+        self.assertNotIn("stopped", errors.getvalue())
+        self.assertEqual(own.read_bytes(), b"my own film")
 
     def test_wrong_loop_stops_before_the_render(self) -> None:
         self.configure_loop("yes")

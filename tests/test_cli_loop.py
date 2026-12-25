@@ -31,6 +31,14 @@ class LoopCommandTests(unittest.TestCase):
         self.assertIn("--out must end with .mp4", self.errors.getvalue())
         self.assertFalse(Path("join.gif").exists())
 
+    def test_own_film_with_the_name_of_the_preview_is_kept(self) -> None:
+        touch(Path("film.mp4"))
+        own = touch(Path("film.loop.mp4"), b"my own film")
+        self.assertEqual(main(["loop", "film.mp4"]), 2)
+        self.assertIn("[FAIL] film.loop.mp4 is not a preview from `reels loop`, so it is not", self.errors.getvalue())
+        self.assertIn("reels loop film.mp4 --out <file>.mp4", self.errors.getvalue())
+        self.assertEqual(own.read_bytes(), b"my own film")
+
     def test_file_that_is_not_a_film_leaves_no_preview(self) -> None:
         touch(Path("film.mp4"))
         self.assertEqual(main(["loop", "film.mp4"]), 2)

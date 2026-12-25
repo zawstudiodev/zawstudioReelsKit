@@ -8,6 +8,7 @@ from typing import Any
 from unittest import mock
 
 from reelskit.delivery.footage import Footage, measure_motion, scan
+from reelskit.delivery.loop_preview import MARK
 from support import touch
 
 
@@ -62,6 +63,12 @@ class SkippedClipTests(unittest.TestCase):
         self.assertTrue(footage.skipped[0].startswith(start), footage.skipped[0])
         self.assertEqual(footage.warnings, footage.skipped)
         return footage.skipped[0].removeprefix(start)
+
+    def test_preview_of_a_loop_is_not_footage(self) -> None:
+        touch(self.folder / "take.loop.mp4", MARK.encode())
+        self.assertEqual(scan(self.folder), Footage())
+        touch(self.folder / "own.loop.mp4")
+        self.assertEqual([clip.name for clip in scan(self.folder).clips], ["own.loop.mp4"])
 
     def test_unusable_file_is_named_and_the_good_one_is_kept(self) -> None:
         touch(self.folder / "good.mp4")

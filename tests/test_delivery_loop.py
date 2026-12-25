@@ -27,24 +27,36 @@ SIDE = 60
 class PictureTests(unittest.TestCase):
     def test_limits_match_measured_films(self) -> None:
         for name, usual, join, expected in (
-            ("template film that loops", 0.976, 1.014, SMOOTH),
-            ("fast disc", 1.0, 1.0, SMOOTH),
-            ("fast disc without its last frame", 1.0, 1.9, SMOOTH),
-            ("fast disc without its last 2 frames", 1.0, 2.8, SMALL_JUMP),
-            ("fast disc without its last 3 frames", 1.0, 3.6, SMALL_JUMP),
-            ("fast disc without its last 5 frames", 1.0, 5.2, CLEAR_JUMP),
-            ("animated film with an ending", 1.17, 18.65, CLEAR_JUMP),
-            ("text film with an ending", 0.004, 2.845, CLEAR_JUMP),
+            ("template film that loops", 3.878, 1.404, SMOOTH),
+            ("draft of a calm title on a photo", 0.0002, 0.019, SMOOTH),
+            ("fast disc", 1.104, 0.758, SMOOTH),
+            ("fast disc without its last frame", 1.104, 1.575, SMOOTH),
+            ("fast disc without its last 2 frames", 1.104, 2.421, SMALL_JUMP),
+            ("fast disc without its last 5 frames", 1.104, 5.1, SMALL_JUMP),
+            ("fast disc without its last 10 frames", 1.104, 9.592, CLEAR_JUMP),
+            ("animated film with an ending", 2.935, 55.236, CLEAR_JUMP),
+            ("text film with an ending", 0.432, 2.662, CLEAR_JUMP),
         ):
             with self.subTest(name):
                 self.assertEqual(judge_picture([usual] * 89 + [join], SIDE), expected)
 
     def test_tiny_change_in_a_still_film_is_smooth(self) -> None:
-        self.assertEqual(judge_picture([0.0] * 59 + [0.09], SIDE), SMOOTH)
-        self.assertEqual(judge_picture([0.0] * 59 + [0.3], SIDE), CLEAR_JUMP)
+        for join, expected in ((0.029, SMOOTH), (0.031, SMALL_JUMP), (0.074, SMALL_JUMP), (0.076, CLEAR_JUMP)):
+            self.assertEqual(judge_picture([0.0] * 59 + [join], SIDE), expected)
 
-    def test_cut_near_the_join_does_not_hide_a_jump(self) -> None:
-        self.assertEqual(judge_picture([1.0] * 80 + [20.0] + [1.0] * 8 + [10.0], SIDE), CLEAR_JUMP)
+    def test_two_cuts_near_the_join_do_not_hide_a_jump_and_a_third_makes_it_usual(self) -> None:
+        for cuts, expected in ((1, CLEAR_JUMP), (2, CLEAR_JUMP), (3, SMOOTH)):
+            changes = [1.0] * 89
+            changes[5 : 5 + 10 * cuts : 10] = [20.0] * cuts
+            with self.subTest(cuts=cuts):
+                self.assertEqual(judge_picture([*changes, 20.0], SIDE), expected)
+
+    def test_motion_in_equal_steps_is_smooth(self) -> None:
+        self.assertEqual(judge_picture(([0.0] * 14 + [0.6]) * 6, SIDE), SMOOTH)
+        self.assertEqual(judge_picture(([0.0] * 4 + [0.6]) * 2, SIDE), SMOOTH)
+
+    def test_cut_near_both_ends_of_a_short_film_counts_once(self) -> None:
+        self.assertEqual(judge_picture([1.0] * 40 + [20.0, 20.0] + [1.0] * 47 + [20.0], SIDE), CLEAR_JUMP)
 
     def test_only_movement_near_the_join_counts(self) -> None:
         slow, fast = [0.5] * SIDE, [10.0] * SIDE

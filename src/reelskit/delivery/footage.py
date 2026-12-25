@@ -11,6 +11,8 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+from reelskit.delivery.loop_preview import is_loop_preview
+
 VIDEO_SUFFIXES = frozenset({".avi", ".m4v", ".mkv", ".mov", ".mp4", ".webm"})
 ANALYSIS_S = 6
 PAUSE_S = 0.125
@@ -151,7 +153,8 @@ def _try_probe(path: Path) -> Clip | UnusableClipError:
 
 def scan(folder: Path) -> Footage:
     """Analyse every recording in a folder. The middle seconds of each clip stand for the whole clip."""
-    paths = sorted(path for path in folder.rglob("*") if path.suffix.lower() in VIDEO_SUFFIXES)
+    videos = (path for path in folder.rglob("*") if path.suffix.lower() in VIDEO_SUFFIXES)
+    paths = sorted(path for path in videos if not is_loop_preview(path))
     if not paths:
         return Footage()
     if missing := [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]:

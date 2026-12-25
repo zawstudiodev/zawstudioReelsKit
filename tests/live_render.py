@@ -22,6 +22,7 @@ from live_support import (
     shown_colors,
     sound_start,
 )
+from reelskit.delivery.encoding import video_arguments
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
@@ -795,15 +796,26 @@ class LoopTests(LiveTestCase):
         run("ffmpeg", "-v", "error", *sources, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-b:a", "192k", film)
         return film
 
-    def numbered_film(self, name: str, frames: int, sound: str = "") -> Path:
+    def numbered_film(self, name: str, frames: int, sound: str = "", fps: float = 30) -> Path:
         """Make a film with the number of each frame in shades of gray: tens in the left half, ones in the right."""
         shade = "16+20*if(lt(X,32),floor(N/10),mod(N,10))"
-        picture = f"color=black:s=64x64:r=30,geq=lum='{shade}':cb=128:cr=128,trim=end_frame={frames}"
+        picture = f"color=black:s=64x64:r={fps},geq=lum='{shade}':cb=128:cr=128,trim=end_frame={frames}"
         return self.film(name, picture, sound)
 
-    def shown_frames(self, film: Path) -> list[int]:
-        """Read the numbers of the frames in the preview of a numbered film."""
-        numbered = raw_pictures(film, (2, 1))
+    def photo_film(self, quality: str, frames: int) -> Path:
+        """Make a film of a still photo with a small title that swings once in 90 frames."""
+        length = f"r=30:d={frames / 30}"
+        picture = (
+            f"color=0x506070:s=360x640:{length},noise=alls=100,gblur=sigma=4[photo];"
+            f"color=white:s=120x20:{length}[title];[photo][title]overlay=x=120:y='300+20*sin(2*PI*t/3)'"
+        )
+        film = self.root / f"{quality}-{frames}.mp4"
+        run("ffmpeg", "-f", "lavfi", "-i", picture, *video_arguments(30, SIZES["720p"], QUALITIES[quality]), film)
+        return film
+
+    def shown_frames(self, film: Path, source: Path | None = None) -> list[int]:
+        """Read the numbers of the frames in the preview of a numbered film, or of a film made from it."""
+        numbered = raw_pictures(source or film, (2, 1))
         shown = raw_pictures(film.with_name(f"{film.stem}.loop.mp4"), (2, 1))
         return [min(range(len(numbered)), key=lambda number: math.dist(numbered[number], frame)) for frame in shown]
 
@@ -829,6 +841,28 @@ class LoopTests(LiveTestCase):
             film = self.film(name, "color=blue:s=180x320:r=30:d=2", f"sine=f={hertz}:r=48000:d=2")
             self.assertIn(line, self.reels("loop", film))
 
+    def test_calm_motion_on_a_photo_is_smooth_in_a_draft_too(self) -> None:
+        for quality in ("draft", "standard"):
+            with self.subTest(quality=quality):
+                self.assertIn("picture: smooth,", self.reels("loop", self.photo_film(quality, 90)))
+                self.assertIn("picture: small jump,", self.reels("loop", self.photo_film(quality, 85)))
+
+    def test_change_of_a_few_levels_is_not_a_jump(self) -> None:
+        for levels, result in ((3, "smooth"), (8, "clear jump")):
+            shade = f"100+{levels}*gte(N,15)"
+            film = self.film(f"{levels}.mp4", f"color=black:s=64x64:r=30:d=1,geq=lum='{shade}':cb=128:cr=128")
+            self.assertIn(f"picture: {result},", self.reels("loop", film))
+
+    def test_sound_that_starts_before_the_picture_is_cut_with_it(self) -> None:
+        for codecs, name in ((("libvpx", "libopus"), "webm"), (("libx264", "aac"), "ts")):
+            for hertz, result in ((220, "smooth"), (220.125, "click at the join")):
+                film = self.root / f"{hertz}.{name}"
+                sources = ("color=blue:s=64x64:r=30:d=2", f"aevalsrc='0.5*sin(2*PI*{hertz}*t)':s=48000:d=2")
+                inputs = [part for source in sources for part in ("-f", "lavfi", "-i", source)]
+                run("ffmpeg", *inputs, "-c:v", codecs[0], "-c:a", codecs[1], "-b:a", "192k", film)
+                with self.subTest(film=film.name):
+                    self.assertIn(f"sound: {result}", self.reels("loop", film))
+
     def test_preview_plays_the_end_and_then_the_start(self) -> None:
         sound = "aevalsrc='0.5*sin(2*PI*440*t)*lt(t,0.5)':s=48000:d=3"
         film = self.numbered_film("numbered.mp4", 90, sound)
@@ -837,6 +871,34 @@ class LoopTests(LiveTestCase):
         preview = film.with_name("numbered.loop.mp4")
         self.assertEqual({float(stream["duration"]) for stream in probe(preview).values()}, {4.0})
         self.assertAlmostEqual(sound_start(preview), 2, delta=0.005)
+
+    def test_preview_keeps_a_frame_rate_with_a_fraction(self) -> None:
+        film = self.numbered_film("slow.mp4", 75, "sine=f=440:r=48000:d=6", fps=12.5)
+        self.reels("loop", film)
+        self.assertEqual(self.shown_frames(film), [*range(50, 75), *range(25)])
+        lengths = [float(stream["duration"]) for stream in probe(film.with_name("slow.loop.mp4")).values()]
+        self.assertEqual(lengths, [4.0, 4.0])
+
+    def test_preview_of_a_film_with_uneven_frames_keeps_its_speed(self) -> None:
+        source, film = self.numbered_film("even.mp4", 90), self.root / "uneven.mp4"
+        run("ffmpeg", "-i", source, "-vf", "select='lt(n,45)+mod(n,2)'", "-fps_mode", "vfr", film)
+        self.reels("loop", film)
+        shown = self.shown_frames(film, source)
+        side = len(shown) // 2
+        for index, number in enumerate(shown):
+            expected = index * 60 / side + 30 if index < side else (index - side) * 60 / side
+            self.assertAlmostEqual(number, expected, delta=2)
+
+    def test_second_check_replaces_only_its_own_preview(self) -> None:
+        film = self.numbered_film("twice.mp4", 30)
+        self.reels("loop", film)
+        self.assertIn("[OK] saved the end", self.reels("loop", film))
+        own = film.replace(film.with_name("twice.loop.mp4"))
+        content = own.read_bytes()
+        self.assertIn(
+            "is not a preview from `reels loop`", self.reels("loop", self.numbered_film("twice.mp4", 30), code=2)
+        )
+        self.assertEqual(own.read_bytes(), content)
 
     def test_film_shorter_than_two_seconds_plays_twice(self) -> None:
         film = self.numbered_film("short.mp4", 30)
