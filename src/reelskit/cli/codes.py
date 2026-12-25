@@ -507,8 +507,8 @@ CATALOGUE = (
     (
         "loudness.limited",
         (
-            r"^the peaks are already at \S+ dB, so the film cannot be louder: lower the volume of its sharpest sounds, "
-            r"such as clicks, or add music$"
+            r"^the peaks are already at \S+ dB, so the film cannot be louder: add music or a voice, or, when "
+            r"other sounds play too, lower the volume of the sharpest ones, such as clicks$"
         ),
     ),
     ("loudness.too_short", r"^the sound track is shorter than \S+ seconds, too short to measure: "),

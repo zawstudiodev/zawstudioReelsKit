@@ -75,8 +75,8 @@ def explain_quiet(sound: SoundLevels, target: LoudnessTarget) -> None:
     if sound.integrated > target.lufs or target.met_by(sound.integrated) or sound.peak < TRUE_PEAK_DB - NEAR_PEAK_DB:
         return
     console.warning(
-        f"the peaks are already at {sound.peak:.1f} dB, so the film cannot be louder: lower the volume of its sharpest "
-        "sounds, such as clicks, or add music"
+        f"the peaks are already at {sound.peak:.1f} dB, so the film cannot be louder: add music or a voice, or, when "
+        "other sounds play too, lower the volume of the sharpest ones, such as clicks"
     )
 
 

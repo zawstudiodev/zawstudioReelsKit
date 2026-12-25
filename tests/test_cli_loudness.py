@@ -77,7 +77,8 @@ class LoudnessReportTests(unittest.TestCase):
 
     def test_film_that_its_peaks_keep_quiet_is_explained(self) -> None:
         advice = (
-            "[WARN] the peaks are already at -2.6 dB, so the film cannot be louder: lower the volume of its sharpest"
+            "[WARN] the peaks are already at -2.6 dB, so the film cannot be louder: add music or a voice, or, when "
+            "other sounds play too, lower the volume of the sharpest ones, such as clicks\n"
         )
         for integrated, peak, explained in (
             (-19, -2.6, True),
