@@ -22,6 +22,7 @@ from reelskit.delivery.settings import Choice, Settings, read_json, resolve
 from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
+from reelskit.film.clip_voice import loud_clips
 from reelskit.film.providers import require_provider
 from reelskit.film.soundtrack import has_sound
 from reelskit.film.tracks import voice_over_music
@@ -178,6 +179,15 @@ def _report_voice(spec: film.FilmSpec, root: Path) -> None:
         console.warning(f"{message}, it needs at least {MIN_VOICE_OVER_MUSIC_DB:g} dB to be clear: {advice}")
 
 
+def _warn_about_loud_clips(spec: film.FilmSpec, root: Path) -> None:
+    for number, decibels in loud_clips(spec, root).items():
+        side = "above" if decibels >= 0 else "below"
+        console.warning(
+            f"voice is {abs(decibels)} dB {side} the clip in scene {number}, it needs at least "
+            f"{MIN_VOICE_OVER_MUSIC_DB:g} dB to be clear: lower the volume of the clip"
+        )
+
+
 def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
     root = Path.cwd()
     spec = film.load_spec(path)
@@ -190,6 +200,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
 
     def job() -> Path:
         _report_voice(spec, root)
+        _warn_about_loud_clips(spec, root)
         return provider.render(spec, root, out, settings.size, settings.quality, span)
 
     _logged(args, provider.name, settings, span, job)

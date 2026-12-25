@@ -6,7 +6,7 @@ import re
 import subprocess
 import tempfile
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import cache
 from itertools import batched
 from math import log10
@@ -134,11 +134,21 @@ def _save_roles(spec: FilmSpec, root: Path, folder: Path) -> dict[str, Path]:
     }
 
 
-def _under_voice(spec: FilmSpec, voice: Path, music: Path) -> ducking.Mix:
+def _speech(spec: FilmSpec, voice: Path) -> Layer:
     quietest = min(track.volume for track in all_tracks(spec) if track.role == VOICE)
-    speech = Layer(voice, VOICE_LUFS + 20 * log10(quietest), "anull")
+    return Layer(voice, VOICE_LUFS + 20 * log10(quietest), "anull")
+
+
+def voice_pauses(spec: FilmSpec, root: Path, folder: Path) -> tuple[ducking.Pause, ...]:
+    """Find the pauses of all voices together, without the work for the other sounds."""
+    voices = tuple(track for track in all_tracks(spec) if track.role == VOICE)
+    alone = replace(spec, audio=None, voice=None, music=None, tracks=voices)
+    return ducking.find_pauses(_speech(alone, _save_roles(alone, root, folder)[VOICE]), spec.duration_s)
+
+
+def _under_voice(spec: FilmSpec, voice: Path, music: Path) -> ducking.Mix:
     background = Layer(music, VOICE_LUFS - MUSIC_BELOW_VOICE_DB, "anull")
-    return ducking.under_voice(speech, background, spec.duration_s, spec.duck_db)
+    return ducking.under_voice(_speech(spec, voice), background, spec.duration_s, spec.duck_db)
 
 
 def save_stems(spec: FilmSpec, root: Path, folder: Path) -> dict[str, Path]:

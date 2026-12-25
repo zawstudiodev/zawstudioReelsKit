@@ -1548,6 +1548,12 @@ class ClipTests(LiveTestCase):
                 for start in (0.3, 2.5)
             )
             self.assertAlmostEqual(before - under, lowered, delta=0.5, msg=f"{tone} Hz")
+        pause = {"start": 0, "end": 1.5, "clip": {"file": clip, "volume": 1}}
+        speech = {"start": 1.5, "end": 4, "clip": {"file": clip, "from_s": 1.5, "volume": 0.5}}
+        self.film(pause, speech, voice=sounds["voice"])
+        output, _ = self.render("--from", "0", "--to", "0.5", *self.DRAFT)
+        self.assertIn("[WARN] voice is 6 dB above the clip in scene 2, it needs at least 10 dB", output)
+        self.assertNotIn("scene 1", output)
 
     def test_sound_made_for_the_picture_is_the_sound_of_the_render(self) -> None:
         clip = self.talk("bell.mp4", "sine=frequency=8000:duration=4,volume=0:enable='lt(t,3)'")

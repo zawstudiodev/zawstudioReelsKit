@@ -509,6 +509,7 @@ The colors are converted to BT.709. [03-providers.md](03-providers.md#ffmpeg-rea
 The sound of the clips is mixed with your own `audio`, with `voice` and `music` or with `tracks`, and the whole mix is brought to `audio_lufs` with one gain, which keeps the balance.
 A film in which every sound is quieter than 1 stays quieter, as with `audio`: the loudest `volume` counts, and `tracks` or a voice with music count as 1.
 Only the music goes down under the voice. A clip keeps its `volume` there, so give it a low one: 0.2 leaves its sound 14 dB below the voice with music.
+`reels render` prints `[WARN]` with the scene when the voice speaks over a clip and is less than 10 dB above it. A loud clip in a pause of the voice is fine.
 The plain tone plays only when the film has no `audio`, `voice`, `music` or `tracks` and every clip has `volume` 0.
 A quiet recording is raised together with its noise. The render stops when the used part of a clip with a `volume` above 0 has no sound at all.
 

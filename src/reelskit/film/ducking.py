@@ -79,7 +79,7 @@ def _layer(audio: Audio, root: Path, duration: float, lufs: float) -> Layer:
     return Layer(file, level, f"{filters},volume={level - measured:.2f}dB")
 
 
-def _pauses(voice: Layer, duration: float) -> tuple[Pause, ...]:
+def find_pauses(voice: Layer, duration: float) -> tuple[Pause, ...]:
     """Find the pauses that are long enough for the music to return. Shorter gaps between words do not count.
 
     A pause at an edge of the film reaches beyond it, so the music does not rise or fall there.
@@ -103,7 +103,7 @@ def plan(voice: Audio, music: Audio, root: Path, duration: float, depth: float |
 
 def under_voice(voice: Layer, music: Layer, duration: float, depth: float | None) -> Mix:
     """Find the pauses of the voice, in which the music returns."""
-    return Mix(voice, music, _pauses(voice, duration), duration, DUCK_DB if depth is None else depth)
+    return Mix(voice, music, find_pauses(voice, duration), duration, DUCK_DB if depth is None else depth)
 
 
 def gain_curve(mix: Mix) -> array[int]:

@@ -235,8 +235,9 @@ CATALOGUE = (
     (
         "audio.voice_level",
         (
-            r"^voice is \d+ dB (above|below) the music(, it needs at least \S+ dB to be clear: lower the volume "
-            r"of music or raise duck_db in film\.json)?$"
+            r"^voice is \d+ dB (above|below) the (music|clip in scene \d+)"
+            r"(, it needs at least \S+ dB to be clear: lower the volume of (music or raise duck_db in film\.json"
+            r"|the clip))?$"
         ),
     ),
     ("audio.unreadable", rf"^({_FILE}track \d+: )?cannot read (any sound from|the length of) "),
