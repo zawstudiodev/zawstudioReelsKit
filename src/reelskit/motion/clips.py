@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import subprocess
 import threading
@@ -13,6 +14,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
 
+from reelskit.delivery.output import require_unused
+from reelskit.delivery.video_input import video_input
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.spec import MotionSpec
 
@@ -91,11 +94,15 @@ def cache_folder(page: Path, root: Path) -> Path:
 
 
 def read_cut(clip: dict[str, Any], root: Path, fps: int) -> Cut:
-    file = Path(unquote(clip["path"]).lstrip("/"))
-    if not (root / file).is_file():
+    path = unquote(clip["path"]).lstrip("/")
+    file = Path(os.path.normpath(root / path))
+    if not file.is_relative_to(root):
+        advice = "Copy the video into the project"
+        raise MotionError(f"{clip['name']}: {path} is outside the folder where reels runs. {advice}")
+    if not file.is_file():
         advice = "Put the video there or correct the path, which starts at the folder of the film page"
-        raise MotionError(f"{clip['name']}: there is no file {file.as_posix()}. {advice}")
-    return Cut(clip["name"], root / file, clip["from"], clip["speed"], fps, tuple(sorted(clip["pictures"])))
+        raise MotionError(f"{clip['name']}: there is no file {path}. {advice}")
+    return Cut(clip["name"], file, clip["from"], clip["speed"], fps, tuple(sorted(clip["pictures"])))
 
 
 def _facts(answer: dict[str, Any]) -> Recording:
@@ -122,7 +129,7 @@ def read_recording(cut: Cut) -> Recording:
     entries = f"stream={stream}:stream_side_data=rotation:format=start_time,duration"
     command = ["ffprobe", "-v", "error", "-select_streams", "V:0", "-show_entries", entries, "-of", "json"]
     result = subprocess.run(
-        [*command, str(cut.file)], capture_output=True, encoding="utf-8", errors="replace", check=False
+        [*command, *video_input(cut.file)], capture_output=True, encoding="utf-8", errors="replace", check=False
     )
     if result.returncode != 0:
         raise MotionError(f"{cut.name} is damaged, not fully copied or not a video")
@@ -173,7 +180,7 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
     colors += f"scale=out_color_matrix=bt601:out_range=pc:{EXACT},format=yuvj444p"
     pattern = f"{str(target).replace('%', '%%')}/%06d.jpg"
     return [
-        *("-copyts", "-noaccurate_seek", "-ss", f"{cut.second(run.start):.6f}", "-i", str(cut.file)),
+        *("-copyts", "-noaccurate_seek", "-ss", f"{cut.second(run.start):.6f}", *video_input(cut.file)),
         *("-map", "0:V:0", "-vf", f"{timing},{scaling},{colors}", "-fps_mode", "passthrough"),
         *("-frames:v", str(len(run)), "-q:v", str(JPEG_SCALE), "-start_number", str(run.start), pattern),
     ]
@@ -181,7 +188,10 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
 
 @dataclass
 class ClipPictures:
-    """Pictures of all clips in one render. ``run`` starts ffmpeg, ``check`` raises when the user stops the render."""
+    """Pictures of all clips in one render.
+
+    ``run`` starts ffmpeg, ``check`` raises when the user stops the render, and ``out`` is the film that will be saved.
+    """
 
     spec: MotionSpec
     root: Path
@@ -190,6 +200,7 @@ class ClipPictures:
     run: Callable[[list[str]], None]
     open_folder: Callable[[Path], str]
     check: Callable[[], None]
+    out: Path | None = None
     _turn: threading.Lock = field(default_factory=threading.Lock)
     _address: Future[str] = field(default_factory=Future)
 
@@ -209,6 +220,8 @@ class ClipPictures:
 
     def _cut_all(self, camera: Camera) -> str:
         cuts = [read_cut(clip, self.root, self.spec.fps) for clip in camera.list_clips(self.times)]
+        if self.out is not None:
+            require_unused(self.out, [cut.file for cut in cuts])
         jobs = [(number, cut, read_recording(cut)) for number, cut in enumerate(cuts) if cut.pictures]
         for _, cut, recording in jobs:
             require_length(cut, recording)

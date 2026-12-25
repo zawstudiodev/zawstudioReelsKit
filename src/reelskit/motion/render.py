@@ -208,6 +208,7 @@ def _capture(
     folder: Path,
     workers: int,
     scale: float,
+    out: Path,
     on_length: LengthReport | None = None,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
@@ -242,7 +243,7 @@ def _capture(
             stop.request()
 
     times = shown_moments(spec, frames)
-    with serve(root) as base, _clip_pictures(spec, root, scale, times, stop.check) as clips:
+    with serve(root) as base, _clip_pictures(spec, root, scale, times, stop.check, out) as clips:
         url = _page_url(base, spec)
         _supervise([threading.Thread(target=work, args=(url,), daemon=True) for _ in range(workers)], stop)
         if failures:
@@ -284,7 +285,12 @@ def _clip_folder(cache: Path) -> Iterator[str]:
 
 @contextlib.contextmanager
 def _clip_pictures(
-    spec: MotionSpec, root: Path, scale: float, times: Sequence[float], check: Callable[[], None] = lambda: None
+    spec: MotionSpec,
+    root: Path,
+    scale: float,
+    times: Sequence[float],
+    check: Callable[[], None] = lambda: None,
+    out: Path | None = None,
 ) -> Iterator[ClipPictures]:
     """Pictures of the video clips. A film without clips creates no folder and starts no ffmpeg here."""
     with contextlib.ExitStack() as folders:
@@ -296,6 +302,7 @@ def _clip_pictures(
             run=lambda arguments: _run([*FFMPEG, *arguments], check=check),
             open_folder=lambda cache: folders.enter_context(_clip_folder(cache)),
             check=check,
+            out=out,
         )
 
 
@@ -328,7 +335,7 @@ def render(
     with replacing(out) as target, _render_folder() as temporary:
         folder = Path(temporary)
         audio = _compose_score(spec, root, folder / "score.wav")
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, on_length)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length)
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:
             command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]

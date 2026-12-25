@@ -114,7 +114,10 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
   The kit counts one byte per pixel and stops before the cut when the disk has less free space.
 - **Cache.** The pictures are in `.cache/clips/` of the project, and the kit removes them after the render, after an error and after Ctrl+C.
   Only a process that was killed leaves them behind. Then delete the folder `.cache`. It is ignored by git.
+- **Formats.** MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV and GIF. The content of the file decides, not its name.
+  Playlists such as `.m3u8` and `.mpd` are refused, because they make `ffmpeg` open other files, also outside the project and on the network.
 - **Clear errors.** A missing or damaged file, a clip that ends before the film stops showing it and a full disk stop the command before the first frame.
+  The same happens when `--out` names a clip of the film, so a render never replaces a recording.
 - The sound of the clip is not used. Add it to the soundtrack.
 
 **Why not WebCodecs?** [WebCodecs](https://www.w3.org/TR/webcodecs/) could decode the exact frame in the page without files on the disk, for example with [Mediabunny](https://mediabunny.dev/guide/supported-formats-and-codecs).

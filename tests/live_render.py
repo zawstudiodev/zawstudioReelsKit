@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from live_support import (
+    DASH_LIST,
     STRIPES,
     LiveTestCase,
     numbered_clip,
@@ -832,9 +833,13 @@ class ClipFilmTests(LiveTestCase):
     def test_unusable_clips_are_explained(self) -> None:
         numbered_clip(self.assets / "numbers.mp4", 2)
         self.write("work/projects/clips/assets/broken.mp4", "not a video")
+        for name in ("list.mpd", "list.mp4"):
+            self.write(f"work/projects/clips/assets/{name}", DASH_LIST.format("numbers.mp4"))
         for file, options, code, expected in (
             ("none.mp4", "{}", "", "there is no file work/projects/clips/assets/none.mp4"),
             ("broken.mp4", "{}", "", "is damaged, not fully copied or not a video"),
+            ("list.mpd", "{}", "", '/list.mpd") is damaged, not fully copied or not a video'),
+            ("list.mp4", "{}", "", '/list.mp4") is damaged, not fully copied or not a video'),
             (
                 "numbers.mp4",
                 "{ from: 1 }",
@@ -848,6 +853,16 @@ class ClipFilmTests(LiveTestCase):
                 self.write_film(file, options=options, code=code)
                 output = self.reels("frames", self.project, "--at", "0.5", "1.5", code=2)
                 self.assertIn(expected, output)
+
+    def test_render_never_replaces_a_clip_of_the_film(self) -> None:
+        clip = self.assets / "numbers.mp4"
+        numbered_clip(clip, 2)
+        self.write_film(clip.name, length=1)
+        content = clip.read_bytes()
+        options = ("--quality", "draft", "--size", "720p", "--out", clip)
+        output = self.reels("render", self.project, *options, code=2)
+        self.assertIn("and the render would replace it. Choose another --out", output)
+        self.assertEqual(clip.read_bytes(), content)
 
     def test_folder_and_file_names_can_have_special_characters(self) -> None:
         numbered_clip(self.assets / "100% C# zdjęcie/1.mp4", 1)

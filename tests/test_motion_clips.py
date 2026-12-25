@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tempfile
 import threading
@@ -7,7 +8,9 @@ from collections import namedtuple
 from pathlib import Path
 from typing import Any
 from unittest import mock
+from urllib.parse import quote
 
+from reelskit.delivery.video_input import video_input
 from reelskit.motion import clips
 from reelskit.motion.camera import MotionError
 from reelskit.motion.clips import ClipPictures, Cut, Recording
@@ -117,6 +120,19 @@ class FileTests(unittest.TestCase):
             "Put the video there or correct the path, which starts at the folder of the film page",
         )
 
+    def test_file_outside_the_folder_of_reels_is_refused(self) -> None:
+        outside = Path(self.enterContext(tempfile.TemporaryDirectory())) / "private.mp4"
+        touch(outside)
+        paths = [f"/../{outside.parent.name}/private.mp4", outside.as_uri().removeprefix("file://")]
+        if os.name == "nt":
+            drive, rest = outside.as_posix().split(":")
+            paths += [f"/..%5C{outside.parent.name}%5Cprivate.mp4", f"/%5C%5Clocalhost%5C{drive}$%5C{quote(rest[1:])}"]
+        for path in paths:
+            with self.subTest(path=path), self.assertRaises(MotionError):
+                clips.read_cut(page_clip(path=path), self.root, 30)
+        with self.assertRaisesRegex(MotionError, r"\.\./a\.mp4 is outside the folder where reels runs"):
+            clips.read_cut(page_clip(path="/../a.mp4"), self.root, 30)
+
     def test_unusable_file_is_explained(self) -> None:
         empty = json.dumps({"streams": [], "format": {}})
         for program, code, output, reason in (
@@ -132,6 +148,16 @@ class FileTests(unittest.TestCase):
                 self.assertRaisesRegex(MotionError, reason),
             ):
                 clips.read_recording(cut())
+
+    def test_ffmpeg_and_ffprobe_open_the_file_without_playlists(self) -> None:
+        result = subprocess.CompletedProcess([], 0, json.dumps(answer({})), "")
+        with mock.patch("shutil.which"), mock.patch("subprocess.run", return_value=result) as ffprobe:
+            clips.read_recording(cut())
+        for command in (
+            ffprobe.call_args.args[0],
+            clips.cut_arguments(cut(), Recording(1080, 1920), (1080, 1920), range(1), Path("out")),
+        ):
+            self.assertIn(" ".join(video_input(Path("a.mp4"))), " ".join(command))
 
     def test_clip_that_ends_too_early_gives_the_longest_duration(self) -> None:
         clips.require_length(cut(pictures=(0, 29)), Recording(1, 1, end=3))
@@ -231,6 +257,16 @@ class PrepareTests(unittest.TestCase):
         self.camera.list_clips.return_value = [page_clip(pictures=[])]
         self.assertEqual(self.pictures(open_folder=mock.Mock(side_effect=AssertionError)).prepare(self.camera), "")
         self.assertEqual(self.commands, [])
+
+    def test_film_does_not_replace_its_own_clip(self) -> None:
+        clip = self.root / "work/projects/demo/assets/a.mp4"
+        for out in (clip, self.root / "out/film.mp4"):
+            pictures = self.pictures(out=out)
+            if out == clip:
+                self.assertRaisesRegex(ValueError, "Choose another --out", pictures.prepare, self.camera)
+                self.assertEqual(self.commands, [])
+            else:
+                pictures.prepare(self.camera)
 
     def test_only_one_browser_has_the_pictures_cut(self) -> None:
         pictures, answers = self.pictures(), []
