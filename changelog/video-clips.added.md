@@ -1,1 +1,1 @@
-`clip()` in `motion.js` plays a video inside an animated film. Every film frame shows the exact picture of the clip, also with slow motion, phone rotation, a variable frame rate and HDR.
+A scene in `film.json` can show your own video behind its text with `clip`, with its sound off, quiet or full. Phone recordings with rotation, a changing frame rate or HDR are converted to the film.

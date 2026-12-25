@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import shutil
 import subprocess
 import threading
@@ -16,11 +15,10 @@ from urllib.parse import quote, unquote
 
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.video_input import video_input
+from reelskit.motion.access import CACHE, Access, Refused, film_access, project_folder
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.spec import MotionSpec
 
-CACHE = Path(".cache/clips")
-PROJECT_FILE = "data/motion.json"
 HDR_TRANSFERS = frozenset({"arib-std-b67", "smpte2084"})
 HDR_WHITE_NITS = 203
 TONE_MAP = (
@@ -87,21 +85,24 @@ def shown_moments(spec: MotionSpec, frames: range) -> list[float]:
     return [time for frame in frames for time in dict.fromkeys(spec.sample_times(frame)[:: max(1, spec.samples - 1)])]
 
 
-def cache_folder(page: Path, root: Path) -> Path:
-    """Return the cache of the project that the film page belongs to, as a path from the served folder."""
-    project = next((folder for folder in page.parents if (root / folder / PROJECT_FILE).is_file()), page.parent)
-    return project / CACHE
+def cache_folder(page: str, root: Path) -> Path:
+    """Return a folder that the film page may read, as a path from the served folder.
+
+    It is in the project of the page, or next to a page that belongs to no project.
+    """
+    return (project_folder(root, page) or Path(page).parent) / CACHE / "clips"
 
 
-def read_cut(clip: dict[str, Any], root: Path, fps: int) -> Cut:
+def read_cut(clip: dict[str, Any], access: Access, fps: int) -> Cut:
+    """Find the video of a clip. It follows the same rules as the files that the browser loads for the page."""
     path = unquote(clip["path"]).lstrip("/")
-    file = Path(os.path.normpath(root / path))
-    if not file.is_relative_to(root):
-        advice = "Copy the video into the project"
-        raise MotionError(f"{clip['name']}: {path} is outside the folder where reels runs. {advice}")
-    if not file.is_file():
+    try:
+        file = access.find(clip["path"])
+    except Refused as reason:
+        raise MotionError(f"{clip['name']}: cannot load {path}: {reason}") from None
+    except FileNotFoundError:
         advice = "Put the video there or correct the path, which starts at the folder of the film page"
-        raise MotionError(f"{clip['name']}: there is no file {path}. {advice}")
+        raise MotionError(f"{clip['name']}: there is no file {path}. {advice}") from None
     return Cut(clip["name"], file, clip["from"], clip["speed"], fps, tuple(sorted(clip["pictures"])))
 
 
@@ -219,7 +220,8 @@ class ClipPictures:
                 self.check()
 
     def _cut_all(self, camera: Camera) -> str:
-        cuts = [read_cut(clip, self.root, self.spec.fps) for clip in camera.list_clips(self.times)]
+        access = film_access(self.root, self.spec.page, self.spec.allow_folders)
+        cuts = [read_cut(clip, access, self.spec.fps) for clip in camera.list_clips(self.times)]
         if self.out is not None:
             require_unused(self.out, [cut.file for cut in cuts])
         jobs = [(number, cut, read_recording(cut)) for number, cut in enumerate(cuts) if cut.pictures]
@@ -230,7 +232,7 @@ class ClipPictures:
         require_space(pixels * BYTES_PER_PIXEL, self.root)
         if not jobs:
             return ""
-        cache = cache_folder(Path(self.spec.page), self.root)
+        cache = cache_folder(self.spec.page, self.root)
         folder = Path(self.open_folder(self.root / cache))
         for number, cut, recording in jobs:
             self._cut(cut, recording, recording.cover(*box), folder / str(number))

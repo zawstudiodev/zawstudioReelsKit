@@ -12,10 +12,11 @@ from urllib.parse import quote
 
 from reelskit.delivery.video_input import video_input
 from reelskit.motion import clips
+from reelskit.motion.access import OUTSIDE, Access, film_access
 from reelskit.motion.camera import MotionError
 from reelskit.motion.clips import ClipPictures, Cut, Recording
 from reelskit.motion.spec import MotionSpec
-from support import touch
+from support import link, touch
 
 PAGE = "work/projects/demo/film/index.html"
 CACHE = "work/projects/demo/.cache/clips"
@@ -98,22 +99,45 @@ class MomentTests(unittest.TestCase):
 class FileTests(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-
-    def test_cache_is_in_the_project_of_the_page(self) -> None:
-        self.assertEqual(clips.cache_folder(Path(PAGE), self.root), Path("work/projects/demo/film/.cache/clips"))
+        touch(self.root / PAGE)
         touch(self.root / "work/projects/demo/data/motion.json")
-        self.assertEqual(clips.cache_folder(Path(PAGE), self.root), Path(CACHE))
+
+    def access(self, page: str = PAGE, *allow_folders: str) -> Access:
+        return film_access(self.root, page, allow_folders)
+
+    def test_page_can_read_the_cache_that_it_gets(self) -> None:
+        touch(self.root / "data/motion.json")
+        link(self.root / "work/projects/linked", self.root / "work/projects/demo")
+        for page, folders, expected in (
+            (PAGE, (), CACHE),
+            ("work/projects/linked/film/index.html", (), "work/projects/linked/.cache/clips"),
+            ("work/assets/intro/index.html", (), "work/assets/intro/.cache/clips"),
+            ("brand/film/index.html", ("brand",), "brand/film/.cache/clips"),
+        ):
+            with self.subTest(page=page):
+                cache = clips.cache_folder(page, self.root)
+                self.assertEqual(cache, Path(expected))
+                picture = touch(self.root / cache / "reels-1/0/000000.jpg")
+                address = f"/{picture.relative_to(self.root).as_posix()}"
+                self.assertTrue(self.access(page, *folders).find(address).samefile(picture))
 
     def test_address_of_the_page_becomes_a_file(self) -> None:
-        touch(self.root / "work/50% C#/zdjęcie 1.mp4")
+        file = touch(self.root / "work/50% C#/zdjęcie 1.mp4")
         clip = page_clip(path="/work/50%25%20C%23/zdj%C4%99cie%201.mp4")
-        found = clips.read_cut(clip, self.root, 30)
-        self.assertEqual(found.file, self.root / "work/50% C#/zdjęcie 1.mp4")
+        found = clips.read_cut(clip, self.access(PAGE, "work/50% C#"), 30)
+        self.assertEqual(found.file, file.resolve())
         self.assertEqual((found.start, found.speed, found.pictures), (1, 2, (0, 1, 2)))
+
+    def test_clip_follows_the_folder_rules_of_the_page(self) -> None:
+        touch(self.root / "work/projects/client/video 1.mp4")
+        with self.assertRaises(MotionError) as error:
+            clips.read_cut(page_clip(path="/work/projects/client/video%201.mp4"), self.access(), 30)
+        message = f'clip("../assets/a.mp4"): cannot load work/projects/client/video 1.mp4: {OUTSIDE}'
+        self.assertEqual(str(error.exception), message)
 
     def test_missing_clip_is_named(self) -> None:
         with self.assertRaises(MotionError) as error:
-            clips.read_cut(page_clip(), self.root, 30)
+            clips.read_cut(page_clip(), self.access(), 30)
         self.assertEqual(
             str(error.exception),
             'clip("../assets/a.mp4"): there is no file work/projects/demo/assets/a.mp4. '
@@ -129,9 +153,7 @@ class FileTests(unittest.TestCase):
             paths += [f"/..%5C{outside.parent.name}%5Cprivate.mp4", f"/%5C%5Clocalhost%5C{drive}$%5C{quote(rest[1:])}"]
         for path in paths:
             with self.subTest(path=path), self.assertRaises(MotionError):
-                clips.read_cut(page_clip(path=path), self.root, 30)
-        with self.assertRaisesRegex(MotionError, r"\.\./a\.mp4 is outside the folder where reels runs"):
-            clips.read_cut(page_clip(path="/../a.mp4"), self.root, 30)
+                clips.read_cut(page_clip(path=path), self.access(), 30)
 
     def test_unusable_file_is_explained(self) -> None:
         empty = json.dumps({"streams": [], "format": {}})
