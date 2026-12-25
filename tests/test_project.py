@@ -164,6 +164,8 @@ class ConfigTests(unittest.TestCase):
             ("platform", ["tiktok"], "unknown platform '['tiktok']'. Available: all, instagram, tiktok, youtube"),
             ("format", 9, "format must be 9:16"),
             ("elements", {}, "elements must be a list"),
+            ("loop", "yes", "loop must be true or false"),
+            ("loop", 1, "loop must be true or false"),
             ("lines", ["Hook", 5], "lines item 2 must be text"),
             ("loudness_lufs", nan, "loudness_lufs must be a number"),
             ("loudness_lufs", None, "loudness_lufs must be a number"),

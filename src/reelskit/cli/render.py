@@ -11,6 +11,7 @@ from pathlib import Path
 
 from reelskit.cli import checks, console
 from reelskit.cli.arguments import Commands, positive
+from reelskit.cli.loop import check_after_render
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve
@@ -181,6 +182,7 @@ def _render(args: argparse.Namespace) -> int:
     if _is_preview(args):
         print("Note: file size and loudness are checked only for the whole film.")
         return 0
+    check_after_render(project, out)
     code = _report_file_size(out, settings.platform)
     return code if loudness is None else max(code, _report_loudness(out, loudness))
 

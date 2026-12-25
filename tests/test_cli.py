@@ -480,6 +480,31 @@ class RenderEventTests(unittest.TestCase):
                 self.assertEqual(self.job.call_args.args[2].name, "reel.mp4")
                 self.assertEqual(events[-1]["project"], "reel")
 
+    def configure_loop(self, value: object) -> None:
+        path = self.data / "reel.json"
+        path.write_text(json.dumps(json.loads(path.read_text(encoding="utf-8")) | {"loop": value}), encoding="utf-8")
+
+    def test_loop_check_runs_only_for_a_whole_film_of_a_project_that_asks_for_it(self) -> None:
+        def film(*arguments: Any) -> Path:
+            return touch(arguments[2])
+
+        for value, options, count in ((None, (), 0), (False, (), 0), (True, ("--to", "2"), 0), (True, (), 1)):
+            if value is not None:
+                self.configure_loop(value)
+            with self.subTest(loop=value, options=options), contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.render(film, *options)
+                self.assertEqual(self.code, 0)
+                self.assertEqual(errors.getvalue().count("[WARN] the loop check stopped: "), count)
+                self.assertEqual(errors.getvalue().count("loop"), count)
+
+    def test_wrong_loop_stops_before_the_render(self) -> None:
+        self.configure_loop("yes")
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(self.render(None), [])
+        self.assertEqual(self.code, 2)
+        self.job.assert_not_called()
+        self.assertIn("reel.json: loop must be true or false", errors.getvalue())
+
     def test_preview_refuses_the_full_file_and_a_wrong_range(self) -> None:
         full = str(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
         for options in (("--from", "1", "--out", full), ("--from", "4", "--to", "9"), ("--to", "0")):

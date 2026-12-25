@@ -23,6 +23,7 @@ flowchart LR
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
+| `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels loudness <file>` | sound | measures integrated loudness |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
@@ -53,6 +54,7 @@ A write-protected film is refused before the render starts. The same happens on 
 | `fps` | yes | `auto`, 24, 25, 30, 50 or 60 |
 | `resolution` | yes | `auto`, `720p`, `1080p`, `4k` or a matching `[width, height]` |
 | `quality` | no | `draft`, `standard` or `master`, default `standard` |
+| `loop` | no | `true` checks after each full render if the film [loops smoothly](#a-film-that-loops), default `false` |
 | `duration_s` | yes | from 3 to 180 s |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
 | `lines` | no | list of texts, a note for you and your agent; no command reads it |
@@ -178,6 +180,55 @@ A difference above one frame gives a `[WARN]` with every place and its value. Th
   With `auto` it counts with 24 fps, the lowest rate with the longest frame, so it never warns about a difference that the render accepts.
 - When a project has both `motion.json` and `film.json`, only `motion.json` is compared.
 - A HyperFrames composition is not compared here. Its render reports a composition that is [too short](03-providers.md#hyperframes-optional-tested).
+
+## A film that loops
+
+When a film is repeated, its first frame follows the last one. `reels loop` checks how this join looks and sounds:
+
+```text
+[WARN] loop of my-film.mp4, picture: clear jump, sound: jump in loudness
+[OK] saved the end and the start of the film as a preview: work/projects/my-film/out/my-film.loop.mp4
+```
+
+The command takes a film, or a project folder with a rendered film. The preview plays the last two seconds and then the first two, so the join is in the middle.
+A film shorter than two seconds plays there twice. `--out` saves the preview to another `.mp4` file.
+A film does not have to loop, so a jump is a note and not an error: the exit code is 0.
+
+With `"loop": true` in `data/reel.json`, `reels render` does the same after each full render. Without this field it does not mention the loop.
+
+**Picture.** The change between two frames is the average difference of their pixels, measured by [scdet](https://ffmpeg.org/ffmpeg-filters.html#scdet) of ffmpeg on a copy that is 180 px wide.
+The change at the join is compared with the usual change near it: nine tenths of the changes in the two seconds on each side are not larger. So a fast film may change more at the join than a calm one.
+A usual change below 0.05% counts as 0.05%, so compression alone does not make a jump in a still film.
+
+| Result | Change at the join | Measured films |
+|---|---|---|
+| `smooth` | up to 2 times the usual one | sample film of the template 1.0; a disc that swings across the frame 1.0, without its last frame 1.9 |
+| `small jump` | up to 5 times | the disc without its last 2 frames 2.8, without 3 frames 3.6 |
+| `clear jump` | more | the disc without its last 5 frames 5.2, without 10 frames 8.2; the animated example 16 |
+
+**Sound.** The sound of the finished film is decoded and cut to the exact length of the picture. An AAC encoder adds silent samples at both ends to fill its packets
+([Apple](https://developer.apple.com/documentation/quicktime-file-format/background_aac_encoding), checked on 2026-12-25). They are not part of the film and are not reported.
+
+| Result | Meaning |
+|---|---|
+| `click at the join` | The step from the last sample to the first one is more than 5 times the largest step within 20 ms on each side, and above 2.5% of full scale. At the bit rates of the kit it was at most 4.6 times in 80 loops of whole tones. Of 80 loops with tones cut at a random place 49 were reported, because the others ended close to the value of the start. |
+| `jump in loudness` | The level changes between the last and the first 0.4 s by more than 6 dB, and by more than 1.5 times the largest change in the same direction inside the film. A beat that gets louder before every hit passes. |
+| `smooth` | neither of them; silence on both sides is smooth |
+| `none` | the film has no sound |
+
+The check compares numbers, so watch the preview too. It does not hear a beat that comes too early, and strong film grain or many cuts near the join can hide a jump.
+
+For a loop, let every movement and every tone end after whole periods, for example `Math.sin(2 * Math.PI * t / DURATION)`.
+`mix.master` starts its filters in silence, and notes ring past the end of the film. Write three rounds of the sound, master them together and return the middle one:
+
+```python
+def compose():
+    track = mix.Bus(3 * 4.0)
+    for beat in range(3 * 8):
+        track.add(synth.kick(), beat * 0.5)
+    rounds = mix.master(track.data)
+    return rounds[len(rounds) // 3 : 2 * len(rounds) // 3]
+```
 
 ## `data/captions.json`
 
