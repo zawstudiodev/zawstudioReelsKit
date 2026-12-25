@@ -21,7 +21,8 @@ work/
 ```
 
 All paths are defined in `src/reelskit/project/workspace.py`. A film page links files from the repository root,
-e.g. `/work/assets/fonts/brand.ttf`.
+e.g. `/work/assets/fonts/brand.ttf`. It can read its own project and `work/assets/`. Any other folder needs its name in `allow_folders` of `motion.json`,
+see [what a film page can read](11-security-privacy.md#what-a-film-page-can-read).
 
 `reels init <slug> --projects-root <folder>` creates a project in another folder. The motion engine reads only files inside the folder
 where `reels` runs, so for a folder outside of it the message after `init` names the folder to open the terminal in.
@@ -115,6 +116,7 @@ The file has the [Design Tokens format, version 2025.10](https://www.designtoken
 The format has no type for files. The path of a font or a logo is therefore in `$extensions`, relative to the folder where `reels` runs.
 A path in `$value` with the type `file` is refused, and the message shows the right form.
 A design tool does not know this path, so the import names each font without a file, and you add the path by hand. Keep it when you import a new export.
+Keep these files in `work/assets/`. A film page cannot read them from another folder that is not in its `allow_folders`.
 
 ### Names in a film
 

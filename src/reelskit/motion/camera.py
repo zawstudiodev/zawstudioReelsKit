@@ -4,11 +4,13 @@ import base64
 import posixpath
 import sys
 from collections.abc import Sequence
+from http import HTTPStatus
 from pathlib import Path
 from time import monotonic
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import theme
 
@@ -48,9 +50,15 @@ def _page_path(address: str, page: str) -> str:
     return posixpath.relpath(unquote(file.path), posixpath.dirname(unquote(film.path)))
 
 
-def _launch(playwright: Any) -> Any:
+def _refusal(response: Any) -> str:
+    """Explain why the film server keeps a file closed. The path starts where reels runs, as in ``allow_folders``."""
+    path = unquote(urlsplit(response.url).path).lstrip("/") or "/"
+    return f"cannot load {path} (status {response.status}): {response.status_text}"
+
+
+def _launch(playwright: Any, guard: NetworkGuard) -> Any:
     """Start the browser or name the command that repairs it on this system."""
-    arguments = _BROWSER_ARGS + (_WINDOWS_GPU_ARGS if sys.platform == "win32" else [])
+    arguments = _BROWSER_ARGS + (_WINDOWS_GPU_ARGS if sys.platform == "win32" else []) + guard.browser_arguments
     try:
         return playwright.chromium.launch(args=arguments)
     except Exception as error:
@@ -68,7 +76,8 @@ class Camera:
         self._url = url
         self._missing: set[str] = set()
         self._unanswered: set[Any] = set()
-        self._browser = _launch(playwright)
+        self._network = NetworkGuard(url, spec.allow_network)
+        self._browser = _launch(playwright, self._network)
         try:
             self._start(url, spec, scale)
         except Exception:
@@ -84,8 +93,8 @@ class Camera:
         try:
             self._page.goto(url, timeout=START_TIMEOUT_MS)
         except Exception as error:
-            reason = str(error).partition("\n")[0]
-            raise MotionError(f"the film page did not start: {reason} {self._open_files()}".rstrip()) from error
+            reason = self._network.problem() or f"{str(error).partition('\n')[0]} {self._open_files()}".rstrip()
+            raise MotionError(f"the film page did not start: {reason}") from error
 
     def _wait_until_ready(self) -> None:
         try:
@@ -102,6 +111,7 @@ class Camera:
     def _start(self, url: str, spec: MotionSpec, scale: float) -> None:
         viewport = {"width": spec.width, "height": spec.height}
         self._page = self._browser.new_page(viewport=viewport, device_scale_factor=scale)
+        self._network.watch(self._page)
         self._page.on("request", self._unanswered.add)
         self._page.on("response", self._note_response)
         self._page.on("requestfailed", self._unanswered.discard)
@@ -132,6 +142,8 @@ class Camera:
             self._missing.add(response.url)
             path = _page_path(response.url, self._url)
             message = f"cannot load {path} (status {response.status})"
+            if response.status == HTTPStatus.FORBIDDEN and path != response.url:
+                message = _refusal(response)
             if posixpath.basename(path) != "favicon.ico" and message not in self.errors:
                 self.errors.append(message)
 
@@ -145,8 +157,12 @@ class Camera:
             raise MotionError(f"{failure}: {errors}")
 
     def _explain(self) -> str:
-        """Join the errors. The browser reports a missing font or style twice, by its status and as a failed request."""
-        return "; ".join(error for error in self.errors if error.partition(": net::")[0] not in self._missing)
+        """Join the errors. The browser reports a missing font or style twice, by its status and as a failed request.
+
+        A blocked address is named alone, because the other errors of such a page usually follow from it.
+        """
+        errors = "; ".join(error for error in self.errors if error.partition(": net::")[0] not in self._missing)
+        return self._network.problem() or errors
 
     def _seek(self, time: float) -> None:
         """Show one moment. Only Chrome itself can stop a page that never answers, so it gets the time limit."""
@@ -208,5 +224,5 @@ class Camera:
     def close(self) -> None:
         """Close the browser and raise the first error reported by the page."""
         self._browser.close()
-        if self.errors:
-            raise MotionError(self.errors[0])
+        if reason := self._network.problem() or next(iter(self.errors), ""):
+            raise MotionError(reason)

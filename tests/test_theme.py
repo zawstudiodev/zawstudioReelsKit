@@ -312,6 +312,19 @@ class FilmNameTests(ThemeTestCase):
                 self.assertEqual((found.size, found.fade_s), (size, 0.3))
                 self.assertEqual(theme.load(self.root).variables()["--brand-size-small"], page)
 
+    def test_texts_and_captions_of_a_film_take_names(self) -> None:
+        self.write_brand()
+        words = {"text": "Hi", "size": 90, "y": 900, "font": "brand.title", "color": "brand.accent"}
+        captions = {"file": "captions.json", "color": "brand.paper", "box_color": "brand.accent"}
+        captions |= {"font": "brand.title", "size": "brand.title"}
+        film = self.film(font="brand.title", scenes=[{"start": 0, "end": 2, "texts": [words]}], captions=captions)
+        spec = load_spec(self.write("film.json", film))
+        block = spec.scenes[0].texts[0]
+        self.assertEqual((block.font, block.color), (FONT_FILE, "#FF3B30"))
+        shown = spec.captions
+        assert shown is not None
+        self.assertEqual((shown.color, shown.box_color, shown.font, shown.size), ("#F3EAD7", "#FF3B30", FONT_FILE, 120))
+
     def test_field_that_does_not_exist_yet_needs_no_code(self) -> None:
         self.write_brand()
         captions = {"box_color": "brand.accent", "font": "brand.title", "size": "brand.title", "file": "brand.srt"}
