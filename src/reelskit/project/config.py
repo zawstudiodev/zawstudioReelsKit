@@ -256,4 +256,5 @@ def check_project(project_dir: Path, ratio: Ratio | None = None, given: params.G
         return error.problems
     own = settings.own_ratio(config)
     problems = validate_config(config) or (margin_problems(config) if ratio in (None, own) else [])
-    return problems + _engine_problems(path.parent, ratio or own, given)
+    unused = [] if settings.engine_file(project_dir) else params.without_film(given)
+    return problems + _engine_problems(path.parent, ratio or own, given) + unused

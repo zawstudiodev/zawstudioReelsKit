@@ -67,6 +67,12 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(len(found), 4)
         self.assertRegex(found[0], "^film.json: params: the name 'old price' must start with a letter and have only ")
 
+    def test_names_that_differ_only_in_the_case_of_letters_are_refused(self) -> None:
+        advice = "differ only in the case of their letters, rename one of them"
+        found = self.problems({"price": PRICE, "Price": NAME, "name": NAME, "PRICE": {"type": "x", "default": 1}})
+        self.assertEqual(found[:2], [f"film.json: params: price and {name} {advice}" for name in ("Price", "PRICE")])
+        self.assertEqual(len(found), 3)
+
 
 class ValuesTests(unittest.TestCase):
     def values(self, **given: str) -> dict[str, Value]:
@@ -153,6 +159,18 @@ class NameTests(unittest.TestCase):
         for name in names:
             self.assertRegex(name, r"^[\w.-]+$")
         self.assertRegex(self.name(name="Summer sale"), r"^name-summer-sale\.[0-9a-f]{8}$")
+
+    def test_text_with_a_dot_is_not_taken_for_another_parameter_or_a_preview(self) -> None:
+        text = {"type": "text", "default": ""}
+        film = {"params": {"a": text, "b": text, "size": {"type": "number", "default": 1}}}
+
+        def name(**given: str) -> str:
+            return choose(film, "film.json", written(**given)).name
+
+        self.assertRegex(name(a="1.b-2"), r"^a-1\.b-2\.[0-9a-f]{8}$")
+        self.assertEqual(name(a="1", b="2"), "a-1.b-2")
+        self.assertRegex(name(a="x.preview"), r"^a-x\.preview\.[0-9a-f]{8}$")
+        self.assertEqual(name(a="1", size="1.5"), "a-1.size-1.5")
 
     def test_long_values_stay_short_enough_for_a_file(self) -> None:
         film = {"params": {"text": {"type": "text", "default": ""}}}

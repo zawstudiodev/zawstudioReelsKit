@@ -5,16 +5,18 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from reelskit.cli import console
 from reelskit.project import params
 from reelskit.project.params import Chosen, Entry, Given, Value
-from reelskit.schema import read_object
+from reelskit.schema import SpecError, read_object
 
 OPTION = "--set"
 _PLAIN = re.compile(r"[\w.-]+")
+_CHANGED_IN_DOUBLE_QUOTES = re.compile(r'["$`\\!]')
 
 
 def _written(text: str) -> tuple[str, str]:
@@ -33,11 +35,18 @@ def add_options(parser: argparse.ArgumentParser) -> None:
     parser.set_defaults(given=None, chosen=Chosen())
 
 
+def _from_options(values: Sequence[tuple[str, str]]) -> dict[str, Entry]:
+    counted = Counter(name for name, _ in values)
+    if repeated := [name for name, count in counted.items() if count > 1]:
+        raise SpecError([f"{params.place(OPTION, name)}: given more than once, keep one" for name in repeated])
+    return {name: Entry(params.place(OPTION, name), value, written=True) for name, value in values}
+
+
 def _read(args: argparse.Namespace) -> Given:
     file: Path | None = args.params
     if file is not None and not file.is_file():
         raise FileNotFoundError(f"the file does not exist: {file}")
-    options = {name: Entry(params.place(OPTION, name), value, written=True) for name, value in args.values or ()}
+    options = _from_options(args.values or ())
     return (params.from_file(file) if file else {}) | options
 
 
@@ -63,7 +72,12 @@ def choose(args: argparse.Namespace, path: Path) -> Chosen:
 
 
 def _quoted(text: str) -> str:
-    return text if _PLAIN.fullmatch(text) else json.dumps(text, ensure_ascii=False)
+    """Quote a value for bash and PowerShell. Both change signs such as ``$`` between double quotes."""
+    if _PLAIN.fullmatch(text):
+        return text
+    if not _CHANGED_IN_DOUBLE_QUOTES.search(text):
+        return f'"{text}"'
+    return "'" + text.replace("'", """'"'"'""") + "'"
 
 
 def options(chosen: Chosen) -> tuple[str, ...]:
