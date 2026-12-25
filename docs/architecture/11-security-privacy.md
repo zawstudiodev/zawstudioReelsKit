@@ -15,6 +15,8 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | receiver exposed to the network | loopback only | `integrations/webhooks.py` |
 | path traversal in assets | relative paths without `..` | `project/assets.py` |
 | publishing private projects | `work/` is outside git, `privacy` check in `reels ci` | `.gitignore`, `ci.py` |
+| review page that sends or loads something | no address in the page, a Content Security Policy that allows only its own script and style by hash | `delivery/review_page.py` |
+| commands for an agent or a terminal hidden in the notes of a client | size and type limits, control and invisible characters removed, every line printed as a quote | `project/notes.py` |
 | committed recordings or secrets | ignored `out/`, `*.mp4`, `*.wav`, `cookies.txt`, `.env` | `.gitignore` |
 | unwanted publishing | no publishing code, consent required by the skills | `AGENTS.md` |
 
