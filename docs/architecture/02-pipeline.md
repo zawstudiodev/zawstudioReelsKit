@@ -239,6 +239,8 @@ One number decides how loud the finished film is. The first place that holds it 
 - In an animated film the sound comes from `score.py`. With a target of your own, the kit brings it there with one gain, measured over the length of the film, and limits the peaks.
   With the default the sound stays as `compose()` returns it.
 - `reels loudness` finds the project of a film in its `out/` folder. Any other file is compared with the default, and `--target` replaces both.
+- `reels loudness` and `reels review` look at a finished film, so other mistakes in `reel.json` do not stop them. When `loudness` cannot use the film file, for example because of an unknown field
+  or two names of the target, it prints `[WARN]` with the reason and takes the next place of the list.
 
 ## Checks after a render
 

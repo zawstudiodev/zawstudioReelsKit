@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from reelskit.cli import console, json_data
-from reelskit.project.loudness_target import finished_target, project_of
+from reelskit.project.loudness_target import measured_target, project_of
 from reelskit.sound.loudness import TRUE_PEAK_DB, NoSoundTrackError
 from reelskit.sound.meter import (
     NOTICEABLE_LU,
@@ -26,7 +26,10 @@ def target_of(file: Path, choice: float | None) -> LoudnessTarget:
     if choice is not None:
         return LoudnessTarget(choice, CHOICE)
     project = project_of(file)
-    return finished_target(project) if project else LoudnessTarget()
+    target, problems = measured_target(project) if project else (LoudnessTarget(), [])
+    for problem in problems:
+        console.warning(problem)
+    return target
 
 
 def measure_or_explain(file: Path, target: LoudnessTarget) -> SoundLevels | None:

@@ -5,14 +5,15 @@ from __future__ import annotations
 import os
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
-from reelskit.delivery.settings import engine_file, problems, read_json, target_platform
+from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.film import spec as film
 from reelskit.film.spec import FilmSpec
 from reelskit.motion import spec as motion
 from reelskit.motion.spec import MotionSpec
 from reelskit.schema import SpecError
-from reelskit.sound.target import DEFAULT, LoudnessTarget
+from reelskit.sound.target import DEFAULT, LoudnessTarget, target_problems
 from reelskit.standards import TARGET_LUFS
 
 
@@ -20,14 +21,29 @@ def _load(path: Path) -> MotionSpec | FilmSpec:
     return motion.load_spec(path) if path.name == "motion.json" else film.load_spec(path)
 
 
+def _settings(project: Path) -> dict[str, Any]:
+    """Read ``reel.json`` and check only what decides about the loudness, because the film can be finished already."""
+    config = read_json(project / "data" / "reel.json")
+    found = target_problems("target_lufs", config.get("target_lufs"))
+    try:
+        target_platform(config)
+    except ValueError as error:
+        found.append(str(error))
+    if found:
+        raise SpecError([f"reel.json: {problem}" for problem in found])
+    return config
+
+
 def loudness_target(project: Path) -> LoudnessTarget:
     """Take the target from the film file, ``reel.json``, the platform or the default, in this order."""
-    config = read_json(project / "data" / "reel.json")
-    if found := problems(config):
-        raise SpecError([f"reel.json: {problem}" for problem in found])
-    path, platform = engine_file(project), target_platform(config)
+    path = engine_file(project)
+    return _first_of(_settings(project), (_load(path).chosen_lufs, f"from {path.name}") if path else (None, ""))
+
+
+def _first_of(config: dict[str, Any], film_file: tuple[float | None, str]) -> LoudnessTarget:
+    platform = target_platform(config)
     options = (
-        (_load(path).chosen_lufs, f"from {path.name}") if path else (None, ""),
+        film_file,
         (config.get("target_lufs"), "from reel.json"),
         (platform.target_lufs, f"from the platform {platform.name}"),
         (TARGET_LUFS, DEFAULT),
@@ -52,6 +68,29 @@ def finished_target(project: Path) -> LoudnessTarget:
     """Return the loudness that the finished film of a project should have."""
     target, path = loudness_target(project), engine_file(project)
     return after_volume(target, film.load_spec(path)) if path and path.name == "film.json" else target
+
+
+def _film_problems(path: Path) -> list[str]:
+    """Return why the film file cannot give a target."""
+    try:
+        return [f"{path.name}: {problem}" for problem in _load(path).loudness_problems()]
+    except SpecError as error:
+        return error.problems
+
+
+def measured_target(project: Path) -> tuple[LoudnessTarget, list[str]]:
+    """Return the target to measure a finished film against, and the problems of a file that cannot give one.
+
+    Somebody can be working on the project, so the next source counts instead of a film file with a mistake.
+    """
+    try:
+        read_json(project / "data" / "reel.json")
+    except SpecError as error:
+        return LoudnessTarget(), error.problems
+    path = engine_file(project)
+    if path and (found := _film_problems(path)):
+        return _first_of(_settings(project), (None, "")), found
+    return finished_target(project), []
 
 
 def planned_target(project: Path) -> LoudnessTarget | None:

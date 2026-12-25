@@ -8,9 +8,11 @@ from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.sound.meter import Moment, NoLoudnessError, SoundLevels
-from support import touch
+from support import scene, touch
 
 MOMENTS = (Moment(0, -20), Moment(1, -18), Moment(3, -13.3), Moment(6, -15.5), Moment(9, -14.1), Moment(12, -70))
+MOTION = {"page": "a.html", "duration": 3}
+FILM = {"duration_s": 3, "size": [1080, 1920], "background": "#000000", "font": "a.ttf", "scenes": [scene()]}
 AVERAGE = "the average of the whole file, also called integrated loudness"
 RANGE_HINT = "between the quiet and the loud parts, only a hint in a film under 2 minutes"
 
@@ -91,6 +93,39 @@ class LoudnessReportTests(unittest.TestCase):
             with self.subTest(options=options):
                 found, lines, _ = self.report(sound, *options, file=film)
                 self.assertEqual((found, lines[0]), (code, f"{printed}: {AVERAGE}"))
+
+    def test_mistake_in_the_project_never_stops_the_measurement(self) -> None:
+        film = Path("work/projects/reel/out/reel.mp4")
+        reel, invalid = {"target_lufs": -20}, "invalid JSON: Expecting value: line 1 column 1 (char 0)"
+        two_names = "target_lufs and audio_lufs are two names for the same loudness, keep only target_lufs"
+        for config, name, content, target, warning in (
+            (reel | {"fps": 31}, "film", None, "-20 LUFS (from reel.json)", ""),
+            (reel, "film", FILM | {"foo": 1}, "-20 LUFS (from reel.json)", "film.json: unknown fields: foo"),
+            (reel, "motion", MOTION | {"foo": 1}, "-20 LUFS (from reel.json)", "foo"),
+            ({}, "motion", MOTION | {"target_lufs": 3}, "-14 LUFS (default)", "not 3"),
+            (reel, "motion", MOTION | {"target_lufs": -18, "audio_lufs": -16}, "-20 LUFS (from reel.json)", two_names),
+            ("", "motion", MOTION, "-14 LUFS (default)", f"reel.json: {invalid}"),
+        ):
+            data = film.parents[1] / "data"
+            touch(data / "reel.json", b"" if config == "" else json.dumps(config).encode())
+            for file in ("film", "motion"):
+                (data / f"{file}.json").unlink(missing_ok=True)
+            if content is not None:
+                touch(data / f"{name}.json", json.dumps(content).encode())
+            with self.subTest(target=target, warning=warning):
+                _, lines, errors = self.report(SoundLevels(-20, -6, 3, MOMENTS), file=film)
+                self.assertIn(f"loudness -20.0 LUFS, target {target}", lines[0])
+                self.assertIn(warning, errors)
+                self.assertEqual(errors.count("\n"), 1 if warning else 0)
+
+    def test_wrong_target_or_platform_of_the_project_is_an_error(self) -> None:
+        film = Path("work/projects/reel/out/reel.mp4")
+        for config, reason in (({"target_lufs": 3}, "must be from -70 to -5, not 3"), ({"platform": "tv"}, "'tv'")):
+            touch(film.parents[1] / "data" / "reel.json", json.dumps(config | {"fps": 31}).encode())
+            with self.subTest(config=config):
+                code, lines, errors = self.report(SoundLevels(-14, -3, 3, MOMENTS), file=film)
+                self.assertEqual((code, lines, errors.count("\n")), (2, [], 1))
+                self.assertIn(reason, errors)
 
     def test_target_on_the_command_line_has_the_same_range(self) -> None:
         for value, reason in (("-3", "must be from -70 to -5, not -3"), ("nan", "must be a number")):
