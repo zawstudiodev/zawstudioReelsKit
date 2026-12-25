@@ -90,6 +90,7 @@ How to check:
    ```
 
    For an upright recording use `scale=360:-2,tile=5x2`. Open a doubtful moment in full size.
+   Something shorter than 0.1 s can be missing on these sheets. To see every frame of second 12, put `-ss 12 -t 1` before `-i` and use `scale=320:-2,tile=6x5` without `fps=10`.
 3. **Cut or record again** when you find something. A solid box is the last choice and must cover every frame. Blur and mosaic can leave text readable.
 4. **Check the finished MP4** with the same command, then delete the sheets, because they hold the same data.
 
