@@ -14,6 +14,7 @@ PUBLISHED = "published"
 MEASURED = "measured"
 NOT_PUBLISHED = "not published"
 STRICTEST = "strictest of its platforms"
+API_UPLOADS = "for uploads through its API"
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,9 +106,10 @@ class Platform:
     """Upload limits, covered zones and loudness of a platform. ``None`` means that its documentation names no number.
 
     Without ``ratios`` the platform takes every shape. ``best_size`` is set when a platform plays another size than
-    1080p. ``covers`` names the platforms that a shared profile stands for. ``zones_basis`` tells where the zones come
-    from, and ``checked`` when a person read the ``sources``. ``tolerance_lu`` is how far a finished film may be from
-    the loudness target of its project.
+    1080p. ``covers`` names the platforms that a shared profile stands for. ``limits_for`` names the uploads that the
+    limits are about when other ones can differ. ``zones_basis`` tells where the zones come from, and ``checked`` when a
+    person read the ``sources``. ``tolerance_lu`` is how far a finished film may be from the loudness target of its
+    project.
     """
 
     name: str
@@ -129,6 +131,7 @@ class Platform:
     best_size: str | None = None
     zones_basis: str = PUBLISHED
     covers: tuple[str, ...] = ()
+    limits_for: str = ""
     target_lufs: float | None = None
     tolerance_lu: float = LOUDNESS_TOLERANCE_LU
 
@@ -295,6 +298,7 @@ PLATFORMS = {
             min_fps=24,
             max_fps=60,
             ratios=("9:16",),
+            limits_for=API_UPLOADS,
         ),
         Platform(
             "linkedin",
@@ -312,6 +316,7 @@ PLATFORMS = {
             max_fps=60,
             formats=("mp4", "webm", "mkv"),
             zones_basis=NOT_PUBLISHED,
+            limits_for="for videos of a Page",
         ),
         Platform(
             "x",
@@ -331,6 +336,7 @@ PLATFORMS = {
             max_fps=60,
             best_size="720p",
             zones_basis=NOT_PUBLISHED,
+            limits_for=API_UPLOADS,
         ),
         Platform(
             "threads",
@@ -347,6 +353,7 @@ PLATFORMS = {
             max_fps=60,
             formats=("mp4", "mov"),
             zones_basis=NOT_PUBLISHED,
+            limits_for=API_UPLOADS,
         ),
         Platform(
             "pinterest",
@@ -378,6 +385,7 @@ PLATFORMS = {
             ),
             min_s=5,
             max_s=300,
+            limits_for=API_UPLOADS,
         ),
     )
 }

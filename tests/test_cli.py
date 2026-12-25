@@ -332,7 +332,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(main(["recommend", project]), 0)
         self.assertRegex(self.output.getvalue(), r"fps +60 +60 +recommended")
         self.assertEqual(main(["recommend", project, "--content", "brand"]), 0)
-        self.assertRegex(self.output.getvalue(), r"fps +30 +30 +recommended")
+        self.assertRegex(self.output.getvalue(), r"fps +30 +60 +recommended")
 
     def test_recommend_needs_an_existing_project(self) -> None:
         self.assertEqual(main(["recommend", "missing"]), 2)

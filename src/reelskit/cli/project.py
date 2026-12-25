@@ -10,11 +10,12 @@ from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
 from reelskit.cli.overview import record_check
-from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS
+from reelskit.delivery.platform_limits import film_conflicts
+from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
-from reelskit.project.config import check_project, warnings
+from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.loudness_target import planned_target
 from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
 from reelskit.shell import quoted
@@ -42,7 +43,10 @@ def _init(args: argparse.Namespace) -> int:
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
-    platforms.explain(target_platform(read_json(target / "data" / "reel.json")))
+    platform = target_platform(read_json(target / "data" / "reel.json"))
+    platforms.explain(platform)
+    for conflict in film_conflicts(platform, VERTICAL, film_length(target)):
+        print(f"Note: {conflict}, so make the sample film longer.")
     print(f"It already has a short sample film. Next steps:\n{_next_steps(target)}")
     return 0
 

@@ -16,12 +16,13 @@ def listed(names: tuple[str, ...], word: str) -> str:
 def film_conflicts(platform: Platform, ratio: Ratio, length: float | None) -> list[str]:
     """Return the reasons why the platform could refuse a film of this shape and length, whatever its output size."""
     found: list[str] = []
+    uploads = f" {platform.limits_for}" if platform.limits_for else ""
     if length is not None and platform.min_s is not None and length < platform.min_s:
-        found.append(f"the film is {length:g} s long, {platform.name} needs at least {platform.min_s:g} s")
+        found.append(f"the film is {length:g} s long, {platform.name} needs at least {platform.min_s:g} s{uploads}")
     if length is not None and platform.max_s is not None and length > platform.max_s:
-        found.append(f"the film is {length:g} s long, the limit for {platform.name} is {platform.max_s:g} s")
+        found.append(f"the film is {length:g} s long, the limit for {platform.name} is {platform.max_s:g} s{uploads}")
     if platform.ratios and ratio.name not in platform.ratios:
-        found.append(f"the film is {ratio.name}, {platform.name} asks for {listed(platform.ratios, 'or')}")
+        found.append(f"the film is {ratio.name}, {platform.name} asks for {listed(platform.ratios, 'or')}{uploads}")
     return found
 
 

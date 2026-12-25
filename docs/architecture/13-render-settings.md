@@ -208,7 +208,8 @@ value of the three. The other names are not part of it, so a film for one of the
 
 All of them take MP4, the only file that the kit writes, and every frame rate that it offers. `reels profiles` prints the same numbers.
 
-The limits describe uploads through an API, on LinkedIn to a Page and on Pinterest in the browser. The apps may behave differently:
+The limits describe uploads through an API, on LinkedIn to a Page and on Pinterest in the browser. The apps may behave differently,
+so the messages say whose limit it is, for example `the limit for facebook is 90 s for uploads through its API`:
 
 - **Facebook:** reels made in the app have [no limit of length or format](https://about.fb.com/news/2025/06/making-it-easier-create-videos-facebook/) since 2025.
 - **LinkedIn:** a [member](https://www.linkedin.com/help/linkedin/answer/a548372) can post up to 15 minutes, a Page up to 10.
@@ -224,7 +225,7 @@ Snapchat names −16 LUFS, but only for the sound of [ads](https://businesshelp.
 | `reels recommend`, before a render | a note for the same, and for a size that breaks a limit |
 | after a render | `[FAIL]` when the file is too large |
 
-`reels recommend --platform facebook` compares a film with another platform without changing the project.
+`reels recommend --platform facebook` compares a film with another platform without changing the project. `Render uses` still shows what a render of the project takes.
 `reels export --platform facebook,x` makes the files for [several platforms](02-pipeline.md#files-for-several-platforms), each in the settings recommended for it.
 
 A limit can change at any time. Six months after the day in the table `reels recommend` and `reels profiles` warn that somebody should read the
@@ -234,6 +235,7 @@ sources again.
 
 Every app draws its buttons, profile name and description over the video. `reels check` reports elements and [captions of a text film](02-pipeline.md#captions-of-a-text-film) that enter these zones,
 and `reels frames --zones` shades them on the review sheet. The [named places](02-pipeline.md#position-of-the-texts) of a text film avoid them.
+`reels check` ends with `[FAIL]` then. `reels frames` and a render of the whole text film print the same messages as `[WARN]` and draw it, because the film may be meant so.
 
 | Platform | Top | Bottom | Left | Right | Free area | The zones are |
 |---|---|---|---|---|---|---|
