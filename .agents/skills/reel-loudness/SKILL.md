@@ -28,10 +28,10 @@ The command needs `ffmpeg` in PATH and prints all values, so do not measure them
 | Line | What to do with it |
 |---|---|
 | loudness | the average of the whole file; `[FAIL]` and exit code 1 outside the tolerance |
-| true peak | `[WARN]` above −1.5 dB: lower the loudest hits, or make the whole sound quieter by the amount in the message |
+| true peak | `[WARN]` above −1.5 dB: lower the loudest hits, or make the whole sound quieter when the message says so |
 | loudness range | the difference between quiet and loud parts; only a hint in a film under 2 minutes, so set no target for it |
 | highest short-term loudness | the loudest 3 seconds; far above the average means that one part sticks out |
-| loudest and quietest moments | listen to these seconds first; `silence` in the middle of a film can be a missing sound |
+| loudest and quietest moments | listen to these seconds first; `silence` in the middle of a film can be a missing sound; in a film under 9 seconds there may be no room for a quietest one |
 
 A sound shorter than 3 seconds has only the first two values.
 

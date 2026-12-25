@@ -6,12 +6,11 @@ from dataclasses import dataclass
 from itertools import accumulate
 from pathlib import Path
 
-from reelskit.sound.loudness import run_filters
+from reelskit.sound.loudness import SILENCE_LUFS, run_filters
 
 STEP_S = 0.1
 MOMENTARY_S = 0.4
 SHORT_TERM_S = 3.0
-SILENCE_LUFS = -70.0
 NOTICEABLE_LU = 1.0
 RANGE_MOMENTS = 5
 RANGE_S = SHORT_TERM_S + (RANGE_MOMENTS - 1) * STEP_S
@@ -41,6 +40,9 @@ class Moment:
     @property
     def silent(self) -> bool:
         return self.lufs <= SILENCE_LUFS
+
+    def overlaps(self, other: Moment) -> bool:
+        return round(abs(self.start - other.start), 1) < SHORT_TERM_S
 
 
 @dataclass(frozen=True, slots=True)

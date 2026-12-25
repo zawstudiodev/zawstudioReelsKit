@@ -309,6 +309,14 @@ class TextFilmTests(PaletteTestCase):
         self.assertLess(max(empty) - min(empty), 10, "the second scene shows too early")
         self.assertIn("render_finished", self.reels("events"))
 
+    def test_own_sound_that_grows_louder_passes_the_check_of_the_film(self) -> None:
+        self.write("work/projects/text/data/film.json", self.film | {"duration_s": 6, "audio": {"file": "song.wav"}})
+        chord = "+".join(f"sin({tone}*2*PI*t)" for tone in (220, 277, 330))
+        source = f"aevalsrc=exprs='if(lt(t,3),0.1,0.4)*({chord})/3':d=6:s=48000"
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, self.root / "song.wav")
+        output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        self.assertIn("[OK] loudness -14.0 LUFS", output)
+
     def test_preview_matches_the_same_part_of_the_film(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
         self.reels("render", self.project, "--quality", "draft")

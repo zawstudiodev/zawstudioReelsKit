@@ -32,14 +32,20 @@ def print_loudness(lufs: float, target: float, meaning: str = "") -> int:
     return 0 if ok else 1
 
 
-def warn_about_peak(peak: float) -> bool:
+def warn_about_peak(sound: SoundLevels, target: float) -> bool:
     """Warn about a peak above the limit of mastering, and say whether it was too high."""
-    if peak <= TRUE_PEAK_DB:
+    excess = sound.peak - TRUE_PEAK_DB
+    if excess <= 0:
         return False
+    quieter = sound.integrated - excess
+    advice = (
+        f", or make the whole sound at least {excess:.1f} dB quieter"
+        if quieter > target or within_target(quieter, target)
+        else f". A quieter whole sound would miss the target of {target:g} LUFS"
+    )
     console.warning(
-        f"true peak {peak:.1f} dB is above the limit of {TRUE_PEAK_DB:g} dB, so the sound can distort when an app "
-        "compresses it again: lower its loudest moments, "
-        f"or make the whole sound at least {peak - TRUE_PEAK_DB:.1f} dB quieter"
+        f"true peak {sound.peak:.1f} dB is above the limit of {TRUE_PEAK_DB:g} dB, so the sound can distort when an "
+        f"app compresses it again: lower its loudest moments{advice}"
     )
     return True
 
@@ -50,7 +56,7 @@ def print_report(file: Path, target: float) -> int:
     if sound is None:
         return 1
     code = print_loudness(sound.integrated, target, ": the average of the whole file, also called integrated loudness")
-    if not warn_about_peak(sound.peak):
+    if not warn_about_peak(sound, target):
         meaning = "the highest point of the sound wave, also between two samples"
         console.success(f"true peak {sound.peak:.1f} dB (limit {TRUE_PEAK_DB:g}): {meaning}")
     print("\n".join(describe_changes(sound)))
@@ -79,11 +85,20 @@ def _describe_range(spread: float | None) -> str:
 
 
 def _describe_moments(moments: Sequence[Moment]) -> list[str]:
+    if len(moments) == 1:
+        return [f"Loudest and quietest moments: none, they need more than {SHORT_TERM_S:g} seconds of sound"]
     loudest, quietest = loudest_and_quietest(moments)
     if not loudest:
         return [f"Loudest and quietest moments: none, the loudness changes by less than {NOTICEABLE_LU:g} LU"]
-    nothing_quieter = f"Quietest moment: none, no other {SHORT_TERM_S:g} seconds are clearly quieter"
-    return [_moment_line("Loudest", loudest), _moment_line("Quietest", quietest) if quietest else nothing_quieter]
+    if quietest:
+        return [_moment_line("Loudest", loudest), _moment_line("Quietest", quietest)]
+    no_room = all(moment.overlaps(loudest[0]) for moment in moments)
+    reason = (
+        f"fewer than {SHORT_TERM_S:g} seconds are left before and after the loudest moment"
+        if no_room
+        else f"no other {SHORT_TERM_S:g} seconds are clearly quieter"
+    )
+    return [_moment_line("Loudest", loudest), f"Quietest moment: none, {reason}"]
 
 
 def _moment_line(kind: str, moments: Sequence[Moment]) -> str:

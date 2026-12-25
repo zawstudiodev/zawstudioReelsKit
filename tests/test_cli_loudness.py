@@ -48,13 +48,24 @@ class LoudnessReportTests(unittest.TestCase):
     def test_only_a_peak_above_the_limit_is_a_warning(self) -> None:
         for peak, too_high in ((-1.5, ""), (-1.4, "0.1 dB quieter"), (0.4, "1.9 dB quieter")):
             with self.subTest(peak=peak):
-                code, lines, warnings = self.report(SoundLevels(-14, peak, 3, MOMENTS))
+                code, lines, warnings = self.report(SoundLevels(-13, peak, 3, MOMENTS))
                 self.assertEqual(code, 0)
                 self.assertEqual("[OK] true peak" in "\n".join(lines), not too_high)
                 self.assertIn(too_high, warnings)
                 self.assertEqual(
                     warnings.count(f"[WARN] true peak {peak} dB is above the limit of -1.5 dB"), bool(too_high)
                 )
+
+    def test_advice_about_the_peak_never_misses_the_target(self) -> None:
+        missed = "lower its loudest moments. A quieter whole sound would miss the target of -14 LUFS"
+        for integrated, advice in (
+            (-14.2, missed),
+            (-13.7, "loudest moments, or make the whole sound at least 1.2 dB quieter"),
+            (-9, "loudest moments, or make the whole sound at least 1.2 dB quieter"),
+            (-17, missed),
+        ):
+            with self.subTest(integrated=integrated):
+                self.assertIn(advice, self.report(SoundLevels(integrated, -0.3, 3, MOMENTS))[2])
 
     def test_only_the_integrated_loudness_decides_about_the_exit_code(self) -> None:
         for integrated, target, code in ((-16, -14, 1), (-16, -16, 0), (-14.96, -14, 0), (-15.04, -14, 1)):
@@ -68,11 +79,18 @@ class LoudnessReportTests(unittest.TestCase):
         self.assertIn("need at least 3 seconds of sound", lines[-1])
         lines = self.report(SoundLevels(-14, -3, None, (Moment(0, -14),)))[1]
         self.assertIn("Loudness range: not measured, it needs at least 3.4 seconds with sound", lines)
-        self.assertIn("Loudest and quietest moments: none, the loudness changes by less than 1 LU", lines)
+        self.assertEqual(lines[-1], "Loudest and quietest moments: none, they need more than 3 seconds of sound")
+        lines = self.report(SoundLevels(-14, -3, None, (Moment(0, -14), Moment(0.1, -14.5))))[1]
+        self.assertEqual(lines[-1], "Loudest and quietest moments: none, the loudness changes by less than 1 LU")
 
     def test_missing_quiet_moment_is_explained(self) -> None:
-        lines = self.report(SoundLevels(-14, -3, 5, (Moment(0, -14), Moment(0.1, -20))))[1]
-        self.assertEqual(lines[-1], "Quietest moment: none, no other 3 seconds are clearly quieter")
+        for moments, reason in (
+            ((Moment(0, -20), Moment(2.9, -14), Moment(5.8, -20)), "fewer than 3 seconds are left before and after"),
+            ((Moment(0.3, -14), Moment(1, -20), Moment(3.3, -14.5)), "no other 3 seconds are clearly quieter"),
+        ):
+            with self.subTest(reason=reason):
+                lines = self.report(SoundLevels(-14, -3, 5, moments))[1]
+                self.assertIn(f"Quietest moment: none, {reason}", lines[-1])
 
     def test_silent_sound_is_a_failed_check(self) -> None:
         reason = "the sound track is silent: film.mp4"

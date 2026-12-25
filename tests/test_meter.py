@@ -5,9 +5,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from unittest import mock
 
-from reelskit.sound.loudness import NoSoundTrackError
+from reelskit.sound.loudness import SILENCE_LUFS, NoSoundTrackError
 from reelskit.sound.meter import (
-    SILENCE_LUFS,
     Moment,
     NoLoudnessError,
     SoundLevels,
@@ -126,6 +125,12 @@ class MeasureTests(unittest.TestCase):
 
 
 class MomentTests(unittest.TestCase):
+    def test_neighbours_that_only_touch_do_not_overlap(self) -> None:
+        for start, overlaps in ((0.3, True), (3.2, True), (3.3, False), (6, False)):
+            with self.subTest(start=start):
+                self.assertEqual(Moment(start, -14).overlaps(Moment(0.3, -20)), overlaps)
+                self.assertEqual(Moment(0.3, -20).overlaps(Moment(start, -14)), overlaps)
+
     def test_two_moments_of_each_kind_are_found(self) -> None:
         sound = moments((-20, 4), (-12, 1), (-20, 4), (-30, 1), (-20, 4), (-14, 1), (-20, 4), (-26, 1), (-20, 4))
         loudest, quietest = loudest_and_quietest(sound)

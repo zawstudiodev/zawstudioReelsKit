@@ -42,7 +42,7 @@ def _report_loudness(file: Path, target: float) -> int:
     if sound is None:
         return 1
     code = print_loudness(sound.integrated, target)
-    warn_about_peak(sound.peak)
+    warn_about_peak(sound, target)
     return code
 
 

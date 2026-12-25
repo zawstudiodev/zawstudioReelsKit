@@ -157,7 +157,7 @@ Scenes that only follow each other, texts at different heights and empty lines g
 | `volume` | above 0, at most 1; applied after `audio_lufs`, so 0.5 makes the film 6 dB quieter on purpose |
 | `fade_in_s`, `fade_out_s` | length of the fades, default 0 |
 
-The track is cut to the film, measured, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
+The track is cut to the film, measured with the same `ebur128` filter as the finished film, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
 `reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
 
 ## One film length
@@ -193,12 +193,13 @@ Quietest moment: 9.0 to 12.0 s (-15.5 LUFS)
 ```
 
 - **Loudness** is the only value that decides about the exit code: 0 within ±1 LU of `--target`, default −14, and 1 outside of it.
-- **True peak** above −1.5 dB gives `[WARN]` with advice. The kit keeps the sound below this limit, but the AAC encoder can lift a peak above it afterwards.
+- **True peak** above −1.5 dB gives `[WARN]` with advice. It offers a quieter whole sound only when the film then still reaches the target. The kit keeps the sound below this limit, but the AAC encoder can lift a peak above it afterwards.
   In `film.json` an audio `volume` of 0.9 makes the film 0.9 dB quieter.
 - **Loudness range** needs 3.4 seconds with sound. The EBU calls it not useful for short-form content, up to about 2 minutes,
   because there are too few values ([EBU R 128 s1](https://tech.ebu.ch/docs/r/r128s1.pdf), checked 2026-12-25).
 - **Moments** last 3 seconds and never overlap. The command shows up to two of each kind. The second one is listed only when the loudness
-  changes by at least 1 LU on the way to it, so one long loud part is not listed twice. Sound at or below −70 LUFS is shown as `silence`.
+  changes by at least 1 LU on the way to it, so one long loud part is not listed twice. When there is no quietest moment, a sentence says why:
+  no other 3 seconds are clearly quieter, or a short film has fewer than 3 seconds left before and after its loudest moment. Sound at or below −70 LUFS is shown as `silence`.
 
 A sound shorter than 3 seconds has only the first two lines and a note. A file without a sound track, a silent one and a sound shorter than 0.4 seconds give `[FAIL]` with the reason.
 
