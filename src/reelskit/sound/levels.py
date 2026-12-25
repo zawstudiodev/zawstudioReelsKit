@@ -10,7 +10,8 @@ from itertools import groupby
 from pathlib import Path
 
 from reelskit.delivery.runner import run_ffmpeg
-from reelskit.standards import MIN_SILENCE_S, PEAK_LIMIT_DB, SILENCE_DB
+from reelskit.sound.loudness import TRUE_PEAK_DB
+from reelskit.standards import MIN_SILENCE_S, SILENCE_DB
 
 STEPS_PER_S = 100
 TRUE_PEAK_RATE = 192_000
@@ -95,7 +96,7 @@ def silences(levels: Levels) -> list[Place]:
 def loud_places(levels: Levels) -> list[Place]:
     """Return the places above the peak limit. Places close to each other are one place."""
     joined: list[tuple[int, int]] = []
-    for first, after in _runs(peak > PEAK_LIMIT_DB for peak in levels.peaks):
+    for first, after in _runs(peak > TRUE_PEAK_DB for peak in levels.peaks):
         if joined and first - joined[-1][1] < SAME_PLACE_S * STEPS_PER_S:
             joined[-1] = (joined[-1][0], after)
         else:

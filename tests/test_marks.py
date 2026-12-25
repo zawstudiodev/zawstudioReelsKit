@@ -61,7 +61,7 @@ class MarkListTests(unittest.TestCase):
             [
                 "0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change",
                 "0:03.000 to 0:04.000: silence for 1.00 s",
-                "0:04.000 to 0:04.100: peak +0.5 dBTP, above the limit of -1 dBTP",
+                "0:04.000 to 0:04.100: peak +0.5 dBTP, above the limit of -1.5 dBTP",
             ],
         )
         self.assertEqual(marks[0].label, "hit 0.20 s after the change")

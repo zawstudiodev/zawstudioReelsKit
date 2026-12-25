@@ -10,9 +10,11 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 
 from reelskit.delivery.runner import require_ffmpeg, run_ffmpeg
-from reelskit.film.soundtrack import has_sound, prepare, tone
+from reelskit.film import clips
+from reelskit.film.ffmpeg import soundtrack
+from reelskit.film.soundtrack import has_sound, tone
 from reelskit.film.spec import FilmSpec
-from reelskit.motion.render import _compose_score, packages_fix
+from reelskit.motion.render import compose_score, packages_fix
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import captions
 from reelskit.project.captions import Caption
@@ -69,7 +71,7 @@ def _sound_files(spec: MotionSpec | FilmSpec, root: Path, results: Path) -> list
         return sorted((root / spec.score).parent.rglob("*.py")) if spec.score else []
     if spec.composition:
         return _page_files(root / spec.composition, results)
-    return [root / spec.audio.file] if spec.audio else []
+    return [root / name for name in spec.recordings]
 
 
 def _outdated(film: Path, files: Iterable[Path]) -> str:
@@ -84,15 +86,15 @@ def _project_sound(spec: MotionSpec | FilmSpec, root: Path, target: Path) -> Pat
     """Make the sound of the film without its picture, as a render does."""
     if isinstance(spec, MotionSpec):
         try:
-            return _compose_score(spec, root, target) or target
+            return compose_score(spec, root, target) or target
         except ModuleNotFoundError as error:
             raise RuntimeError(f"missing package: {error.name}. Run: {packages_fix()}") from None
-    if spec.audio is None:
-        source, graph = [], ";".join(tone(spec.duration_s, spec.audio_lufs))
-    else:
-        track = prepare(spec.audio, root, spec.duration_s, spec.audio_lufs)
-        source, graph = ["-i", str(track.file)], f"[0:a:0]{track.filters}[aout]"
-    run_ffmpeg(*source, "-filter_complex", graph, "-map", "[aout]", "-t", f"{spec.duration_s:g}", target)
+    with soundtrack(spec, root, clips.read_parts(spec, root)) as track:
+        if track is None:
+            source, graph = [], ";".join(tone(spec.duration_s, spec.audio_lufs))
+        else:
+            source, graph = ["-i", str(track.file)], f"[0:a:0]{track.filters}[aout]"
+        run_ffmpeg(*source, "-filter_complex", graph, "-map", "[aout]", "-t", f"{spec.duration_s:g}", target)
     return target
 
 
@@ -129,11 +131,12 @@ def _find_changes(spec: MotionSpec | FilmSpec, film: Path, reason: str) -> tuple
     return found_changes(film), f"found in the finished film {film.name}"
 
 
-def _texts(spec: MotionSpec | FilmSpec, data: Path) -> dict[str, list[Caption]]:
-    scenes = spec.scenes if isinstance(spec, FilmSpec) else ()
-    file = data / captions.FILE_NAME
+def _texts(spec: MotionSpec | FilmSpec, root: Path, data: Path) -> dict[str, list[Caption]]:
+    blocks = spec.blocks.values() if isinstance(spec, FilmSpec) else ()
+    own = spec.captions if isinstance(spec, FilmSpec) else None
+    file = root / own.file if own else data / captions.FILE_NAME
     texts = {
-        "scenes": [Caption(scene.start, scene.end, scene.text) for scene in scenes],
+        "scenes": [Caption(block.start, block.end, block.text) for block in blocks],
         "captions": captions.load(file) if file.is_file() else [],
     }
     return {name: found for name, found in texts.items() if found}
@@ -159,6 +162,6 @@ def read_timeline(project: Path, engine: Path, spec: MotionSpec | FilmSpec) -> T
         sound_source=sound_source,
         changes=None if changes is None else tuple(time for time in changes if 0 < time < duration),
         change_source=change_source,
-        texts=_texts(spec, engine.parent),
+        texts=_texts(spec, root, engine.parent),
         beats=load_beats(beats) if beats.is_file() else Beats(),
     )

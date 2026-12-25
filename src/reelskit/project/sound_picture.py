@@ -12,7 +12,7 @@ from reelskit.project.captions import Caption
 from reelskit.project.marks import Mark
 from reelskit.project.timeline import Timeline
 from reelskit.sound.levels import STEPS_PER_S, amplitude
-from reelskit.standards import PEAK_LIMIT_DB
+from reelskit.sound.loudness import TRUE_PEAK_DB
 
 WIDTH, LEFT, RIGHT = 1480, 92, 1448
 MAX_ROW_S = 15
@@ -110,7 +110,7 @@ def _draw_background(canvas: Canvas, row: Row, top: int, timeline: Timeline, mar
 
 def _draw_wave(canvas: Canvas, row: Row, bottom: int, timeline: Timeline) -> None:
     """Draw one column per pixel. It also counts the step before, because one step is shorter than a wave of a bass."""
-    levels, limit = timeline.levels, amplitude(PEAK_LIMIT_DB)
+    levels, limit = timeline.levels, amplitude(TRUE_PEAK_DB)
     for x in range(LEFT, row.x(row.end)):
         step = int((row.start + (x - LEFT) / row.scale) * STEPS_PER_S)
         after = max(int((row.start + (x + 1 - LEFT) / row.scale) * STEPS_PER_S), step + 1)
@@ -175,7 +175,7 @@ def _legend(timeline: Timeline, marks: Sequence[Mark]) -> list[tuple[str, str]]:
     entries = [
         ("peak", "peak", True),
         ("average", "average level", True),
-        ("limit", f"peak limit {PEAK_LIMIT_DB:g} dBTP", True),
+        ("limit", f"peak limit {TRUE_PEAK_DB:g} dBTP", True),
         ("change", "scene change", bool(timeline.changes)),
         ("hit", "hit in the sound", bool(timeline.hits)),
         ("beat", "beat", bool(timeline.beats.beats)),

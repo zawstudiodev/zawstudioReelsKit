@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from reelskit.project.captions import clock
 from reelskit.sound.levels import STEPS_PER_S, Hit, Levels, loud_places, silences
-from reelskit.standards import HIT_TOLERANCE_FRAMES, HIT_WINDOW_S, PEAK_LIMIT_DB
+from reelskit.sound.loudness import TRUE_PEAK_DB
+from reelskit.standards import HIT_TOLERANCE_FRAMES, HIT_WINDOW_S
 
 ON_CHANGE_SHARE = 0.5
 
@@ -61,5 +62,5 @@ def find_marks(levels: Levels, hits: Sequence[Hit], changes: Sequence[float], fp
         marks.append(Mark(place.start, place.end, f"silence {length}", f"silence for {length}"))
     for place in loud_places(levels):
         peak = f"peak {place.peak:+.1f} dBTP"
-        marks.append(Mark(place.start, place.end, peak, f"{peak}, above the limit of {PEAK_LIMIT_DB:+g} dBTP"))
+        marks.append(Mark(place.start, place.end, peak, f"{peak}, above the limit of {TRUE_PEAK_DB:+g} dBTP"))
     return sorted(marks, key=lambda mark: (mark.start, mark.end))

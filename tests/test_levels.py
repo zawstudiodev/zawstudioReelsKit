@@ -3,6 +3,7 @@ import unittest
 
 from reelskit import standards
 from reelskit.sound.levels import Levels, find_hits, loud_places, parse_levels, silences
+from reelskit.sound.loudness import TRUE_PEAK_DB
 
 SILENT = -math.inf
 
@@ -19,7 +20,7 @@ def times(*parts: tuple[float, float]) -> list[float]:
 
 class LimitTests(unittest.TestCase):
     def test_limits_have_the_agreed_values(self) -> None:
-        self.assertEqual(standards.PEAK_LIMIT_DB, -1)
+        self.assertEqual(TRUE_PEAK_DB, -1.5)
         self.assertEqual(standards.SILENCE_DB, -50)
         self.assertEqual(standards.MIN_SILENCE_S, 0.5)
 
@@ -50,8 +51,8 @@ class PlaceTests(unittest.TestCase):
         self.assertEqual(silences(levels((2, -50))), [])
 
     def test_place_starts_above_the_peak_limit(self) -> None:
-        self.assertEqual(loud_places(levels((1, -1))), [])
-        (place,) = loud_places(levels((1, -6), (0.02, -0.9), (0.03, 0.4), (1, -6)))
+        self.assertEqual(loud_places(levels((1, -1.5))), [])
+        (place,) = loud_places(levels((1, -6), (0.02, -1.4), (0.03, 0.4), (1, -6)))
         self.assertEqual((place.start, place.end, place.peak), (1, 1.05, 0.4))
 
     def test_loud_places_close_to_each_other_are_one_place(self) -> None:

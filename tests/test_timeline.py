@@ -2,18 +2,20 @@ import contextlib
 import os
 import tempfile
 import unittest
+from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-from reelskit.film.spec import Audio, FilmSpec
+from reelskit.film.soundtrack import Track
+from reelskit.film.spec import FilmSpec
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import captions
 from reelskit.project.captions import Caption
 from reelskit.project.timeline import Beats, Timeline, load_beats, read_timeline
 from reelskit.schema import SpecError
 from reelskit.sound.levels import Hit, Levels
-from support import film_spec, touch
+from support import film_spec, scene, touch
 
 PROJECT = Path("work/projects/reel")
 LEVELS = Levels((-30.0,) * 100 + (-5.0,) * 100, (-30.0,) * 100 + (-10.0,) * 100)
@@ -48,7 +50,8 @@ class TimelineTests(unittest.TestCase):
         self.measure = self.enterContext(mock.patch(f"{module}.measure", return_value=LEVELS))
         self.has_sound = self.enterContext(mock.patch(f"{module}.has_sound", return_value=True))
         self.ffmpeg = self.enterContext(mock.patch(f"{module}.run_ffmpeg", return_value=CUTS))
-        self.compose = self.enterContext(mock.patch(f"{module}._compose_score"))
+        self.parts = self.enterContext(mock.patch("reelskit.film.clips.read_parts", return_value=[]))
+        self.compose = self.enterContext(mock.patch(f"{module}.compose_score"))
         self.compose.side_effect = lambda spec, root, target: target
         for name in ("data/motion.json", "data/film.json", "film/index.html", "film/film.js", "film/score.py"):
             self.save(name, age=100)
@@ -110,15 +113,43 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual(timeline.texts, {"scenes": [Caption(0, 4, "ZAWStudio"), Caption(4, 10, "Service 1")]})
         self.assertIn("sine=frequency=110", " ".join(map(str, self.ffmpeg.call_args.args)))
 
-    def test_newer_music_makes_the_sound_of_a_text_film_old(self) -> None:
+    def test_newer_recording_makes_the_sound_of_a_text_film_old(self) -> None:
         self.save("out/reel.mp4", age=50)
-        music = self.save("music.wav", age=10)
-        with mock.patch("reelskit.project.timeline.prepare") as prepare:
-            prepare.return_value = mock.Mock(file=music, filters="volume=1")
-            timeline = self.read(film_spec(audio={"file": music.as_posix()}))
-        self.assertEqual(prepare.call_args.args[0], Audio(music.as_posix()))
-        self.assertIn("older than the project", timeline.sound_source)
-        self.assertIn("[0:a:0]volume=1[aout]", self.ffmpeg.call_args.args)
+        kept, newer = self.save("kept.wav", age=100), self.save("newer.wav", age=10)
+        own, music, clip = ({"file": file.as_posix()} for file in (newer, kept, newer))
+        track, self.parts.return_value = Track(kept, "volume=1"), ["part"]
+        for changes in (
+            {"audio": own},
+            {"voice": own, "music": music},
+            {"voice": music, "music": own},
+            {"scenes": [scene(clip=clip)]},
+        ):
+            spec = film_spec(**changes)
+            with (
+                self.subTest(changes=changes),
+                mock.patch("reelskit.project.timeline.soundtrack", return_value=nullcontext(track)) as soundtrack,
+            ):
+                timeline = self.read(spec)
+                soundtrack.assert_called_once_with(spec, Path.cwd(), ["part"])
+                self.assertIn("older than the project", timeline.sound_source)
+                self.assertIn("[0:a:0]volume=1[aout]", self.ffmpeg.call_args.args)
+
+    def test_every_text_and_the_own_captions_of_a_text_film_are_shown(self) -> None:
+        spoken = [Caption(1, 2, "Zażółć")]
+        captions.save(PROJECT / "data/captions.json", [Caption(3, 4, "another file")])
+        captions.save(PROJECT / "data/spoken.json", spoken)
+        blocks = [{"text": "Zawsze", "size": 90, "y": 500}, {"text": "blisko", "size": 90, "y": 900, "start": 2}]
+        timeline = self.read(
+            film_spec(
+                scenes=[
+                    {"start": 0, "end": 1, "clip": {"file": "work/assets/video/walk.mp4"}},
+                    {"start": 1, "end": 4, "texts": blocks},
+                ],
+                captions={"file": (PROJECT / "data/spoken.json").as_posix()},
+            )
+        )
+        shown = [Caption(1, 4, "Zawsze"), Caption(2, 4, "blisko")]
+        self.assertEqual(timeline.texts, {"scenes": shown, "captions": spoken})
 
     def test_captions_and_beats_are_read_from_the_data_folder(self) -> None:
         spoken = [Caption(1, 2, "Zażółć")]
