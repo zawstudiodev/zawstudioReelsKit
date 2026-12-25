@@ -65,7 +65,7 @@ Note: clip-02.mov: its frame rate changes around 30 fps, so the render converts 
 You do not have to convert the clip yourself. The render takes the picture that belongs to the time of each film frame, and the sound follows its own time stamps.
 A clip counts as changing when more than 1% of its length has other distances between the pictures than the usual one, with a tolerance of 10%.
 The recommendation then uses the usual frame rate and not the average, which is too low. `delivery/frame_rate.py` reads the header of an MP4 or MOV file first.
-Only when the header leaves a doubt, and for other formats, it reads the times of all pictures, which takes longer for a large file.
+Only when the header leaves a doubt, and for other formats, it reads the times of all pictures, which takes longer for a large file. A file that does not store them all, such as some AVI files, is not named.
 
 ## Size
 

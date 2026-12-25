@@ -38,11 +38,14 @@ def _states_one_rate(stream: Mapping[str, Any], container: str) -> bool:
 
 
 def changing_rate(file: Path, stream: Mapping[str, Any], container: str) -> float | None:
-    """Return the usual rate of a clip with a changing one. The times are read only when the header leaves a doubt."""
+    """Return the usual rate of a clip with a changing one, and None for one rate or when the file does not tell.
+
+    The times are read only when the header leaves a doubt. AVI files do not have the time of every picture.
+    """
     if _states_one_rate(stream, container):
         return None
     command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time"]
     result = subprocess.run(
         [*command, "-of", "csv=p=0", *video_input(file)], capture_output=True, text=True, check=False
     )
-    return usual_rate(map(float, _TIME.findall(result.stdout)))
+    return None if "N/A" in result.stdout else usual_rate(map(float, _TIME.findall(result.stdout)))

@@ -10,8 +10,9 @@ from typing import Any
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
-from reelskit.film.soundtrack import IN_PLACE, SAMPLE_RATE, Track, prepare, save_sound
+from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
+from reelskit.sound.in_place import IN_PLACE
 from reelskit.standards import HD_MIN_WIDTH, SD_MAX_LINES
 
 WIDE_PRIMARIES = frozenset({"bt2020", "smpte431", "smpte432"})
