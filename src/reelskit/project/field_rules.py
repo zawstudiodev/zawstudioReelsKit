@@ -15,6 +15,7 @@ from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
 from reelskit.film.spec import (
     CLIP_FITS,
+    TRACK_ROLES,
     Audio,
     Box,
     CaptionPosition,
@@ -24,6 +25,7 @@ from reelskit.film.spec import (
     Logo,
     Scene,
     ScenePosition,
+    SoundTrack,
 )
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
@@ -115,7 +117,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "loudness_lufs": _about(
             "Older versions wrote this number.",
             default=None,
-            deprecationMessage="No command reads loudness_lufs. The target is audio_lufs in the film file.",
+            deprecationMessage="No command reads loudness_lufs. The target is target_lufs here or in the film file.",
         ),
     },
     Element: {
@@ -141,7 +143,8 @@ FIELDS: dict[type, dict[str, Schema]] = {
             "Pictures per frame that make the motion blur. Without it the quality decides.", minimum=1, default=None
         ),
         "shutter": _about("Part of each frame with an open shutter. More of it blurs more.", minimum=0, maximum=1),
-        "audio_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS),
+        "target_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS),
+        "audio_lufs": _about("Older name of target_lufs.", _LOUDNESS),
         "allow_network": _about("Addresses outside the film that the page may use, such as https://example.com."),
         "allow_folders": _about(f"Folders outside the project that the page may read, each a {_RUN_FOLDER}."),
     },
@@ -156,7 +159,8 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "scenes": _about("Parts of the film with their texts."),
         "fps": _about("Frames per second. Without it reel.json or the recommendation decides.", _fps(FRAME_RATES)),
         "provider": _about("Program that draws the film.", enum=list(PROVIDERS)),
-        "audio_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS),
+        "target_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS),
+        "audio_lufs": _about("Older name of target_lufs.", _LOUDNESS),
         "logo": _about(f"Picture of the logo, {_RUN_FOLDER}, or a brand logo such as brand.logo."),
         "audio": _about("Your own music or voice. Use voice and music for both together."),
         "captions": _about("Captions shown over the film."),
@@ -167,6 +171,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             minimum=0,
             maximum=MAX_DUCK_DB,
         ),
+        "tracks": _about("Sounds that start at their own times: voices, music and effects."),
         "composition": _about(f"index.html of a HyperFrames project, {_RUN_FOLDER}.", _ending("html")),
     },
     TextBlock: {
@@ -188,6 +193,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "ratios": _about("Size and place of this text in another shape, such as 1:1."),
     },
     Scene: {
+        "name": _about("Name that a sound uses to follow this scene. It is never shown."),
         "start": _about("Start of the scene in seconds.", minimum=0),
         "end": _about("End of the scene in seconds, later than start.", exclusiveMinimum=0, maximum=MAX_DURATION_S),
         "text": _about(r"Text on the screen. \n starts a new line. Only a scene with a clip can go without it."),
@@ -226,6 +232,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "volume": _about("Volume, above 0 and at most 1 (full).", exclusiveMinimum=0, maximum=1),
         "fade_in_s": _about("Seconds from silence to full sound at the start.", minimum=0),
         "fade_out_s": _about("Seconds from full sound to silence at the end.", minimum=0),
+    },
+    SoundTrack: {
+        "role": _about("What the sound is. The music gets quieter under a voice.", enum=list(TRACK_ROLES)),
+        "at": _about("Second of the film when the sound starts, or seconds after the start of scene."),
+        "scene": _about("Name of the scene that the sound follows. Then at counts from its start."),
     },
     Captions: {
         "file": _about(f"captions.json of the project, {_RUN_FOLDER}.", _ending("json")),

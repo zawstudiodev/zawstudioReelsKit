@@ -18,6 +18,7 @@ from reelskit.sound.target import TargetFields
 from reelskit.standards import LAYOUT_SIZE
 
 CLIP_FITS = ("cover", "contain")
+VOICE, MUSIC, EFFECT = TRACK_ROLES = ("voice", "music", "effect")
 COMPOSITION_DEFAULTS = {
     "provider": "hyperframes",
     "size": list(LAYOUT_SIZE),
@@ -82,10 +83,14 @@ class ScenePosition(Position):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Scene(TextBlock):
-    """Part of a film with one text of its own, or with several ``texts``. Only a scene with a clip needs no text."""
+    """Part of a film with one text of its own, or with several ``texts``. Only a scene with a clip needs no text.
+
+    ``name`` is never shown. A sound uses it to follow the scene.
+    """
 
     start: float
     end: float
+    name: str = ""
     text: str = ""
     texts: tuple[TextBlock, ...] = ()
     boxes: tuple[Box, ...] = ()
@@ -169,6 +174,27 @@ class CaptionPosition:
     y: int | None = None
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SoundTrack(Audio):
+    """Sound that starts at its own time: ``at`` seconds after the start of the film, or of the scene with a name.
+
+    The volumes of tracks only set the balance between them, because the finished mix is brought to the target.
+    """
+
+    role: str
+    at: float = 0
+    scene: str | None = None
+
+    def __post_init__(self) -> None:
+        Audio.__post_init__(self)
+        if self.role not in TRACK_ROLES:
+            raise ValueError(f"role must be {VOICE}, {MUSIC} or {EFFECT}, not '{self.role}'")
+        if self.at < 0 and self.scene is None:
+            raise ValueError(
+                f"at is {self.at:g}, it must be 0 or more. Only a sound tied to a scene can start before it"
+            )
+
+
 @dataclass(frozen=True, slots=True)
 class Captions:
     """Captions of a text film from a ``captions.json`` file. ``y`` is the top of the first line, as for a scene."""
@@ -208,6 +234,7 @@ class FilmSpec(TargetFields):
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
+    tracks: tuple[SoundTrack, ...] = ()
     params: Mapping[str, params.Value] = field(default_factory=dict)
 
     @property
@@ -225,16 +252,17 @@ class FilmSpec(TargetFields):
     def recordings(self) -> list[str]:
         """Own video and sound files that the film shows or plays."""
         clips = [scene.clip.file for scene in self.scenes if scene.clip]
-        return [*clips, *(sound.file for sound in self.sounds.values())]
+        return [*clips, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
 
     @property
     def volume_db(self) -> float:
         """Difference between the finished film and its target, which is the volume of the loudest of its sounds.
 
-        The volumes of a voice and music only set the balance between both, so their mix counts as one full sound.
+        The volumes of ``tracks``, or of a voice and music, only set the balance, so their mix counts as one full sound.
         """
         volumes = [scene.clip.volume for scene in self.scenes if scene.clip and scene.clip.volume]
-        volumes += [1] if self.voice and self.music else [sound.volume for sound in self.sounds.values()]
+        is_mix = self.tracks or (self.voice and self.music)
+        volumes += [1] if is_mix else [sound.volume for sound in self.sounds.values()]
         return 20 * log10(max(volumes, default=1))
 
     @property
