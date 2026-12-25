@@ -73,12 +73,23 @@ class MovingTests(unittest.TestCase):
         self.assertEqual(values(result), [caption(4, 6.5, "One two", words=moved)])
         self.assertEqual(words[1]["start"], 5)
 
+    def test_word_times_stretch_with_their_caption(self) -> None:
+        words = [{"text": "One", "start": 4}, {"text": "two", "start": 5}]
+        result = edited([caption(4, 6, "One two", words=words)], scale=0.5)
+        stretched = [{"text": "One", "start": 2}, {"text": "two", "start": 2.5}]
+        self.assertEqual((values(result), result.problems), ([caption(2, 3, "One two", words=stretched)], []))
+
 
 class CheckTests(unittest.TestCase):
     def assert_problem(self, result: Result, *parts: str) -> None:
         self.assertEqual(len(result.problems), 1, result.problems)
         for part in parts:
             self.assertIn(part, result.problems[0])
+
+    def test_a_word_that_leaves_its_place_is_named(self) -> None:
+        words = [{"text": "One", "start": 4}, {"text": "two", "start": 5}]
+        result = edited([caption(4, 6, "One two", words=words)], shift=-1.5, origin=5)
+        self.assert_problem(result, "caption 1", "the word 'two' must start from 0:04.000")
 
     def test_times_outside_the_film_are_named(self) -> None:
         items = [caption(1, 2), caption(3, 4)]
@@ -202,6 +213,15 @@ class FileTests(unittest.TestCase):
         saved = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(saved, {"captions": [caption(1, 2, "Zażółć", speaker="Ola")], "language": "pl"})
         self.assertIn("Zażółć", self.path.read_text(encoding="utf-8"))
+
+    def test_unknown_fields_of_words_are_kept_and_their_end_moves(self) -> None:
+        word = {"text": "Hi", "start": 0.2, "end": 0.6, "score": 0.9}
+        self.write(captions=[caption(0, 1, words=[word])])
+        document = read(self.path)
+        self.assertEqual(unknown_fields(document), ["words.end", "words.score"])
+        moved = apply(document, Edit(shift=1), None)
+        self.assertEqual(moved.problems, [])
+        self.assertEqual(values(moved), [caption(1, 2, words=[word | {"start": 1.2, "end": 1.6}])])
 
     def test_files_that_cannot_be_edited_are_refused(self) -> None:
         wrong: tuple[tuple[Any, str], ...] = (

@@ -14,6 +14,7 @@ from reelskit.project.captions import (
     STREAM_GAP_S,
     Caption,
     CaptionFile,
+    Word,
     clock,
     reading_speed,
     text_problems,
@@ -85,9 +86,18 @@ def _known(kind: type, values: Values) -> Values:
     return {name: value for name, value in values.items() if name in names}
 
 
+def _known_caption(item: Any) -> Any:
+    if not isinstance(item, dict):
+        return item
+    known = _known(Caption, item)
+    if isinstance(words := known.get("words"), list):
+        known["words"] = [_known(Word, word) if isinstance(word, dict) else word for word in words]
+    return known
+
+
 def _captions(items: list[Any]) -> list[Caption]:
     """Read captions with the rules of the kit, but without the fields that this version does not know."""
-    known = [_known(Caption, item) if isinstance(item, dict) else item for item in items]
+    known = [_known_caption(item) for item in items]
     return list(build(CaptionFile, {"captions": known}, FILE_NAME).captions)
 
 
@@ -121,6 +131,8 @@ def unknown_fields(document: Values) -> list[str]:
     found = set(document) - set(_known(CaptionFile, document))
     for item in document["captions"]:
         found |= set(item) - set(_known(Caption, item))
+        for word in item.get("words", []):
+            found |= {f"words.{name}" for name in set(word) - set(_known(Word, word))}
     return sorted(found)
 
 
