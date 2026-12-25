@@ -86,7 +86,8 @@ class Scene(TextBlock):
         if not self.text.strip() and not self.texts and self.clip is None:
             raise ValueError("text cannot be empty, only a scene with a clip can go without it")
         if not 0 <= self.start < self.end:
-            name = self.text[:20] or (self.clip.file if self.clip else "")
+            text = self.text or next((block.text for block in self.texts), "")
+            name = text[:20] or (self.clip.file if self.clip else "")
             raise ValueError(f"scene '{name}': start must be lower than end")
         if self.texts:
             self._check_texts()
