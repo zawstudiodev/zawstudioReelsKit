@@ -19,6 +19,7 @@ from reelskit.cli.app import main
 from reelskit.integrations.events import Event, EventLog
 from reelskit.project import workspace
 from reelskit.sound.loudness import NoSoundTrackError
+from reelskit.sound.meter import Moment, NoLoudnessError, SoundLevels
 from support import scene, tiny_font, touch
 
 REEL: dict[str, Any] = {
@@ -59,9 +60,9 @@ sys.exit(json_output.print_json(lambda: console.provide(text="a" * 10**6) or 3))
 class JsonTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
-        touch(Path("page.html"))
+        touch(Path("reel/page.html"))
         self.write("reel", REEL)
-        self.write("motion", {"page": "page.html", "duration": 4})
+        self.write("motion", {"page": "reel/page.html", "duration": 4})
 
     def write(self, name: str, content: object) -> None:
         touch(Path(f"reel/data/{name}.json"), json.dumps(content).encode())
@@ -116,8 +117,8 @@ class OptionTests(JsonTestCase):
         ):
             with self.subTest(arguments):
                 self.assertEqual(self.run_text(*arguments), (code, output, errors))
-        line = self.run_text("events")[1]
-        self.assertEqual((line.count("\n"), json.loads(line)["project"]), (1, "żółw"))
+        lines = self.run_text("events")[1].splitlines()
+        self.assertEqual([json.loads(line)["project"] for line in lines], ["żółw", "reel"])
         self.assertTrue(self.run_text("recommend", "reel")[1].startswith("Setting  Recommended"))
         self.assertIn("usage: reels check [-h] [--json]", self.run_text("check", "--help")[1])
 
@@ -274,18 +275,30 @@ class DataTests(JsonTestCase):
         self.assertEqual((data["settings"]["fps"], data["settings"]["fps_source"]), (30, "recommended"))
 
     def test_loudness_gives_the_measured_value_and_the_target(self) -> None:
-        for measured, code, value, message in (
-            (-14.23, 0, -14.23, "loudness.measured"),
-            (-9.5, 1, -9.5, "loudness.measured"),
-            (-float("inf"), 1, None, "loudness.silent"),
-            (NoSoundTrackError("the file has no sound track: a.mp4"), 1, None, "loudness.no_sound"),
-        ):
-            with (
-                self.subTest(measured=measured),
-                mock.patch("reelskit.cli.render.measure_integrated_lufs", side_effect=[measured]),
-            ):
+        for measured, code in ((-14.23, 0), (-9.5, 1)):
+            levels = SoundLevels(measured, -3.4, None, (Moment(0, measured),))
+            with self.subTest(measured=measured), mock.patch("reelskit.cli.loudness.measure", return_value=levels):
                 content = self.run_json("loudness", "a.mp4", "--target", "-14", code=code)
-                self.assertEqual(content["data"], {"file": "a.mp4", "target_lufs": -14, "loudness_lufs": value})
+                self.assertEqual(
+                    content["data"],
+                    {
+                        "file": "a.mp4",
+                        "loudness_lufs": measured,
+                        "target_lufs": -14,
+                        "true_peak_db": -3.4,
+                        "loudness_range_lu": None,
+                        "moments": [{"start": 0, "lufs": measured}],
+                    },
+                )
+                codes = [message["code"] for message in content["messages"]]
+                self.assertEqual(codes, ["loudness.measured", "loudness.peak"])
+        for error, message in (
+            (NoSoundTrackError("the file has no sound track: a.mp4"), "loudness.no_sound"),
+            (NoLoudnessError("the sound track is silent: a.mp4"), "loudness.silent"),
+        ):
+            with self.subTest(message), mock.patch("reelskit.cli.loudness.measure", side_effect=error):
+                content = self.run_json("loudness", "a.mp4", "--target", "-14", code=1)
+                self.assertEqual(content["data"], {"file": "a.mp4", "loudness_lufs": None, "target_lufs": -14})
                 self.assertEqual([found["code"] for found in content["messages"]], [message])
 
     def test_doctor_gives_every_check(self) -> None:

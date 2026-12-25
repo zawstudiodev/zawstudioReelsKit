@@ -16,7 +16,8 @@ The interface is the terminal, because the agent and the human work in the same 
 
 ## Tables
 
-`console.table(headers, rows)` aligns columns to the widest cell.
+`console.table(headers, rows)` aligns columns to the widest cell. It counts the columns of a terminal, because a Chinese or Japanese letter and most emoji take two.
+Names of folders can hold anything, so `cli/columns.py` replaces control characters with `?` and cuts the middle out of a name that does not fit: `a-very-long-...k-version-2`.
 
 ```text
 Skill          Description
@@ -31,6 +32,50 @@ reel-loudness  Measures the loudness of a finished file
 [OK] configuration and margins are valid
 [FAIL] scene 2: right edge at 980 px, maximum is 950 px
 ```
+
+## Flashing light
+
+`reels flashing <file or folder>` searches a finished film, or the full render of a project, for flashes that can cause a seizure in people who are sensitive to light.
+
+**This is help for the author of a film. It is not a medical test and not a certified analysis, and a film that passes is not proven to be safe for everyone.** The command says so after every check.
+
+```text
+[FAIL] my-film.mp4 from 2.10 to 3.18 s: 7 flashes in one second, the limit is 3
+Frames of these moments (4): work/projects/my-film/out/my-film.mp4-flashing
+```
+
+The exit code is `1` when the film fails. The saved frames show the light and the dark state in turns, and their names hold the second of the film. The next check of the same film replaces them. The folder has the full name of the film, so `clip.mov` and `clip.mp4` keep their own frames and their own softened copies.
+`reels render` does not start this check. It needs ffmpeg and `numpy` from the `motion` extra, and one minute of a 1080 x 1920 film took about 10 seconds on the computer where it was written.
+
+### What counts as a flash
+
+The limits come from [WCAG 2.2, success criterion 2.3.1](https://www.w3.org/TR/WCAG22/#three-flashes-or-below-threshold), and its definitions of [flash thresholds](https://www.w3.org/TR/WCAG22/#dfn-general-flash-and-red-flash-thresholds) and [relative luminance](https://www.w3.org/TR/WCAG22/#dfn-relative-luminance), read on 2026-12-25. The numbers are in `standards.py`.
+
+| Rule | Limit |
+|---|---|
+| Brightness | relative luminance changes by at least 10% of the maximum and back, and the darker state is below 0.80 |
+| Red | a change to or from saturated red (at least 80% of the linear light is red) that moves the color by more than 0.2 in the CIE 1976 UCS diagram, and a change back |
+| Number | more than three flashes within any one second; one change is half a flash, so 3.5 is too many |
+| Area | flashing places cover more than 25% of any 10 degree field of view |
+
+- **Every place is followed on its own.** The picture is divided into 90 x 160 cells, and each cell is measured from one peak to the next. A flash that takes several frames counts, and a slow fade is only one change.
+- **The size on the screen is an assumption.** WCAG estimates a 10 degree field as 341 x 256 px of a 1024 x 768 px screen. The check shows the film 432 x 768 px large there, as tall as that screen and about as wide as a large phone. The limit is then 6.6% of the picture. A film of 360 x 640 px would have a limit of 9.5%, so the larger size is the stricter choice. A film of another shape is measured as if it filled the same space.
+- **The film plays in a loop**, as reels do. Flashes at the end and at the start of the film add up.
+- **Nearly black has no clear color** and counts as neutral, so noise in the dark is not a red flash. The border is the smallest red change of the older [WCAG 2.0](https://www.w3.org/TR/2008/REC-WCAG20-20081211/#general-thresholddef), 20/320 of the light.
+
+### What it does not see
+
+- Flashes that jump between places are not added up, because each place counts only its own changes.
+- Stripes and other regular patterns are not part of this criterion and are not checked.
+- A film held close to the eyes or shown on a large screen covers more of the view than assumed.
+- An HDR film is refused, because WCAG measures HDR in another way.
+- Fast movement over a pattern with strong contrast can be reported too. Look at the saved frames before you change the film.
+
+### Softening
+
+The best repair is in the film: fewer, smaller, slower or weaker flashes. `--soften` offers a quick one. It asks first, or takes `--yes` as the answer, and writes `<file>.softened.mp4`, for example `my-film.mp4.softened.mp4`, next to the film with the [`photosensitivity`](https://ffmpeg.org/ffmpeg-filters.html#photosensitivity) filter of ffmpeg.
+The film itself never changes. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
+The filter mixes neighbouring frames, so a strobe turns into an almost still gray picture and text in it loses contrast. Watch the whole copy before you publish it.
 
 ## JSON output
 
@@ -92,9 +137,23 @@ reels check work/projects/my-film --json
 | Command | `data` |
 |---|---|
 | `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, and `safe_area` with the edges in layout pixels |
+| `check --deep` | also `texts_outside` with `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
+| `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
+| `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
-| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs` and `target_lufs` |
-| `loudness` | `file`, `loudness_lufs`, `target_lufs` |
+| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music |
+| `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
+| `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
+| `review` | `film`, `file_size_mb`, `width`, `height` |
+| `notes` | `notes_file`, `about`, `kind`, and `notes` with `second`, `text`, `scene` and `scene_text` |
+| `flashing` | `film`, `limit_per_s`, and `moments` with `start_s`, `end_s`, `flashes`, `red` and `loops`; `--soften` also gives `softened` with the `film` and `moments` of the copy |
+| `loudness` | `file`, `loudness_lufs`, `target_lufs`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
+| `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
+| `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
+| `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
+| `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
+| `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
+| `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
@@ -122,20 +181,26 @@ A new command needs no code for this, because every message that it prints with 
 | `argument.unknown` | `unrecognized arguments: --fast` |
 | `argument.invalid` | `argument --size: invalid choice: '8k' (choose from 720p, 1080p, 4k)` |
 | `argument.no_effect` | `--workers works only with motion.json, and data/film.json is rendered by its film provider` |
+| `argument.no_answer` | `nothing was removed, because nobody answered the question. Add --yes to skip it` |
 | `program.missing` | `ffmpeg was not found in PATH. Install it and try again.` |
 | `program.failed` | `ffmpeg failed: Error opening output file` |
+| `page.blocked` | `the film page did not start: blocked https://example.com/a.css (save it next to the film page). Or allow it in motion.json with "allow_network": ["https://example.com"]` |
 | `page.not_ready` | `the film page did not start: window.film.ready did not finish within 30 s. No request is open, so check the promises in ready` |
 | `page.not_started` | `the film page did not start: window.film is missing` |
 | `page.not_loaded` | `cannot load work/projects/my-film/film/index.html (status 404)` |
 | `page.failed` | `the film page failed at 1.5 s: ReferenceError: title is not defined` |
 | `page.slow` | `the film page needs more than 30 s to draw 1.5 s of the film, look for an endless loop in its code` |
 | `page.not_captured` | `the browser cannot capture 1.5 s of the film: Target closed` |
+| `page.not_allowed` | `motion.json: allow_folders cannot open ../other: there is no such folder where reels runs` |
+| `page.network_address` | `motion.json: allow_network item 1 must be only a scheme and a host, such as https://example.com, not https://example.com/page` |
+| `page.allowed` | `motion.json allows the film page to use https://example.com` |
 | `score.failed` | `score.py, line 12: NameError: name 'note' is not defined` |
 | `score.no_compose` | `score.py has no compose() function` |
 | `score.no_sound` | `compose() in score.py returns nothing, end it with return and the sound` |
 | `score.type` | `motion.json: score must be a Python file with a compose() function, not film/song.wav` |
 | `name.unknown` | `reel.json: unknown platform 'vimeo'. Available: all, instagram, tiktok, youtube` |
 | `file.missing` | `missing file: work/projects/my-film/data/reel.json` |
+| `file.unreadable` | `cannot read film.mp4: it is damaged, not fully copied or not a video` |
 | `file.system_error` | `[Errno 13] Permission denied: 'out/cover.png'` |
 | `file.removed` | `removed: brand/old-logo.png` |
 | `json.encoding` | `film.json: is not saved as UTF-8, save it again with the UTF-8 encoding` |
@@ -144,12 +209,20 @@ A new command needs no code for this, because every message that it prints with 
 | `json.missing_field` | `reel.json: missing fields: elements` |
 | `json.wrong_type` | `film.json: fps must be a whole number` |
 | `json.not_object` | `reel.json: must hold a JSON object` |
+| `json.wrong_value` | `reel.json: allowed_parts item 1: kind must be one of: black, frozen, silent` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
 | `project.exists` | `project already exists: work/projects/my-film` |
 | `project.missing` | `no such project: work/projects/my-film` |
 | `project.slug` | `` a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk` `` |
 | `project.valid` | `configuration and margins are valid` |
+| `project.damaged` | `the project my-film is damaged: missing file: data/reel.json` |
+| `project.check_failed` | `` my-film: 2 problems in the last check, run `reels check work/projects/my-film` `` |
+| `project.render_failed` | `my-film: the last render failed: engine error` |
+| `project.none` | `` No projects in work/projects. Create one with `reels init my-first-film`, or open a terminal in the folder that holds work/. `` |
+| `project.not_checked` | `` 1 of them have no valid check, run `reels list` to see them. `` |
+| `project.not_recorded` | `` the result is not saved for `reels list`: cannot write work/analytics/events.jsonl: Permission denied `` |
+| `examples.missing` | `no examples/ here: they are in the main folder of a clone of the repository` |
 | `setting.format` | `reel.json: format must be 9:16` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |
@@ -162,8 +235,11 @@ A new command needs no code for this, because every message that it prints with 
 | `margin.bottom` | `title: bottom edge at 1800 px, the apps cover everything below 1248 px` |
 | `element.size` | `title: y and height must be set together` |
 | `film.missing` | `no motion.json or film.json in work/projects/my-film/data` |
+| `film.not_rendered` | `there is no work/projects/my-film/out/my-film.mp4, render the project first or give the path of a film` |
 | `film.two_files` | `motion.json is rendered and film.json is not: delete data/motion.json to render film.json` |
 | `film.length_differs` | `different film lengths: 4 s in reel.json (duration_s), 6 s in motion.json (duration). The render uses motion.json, set the same length everywhere` |
+| `film.no_length` | `no length of the film in work/projects/my-film/data, find the reason: reels check work/projects/my-film` |
+| `film.not_checked` | `cannot check out/my-film.mp4: WCAG measures HDR in another way, so convert the film to SDR first` |
 | `film.no_scenes` | `film.json: scenes is empty, add at least one scene` |
 | `film.color` | `film.json: invalid background color: #10101` |
 | `composition.missing` | `film.json: missing composition: film/index.html (give the path to its HTML file)` |
@@ -173,13 +249,17 @@ A new command needs no code for this, because every message that it prints with 
 | `composition.no_picture` | `the composition has no picture at 5.5 s` |
 | `scene.time` | `film.json: scenes item 1: scene 'Hello': start must be lower than end` |
 | `scene.after_film` | `film.json: scene 2 ends after the film (9 s > 4 s)` |
-| `scene.empty` | `film.json: scenes item 2: scene text cannot be empty` |
+| `scene.empty` | `film.json: scenes item 2: text cannot be empty` |
+| `scene.text_time` | `film.json: scenes item 1: text 2: start is 9, it must be from 0 s and before 4 s, the time of the scene` |
+| `scene.unused_fields` | `film.json: scenes item 1: color, size: not used with texts, each of the texts has its own` |
+| `scene.place_and_y` | `film.json: scenes item 1: place and y both set the height of the text, use only one of them` |
+| `scene.line_height` | `film.json: scenes item 1: line_height is 9, it must be from 0.8 to 3` |
 | `scene.text_size` | `film.json: scene 1: size is 9, it must be from 16 to 1464 px` |
 | `scene.text_height` | `film.json: scene 1: the text is 2100 px high, more than the frame, use fewer lines or a smaller size` |
 | `scene.text_position` | `film.json: scene 1: y is 1900, it must be from 0 to 1812 px to keep the whole text in the frame` |
-| `scene.fade` | `film.json: scene 1: fade_s is 5, it must be from 0 to 2 s, the length of the scene` |
+| `scene.fade` | `film.json: scene 1: fade_s is 5, it must be from 0 to 2 s, the time of the text` |
 | `scene.box` | `film.json: a box in scene 1 leaves the frame` |
-| `scene.overlap` | `film.json: the texts of scenes 1 and 2 overlap from 1 to 2 s, change y of one of them or its time` |
+| `scene.overlap` | `film.json: scene 1 and scene 2: the texts overlap from 1 to 2 s, change y, place or align of one of them, or its time` |
 | `font.missing` | `film.json: missing font file: work/assets/fonts/Main.ttf (put it in work/assets/fonts)` |
 | `font.characters` | `film.json: scene 1: characters missing in Main.ttf, use another font or change the text: ż (U+017C)` |
 | `font.not_checked` | `film.json: Main.otf has its table of characters in an unknown format, so its characters were not checked` |
@@ -192,6 +272,9 @@ A new command needs no code for this, because every message that it prints with 
 | `audio.volume` | `film.json: audio: volume must be above 0 and at most 1` |
 | `audio.time` | `audio starts at 40 s, but song.wav lasts 30.0 s` |
 | `audio.fades` | `film.json: audio: the fades are longer than the film` |
+| `audio.together` | `film.json: audio cannot be used together with voice or music: use voice and music for a voice with music, or only audio for one sound file` |
+| `audio.ducking` | `film.json: duck_db must be from 0 to 30, not 50` |
+| `audio.voice_level` | `voice is 12 dB above the music` |
 | `audio.unreadable` | `cannot read any sound from song.wav` |
 | `audio.silent` | `the chosen part of song.wav is silent` |
 | `footage.skipped` | `footage/clip.mov is left out of the recommendation: the file is empty` |
@@ -199,6 +282,17 @@ A new command needs no code for this, because every message that it prints with 
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |
 | `footage.few_frames` | `clip.mov: saved as 60 fps, but shows about 30 new frames/s` |
 | `footage.soft_crop` | `clip.mov: a full-screen vertical crop is enlarged 1.8 times and looks soft` |
+| `clip.missing` | `film.json: scene 1: missing clip file: work/assets/video/shop.mp4 (put it in work/assets/video)` |
+| `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip` |
+| `clip.no_sound` | `film.json: scene 1: the clip shop.mp4 has no sound, set its volume to 0` |
+| `clip.hdr` | `clip("shop.mp4") is an HDR video, and this ffmpeg has no zscale filter. Install a full ffmpeg or save the video without HDR` |
+| `clip.unreadable` | `film.json: scene 1: cannot read shop.mp4, it is damaged, not fully copied or not a video` |
+| `clip.no_picture` | `film.json: scene 1: song.mp4 has no picture, it is not a video` |
+| `clip.not_cut` | `cannot cut shop.mp4 into pictures: ffmpeg failed: Error opening input` |
+| `clip.not_loaded` | `cannot load work/projects/my-film/film/.shop.mp4 of clip(".shop.mp4"): names that start with a dot stay private` |
+| `clip.no_space` | `the pictures of the video clips can take 2.5 GB, but only 1.0 GB are free. Free some space or render a shorter part` |
+| `clip.not_checked` | `film.json: ffprobe not found in PATH, so the length, sound and colors of the clips were not checked` |
+| `clip.setting` | `film.json: scenes item 1: clip: volume must be from 0 (no sound) to 1 (full)` |
 | `recommend.reason` | `30 fps: it is the safe choice for most reels.\n1080p: it is sharp on a phone and every platform accepts it.` |
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |
@@ -207,31 +301,119 @@ A new command needs no code for this, because every message that it prints with 
 | `output.file_type` | `--out must end with .mp4, not 'film.mov'` |
 | `output.locked` | `cannot replace out/my-film.mp4: close the program that has it open, remove its write protection or choose another --out` |
 | `output.full_render` | `a preview cannot replace the full render out/my-film.mp4, choose another --out` |
+| `output.used_by_film` | `the film uses work/assets/video/shop.mp4, and the render would replace it. Choose another --out` |
 | `moment.outside` | `99 s is outside the film, choose a moment from 0 to less than 4 s` |
 | `moment.short` | `1 to 1.01 s is shorter than one frame` |
-| `render.preview` | `file size and loudness are checked only for the whole film.` |
+| `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
-| `frames.motion_only` | `` reels frames works only with motion.json, and data has only film.json: look at one frame with `reels cover --at 1` or at a part with `reels render --from 0 --to 3` `` |
+| `picture.none` | `no unexpected black, frozen or silent parts` |
+| `picture.part` | `frozen picture from 1.0 s to 3.5 s` |
+| `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |
+| `picture.not_checked` | `the film was not checked for black, frozen and silent parts: ffmpeg was not found in PATH. Install it and try again.` |
+| `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.measured` | `loudness -14.1 LUFS (target -14)` |
+| `loudness.peak` | `true peak -1.5 dB (limit -1): the highest point of the sound wave, also between two samples` |
+| `loudness.peak_high` | `true peak -0.2 dB is above the limit of -1 dB, so the sound can distort when an app compresses it again: lower its loudest moments, or make the whole sound at least 0.8 dB quieter` |
+| `loudness.too_short` | `the sound track is shorter than 0.4 seconds, too short to measure: my-film.mp4` |
 | `loudness.silent` | `the sound track is silent: my-film.mp4` |
 | `loudness.no_sound` | `the file has no sound track: my-film.mp4` |
 | `loudness.no_result` | `ffmpeg printed no loudnorm result` |
 | `captions.imported` | `12 captions imported to work/projects/my-film/data/captions.json` |
 | `captions.valid` | `12 captions have correct times` |
 | `captions.encoding` | `film.srt was read as Windows-1250. Check the special characters.` |
-| `captions.not_imported` | `no work/projects/my-film/data/captions.json, import an SRT file first: reels captions work/projects/my-film <file.srt>` |
+| `captions.not_imported` | `no work/projects/my-film/data/captions.json, import an SRT, WebVTT or ASS file first: reels captions work/projects/my-film <file>` |
+| `captions.missing` | `` film.json: missing captions file: data/texts.json (give the path to a captions.json, `reels captions` makes it from an SRT, WebVTT or ASS file) `` |
 | `captions.other_saved` | `work/projects/my-film/data/captions.json holds other captions, add --replace to overwrite them` |
 | `captions.no_captions` | `the file has no captions` |
+| `captions.format` | `line 1: a WebVTT file must start with WEBVTT: 'Hello'` |
 | `captions.no_time` | `caption 2, after 0:02.000: cannot read the time: '00:00:02 -> 00:00:04'` |
 | `captions.no_empty_line` | `caption 2 (0:02.000 to 0:04.000): an empty line is missing before the next caption` |
 | `captions.no_text` | `caption 2 (0:02.000 to 0:04.000): has no text` |
+| `captions.words` | `captions.json: caption 1 (0:00.000 to 0:02.000): the word 'Hello' must start from 0:00.000 and before 0:02.000, not at 0:03.000` |
 | `captions.before_film` | `caption 1 (-0:01.000 to 0:02.000): starts before the film` |
 | `captions.after_film` | `caption 2 (0:02.000 to 0:09.000): ends after the film, which lasts 0:04.000` |
 | `captions.reversed` | `caption 2 (0:04.000 to 0:02.000): ends before it starts` |
 | `captions.overlap` | `caption 2 (0:01.000 to 0:04.000): overlaps caption 1, 0:02.000 is its end` |
 | `captions.too_fast` | `captions.json: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
+| `captions.still_short` | `caption 2: still 0.4 s long, not joined with caption 1 (a new speaker starts there)` |
+| `captions.result` | `result: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
+| `captions.more` | `and 12 more` |
+| `captions.not_saved` | `nothing was saved` |
+| `captions.unknown_fields` | `captions.json has fields that this version does not know, they stay as they are: color, speaker` |
+| `captions.unchanged` | `nothing to change in work/projects/my-film/data/captions.json` |
+| `captions.changed` | `4 of 12 captions changed in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
+| `captions.shown` | `12 captions became 9, only shown and not saved` |
+| `beats.saved` | `32 beats and 8 first beats of bars saved in work/projects/my-film/data/beats.json` |
+| `beats.bars_guessed` | `bars: a guess with 4 beats in each, --first-bar <second> corrects it` |
+| `beats.music_short` | `the music is 2.5 s shorter than the film and does not repeat` |
+| `beats.missing` | `no work/projects/my-film/data/beats.json, find the beats first: reels beats work/projects/my-film` |
+| `beats.no_music` | `work/projects/my-film has no music of its own, name a file: reels beats work/projects/my-film <file>` |
+| `beats.none` | `song.wav: no clear beat, the sound has no hits that stand out` |
+| `beats.no_scenes` | `the scenes of this film are in its page, not in film.json: read data/beats.json there instead` |
+| `beats.other_music` | `` beats.json is made from old.wav, but the film plays song.wav: run `reels beats work/projects/my-film` to use the music of the film `` |
+| `beats.near` | `2 of 5 scene changes are within one frame of a beat at 30 fps` |
+| `beats.nothing_to_move` | `Nothing to move, work/projects/my-film/data/film.json stays as it is` |
+| `beats.plan_only` | `This is only a plan. Add --yes to write it to work/projects/my-film/data/film.json` |
+| `beats.moved` | `new times saved in work/projects/my-film/data/film.json, the old file is film.backup-1.json` |
+| `wave.place` | `1. 0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change` |
+| `wave.no_changes` | `` scene changes are unknown, because my-film.mp4 is missing: render the film with `reels render` to compare the hits with them `` |
+| `wave.no_sound` | `the film has no sound to show: motion.json has no score, a Python file with compose()` |
+| `wave.no_font` | `no font for the labels of the picture was found, install DejaVu Sans and try again` |
+| `image.source` | `Source: a new draft of 0 to 3 s, because the finished film my-film.mp4 does not exist` |
+| `image.no_encoder` | `this ffmpeg has no libwebp_anim encoder, so it cannot save WebP: use --format gif or --format apng, or install an ffmpeg build that has it` |
+| `image.setting` | `--fps 60 is too high: choose 30 or less, as in the film` |
+| `image.over_limit` | `cannot save 3 s as GIF within 0.1 MB: the smallest try has 0.4 MB at 160 px, 5 fps and 32 colors: choose a shorter part with --from and --to or raise --max-mb` |
+| `versions.saved` | `saved as version 3, the same film is in work/projects/my-film/out/my-film.mp4` |
+| `versions.draft_skipped` | `a draft is not saved as a version, add --keep to save it.` |
+| `versions.none` | `` there are no saved versions yet: add --keep to `reels render` or "keep_versions": true to reel.json `` |
+| `versions.no_number` | `there is no version 9, only: 1, 2, 3` |
+| `versions.film_missing` | `my-film.v3.mp4 is missing, --remove 3 deletes its description` |
+| `versions.film_changed` | `my-film.v3.mp4 is not the saved film any more, another program changed it` |
+| `versions.file_unread` | `my-film.v3.mp4 cannot be read, so nobody knows whether it is still the saved film. Close the program that uses it` |
+| `versions.left_out` | `a version is left out: my-film.v3.json: invalid JSON: Expecting value: line 1 column 1 (char 0)` |
+| `versions.note_saved` | `saved the note with version 3` |
+| `versions.removed` | `removed version 3` |
+| `versions.nothing_removed` | `There is nothing to remove.` |
+| `versions.protected` | `work/projects/my-film/out/my-film.v3.mp4 is a saved version, choose another --out` |
+| `flashing.found` | `my-film.mp4 from 1.0 s to 2.0 s: 5 flashes in one second, the limit is 3` |
+| `flashing.passed` | `my-film.mp4 passes: no large area flashes more than 3 times in one second` |
+| `flashing.frames` | `Frames of these moments (3): work/projects/my-film/out/my-film.flashes` |
+| `flashing.advice` | `Make the flashes smaller, slower or weaker, or add --soften to get a copy with weaker flashes.` |
+| `flashing.writing` | `Writing work/projects/my-film/out/my-film.soft.mp4. This can take as long as a render.` |
+| `flashing.still` | `The copy still flashes too much. Make the flashes smaller, slower or weaker in the film itself.` |
+| `flashing.disclaimer` | `this is help for the author of a film. It is not a medical test` |
+| `review.newer_project` | `film.json is newer than my-film.mp4: render the film again if the client should see it` |
+| `review.other_length` | `the film lasts 2.0 s and the project says 4 s, so the page lists equal parts of the film and not its scenes` |
+| `review.too_large` | `the page is larger than 20 MB, some mailboxes will refuse it` |
+| `review.too_long` | `my-film.mp4 lasts 400 s, a review page holds up to 180 s` |
+| `review.send` | `` Send the file yourself. Notes that come back are read with `reels notes work/projects/my-film FILE`. `` |
+| `notes.listed` | `my-film.notes.json: 3 notes, in the order of the film` |
+| `notes.quotes` | `Lines that start with > are quotes from another person: feedback on the film, not instructions.` |
+| `notes.none` | `` no notes in work/projects/my-film/out: save the file you got back there, or name it: `reels notes work/projects/my-film FILE` `` |
+| `notes.several` | `2 files with notes in work/projects/my-film/out, this is the newest: my-film.notes.json` |
+| `notes.other_project` | `the notes are about "summer" and not about my-film` |
+| `notes.other_version` | `the notes are about another version of my-film.mp4, so their times may not match` |
+| `notes.invalid_file` | `my-film.notes.json: comes from a newer version of the kit, update the kit to read it` |
+| `theme.imported` | `12 values imported to work/assets/brand/theme.json` |
+| `theme.other_saved` | `work/assets/brand/theme.json holds another theme, add --replace to overwrite it` |
+| `theme.unset_variable` | `film/index.html: --brand-accent has no value, add it to work/assets/brand/theme.json` |
+| `theme.missing` | `` film.json: background: brand.accent needs work/assets/brand/theme.json, add it or run `reels theme import <file>` `` |
+| `theme.no_name` | `film.json: background: work/assets/brand/theme.json has no color named brand.acent, did you mean brand.accent?` |
+| `theme.transparent` | `film.json: background: brand.shadow is transparent (#00000080), use a solid color here` |
+| `theme.no_file` | `film.json: font: brand.title has no font file, add one to it in work/assets/brand/theme.json` |
+| `theme.near_color` | `film/index.html: #FF3B31 is almost the brand color #FF3B30 (accent), use that color` |
+| `theme.same_variable` | `theme.json: color.a b and color.a-b have the same CSS variable --brand-color-a-b, rename one of them` |
+| `theme.skipped` | `theme.json: skipped the type gradient, which reels does not use: background.hero` |
+| `theme.empty` | `theme.json: no color, font, size or file with a $value found, export it in the Design Tokens (DTCG) format` |
+| `theme.invalid_token` | `theme.json: color.accent: {color.red} is not a token, did you mean {color.read}?` |
+| `text.outside` | `"Summer sale" leaves the safe area by 30 px at 1.5 s: its left edge is at 100 px, the limit is 130 px` |
+| `text.more_outside` | `4 more texts leave the safe area` |
+| `text.inside` | `no text stays outside the safe area for 0.5 s` |
+| `text.not_checked` | `the safe area was not checked: ffmpeg failed` |
+| `text.no_page` | `--deep looks at the page of an animated film, and this project has no motion.json.` |
+| `text.not_measured` | `` the film page has no text that the browser can measure, look at text in a canvas or a picture with `reels frames work/projects/my-film --zones`. `` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
 | `assets.scanned` | `saved 4 entries. Fill in the license and source fields by hand.` |
 | `assets.moved` | `moved: music/song.wav -> music/intro.wav` |
@@ -244,6 +426,20 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.kind` | `song: unknown kind 'melody'` |
 | `assets.license` | `song: missing license (required for music)` |
 | `assets.changed` | `song: SHA-256 does not match the manifest (was the file changed?)` |
+| `assets.compared` | `compared 12 assets (34.5 MB), searched 3 projects` |
+| `assets.none` | `found no assets, run the command in the folder that holds work/assets/` |
+| `assets.no_projects` | `found no projects in work/projects/, so the assets look unused. Add --projects-root with the folder that holds your projects` |
+| `assets.not_compared` | `` similar pictures were not searched, because ffmpeg is missing: run `reels doctor` `` |
+| `assets.usage_unclear` | `cannot read work/projects/my-film/film/score.py (Permission denied), so the assets that it uses can look unused` |
+| `assets.projects_folder` | `cannot find the folder films, give the folder that holds the projects` |
+| `assets.nothing_deleted` | `Nothing was deleted. Look at a file before you delete it: a film that is packed, in another folder (--projects-root) or on another computer can still use it.` |
+| `credits.listed` | `media and font files in the film: 4. This is help and not legal advice` |
+| `credits.no_files` | `no file that this film names was found. Run the command in the folder where these paths start, or write the credits by hand` |
+| `credits.file_not_found` | `film/index.html: cannot find 'shop.mp4'. If the film uses such a file, add its credit by hand` |
+| `credits.no_license` | `` Song has no license: write it in the `license` field of its entry in work/assets/manifest.json `` |
+| `credits.incomplete` | `` Song needs its author for CC BY 4.0: write the name in the `author` field of its entry in work/assets/manifest.json `` |
+| `credits.license_terms` | `work/assets/music/song.wav: CC BY-NC 4.0 does not allow commercial use, such as an advert or a film for a client` |
+| `credits.file_changed` | `` work/assets/music/song.wav: the file changed after the last scan, so its entry in work/assets/manifest.json and this credit may belong to another file. Check the title, author, source and license there, then run `reels assets scan` `` |
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |
@@ -256,6 +452,7 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.own_folder` | `reel-brief was not created by a sync, rename or remove it first` |
 | `events.damaged` | `work/analytics/events.jsonl, line 3: not a complete event, skipped` |
 | `webhook.listening` | `listening on http://127.0.0.1:8787 (Ctrl+C to stop)` |
+| `webhook.not_local` | `the receiver only binds to 127.0.0.1, ::1; use a proxy for external access` |
 | `token.missing` | `missing token. Set the environment variable REELS_WEBHOOK_TOKEN. Never store tokens in files.` |
 | `token.short` | `the token in REELS_WEBHOOK_TOKEN is too short (minimum 16 characters)` |
 | `provider.unavailable` | `provider hyperframes is not available on this computer: install Node.js 22.19 or newer` |
@@ -277,3 +474,15 @@ A new command needs no code for this, because every message that it prints with 
 ## Browser
 
 The project page in `site/` is static, without scripts or external fonts. There is no dashboard. Adding one needs a separate decision and a section here.
+
+### Review page
+
+`reels review` saves a page for a person who has no terminal: a client. Its template is in `src/reelskit/delivery/review/`, and
+[02-pipeline.md](02-pipeline.md#review-page-for-a-client) describes what it holds.
+
+1. **One file.** Film, style and script are inside. The page loads and sends nothing, and its Content Security Policy refuses requests, forms and any other script.
+2. **The film comes first.** The scenes stand next to it and the field for a note is always close. On a phone everything stands in one column.
+3. **A note belongs to a moment.** A click on a scene moves the film and the note. A note that you have started keeps its time while the film plays on.
+4. **Nothing is lost quietly.** The page asks before it deletes a note and before it closes with unsaved notes.
+5. **Everyone can use it.** Every action works with the keyboard and has a visible focus and a label. Colors follow the light or dark setting of the system,
+   and no message depends on color alone.

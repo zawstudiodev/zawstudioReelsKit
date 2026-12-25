@@ -16,6 +16,7 @@ import threading
 import traceback
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import fields, is_dataclass
+from datetime import datetime
 from typing import Any, Literal, NoReturn
 
 from reelskit.cli import codes
@@ -40,6 +41,8 @@ def _plain(value: object) -> object:
         return {str(key): _plain(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):
         return [_plain(item) for item in value]
+    if isinstance(value, datetime):
+        return value.isoformat()
     if is_dataclass(value):
         return {item.name: _plain(getattr(value, item.name)) for item in fields(value)}
     return str(value)
@@ -62,6 +65,12 @@ class Report:
         with self._lock:
             self._take_printed()
             self._add(level, text, name)
+
+    def add_text(self, text: str) -> None:
+        """Add text that has no level, apart from the text that was printed before it."""
+        with self._lock:
+            self._take_printed()
+            self._split(text)
 
     def add_file(self, path: str) -> None:
         if path not in self._files:
@@ -88,7 +97,10 @@ class Report:
         content = self._bytes.getvalue()[self._read :]
         length = len(content) if finished else content.rfind(b"\n") + 1
         self._read += length
-        for found in _PRINTED.finditer(content[:length].decode("utf-8")):
+        self._split(content[:length].decode("utf-8"))
+
+    def _split(self, printed: str) -> None:
+        for found in _PRINTED.finditer(printed):
             mark = (found["mark"] or "").strip()
             if text := inspect.cleandoc(found["text"] if mark else found[0]):
                 self._add(MARKS.get(mark, "note"), text)

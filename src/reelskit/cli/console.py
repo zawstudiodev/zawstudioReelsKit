@@ -5,7 +5,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from reelskit.cli import json_output
+from reelskit.cli.columns import width
 from reelskit.schema import SpecError
+
+GAP = 2
 
 
 def status(ok: bool, message: str) -> str:
@@ -52,10 +55,17 @@ def warning(message: str) -> None:
 
 
 def show(text: str, /, **values: object) -> None:
-    """Print a table or a list. With ``--json`` its values, when there are any, take the place of the text."""
-    provide(**values)
-    if json_output.active() is None or not values:
+    """Print a table or a list. With ``--json`` its values, when there are any, take the place of the text.
+
+    A text without values becomes a message of its own, also when other text comes right before it.
+    """
+    report = json_output.active()
+    if report is None:
         print(text)
+    elif values:
+        report.add_data(values)
+    else:
+        report.add_text(text)
 
 
 def provide(**values: object) -> None:
@@ -70,11 +80,25 @@ def wrote(path: Path) -> None:
         report.add_file(str(path))
 
 
+def confirmed(question: str, nothing: str) -> bool:
+    """Ask a question that needs a yes. ``nothing`` tells what did not happen when nobody can answer."""
+    answer = None
+    if json_output.active() is None:
+        try:
+            answer = input(f"{question} [y/N] ")
+        except EOFError:
+            print(flush=True)
+    if answer is None:
+        raise ValueError(f"{nothing}, because nobody answered the question. Add --yes to skip it")
+    return answer.strip().lower() in {"y", "yes"}
+
+
 def table(headers: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
-    widths = [max(map(len, column)) for column in zip(headers, *rows, strict=True)]
-    lines = [headers, ["-" * width for width in widths], *rows]
+    widths = [max(map(width, column)) for column in zip(headers, *rows, strict=True)]
+    lines = [headers, ["-" * size for size in widths], *rows]
     return "\n".join(
-        "  ".join(cell.ljust(width) for cell, width in zip(line, widths, strict=True)).rstrip() for line in lines
+        "".join(cell + " " * (size - width(cell) + GAP) for cell, size in zip(line, widths, strict=True)).rstrip()
+        for line in lines
     )
 
 
