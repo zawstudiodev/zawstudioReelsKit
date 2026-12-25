@@ -17,6 +17,7 @@ from reelskit.project.assets import sha256_file
 from reelskit.schema import SpecError, build, read_object
 
 RECORD = "films.json"
+TABLE, FILMS = "table", "films"
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,12 +34,42 @@ def load(folder: Path) -> dict[str, Finished]:
     """Return the finished films by file name. A damaged record counts as none, so its films are rendered again."""
     file = folder / RECORD
     with suppress(OSError, SpecError):
-        return {name: build(Finished, film, file.name) for name, film in read_object(file).items()}
+        films = read_object(file).get(FILMS)
+        if isinstance(films, dict):
+            return {name: build(Finished, film, file.name) for name, film in films.items()}
     return {}
 
 
-def save(folder: Path, films: Mapping[str, Finished]) -> None:
-    content = {name: asdict(film) for name, film in films.items()}
+def _first_table(folder: Path) -> Path | None:
+    """Return the table that the films in the folder come from. A missing or damaged record names none."""
+    with suppress(OSError, SpecError):
+        name = read_object(folder / RECORD).get(TABLE)
+        if isinstance(name, str):
+            return Path(os.path.normpath(folder.resolve() / name))
+    return None
+
+
+def refuse_other_table(folder: Path, table: Path) -> None:
+    """Keep two tables with one name apart. A table that was moved, renamed or deleted leaves its folder to others."""
+    first = _first_table(folder)
+    if first is None or not first.is_file() or os.path.samefile(first, table):
+        return
+    raise ValueError(
+        f"this folder belongs to another table: {folder} holds the films of {first}, not of {table.resolve()}. "
+        "Rename one of the two tables"
+    )
+
+
+def _place(folder: Path, table: Path) -> str:
+    """Write the path of the table. Inside the run folder it is relative, so the whole folder can move."""
+    here, folder, table = Path.cwd().resolve(), folder.resolve(), table.resolve()
+    if folder.is_relative_to(here) and table.is_relative_to(here):
+        table = table.relative_to(folder, walk_up=True)
+    return table.as_posix()
+
+
+def save(folder: Path, table: Path, films: Mapping[str, Finished]) -> None:
+    content = {TABLE: _place(folder, table), FILMS: {name: asdict(film) for name, film in films.items()}}
     with replacing(folder / RECORD) as file:
         file.write_text(json.dumps(content, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -61,9 +92,12 @@ def _current_sum(path: Path) -> str:
 
 
 def sums(files: Iterable[Path], root: Path) -> dict[str, str]:
-    """Return the sum of every file by its path from the run folder, so the whole folder can move."""
-    home = Path(os.path.abspath(root))
-    paths = {Path(os.path.abspath(file)) for file in files}
+    """Return the sum of every file by its path from the run folder, so the whole folder can move.
+
+    On Windows the letter case of a path does not count.
+    """
+    home = Path(os.path.normcase(os.path.abspath(root)))
+    paths = {Path(os.path.normcase(os.path.abspath(file))) for file in files}
     names = {path: path.relative_to(home) if path.is_relative_to(home) else path for path in paths}
     return {name.as_posix(): _current_sum(path) for path, name in names.items()}
 

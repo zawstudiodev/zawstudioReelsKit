@@ -46,6 +46,17 @@ class ReadTests(TableTestCase):
                     self.assertEqual(table.separator, separator)
                     self.assertEqual(table.rows, (Row(2, {"name": "Żółw", "price": "49"}),))
 
+    def test_first_line_can_name_the_separator(self) -> None:
+        for line in ("sep=;", '"sep=;"', "SEP=;"):
+            with self.subTest(line):
+                table = self.read(f"{line}\r\nname;price\r\na,b;49,90\r\n", "utf-8-sig")
+                self.assertEqual((table.separator, table.columns), (";", ("name", "price")))
+                self.assertEqual(table.rows, (Row(2, {"name": "a,b", "price": "49,90"}),))
+        self.assertEqual(self.read("sep=\t\nname\nHat\n").separator, "\t")
+        self.assertEqual(self.read("sep=,b\n1,2\n").columns, ("sep=", "b"))
+        message = "offers.csv: line 4: wrong quotation marks, unexpected end of data"
+        self.assertEqual(self.problems('sep=;\nname\n"Hat\nCoat\n'), [message])
+
     def test_table_with_one_column_needs_no_separator(self) -> None:
         self.assertEqual(self.read("price\n49\n").rows, (Row(2, {"price": "49"}),))
 
@@ -97,6 +108,19 @@ class ValueTests(TableTestCase):
 
     def test_missing_column_is_the_default_and_an_empty_cell_is_an_empty_text(self) -> None:
         self.assertEqual(self.values("name,price\n,49\n"), {"name": "", "price": 49, "count": 1, "is_new": False})
+
+    def test_decimal_comma_between_tabs_is_read_when_it_cannot_mean_thousands(self) -> None:
+        for text, price in (("49,90", 49.9), ("-0,5", -0.5), ("1,2345", 1.2345)):
+            self.assertEqual(self.values(f"name\tprice\n1,5\t{text}\n"), self.values(f"name\tprice\n1,5\t{price}\n"))
+        with self.assertRaisesRegex(SpecError, "price: must be a number such as 49 or 49.99, not '1,234'"):
+            self.values("name\tprice\na\t1,234\n")
+
+    def test_polish_spreadsheet_writes_booleans_in_its_language(self) -> None:
+        for text, value in (("PRAWDA", True), ("FAŁSZ", False), ("fałsz", False), ("TRUE", True)):
+            found = self.values(f"is_new;name\n{text};{text}\n")
+            self.assertEqual((found["is_new"], found["name"]), (value, text))
+        with self.assertRaisesRegex(SpecError, "is_new: must be true or false, not 'tak'"):
+            self.values("is_new;name\ntak;a\n")
 
     def test_decimal_comma_is_read_only_beside_semicolons(self) -> None:
         self.assertEqual(self.values("price;name\n49,90;1,5\n"), self.values("price;name\n49.90;1,5\n"))

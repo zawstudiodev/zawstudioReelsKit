@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ntpath
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from operator import itemgetter
@@ -46,7 +47,7 @@ class Source:
     def spec(self, given: Given) -> motion.MotionSpec | film.FilmSpec:
         """Load the film as the render does."""
         if self.path.name == "motion.json":
-            return replace(motion.load_spec(self.path, given), fps=self.settings.fps)
+            return render.load_motion(self.args, self.path, self.settings, given)
         spec = film.load_spec(self.path, given)
         return replace(spec, fps=self.settings.fps, provider=self.args.provider or spec.provider)
 
@@ -68,15 +69,21 @@ class Source:
         page = read_object(self.path).get("page")
         texts = [value for value in planned.values.values() if isinstance(value, str)]
         named = named_files(texts, self.path, root / page if isinstance(page, str) else self.path, root)
-        chosen = self.settings
-        settings = [chosen.fps, asdict(chosen.size), chosen.quality.name, chosen.platform.name, self.args.provider]
         sums = {**files, **finished_films.sums(named, root)}
-        return finished_films.made_from(__version__, settings, dict(planned.values), sums)
+        return finished_films.made_from(__version__, self._choices(), dict(planned.values), sums)
+
+    def _choices(self) -> list[object]:
+        """Return the settings that decide about every film, with the samples that an option of the command changes."""
+        chosen, spec = self.settings, self.spec(NOTHING)
+        samples = spec.samples if isinstance(spec, motion.MotionSpec) else None
+        size, provider = asdict(chosen.size), self.args.provider
+        return [chosen.fps, size, chosen.quality.name, samples, chosen.platform.name, provider]
 
 
 def load(args: argparse.Namespace) -> Source:
     path = checks.require_engine_file(args.project_dir)
     render.refuse_options_without_effect(args, path)
+    _require_folder(args)
     settings = resolve(args.project_dir, Choice(args.fps, args.size, args.quality))
     return Source(args, path, settings, film_params.describe(read_object(path), path.name))
 
@@ -85,6 +92,18 @@ def folder(args: argparse.Namespace) -> Path:
     """Return the folder for the films of a table. It has the name of the table, so two tables do not mix."""
     project: Path = args.project_dir
     return project / RESULTS / (film_params.file_part(args.table.stem) or USUAL_FOLDER)
+
+
+def _require_folder(args: argparse.Namespace) -> None:
+    """Refuse a table whose name no folder can have, because the system explains it only with a number."""
+    wanted = folder(args)
+    if ntpath.isreserved(wanted.name):
+        reason = f"Windows keeps the name {wanted.name} for a device"
+    elif wanted.exists() and not wanted.is_dir():
+        reason = f"{wanted} is a file"
+    else:
+        return
+    raise ValueError(f"the films need a folder with the name of the table: {reason}. Rename {args.table.name}")
 
 
 def _require_parameters(source: Source, table: Table) -> None:

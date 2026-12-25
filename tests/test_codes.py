@@ -85,6 +85,11 @@ QUOTED = (
     ),
     ("table.film", "offers.csv, row 3: film.json: {}"),
     ("batch.not_saved", "the results were not saved: {}"),
+    (
+        "batch.other_table",
+        "this folder belongs to another table: {} holds the films of a.csv, not of b.csv. Rename one",
+    ),
+    ("batch.folder", "the films need a folder with the name of the table: {}. Rename reel.mp4.csv"),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
     ("composition.provider", "film.json: composition needs the provider 'hyperframes', not '{}'"),
     ("scene.time", "film.json: scenes item 1: scene '{}': start must be lower than end"),

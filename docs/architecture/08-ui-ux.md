@@ -324,6 +324,8 @@ A new command needs no code for this, because every message that it prints with 
 | `batch.not_ready` | `18 of 20 films are ready in work/projects/my-film/out/offers, look at row 4, 19` |
 | `batch.ready` | `20 of 20 films are ready in work/projects/my-film/out/offers` |
 | `batch.not_saved` | `the results were not saved: cannot replace out/offers/results.csv: close the program that has it open` |
+| `batch.other_table` | `this folder belongs to another table: out/offers holds the films of /films/jan/offers.csv, not of /films/feb/offers.csv. Rename one of the two tables` |
+| `batch.folder` | `the films need a folder with the name of the table: Windows keeps the name nul for a device. Rename nul.csv` |
 | `picture.none` | `no unexpected black, frozen or silent parts` |
 | `picture.part` | `frozen picture from 1.0 s to 3.5 s` |
 | `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |
