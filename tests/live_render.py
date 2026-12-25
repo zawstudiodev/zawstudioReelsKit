@@ -203,7 +203,7 @@ REVEAL_LETTERS = """async (delays) => {
   const { el, reveal } = await import('/@reelskit/motion.js');
   const letters = Array.from({ length: 5 }, () => el(document.body, 'span'));
   return delays.map((stagger) => {
-    reveal(letters, 0.3, { at: 0, stagger, out: 0.2 });
+    try { reveal(letters, 0.3, { at: 0, stagger, out: 0.2 }); } catch (error) { return error.message; }
     return letters.map((letter) => letter.style.transform);
   });
 }"""
@@ -764,6 +764,11 @@ class MotionFilmTests(LiveTestCase):
             (2.5, {"each": 1}, "count of stagger must be a whole number of 0 or more"),
             (3, {}, "each of stagger must be a number of seconds, 0 or more"),
             (3, {"each": -1}, "each of stagger must be a number of seconds, 0 or more"),
+            (3, {"each": 1, "form": "end"}, "unknown option form of stagger: it takes each, from, grid and seed"),
+            *(
+                (3, {"each": 1, "from": "random", "seed": seed}, "seed of stagger must be a whole number")
+                for seed in ("a", 1.5, None)
+            ),
             *(
                 (
                     3,
@@ -791,6 +796,19 @@ class MotionFilmTests(LiveTestCase):
         self.assertEqual(steady, listed)
         self.assertEqual(centered, centered[::-1])
         self.assertEqual(centered[2:], steady[:3])
+
+    def test_wrong_delays_of_reveal_are_explained(self) -> None:
+        short = "stagger of reveal must have a delay for each of the 5 letters, not"
+        wrong = "stagger of reveal must be a number of seconds or a list of them"
+        delays = [[], [0, 0.1, 0.2, 0.3], [0, 0.1, None, 0.3, 0.4], {"each": 0.1}]
+        messages = self.film_page().evaluate(REVEAL_LETTERS, delays)
+        self.assertEqual(messages, [f"{short} 0", f"{short} 4", wrong, wrong])
+
+    def test_reveal_ignores_delays_after_the_last_letter(self) -> None:
+        exact, longer = self.film_page().evaluate(
+            REVEAL_LETTERS, [[0, 0.1, 0.2, 0.3, 0.4], [0, 0.1, 0.2, 0.3, 0.4, 0.5]]
+        )
+        self.assertEqual(longer, exact)
 
     def test_one_list_of_parts_moves_captions_and_sound(self) -> None:
         score = "work/projects/motion/film/score.py"

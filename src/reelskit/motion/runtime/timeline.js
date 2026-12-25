@@ -97,9 +97,12 @@ function distances(count, from, grid) {
   });
 }
 
-export function stagger(count, { each, from = 'start', grid = [1, count], seed = 0 } = {}) {
+export function stagger(count, { each, from = 'start', grid = [1, count], seed = 0, ...unknown } = {}) {
   if (count !== 0 && !isWholePositive(count)) throw new Error('count of stagger must be a whole number of 0 or more');
+  const [option] = Object.keys(unknown);
+  if (option) throw new Error(`unknown option ${option} of stagger: it takes each, from, grid and seed`);
   if (!isZeroOrMore(each)) throw new Error('each of stagger must be a number of seconds, 0 or more');
+  if (!Number.isInteger(seed)) throw new Error('seed of stagger must be a whole number');
   if (count === 0) return [];
   const ranks = from === 'random' ? shuffledRanks(count, seed) : distances(count, from, grid);
   const first = Math.min(...ranks);

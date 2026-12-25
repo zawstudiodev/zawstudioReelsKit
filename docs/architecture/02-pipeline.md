@@ -271,6 +271,9 @@ reveal(letters, t, { at: 0.3, stagger: stagger(letters.length, { each: 0.03, fro
 | `grid: [rows, columns]` | counts the distance in a grid that is filled row by row, so `center` spreads like a ring |
 | `seed` | whole number for another `random` order, default 0; the same seed gives the same order in every render |
 
+An unknown option or a wrong value is an error. `reveal` with a list needs a delay for every letter: with a shorter list the command stops and
+names both numbers.
+
 ## Events
 
 `render` writes `render_started` and `render_finished` to `work/analytics/events.jsonl`. See [06-analytics-events.md](06-analytics-events.md).
