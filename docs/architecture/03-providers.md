@@ -42,6 +42,8 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   Scenes that touch therefore never share a frame and leave none empty.
 - Boxes and logo: `drawbox` and `overlay` with the time limits of their scene.
 - Sound: your own track from `audio`, measured first and then brought to `audio_lufs`. Without it, two sine waves at 110 and 165 Hz.
+- Voice with music: `silencedetect` finds the pauses of `voice`, the kit writes a volume curve with one value per millisecond, and `amultiply` applies it to `music`.
+  A compressor (`sidechaincompress`) is not used, because its depth changes with the loudness of every word and it reacts only after the voice has started.
 - Positions and font sizes are multiplied by the output size, so text stays sharp in 4K.
 - Fonts and texts are copied to a temporary folder, so a Windows drive colon cannot break the filter graph.
 
@@ -90,7 +92,7 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
   The file is always SDR. An HDR clip in the page is converted to SDR by HyperFrames, so the colors around it stay the same.
 - **Sound** comes from the `<audio>` elements of the page. A whole film is brought to `audio_lufs`. A preview keeps its own volume, because the rest of the film is unknown.
 - **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
-- `scenes`, `logo` and `audio` are not used with a composition.
+- `scenes`, `logo`, `audio`, `voice` and `music` are not used with a composition.
 - Telemetry and update checks of HyperFrames are turned off during a render. It leaves a `.hyperframes` folder next to the page.
 
 The live tests render a short film with it on every system in CI. On your computer they are skipped when HyperFrames is not installed.

@@ -107,12 +107,22 @@ class FilmSpec:
     audio_lufs: float = TARGET_LUFS
     logo: str | None = None
     audio: Audio | None = None
+    voice: Audio | None = None
+    music: Audio | None = None
+    duck_db: float | None = None
     composition: str | None = None
 
     @property
+    def sounds(self) -> dict[str, Audio]:
+        """Return the sound files of the film by the name of their field."""
+        files = {"audio": self.audio, "voice": self.voice, "music": self.music}
+        return {name: sound for name, sound in files.items() if sound is not None}
+
+    @property
     def expected_lufs(self) -> float:
-        """Loudness of the finished film, with the volume of its own audio."""
-        return self.audio_lufs + (20 * log10(self.audio.volume) if self.audio else 0)
+        """Loudness of the finished film. The volume of a single sound lowers it, two volumes only set the balance."""
+        volumes = [sound.volume for sound in self.sounds.values()]
+        return self.audio_lufs + (20 * log10(volumes[0]) if len(volumes) == 1 else 0)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> FilmSpec:

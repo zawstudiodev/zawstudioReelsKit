@@ -101,6 +101,8 @@ These three commands check the project before they draw: `reel.json`, the rules 
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | from −70 to −5, default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
+| `voice`, `music` | no | a voice with music under it, instead of `audio`, see [below](#a-voice-with-music) |
+| `duck_db` | no | how much the music is lowered while the voice speaks, from 0 to 40 dB, default 12 |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 
 `reels check` refuses a scene with a value outside these ranges:
@@ -159,6 +161,31 @@ Scenes that only follow each other, texts at different heights and empty lines g
 
 The track is cut to the film, measured, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
 `reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
+
+### A voice with music
+
+```json
+{
+  "voice": { "file": "work/assets/music/voice.wav" },
+  "music": { "file": "work/assets/music/theme.mp3", "fade_out_s": 1.5 },
+  "duck_db": 12
+}
+```
+
+Give the two files separately, and the music goes down while the voice speaks. Both have the same fields as `audio` above, and `audio` cannot be used next to them.
+A film with only one of the two treats it exactly like `audio`.
+
+- **Balance:** both files are measured and brought to a known loudness, so it does not matter how loud they were saved. In a pause the music is 2 dB below the voice,
+  and under the voice `duck_db` lower. `volume` of either file changes only the balance, because the finished mix is brought to `audio_lufs`.
+- **Timing:** the music goes down within 0.1 s and is already low when the voice starts. It returns within 0.5 s, and only in a pause of at least 1 s, so it does not pump between words.
+- **Noise:** a pause is a part of the recording whose peaks stay 14 dB below the loudness of the voice. Loud noise in the pauses keeps the music down, so clean such a recording first.
+- **Peaks** of the mix are limited before it is brought to `audio_lufs`. The whole film can then get one constant gain, and the music keeps the same level in every pause.
+
+`reels render` measures both files where the voice speaks and prints `[OK] voice is 14 dB above the music`. Below 10 dB it prints `[WARN]` and says what to change.
+The limit comes from a listening test with commentary in TV films, whose authors recommend a difference of at least 10 LU to music
+([Torcoli and others, 2019](https://cris.fau.de/publications/234640600)). People differed a lot in that test, and those without training in sound wanted the music lower than experts did.
+For recordings without a picture, WCAG 2.2 asks for 20 dB at its highest level, AAA
+([success criterion 1.4.7](https://www.w3.org/WAI/WCAG22/Understanding/low-or-no-background-audio.html)). `"duck_db": 18` gives that. Both pages were checked on 2026-12-25.
 
 ## One film length
 

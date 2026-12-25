@@ -28,6 +28,21 @@ class FilmSpecTests(unittest.TestCase):
         spec = film_spec(scenes=[bold, bold, scene()])
         self.assertEqual(spec.fonts, {FONT: "font0.ttf", "fonts/Bold.ttf": "font1.ttf"})
 
+    def test_volume_lowers_the_film_only_when_it_has_one_sound(self) -> None:
+        quiet, full = {"file": "a.wav", "volume": 0.5}, {"file": "b.wav"}
+        for sounds, expected in (
+            ({}, -14),
+            ({"audio": quiet}, -20.02),
+            ({"voice": quiet}, -20.02),
+            ({"music": quiet}, -20.02),
+            ({"voice": full, "music": quiet}, -14),
+            ({"voice": quiet, "music": full}, -14),
+        ):
+            with self.subTest(sounds=sounds):
+                spec = film_spec(**sounds)
+                self.assertEqual(spec.sounds.keys(), sounds.keys())
+                self.assertAlmostEqual(spec.expected_lufs, expected, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()
