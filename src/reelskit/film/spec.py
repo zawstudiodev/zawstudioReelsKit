@@ -336,14 +336,20 @@ class FilmSpec(TargetFields):
         return {path: f"font{index}.ttf" for index, path in enumerate(paths)}
 
 
-def load_spec(path: Path, ratio: Ratio | None = None, given: params.Given = params.NOTHING) -> FilmSpec:
-    """Read a film for one ratio. The platform in ``reel.json`` moves the named places, and ``given`` fills the texts.
+def load_spec(
+    path: Path,
+    ratio: Ratio | None = None,
+    given: params.Given = params.NOTHING,
+    *,
+    platform: Platform | None = None,
+) -> FilmSpec:
+    """Read a film for one ratio and one platform, which moves the named places. ``given`` fills the texts.
 
-    Without a ratio its ``format`` counts, too. A wrong platform counts as all of them, because every command reports
-    it anyway.
+    ``reel.json`` next to it names the ratio and the platform when they are missing here. A wrong platform there counts
+    as all of them, because every command reports it anyway.
     """
     config = read_json(path.with_name("reel.json"))
-    platform = PLATFORMS.get(default_for(config, "platform").value, PLATFORMS["all"])
+    platform = platform or PLATFORMS.get(default_for(config, "platform").value, PLATFORMS["all"])
     data = read_object(path)
     chosen = params.choose(data, path.name, given)
     data = params.fill_texts(params.without_rules(data), chosen.values, path.name)

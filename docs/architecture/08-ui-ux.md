@@ -162,8 +162,9 @@ reels check work/projects/my-film --json
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
-| `render`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
+| `render`, `export`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
+| `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
@@ -389,6 +390,19 @@ A new command needs no code for this, because every message that it prints with 
 | `batch.not_saved` | `the results were not saved: cannot replace out/offers/results.csv: close the program that has it open` |
 | `batch.other_table` | `this folder belongs to another table: out/offers holds the films of /films/jan/offers.csv, not of /films/feb/offers.csv. Rename one of the two tables` |
 | `batch.folder` | `the films need a folder with the name of the table: Windows keeps the name nul for a device. Rename nul.csv` |
+| `export.folder` | `the export needs the folder work/projects/my-film/out/tiktok, but a file has this name. Rename the file` |
+| `export.cover_moment` | `the cover shows the film at 2.0 s, choose another moment with --cover-at SECOND.` |
+| `export.cover_outdated` | `the cover work/projects/my-film/out/cover.png is older than work/projects/my-film/data/film.json: look at it, or choose a moment with --cover-at SECOND` |
+| `export.no_captions` | `the project has no captions, so there is no captions.srt.` |
+| `export.no_post_text` | `no post text for instagram and tiktok: write it to work/projects/my-film/publish.md.` |
+| `export.films` | `some texts stand in another place for some of the platforms, so 2 films are rendered.` |
+| `export.film` | `Film 1 of 2: for instagram and x` |
+| `export.copied` | `copied the film of instagram for tiktok, without a new render: work/projects/my-film/out/tiktok/my-film.mp4` |
+| `export.encoded` | `encoded the film of instagram again for x, 720p (720 x 1280): work/projects/my-film/out/x/my-film.mp4` |
+| `export.leftover` | `an earlier export saved work/projects/my-film/out/x/captions.srt, and the project has no such text any more. Delete it` |
+| `export.files` | `files for tiktok: film, cover, captions and post text in work/projects/my-film/out/tiktok` |
+| `export.not_ready` | `2 of 3 platforms are ready in work/projects/my-film/out, look at tiktok` |
+| `export.ready` | `3 of 3 platforms are ready in work/projects/my-film/out` |
 | `picture.none` | `no unexpected black, frozen or silent parts` |
 | `picture.part` | `frozen picture from 1.0 s to 3.5 s` |
 | `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |

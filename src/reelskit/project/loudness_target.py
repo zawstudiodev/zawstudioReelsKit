@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from reelskit.delivery.freshness import RESULTS
+from reelskit.delivery.profiles import Platform
 from reelskit.delivery.settings import engine_file, problems, read_json, target_platform
 from reelskit.film import spec as film
 from reelskit.film.spec import FilmSpec
@@ -24,12 +25,15 @@ def _load(path: Path) -> MotionSpec | FilmSpec:
     return motion.load_spec(path) if path.name == "motion.json" else film.load_spec(path)
 
 
-def loudness_target(project: Path) -> LoudnessTarget:
-    """Take the target from the film file, ``reel.json``, the platform or the default, in this order."""
+def loudness_target(project: Path, chosen: Platform | None = None) -> LoudnessTarget:
+    """Take the target from the film file, ``reel.json``, the platform or the default, in this order.
+
+    ``chosen`` is a platform that takes the place of the one of the project.
+    """
     config = read_json(project / "data" / "reel.json")
     if found := problems(config):
         raise SpecError([f"reel.json: {problem}" for problem in found])
-    path, platform = engine_file(project), target_platform(config)
+    path, platform = engine_file(project), chosen or target_platform(config)
     options = (
         (_load(path).chosen_lufs, f"from {path.name}") if path else (None, ""),
         (config.get("target_lufs"), "from reel.json"),

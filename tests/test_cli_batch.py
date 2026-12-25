@@ -361,7 +361,7 @@ class FailureTests(BatchTestCase):
         self.assertEqual(self.rendered(), ["second.mp4", "third.mp4"])
 
     def test_film_with_a_failed_check_is_kept_but_not_ready(self) -> None:
-        with mock.patch("reelskit.cli.render._report_file_size", side_effect=[0, 1, 0]):
+        with mock.patch("reelskit.cli.render.report_file_size", side_effect=[0, 1, 0]):
             self.batch(code=1)
         self.assertEqual(self.outcomes(), ["rendered", "rendered, but a check failed", "rendered"])
         self.assertIn("look at row 3", self.batch(code=1))

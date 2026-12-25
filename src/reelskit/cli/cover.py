@@ -8,27 +8,37 @@ from reelskit.cli import checks, console, json_data, params, ratio
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import stills
 from reelskit.delivery.file_type import refuse_folder
-from reelskit.delivery.profiles import SIZES, Size
-from reelskit.delivery.settings import Choice, resolve
+from reelskit.delivery.profiles import SIZES
+from reelskit.delivery.settings import Choice, Settings, resolve
 from reelskit.delivery.timing import frame_at, require_moment
 from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
+from reelskit.project.params import NOTHING, Given
 from reelskit.project.results import claim_results
 from reelskit.work_folder import work_folder
 
 
-def _motion_still(spec: motion.MotionSpec, second: float, picture: Path, size: Size) -> None:
+def _motion_still(path: Path, second: float, picture: Path, settings: Settings, given: Given) -> None:
+    spec = motion.load_spec(path, settings.ratio, given)
     require_moment(second, spec.duration)
     checks.require_renderable(spec)
-    motion_render.still(spec, Path.cwd(), second, picture, size)
+    motion_render.still(spec, Path.cwd(), second, picture, settings.size)
 
 
-def _film_still(spec: film.FilmSpec, second: float, picture: Path, size: Size) -> None:
+def _film_still(path: Path, second: float, picture: Path, settings: Settings, given: Given) -> None:
+    spec = film.load_spec(path, settings.ratio, given, platform=settings.platform)
+    spec = replace(spec, fps=settings.fps)
     frame = frame_at(second, spec.duration_s, spec.fps)
     checks.require_renderable(spec)
-    require_provider(spec.provider).still(spec, Path.cwd(), frame, picture, size)
+    require_provider(spec.provider).still(spec, Path.cwd(), frame, picture, settings.size)
+
+
+def draw(path: Path, second: float, picture: Path, settings: Settings, given: Given = NOTHING) -> None:
+    """Save one moment of the film as a lossless picture."""
+    still = _motion_still if path.name == "motion.json" else _film_still
+    still(path, second, picture, settings, given)
 
 
 def _choice(path: Path, args: argparse.Namespace) -> Choice:
@@ -51,11 +61,7 @@ def _cover(args: argparse.Namespace) -> int:
         console.warning(problem)
     with work_folder("reels-cover-") as folder:
         picture = folder / "cover.png"
-        if path.name == "motion.json":
-            _motion_still(motion.load_spec(path, settings.ratio, params.given(args)), args.at, picture, settings.size)
-        else:
-            spec = replace(film.load_spec(path, settings.ratio, params.given(args)), fps=settings.fps)
-            _film_still(spec, args.at, picture, settings.size)
+        draw(path, args.at, picture, settings, params.given(args))
         console.success(f"saved the cover, {settings.size}: {stills.export(picture, out)}")
         if args.grid:
             grid = stills.export(picture, stills.grid_file(out), grid=True)

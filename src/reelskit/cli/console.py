@@ -15,6 +15,8 @@ from reelskit.sound.cues import CueWarning
 
 GAP = 2
 
+_noted: list[str] | None = None
+
 
 def status(ok: bool, message: str) -> str:
     return f"{'[OK]' if ok else '[FAIL]'} {message}"
@@ -55,8 +57,21 @@ def failure(message: str) -> None:
 
 
 def warning(message: str) -> None:
+    if _noted is not None:
+        _noted.append(message)
     if not _collected("warn", message):
         print(f"[WARN] {message}", file=sys.stderr)
+
+
+@contextlib.contextmanager
+def noted_warnings() -> Iterator[list[str]]:
+    """Also collect the warnings that this block prints. A render prints some of them from its own threads."""
+    global _noted
+    previous, _noted = _noted, []
+    try:
+        yield _noted
+    finally:
+        _noted = previous
 
 
 @contextlib.contextmanager

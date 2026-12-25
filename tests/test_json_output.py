@@ -223,6 +223,24 @@ class ForeignCommandTests(JsonTestCase):
             console.provide(price=1)
         self.assertEqual(part, {})
 
+    def test_warnings_of_a_block_are_noted_and_still_shown(self) -> None:
+        def handler() -> None:
+            with console.noted_warnings() as noted:
+                console.warning("first")
+                with console.noted_warnings() as inner:
+                    console.warning("second")
+                console.success("done")
+            console.warning("third")
+            console.provide(noted=noted, inner=inner)
+
+        content = self.run_handler(handler)
+        self.assertEqual(content["data"], {"noted": ["first"], "inner": ["second"]})
+        warnings = [message["text"] for message in content["messages"] if message["level"] == "warn"]
+        self.assertEqual(warnings, ["first", "second", "third"])
+        with contextlib.redirect_stderr(io.StringIO()) as errors, console.noted_warnings() as noted:
+            console.warning("first")
+        self.assertEqual((noted, errors.getvalue()), (["first"], "[WARN] first\n"))
+
     def test_every_way_to_end_gives_an_object(self) -> None:
         for handler, code, message in (
             (lambda: 1, 1, None),
