@@ -13,12 +13,13 @@ from reelskit.film.spec import FilmSpec, Scene
 
 
 def _scene_frames(scene: Scene, fps: int, total: int) -> tuple[int, ...]:
-    """Return the first frame with the whole text, the middle and the last frame, or nothing for a scene without one."""
-    first = first_frame(scene.start, fps)
-    last = min(first_frame(scene.end, fps), total) - 1
+    """Return the first frame with every text, the middle and the last frame, or nothing for a scene without one."""
+    frames = scene.frames(fps)
+    first, last = frames.start, min(frames.stop, total) - 1
     if last < first:
         return ()
-    whole = min(first_frame(scene.start + scene.fade_s, fps), last)
+    shown = max((block.start + block.fade_s for block in scene.blocks), default=scene.start)
+    whole = min(first_frame(shown, fps), last)
     return whole, max(whole, (first + last) // 2), last
 
 

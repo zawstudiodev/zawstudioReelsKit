@@ -22,6 +22,10 @@ SYSTEM_FONTS = (
     "/System/Library/Fonts/Supplemental/Arial.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 )
+DASH_LIST = """<MPD profiles="urn:mpeg:dash:profile:isoff-on-demand:2011" type="static"
+mediaPresentationDuration="PT2S"><Period><AdaptationSet mimeType="video/mp4">
+<Representation id="1" bandwidth="1"><BaseURL>{}</BaseURL></Representation>
+</AdaptationSet></Period></MPD>"""
 STOPPED_COMMAND = """
 import os, signal, sys, threading, time
 from pathlib import Path
@@ -83,6 +87,14 @@ def shown_colors(file: Path, moment: float, points: Iterable[tuple[int, int]]) -
     return [tuple(pixels[(y * width + x) * 3 :][:3]) for x, y in points]
 
 
+def bright_rows(file: Path, moment: float) -> dict[int, tuple[int, int]]:
+    """Return the first and the last bright column of every row of the layout that has one."""
+    width, height = LAYOUT_SIZE
+    bright = raw_picture(file, moment, LAYOUT_SIZE).translate(bytes(value > 128 for value in range(256)))
+    rows = [bright[row * width : (row + 1) * width] for row in range(height)]
+    return {number: (row.find(1), row.rfind(1)) for number, row in enumerate(rows) if 1 in row}
+
+
 def picture_distance(first: tuple[Path, float], second: tuple[Path, float]) -> float:
     """Return the mean difference between two moments of two films, from 0 to 255."""
     pictures = (raw_picture(file, moment, (90, 160)) for file, moment in (first, second))
@@ -101,6 +113,14 @@ def sound_start(file: Path) -> float:
     samples = array("h", subprocess.run(command, capture_output=True, check=True).stdout)
     limit = max(map(abs, samples)) / 10
     return next(index for index, value in enumerate(samples) if abs(value) >= limit) / 8000
+
+
+def sound_levels(file: Path, filters: str) -> list[float]:
+    """Return the level of the filtered sound in dB for every hundredth of a second."""
+    command = ["ffmpeg", "-v", "error", "-i", str(file), "-af", filters, "-ac", "1", "-ar", "48000", "-f", "f32le", "-"]
+    samples = array("f", subprocess.run(command, capture_output=True, check=True).stdout)
+    parts = (samples[start : start + 480] for start in range(0, len(samples) - 479, 480))
+    return [10 * math.log10(statistics.fmean(value * value for value in part) + 1e-12) for part in parts]
 
 
 def probe(file: Path) -> dict[str, dict[str, Any]]:

@@ -34,6 +34,21 @@ class ReviewFramesTests(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertEqual(review_frames(film_spec(scenes=[scene(**changes)]), LIMIT), expected)
 
+    def test_scene_with_several_texts_is_shown_after_the_last_fade(self) -> None:
+        late = {"text": "B", "start": 1, "fade_s": 0.5}
+        for texts, expected in (
+            ([{"text": "A"}, late], [45, 59]),
+            ([late, {"text": "A", "fade_s": 0}], [45, 59]),
+            ([{"text": "A"}, {"text": "B", "start": 1.9}], [59]),
+        ):
+            with self.subTest(texts=texts):
+                film = film_spec(scenes=[{"start": 0, "end": 2, "texts": texts}])
+                self.assertEqual(review_frames(film, LIMIT), expected)
+
+    def test_scene_with_only_a_clip_is_shown_from_its_first_frame(self) -> None:
+        film = film_spec(scenes=[{"start": 1, "end": 2, "clip": {"file": "clip.mp4"}}])
+        self.assertEqual(review_frames(film, LIMIT), [30, 44, 59])
+
     def test_overlapping_scenes_give_sorted_frames_without_duplicates(self) -> None:
         scenes = [scene(start=2, end=4), scene(end=4, fade_s=0), scene(end=4, fade_s=0)]
         self.assertEqual(review_frames(film_spec(scenes=scenes), LIMIT), [0, 59, 72, 89, 119])

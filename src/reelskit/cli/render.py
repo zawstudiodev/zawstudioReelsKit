@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import math
 import os
 import time
 from collections.abc import Callable
@@ -11,12 +10,15 @@ from pathlib import Path
 
 from reelskit.cli import checks, console
 from reelskit.cli.arguments import Commands, positive
+from reelskit.cli.loudness import measure_or_explain, print_loudness, print_report, warn_about_peak
 from reelskit.delivery.file_type import require_type
+from reelskit.delivery.output import require_unused
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve
 from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
+from reelskit.film.ducking import voice_over_music
 from reelskit.film.providers import require_provider
 from reelskit.film.soundtrack import has_sound
 from reelskit.integrations.events import Event, EventLog
@@ -24,8 +26,7 @@ from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
 from reelskit.project.config import length_notes
-from reelskit.sound.loudness import NoSoundTrackError, measure_integrated_lufs, within_target
-from reelskit.standards import FRAME_RATES, TARGET_LUFS
+from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
 REVIEW_FRAMES = 24
 DEFAULT_WORKERS = 6
@@ -40,17 +41,12 @@ FAILURE_REASONS: tuple[tuple[type[BaseException], str], ...] = (
 
 
 def _report_loudness(file: Path, target: float) -> int:
-    try:
-        measured = measure_integrated_lufs(file)
-    except NoSoundTrackError as error:
-        print(console.status(False, str(error)))
+    sound = measure_or_explain(file)
+    if sound is None:
         return 1
-    if math.isinf(measured):
-        print(console.status(False, f"the sound track is silent: {file.name}"))
-        return 1
-    ok = within_target(measured, target)
-    print(console.status(ok, f"loudness {measured:.1f} LUFS (target {target:g})"))
-    return 0 if ok else 1
+    code = print_loudness(sound.integrated, target)
+    warn_about_peak(sound, target)
+    return code
 
 
 def _report_file_size(file: Path, platform: Platform) -> int:
@@ -128,16 +124,32 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     return spec.audio_lufs if spec.score is not None and _measures_loudness(args) else None
 
 
+def _report_voice(spec: film.FilmSpec, root: Path) -> None:
+    """Say how clear the voice is over the music, before the long part of a render."""
+    difference = voice_over_music(spec, root)
+    if difference is None:
+        return
+    decibels = round(difference)
+    message = f"voice is {abs(decibels)} dB {'above' if decibels >= 0 else 'below'} the music"
+    if decibels >= MIN_VOICE_OVER_MUSIC_DB:
+        console.success(message)
+    else:
+        advice = "lower the volume of music or raise duck_db in film.json"
+        console.warning(f"{message}, it needs at least {MIN_VOICE_OVER_MUSIC_DB:g} dB to be clear: {advice}")
+
+
 def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
     root = Path.cwd()
     spec = film.load_spec(path)
     spec = replace(spec, fps=settings.fps, provider=args.provider or spec.provider)
     checks.require_renderable(spec)
+    require_unused(out, [root / file for file in spec.recordings])
     provider = require_provider(spec.provider)
     span = choose_span(args.start, args.end, spec.duration_s, spec.fps) if _is_preview(args) else None
     _warn_about_length(args.project_dir, spec.fps)
 
     def job() -> Path:
+        _report_voice(spec, root)
         return provider.render(spec, root, out, settings.size, settings.quality, span)
 
     _logged(_project_name(args), provider.name, settings, span, job)
@@ -225,7 +237,7 @@ def _frames(args: argparse.Namespace) -> int:
 
 
 def _loudness(args: argparse.Namespace) -> int:
-    return _report_loudness(args.file, args.target)
+    return print_report(args.file, args.target)
 
 
 def register(commands: Commands) -> None:
@@ -249,7 +261,7 @@ def register(commands: Commands) -> None:
     frames.add_argument("--out", type=Path, help="PNG file (default: out/frames.png)")
     frames.set_defaults(handler=_frames)
 
-    loudness = commands.add_parser("loudness", help="measure the loudness of a finished file (needs ffmpeg)")
+    loudness = commands.add_parser("loudness", help="measure the loudness and peaks of a finished file (needs ffmpeg)")
     loudness.add_argument("file", type=Path)
     loudness.add_argument("--target", type=float, default=TARGET_LUFS)
     loudness.set_defaults(handler=_loudness)
