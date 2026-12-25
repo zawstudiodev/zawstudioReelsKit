@@ -3,13 +3,15 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
+from math import ceil
 from pathlib import Path
 
 from reelskit.delivery.encoding import video_arguments, video_filter
+from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.film.soundtrack import Track, prepare, tone
-from reelskit.film.spec import FilmSpec
+from reelskit.film.spec import FilmSpec, Scene
 
 LINE_SPACING = 1.2
 LOGO_FILE = "logo.png"
@@ -34,12 +36,24 @@ def _logo_sources(spec: FilmSpec) -> list[str]:
     return [f"[0:v]split={len(logos)}{outputs}", *scaled]
 
 
+def _visible(scene: Scene, fps: int) -> str:
+    """Show a layer from ``start`` up to, not including, ``end``, in frames that no rounding of seconds can shift."""
+    first, after = (ceil(round(second * fps, 6)) for second in (scene.start, scene.end))
+    return f"gte(n\\,{first})*lt(n\\,{after})"
+
+
+def _fade_in(scene: Scene, fps: int) -> str:
+    """Fade the text in from transparent. A fade of at most one frame would only hide that frame, so it is skipped."""
+    if scene.fade_s * fps <= 1:
+        return ""
+    return f":alpha=clip((t-{scene.start:g})/{scene.fade_s:g}\\,0\\,1)"
+
+
 def _scene_layers(spec: FilmSpec) -> list[str]:
     """Return the drawing filters in paint order, without their input and output labels."""
     layers: list[str] = []
     for index, scene in enumerate(spec.scenes):
-        alpha = f"clip((t-{scene.start:g})/{max(scene.fade_s, 0.01):g}\\,0\\,1)"
-        enable = f"between(t\\,{scene.start:g}\\,{scene.end:g})"
+        enable = _visible(scene, spec.fps)
         for box in scene.boxes:
             layers.append(
                 f"drawbox=x={box.x}:y={box.y}:w={box.w}:h={box.h}:color={_color(box.color)}:t=fill:enable={enable}"
@@ -51,7 +65,7 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
             layers.append(
                 f"drawtext=fontfile={spec.fonts[scene.font or spec.font]}:textfile={_line_file(index, line_index)}"
                 f":expansion=none:fontsize={scene.size}:fontcolor={_color(scene.color)}"
-                f":x=(w-text_w)/2:y={y}:alpha={alpha}:enable={enable}"
+                f":x=(w-text_w)/2:y={y}{_fade_in(scene, spec.fps)}:enable={enable}"
             )
     return layers
 
@@ -119,7 +133,9 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
 
 def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
     track = prepare(spec.audio, root, spec.duration_s, spec.audio_lufs) if spec.audio else None
-    return _run(spec, root, build_command(spec, out.resolve(), size, quality, span, track), out.resolve())
+    with replacing(out) as target:
+        _run(spec, root, build_command(spec, target, size, quality, span, track), target)
+    return out.resolve()
 
 
 def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
