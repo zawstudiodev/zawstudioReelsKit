@@ -6,6 +6,7 @@ from math import log10
 from pathlib import Path
 from typing import Any
 
+from reelskit.project import theme
 from reelskit.schema import build, read_object
 from reelskit.standards import DEFAULT_FADE_S, LAYOUT_SIZE, TARGET_LUFS
 
@@ -145,4 +146,4 @@ class FilmSpec:
 
 
 def load_spec(path: Path) -> FilmSpec:
-    return FilmSpec.from_dict(read_object(path))
+    return FilmSpec.from_dict(theme.apply(read_object(path), Path.cwd()))

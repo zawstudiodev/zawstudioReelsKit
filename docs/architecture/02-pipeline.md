@@ -27,6 +27,7 @@ flowchart LR
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |
+| `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |
 | `reels events --last N` | analytics | shows the latest events |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
@@ -102,6 +103,8 @@ These three commands check the project before they draw: `reel.json`, the rules 
 | `audio_lufs` | no | from −70 to −5, default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
+
+Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand theme](09-store-assets.md#brand-theme), such as `"background": "brand.paper"`.
 
 `reels check` refuses a scene with a value outside these ranges:
 
@@ -203,7 +206,7 @@ The characters are compared with the TrueType and OpenType files in the `@font-f
 of `film.json`. A character is reported when none of these files has it. It is only a warning, because the browser draws the character with another font,
 which looks different and depends on the computer. Nothing is compared when the page has no such rule, when a stylesheet or a font comes from another
 server, or when a font file is missing or has another format such as WOFF2. The check does not know which of the fonts `.caption` uses, and does not see
-fonts loaded by JavaScript or `@import`, or other texts of the page.
+fonts loaded by JavaScript or `@import`, or other texts of the page. The fonts of the brand theme count as fonts of a page with such a rule.
 
 A film page shows the captions with one helper:
 
