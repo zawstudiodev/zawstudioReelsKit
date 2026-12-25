@@ -27,6 +27,7 @@ flowchart LR
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
+| `reels render <folder> --stems` | sound | also saves the voice, the music and the effects as WAV files, and the film without its music, see [Sound stems](#sound-stems) |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
@@ -158,6 +159,30 @@ Since version 1: changed data/film.json, added film/logo.svg
 The usual file and the newest version are one file on the disk with two names when the file system allows it, and two copies otherwise.
 `reels render` never writes into an old file, so it cannot change a version. Another program that edits `out/my-film.mp4` in place changes the newest version too, and `reels versions` then prints `[WARN]`. Edit a copy instead.
 
+## Sound stems
+
+A stem is one kind of sound of the film in its own file, for example only the voice. `reels render <folder> --stems` saves them next to the film:
+
+| File | What is in it |
+|---|---|
+| `out/my-film.voice.wav` | all voices |
+| `out/my-film.music.wav` | the music, already lowered under the voice |
+| `out/my-film.effect.wav` | the effects |
+| `out/my-film.clip.wav` | the sound of your own video clips |
+| `out/my-film.no-music.mp4` | the film with every sound except the music, for an app in which you add a track yourself |
+
+Only sounds that the film has get a file, and a film without music gets no `no-music` file. `--out` changes the names together with the name of the film.
+
+- **Length:** every WAV file is stereo with 48 kHz and starts and ends with the film, to one sample. Put all of them at the start of a timeline, and they fit.
+- **Sum:** the files together give the mix of the film before its limiter. Where the limiter of the film lowers a peak, the sum is louder than the film.
+  The files hold 32-bit float numbers, so a peak above full scale is kept and not cut off.
+- **Film without music:** the picture is copied from the finished film, so it is exactly the same. The other sounds keep the volume that they have in the film. The file can therefore be quieter than `audio_lufs`,
+  and it is silent when the film has only music.
+- **Old files:** each render with `--stems` replaces the files that it makes. A file of a sound that the film no longer has stays, and the command prints `[WARN]` with its name.
+
+An `audio` file of a text film counts as music. In an animated film the score has to give the sounds separately, see [below](#a-score-with-separate-sounds).
+`--stems` cannot be used with a preview, with a `composition`, for a film without a sound of its own, or with a score that returns one array. The command then says why and saves no film.
+
 ## Short preview as GIF, WebP or APNG
 
 `reels preview-image <folder> --from 2 --to 5 --format gif` saves a short animation for a README, an e-mail or a pull request.
@@ -259,7 +284,7 @@ The warning shows an example that you can copy. Its times may differ by 0.2 s fr
 |---|---|---|
 | `page` | yes | film page, path from the folder where you run `reels`; `reels init` writes it |
 | `duration` | yes | length of the film, from 3 to 180 s |
-| `score` | no | Python file with a `compose()` function that returns 48 kHz sound as a NumPy array of shape `(samples,)` or `(samples, 1)` for mono, or `(samples, 2)` for stereo |
+| `score` | no | Python file with a `compose()` function that returns 48 kHz sound as a NumPy array of shape `(samples,)` or `(samples, 1)` for mono, or `(samples, 2)` for stereo, or a dictionary with [separate sounds](#a-score-with-separate-sounds) |
 | `fps` | no | 24, 25, 30, 50 or 60, default from `reel.json` or the recommendation |
 | `width`, `height` | no | layout of the page, always 1080 and 1920 |
 | `samples` | no | shots per frame averaged into motion blur, default from the quality |
@@ -272,6 +297,22 @@ When a project has both files, `reels render` uses `motion.json`. `reels cover` 
 A new project has it, so delete `data/motion.json` to make a film from `film.json`.
 
 These three commands check the project before they draw: `reel.json`, the rules of the film file, and every file that it names.
+
+### A score with separate sounds
+
+`compose()` can return one array, or a dictionary with an array for each kind of sound:
+
+```python
+def compose():
+    return {"voice": voice, "music": music, "effect": effects}
+```
+
+The names are `voice`, `music` and `effect`, and you can leave out those that the film does not have. Every array follows the rule of `score` above and starts with the film. A shorter one ends in silence.
+The kit adds them exactly as they are, brings the sum to `audio_lufs` with one gain, which keeps your balance, and catches the peaks with a limiter.
+It does not lower the music under the voice, as it does in a text film, so make the music quieter there in the score.
+Do not use `master()` on the single sounds, because it would bring each of them to the same loudness.
+
+[`reels render --stems`](#sound-stems) needs such a dictionary, and [`reels beats`](#databeatsjson) then listens only to the music. A score that returns one array works as before.
 
 ## Review sheet
 

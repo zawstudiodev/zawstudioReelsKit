@@ -19,7 +19,7 @@ from reelskit.film import clips
 from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clips import Part
 from reelskit.film.ducking import VOICE_LUFS, film_sound
-from reelskit.film.soundtrack import Track, mix, tone
+from reelskit.film.soundtrack import SoundReport, Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
 from reelskit.film.tracks import film_mix
 
@@ -201,10 +201,20 @@ def _work(spec: FilmSpec, frames: range) -> list[float]:
     return list(accumulate((1 + BOX_WORK * share for share in shares), initial=0.0))
 
 
-def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
+def render(
+    spec: FilmSpec,
+    root: Path,
+    out: Path,
+    size: Size,
+    quality: Quality,
+    span: Span | None = None,
+    on_sound: SoundReport | None = None,
+) -> Path:
     spec = with_captions(spec, root)
     parts = clips.read_parts(spec, root)
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
+        if on_sound is not None:
+            on_sound(track)
         frames = span.frames if span else range(round(spec.duration_s * spec.fps))
         progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
         _run(spec, root, build_command(spec, target, size, quality, span, track, parts), target, frames.start)

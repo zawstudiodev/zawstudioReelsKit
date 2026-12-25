@@ -145,6 +145,7 @@ NAMED = (
     ("skills.no_description", "{}: missing description"),
     ("skills.own_folder", "{} was not created by a sync, rename or remove it first"),
     ("clip.unreadable", "{} is damaged, not fully copied or not a video"),
+    ("stems.old_file", "{} is from an earlier render, so it does not belong to the new film. Delete it"),
     ("beats.none", "{}: no clear beat, the sound has no hits that stand out"),
     ("versions.film_missing", "{} is missing, --remove 3 deletes its description"),
     ("versions.film_changed", "{} is not the saved film any more, another program changed it"),

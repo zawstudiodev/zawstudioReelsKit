@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from itertools import pairwise
 from pathlib import Path
@@ -127,12 +128,13 @@ def _choose_music(project_dir: Path, file: Path | None) -> Music:
 
 
 def _score_sound(name: str) -> Curve:
+    from reelskit.motion.score_tracks import music_of
     from reelskit.sound.beats import halved
     from reelskit.sound.mix import as_stereo
 
     sound = run_score(Path.cwd() / name, name)
     try:
-        return halved(as_stereo(sound))
+        return halved(music_of(sound) if isinstance(sound, Mapping) else as_stereo(sound))
     except (TypeError, ValueError) as error:
         raise ValueError(f"compose() in {name} returns no usable sound: {error}") from None
 
