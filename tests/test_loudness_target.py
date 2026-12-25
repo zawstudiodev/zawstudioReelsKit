@@ -140,7 +140,7 @@ class ProjectOfTests(ProjectTestCase):
         self.assertIsNone(project_of(Path("films/other/other.mp4")))
         touch(Path("shop/reel/data/reel.json"))
         claim(Path("films/reel"), Path("shop/reel"))
-        self.assertIsNone(project_of(Path("films/reel/reel.mp4")))
+        self.assertEqual(project_of(Path("films/reel/reel.mp4")), Path("shop/reel").resolve())
 
 
 class CheckTests(ProjectTestCase):
@@ -151,6 +151,16 @@ class CheckTests(ProjectTestCase):
         ):
             code = main(["check", str(self.project), *options])
         return code, output.getvalue() + errors.getvalue()
+
+    def test_film_in_the_output_names_a_project_outside_the_usual_folder(self) -> None:
+        project, film = Path("clients/bakery"), Path("films/bakery/versions/bakery.mp4")
+        touch(project / "data" / "reel.json", b"{}")
+        touch(film)
+        self.assertIsNone(project_of(film))
+        claim(Path("films/bakery"), project)
+        self.assertEqual(project_of(film), project.resolve())
+        project.rename("clients/cafe")
+        self.assertIsNone(project_of(film))
 
     def test_check_prints_the_target_and_gives_it_to_programs(self) -> None:
         self.set_film()

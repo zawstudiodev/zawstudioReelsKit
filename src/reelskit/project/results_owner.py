@@ -31,6 +31,12 @@ def _owner(folder: Path) -> Path | None:
     return Path(os.path.normpath(folder.resolve() / name)) if isinstance(name, str) else None
 
 
+def existing_owner(folder: Path) -> Path | None:
+    """Return the project that the folder belongs to. One that was moved, renamed or deleted has no ``data``."""
+    owner = _owner(folder)
+    return owner if owner and (owner / "data").is_dir() else None
+
+
 def _is_same(owner: Path, project: Path) -> bool:
     """Compare the folders and not their names, which can differ in letter case, in short names and in links."""
     return owner.is_dir() and project.is_dir() and os.path.samefile(owner, project)
@@ -38,8 +44,8 @@ def _is_same(owner: Path, project: Path) -> bool:
 
 def refuse_other_project(folder: Path, project: Path) -> None:
     """A project without ``data`` was moved, renamed or deleted, so its folder is free."""
-    owner = _owner(folder)
-    if owner is None or not (owner / "data").is_dir() or _is_same(owner, project):
+    owner = existing_owner(folder)
+    if owner is None or _is_same(owner, project):
         return
     raise OtherProjectError(
         f"the results folder {folder} belongs to {owner}, not to {project.resolve()}: "
