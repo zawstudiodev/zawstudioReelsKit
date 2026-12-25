@@ -78,9 +78,9 @@ The second check finds what is easy to miss in a long film, such as a gap betwee
 
 | Kind | Reported from | Rule |
 |---|---|---|
-| `black` | 0.5 s | the whole picture is black, at most about `#060606`; a dark background such as `#0B0B0F` is not black |
+| `black` | 0.5 s | the whole picture is black: red, green and blue of every point add up to at most about 18, as in `#060606`; a dark color such as `#0B0B0F` or navy `#000048` is not black |
 | `frozen` | 3 s | nothing moves; a small counter or a blinking cursor is enough movement |
-| `silent` | 2 s | every sound is below −60 dB |
+| `silent` | 2 s | every sound is below −60 dB, or the sound track has not started yet or has already ended |
 
 ```text
 [WARN] black picture from 12.0 s to 13.1 s
@@ -99,7 +99,8 @@ The warning shows an example that you can copy. Its times may differ by 0.2 s fr
 
 - The text of a scene in `film.json` stands still by design, so in such a film only the time without any scene is reported as frozen.
 - A black part is also frozen, but it is reported only as black.
-- A film without a sound track has no silent parts, and up to 2 s of silence at the start or the end is normal.
+- A film without a sound track has no silent parts, and less than 2 s of silence at the start or the end is normal.
+- Sound that ends before the film usually means that the film got longer and `score.py` did not.
 - A slow zoom into a soft gradient changes so little that it can count as frozen.
 
 ## `data/motion.json`

@@ -72,6 +72,16 @@ class ParseTests(unittest.TestCase):
     def test_film_without_such_parts_gives_nothing(self) -> None:
         self.assertEqual(parse_parts(HEADER), [])
 
+    def test_silence_after_the_film_is_not_part_of_it(self) -> None:
+        end = "[silencedetect @ 0] silence_end: 180 | silence_duration: 100\n"
+        for start, expected in ((1.002667, [Part("silent", 1, 72)]), (69.9, [Part("silent", 69.9, 72)]), (70.1, [])):
+            for seconds in (start, start + 0.01):
+                with self.subTest(start=seconds):
+                    log = f"{HEADER}[silencedetect @ 0] silence_start: {seconds}\n{end}"
+                    self.assertEqual(parse_parts(log), expected)
+        for start in (72, 72.006):
+            self.assertEqual(parse_parts(f"{HEADER}[silencedetect @ 0] silence_start: {start}\n{end}"), [])
+
     def test_unknown_length_is_an_error(self) -> None:
         with self.assertRaisesRegex(RuntimeError, "no film length"):
             parse_parts(HEADER.replace("00:01:12.00", "N/A"))

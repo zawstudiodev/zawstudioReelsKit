@@ -10,12 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.schema import build
-from reelskit.standards import MAX_BLACK_S, MAX_FROZEN_S, MAX_SILENT_S
+from reelskit.standards import MAX_BLACK_S, MAX_DURATION_S, MAX_FROZEN_S, MAX_SILENT_S
 
 BLACK, FROZEN, SILENT = "black", "frozen", "silent"
 TITLES = {BLACK: "black picture", FROZEN: "frozen picture", SILENT: "silence"}
 CHECK_WIDTH = 270
-BLACK_LEVEL = 0.02
+BLACK_SUM = 19
 BLOCK_CHANGE = 64 * 6
 WIDE_CHANGE = 64 * 3
 SILENCE_DB = -60
@@ -60,12 +60,19 @@ def _analyse(film: Path) -> str:
     ``freezedetect`` compares the mean of whole pictures, and there the noise of a keyframe is larger than a small
     moving detail. So ``mpdecimate``, which compares blocks of 8 x 8 pixels, first drops every frame that stands still,
     ``fps`` repeats the last moving one in its place, and ``freezedetect`` only looks for equal frames. A frame moves
-    when one block changes by 6 of 256 levels on average, or a third of the blocks by 3.
+    when one block changes by 6 of 256 levels on average, or a third of the blocks by 3. ``freezedetect`` measures up to
+    the start of a frame, so ``tpad`` repeats the last one to count the time in which it is shown.
+
+    Blue is so dark in the luma plane that ``blackdetect`` calls a navy picture black. So it gets red, green and blue
+    added together. ``silencedetect`` knows only the sound that exists, so silence fills the time before and after it.
     """
-    black = f"blackdetect=d={MAX_BLACK_S}:pic_th=1:pix_th={BLACK_LEVEL}"
-    frozen = f"mpdecimate=hi={BLOCK_CHANGE}:lo={WIDE_CHANGE},fps=10,freezedetect=n=0:d={MAX_FROZEN_S}"
-    picture = f"scale={CHECK_WIDTH}:-2:flags=area,{black},{frozen}"
-    sound = f"silencedetect=n={SILENCE_DB}dB:d={MAX_SILENT_S}"
+    total = "scale=flags=accurate_rnd+full_chroma_int,format=gbrp,colorchannelmixer=rg=1:rb=1,extractplanes=r"
+    black = f"{total},setrange=full,blackdetect=d={MAX_BLACK_S}:pic_th=1:pix_th={BLACK_SUM / 255:.4f}"
+    still = f"mpdecimate=hi={BLOCK_CHANGE}:lo={WIDE_CHANGE},fps=10,tpad=stop=1:stop_mode=clone"
+    frozen = f"{still},freezedetect=n=0:d={MAX_FROZEN_S}"
+    picture = f"scale={CHECK_WIDTH}:-2:flags=area,split[a][b];[a]{black},nullsink;[b]{frozen}"
+    filled = f"aresample=async=1:first_pts=0,apad=whole_dur={MAX_DURATION_S}"
+    sound = f"{filled},silencedetect=n={SILENCE_DB}dB:d={MAX_SILENT_S}"
     command = ["ffmpeg", "-hide_banner", "-nostats", "-i", str(film), "-vf", picture, "-af", sound, "-f", "null", "-"]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
@@ -82,7 +89,11 @@ def _length(log: str) -> float:
 
 
 def parse_parts(log: str) -> list[Part]:
-    """Read the parts to a tenth of a second. ffmpeg prints no end for a picture that is frozen until the film ends."""
+    """Read the parts to a tenth of a second.
+
+    ffmpeg prints no end for a picture that is frozen until the film ends. The silence that fills up the sound goes on
+    after the film, so it counts only when enough of it is in the film.
+    """
     length = _length(log)
     starts: dict[str, float] = {}
     spans: list[tuple[str, float, float]] = []
@@ -92,7 +103,11 @@ def parse_parts(log: str) -> list[Part]:
         else:
             spans.append((name, starts.pop(name), min(float(value), length)))
     spans += [(name, start, length) for name, start in starts.items()]
-    parts = [Part(_KINDS[name], round(start, 1), round(end, 1)) for name, start, end in spans]
+    parts = [
+        Part(_KINDS[name], round(start, 1), round(end, 1))
+        for name, start, end in spans
+        if name != "silence" or length - start >= MAX_SILENT_S
+    ]
     return sorted(parts, key=lambda part: part.start)
 
 
