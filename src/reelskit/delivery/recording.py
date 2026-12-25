@@ -10,6 +10,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
+from reelskit.delivery.frame_rate import RATE_ENTRIES, changing_rate
 from reelskit.delivery.video_input import video_input
 from reelskit.film.clips import Source, color_problems, read_source, video_colors
 
@@ -19,8 +20,8 @@ RATES = (
 )
 SAME_RATE = Fraction(1, 100)
 _ENTRIES = (
-    "stream=codec_type,width,height,channels,sample_aspect_ratio,avg_frame_rate"
-    ":stream_disposition=attached_pic:stream_side_data=rotation"
+    f"stream=codec_type,width,height,channels,sample_aspect_ratio,{RATE_ENTRIES}"
+    ":stream_disposition=attached_pic:stream_side_data=rotation:format=format_name"
 )
 
 
@@ -66,20 +67,28 @@ def _shown_size(picture: dict[str, Any]) -> tuple[int, int]:
     return (height, width) if turned else (width, height)
 
 
-def _streams(file: Path) -> list[dict[str, Any]]:
+def _frame_rate(file: Path, picture: dict[str, Any], container: str) -> Fraction:
+    """Read the rate that a changing one has most often, because its pauses lower the average."""
+    changing = changing_rate(file, picture, container)
+    return usual_rate(Fraction(changing) if changing else _ratio(picture["avg_frame_rate"], "/"))
+
+
+def _facts(file: Path) -> tuple[str, list[dict[str, Any]]]:
+    """Return the name of the container and the streams without cover pictures."""
     command = ["ffprobe", "-v", "error", "-show_entries", _ENTRIES, "-of", "json", *video_input(file)]
     result = subprocess.run(command, capture_output=True, check=True)
-    streams: list[dict[str, Any]] = json.loads(result.stdout)["streams"]
-    return [stream for stream in streams if not stream["disposition"]["attached_pic"]]
+    facts = json.loads(result.stdout)
+    streams = [stream for stream in facts["streams"] if not stream["disposition"]["attached_pic"]]
+    return facts["format"]["format_name"], streams
 
 
 def read_recording(file: Path) -> Recording:
     source = read_source(file)
-    streams = _streams(file)
+    container, streams = _facts(file)
     picture = next(stream for stream in streams if stream["codec_type"] == "video")
     sounds = [stream for stream in streams if stream["codec_type"] == "audio"]
-    rate = usual_rate(_ratio(picture.get("avg_frame_rate"), "/"))
-    return Recording(source, _shown_size(picture), rate, int(sounds[0].get("channels", 0)) if sounds else 0)
+    channels = int(sounds[0].get("channels", 0)) if sounds else 0
+    return Recording(source, _shown_size(picture), _frame_rate(file, picture, container), channels)
 
 
 def picture_colors(recording: Recording) -> list[str]:

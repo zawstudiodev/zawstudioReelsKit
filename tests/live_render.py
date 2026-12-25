@@ -1431,6 +1431,19 @@ class TextFilmTests(PaletteTestCase):
         for cut in cuts:
             self.assertLess(min(abs(beat - cut) for beat in heard), 1 / 30)
 
+    def test_beats_of_a_video_with_a_late_sound_are_where_the_film_has_them(self) -> None:
+        clicks = "aevalsrc='0.9*sin(6283*t)*lt(mod(t+0.25,0.5),0.02)':duration=8:sample_rate=48000"
+        inputs = ("-f", "lavfi", "-i", "color=gray:s=320x180:d=8", "-itsoffset", "0.78", "-f", "lavfi", "-i", clicks)
+        run("ffmpeg", "-v", "error", "-y", *inputs, self.write("song.mp4", ""))
+        film = self.film | {"duration_s": 6, "audio": {"file": "song.mp4"}}
+        self.write("work/projects/text/data/film.json", film)
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        for files in ((), (self.project / "out/text.mp4",)):
+            with self.subTest(files=files):
+                self.reels("beats", self.project, *files)
+                heard = json.loads((self.project / "data/beats.json").read_text(encoding="utf-8"))["beats"]
+                self.assertLess(min(abs(beat - 1.03) for beat in heard), 1 / 30)
+
     def test_short_and_silent_tracks_are_handled(self) -> None:
         self.track("song.wav", "anull", seconds=2)
         self.write("work/projects/text/data/film.json", self.film | {"audio": {"file": "song.wav"}})

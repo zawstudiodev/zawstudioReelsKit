@@ -31,7 +31,7 @@ class CutTests(unittest.TestCase):
 class LengthTests(unittest.TestCase):
     def length(self, *outputs: str) -> float:
         answers = [CompletedProcess([], 0, output, "") for output in outputs]
-        with mock.patch("subprocess.run", side_effect=answers):
+        with mock.patch("subprocess.run", side_effect=answers) as self.process:
             return _length(Path("voice.webm"))
 
     def test_stored_length_is_used(self) -> None:
@@ -44,6 +44,10 @@ class LengthTests(unittest.TestCase):
         for times, length in (("-0.007000\n9.994000\n", 10.001), ("99.993000\n109.994000\n", 10.001)):
             with self.subTest(times):
                 self.assertAlmostEqual(self.length("index=0\nduration=N/A\n", times), length)
+
+    def test_length_counts_from_the_start_of_the_file(self) -> None:
+        self.assertAlmostEqual(self.length("index=1\nduration=N/A\n", "0.780000\n5.780000\n0.000000\n"), 5.78)
+        self.assertIn("packet=pts_time:format=start_time", self.process.call_args.args[0])
 
     def test_sound_without_any_time_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, r"cannot read the length of voice\.webm, save it as WAV or MP3"):
