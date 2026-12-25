@@ -45,6 +45,14 @@ def drums(tempo: float, seconds: float, swing: float = 0.5, first: float = 0) ->
     return halved(bus.data)
 
 
+def clicks(tempo: float, seconds: float) -> Any:
+    """Hits that are at their loudest in the first millisecond, the first one at 0.0 s."""
+    hit, samples = np.sin(np.arange(1200) / 4) * np.exp(-np.arange(1200) / 400), np.zeros(round(seconds * RATE))
+    for at in np.arange(0, seconds - 0.1, 60 / tempo):
+        samples[round(at * RATE) :][:1200] += hit
+    return samples
+
+
 def melody(tempo: float, seconds: float) -> Any:
     """Long chords, bass and plucks between the beats, without drums."""
     rng, half = np.random.default_rng(3), 30 / tempo
@@ -96,6 +104,21 @@ class DetectorTests(unittest.TestCase):
         self.assertAlmostEqual(times[0], 3, delta=0.02)
         self.assertLess(times[-1], 9.1)
 
+    def test_hit_at_the_very_start_is_a_beat(self) -> None:
+        for tempo in (90, 100, 120, 128):
+            for silence in (0, 0.03, 0.08):
+                with self.subTest(tempo=tempo, silence=silence):
+                    found = find_beats(np.concatenate([np.zeros(round(silence * RATE)), clicks(tempo, 8)]))
+                    self.assertAlmostEqual(found.times[0], silence, delta=0.011 if silence else 0)
+                    self.assertAlmostEqual(found.times[1], silence + 60 / tempo, delta=0.011)
+                    self.assertEqual(len(found.accents), len(found.times))
+
+    def test_music_cut_between_two_beats_has_none_at_the_start(self) -> None:
+        song = melody(120, 12)
+        for cut in (4.05, 4.1, 4.15, 4.25, 4.35):
+            with self.subTest(cut):
+                self.assertAlmostEqual(find_beats(song[round(cut * RATE) :]).times[0], 4.5 - cut, delta=0.025)
+
     def test_bar_starts_at_the_strongest_bass(self) -> None:
         self.assertEqual(strongest_beat((0.1, 0.2, 0.9, 0.3, 0.1, 0.8, 0.9), 4), 2)
         self.assertEqual(strongest_beat((0.1, 0.9), 4), 1)
@@ -119,11 +142,14 @@ class ProjectTestCase(unittest.TestCase):
 
 class BeatFileTests(ProjectTestCase):
     def test_file_has_only_the_agreed_fields(self) -> None:
-        content = BeatFile("song.mp3", 120.0, (0.5, 1.0), (0.5,))
+        content = BeatFile("song.mp3", 120.0, (0.5, 1.0), (0.5,), 2.5)
         beats.save(self.project, content)
         saved = json.loads(beats.path_of(self.project).read_text(encoding="utf-8"))
-        self.assertEqual(saved, {"file": "song.mp3", "bpm": 120.0, "beats": [0.5, 1.0], "bars": [0.5]})
+        agreed = {"file": "song.mp3", "bpm": 120.0, "beats": [0.5, 1.0], "bars": [0.5]}
+        self.assertEqual(saved, agreed | {"start_s": 2.5})
         self.assertEqual(beats.load(self.project), content)
+        self.write("beats.json", agreed)
+        self.assertIsNone(beats.load(self.project).start_s)
 
     def test_mistakes_in_the_file_are_explained(self) -> None:
         with self.assertRaisesRegex(FileNotFoundError, "find the beats first: reels beats "):
@@ -192,6 +218,7 @@ class CommandTests(ProjectTestCase):
             self.assertIn(part, output)
         content = self.saved()
         self.assertEqual((content.file, round(content.bpm), len(content.beats)), ("song.mp3", 120, 16))
+        self.assertEqual(content.start_s, 4)
         self.assertLess(content.beats[-1], 8)
         for bar, second in zip(content.bars, (0, 2, 4, 6), strict=True):
             self.assertAlmostEqual(bar, second, delta=0.02)

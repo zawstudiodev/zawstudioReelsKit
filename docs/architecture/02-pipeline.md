@@ -185,12 +185,14 @@ A difference above one frame gives a `[WARN]` with every place and its value. Th
 `reels beats <folder>` listens to the music of the film, prints the tempo and saves the beats:
 
 ```json
-{ "file": "work/assets/music/theme.mp3", "bpm": 120.0, "beats": [0.5, 1.0, 1.5, 2.0, 2.5], "bars": [0.5, 2.5] }
+{ "file": "work/assets/music/theme.mp3", "bpm": 120.0, "beats": [0.5, 1.0, 1.5, 2.0, 2.5], "bars": [0.5, 2.5], "start_s": 0 }
 ```
 
 `beats` are seconds of the film, so `start_s` of the track is already counted in. `bars` are the first beats of the bars.
+`start_s` only says from which second of the track the beats were counted. A file that you write by hand may leave it out.
 The music is `audio` in `film.json`, or `score` in `motion.json`. For other music name a sound or film file, which counts from its own start: `reels beats <folder> song.mp3`.
 The command needs the motion packages (`python -m pip install -e ".[motion]"`), also for a text film. Run it again after you change the track or `start_s`.
+`--beats` and `--snap` print `[WARN]` when `film.json` names another file or another `start_s` than `data/beats.json`.
 
 - **Confidence** runs from 0 to 1 and says how well the sound repeats from beat to beat. Below 0.35 the command stops, saves nothing and says why,
   for example for speech, noise, silence or less than 5 s of sound. Music under a voice is usually refused too, so name the file with the music alone.
@@ -217,6 +219,7 @@ second  new second  change                        plan
 - A change stays where it is, with the reason, when a scene would get too short for its text (20 characters per second, 17 for Polish), when the order would change, or when no beat is close.
 - The start and the end of the film never move, so its length stays the same.
 - Only the numbers that move are replaced. The old file stays next to the new one as `film.json.bak1`, then `film.json.bak2`.
+- Each change moves on its own, so a short overlap or gap between two scenes can get longer or shorter. The plan shows both changes.
 - A voice in the track does not move with the scenes. Look at the plan and listen to the film before you publish it.
 - A scene starts to fade in on the beat. For a hard cut set its `fade_s` to 0.
 

@@ -29,12 +29,16 @@ PACKAGES = ("numpy", "scipy")
 
 @dataclass(frozen=True, slots=True)
 class BeatFile:
-    """Content of ``beats.json``. ``bars`` holds the first beat of every bar."""
+    """Content of ``beats.json``. ``bars`` holds the first beat of every bar.
+
+    ``start_s`` is the second of the track at which the film started then. A file written by hand may leave it out.
+    """
 
     file: str
     bpm: float
     beats: tuple[float, ...]
     bars: tuple[float, ...]
+    start_s: float | None = None
 
     def __post_init__(self) -> None:
         if not self.beats:
@@ -165,6 +169,6 @@ def find(
     )
     if not beats:
         raise NoBeatError(f"{music.file}: the first beat comes after the end of the film ({length:g} s)")
-    content = BeatFile(music.file, round(found.bpm, 2), beats, bars)
+    content = BeatFile(music.file, round(found.bpm, 2), beats, bars, music.start_s)
     seconds = round(min(length, len(sound) / RATE), 1)
     return Found(content, found.confidence, music.start_s, seconds, round(length - seconds, 1))

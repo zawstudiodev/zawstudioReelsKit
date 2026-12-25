@@ -18,6 +18,10 @@ RATE = 24_000
 HOP = 240
 FRAME_S = HOP / RATE
 WINDOW = 1024
+LEAD = 3
+CUT = 6
+START = 9
+NEXT_BEATS = 8
 BANDS = 40
 BAND_RANGE_HZ = (30.0, 10_000.0)
 BASS_HZ = 200.0
@@ -100,8 +104,11 @@ def _smooth(curve: Curve, seconds: float) -> Curve:
 
 
 def _onsets(samples: Curve) -> tuple[Curve, Curve]:
-    """Return how much louder each frame is than the one before it, over all bands and over the bass."""
-    padded = np.pad(np.asarray(samples, dtype=np.float32), (WINDOW // 2 + HOP, WINDOW // 2))
+    """Return how much louder each frame is than the one before it, over all bands and over the bass.
+
+    ``LEAD`` silent frames come first, so a hit at the very start of the sound also has a quiet frame before it.
+    """
+    padded = np.pad(np.asarray(samples, dtype=np.float32), (WINDOW // 2 + LEAD * HOP, WINDOW // 2))
     frames = sliding_window_view(padded, WINDOW)[::HOP] * np.hanning(WINDOW).astype(np.float32)
     weights, bass = _bands()
     energy = np.abs(np.fft.rfft(frames, axis=1)) @ weights.T
@@ -171,6 +178,22 @@ def _without_faint_edges(beats: list[int], strength: Curve) -> list[int]:
     return beats[heard[0] : heard[-1] + 1]
 
 
+def _with_start(beats: list[int]) -> list[int]:
+    """Put a beat at the start of the sound only where the next beats expect one.
+
+    Music that is cut between two beats starts as suddenly as a hit, so the loudness alone proves nothing there.
+    """
+    later = beats[1:] if beats[0] <= START else beats
+    near = later[:NEXT_BEATS]
+    first = round(np.polyfit(np.arange(1, len(near) + 1), near, 1)[1])
+    return [max(first, 0), *later] if -1 <= first <= START + 2 else later
+
+
+def _second(frame: int) -> float:
+    """Return the time of a hit. It got louder between two frames, and the window hears a hit one frame early."""
+    return round((frame + 1.5 - LEAD) * FRAME_S, 3) if frame >= LEAD else 0.0
+
+
 def find_beats(samples: Curve) -> Beats:
     """Find the beats of mono sound with ``RATE`` samples per second."""
     seconds = len(samples) / RATE
@@ -183,9 +206,13 @@ def find_beats(samples: Curve) -> Beats:
     period, confidence = _period(_repetition(strength))
     if confidence < MIN_CONFIDENCE:
         raise NoBeatError(f"no clear beat (confidence {confidence:.2f}, it needs {MIN_CONFIDENCE:g})")
+    starts_at_once = strength[: START + 1].max() > FAINT * strength.max()
+    strength[:CUT] = 0
     beats = _without_faint_edges(_track(strength, period), strength)
+    if starts_at_once:
+        beats = _with_start(beats)
     spacing = np.polyfit(np.arange(len(beats)), beats, 1)[0] * FRAME_S
-    times = tuple(round(frame * FRAME_S, 3) for frame in beats)
+    times = tuple(map(_second, beats))
     return Beats(float(60 / spacing), times, tuple(map(float, bass[beats])), confidence)
 
 

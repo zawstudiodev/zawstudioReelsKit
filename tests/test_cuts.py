@@ -177,6 +177,17 @@ class CommandTests(unittest.TestCase):
             output = self.run_reels(command[0], str(self.project), command[1])
             self.assertIn("[WARN] beats.json is made from old.mp3, but the film plays song.mp3", output)
 
+    def test_beats_from_before_a_new_start_of_the_track_give_a_warning(self) -> None:
+        self.film["audio"]["start_s"] = 0.25
+        touch(self.data / "film.json", json.dumps(self.film).encode())
+        warning = "[WARN] beats.json counts song.mp3 from 0 s, but the film plays it from 0.25 s: run `reels beats "
+        for saved, expected in ((0, True), (0.25, False), (None, False)):
+            beats.save(self.project, BeatFile("song.mp3", 60, (2.0,), (), saved))
+            for command in (("check", "--beats"), ("beats", "--snap")):
+                with self.subTest(saved=saved, command=command):
+                    output = self.run_reels(command[0], str(self.project), command[1])
+                    self.assertEqual((warning in output, "[WARN] beats.json" in output), (expected, expected))
+
     def test_animated_film_is_explained(self) -> None:
         self.run_reels("init", "animated")
         project = "work/projects/animated"

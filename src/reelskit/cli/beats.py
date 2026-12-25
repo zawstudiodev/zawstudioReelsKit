@@ -27,9 +27,14 @@ def _text_film(project_dir: Path) -> FilmSpec:
 
 def _saved_beats(project_dir: Path) -> tuple[float, ...]:
     content, music = beats.load(project_dir), beats.film_music(project_dir)
-    if music is not None and content.file != music.file:
-        advice = f"run `reels beats {project_dir}` to use the music of the film"
+    if music is None:
+        return content.beats
+    advice = f"run `reels beats {project_dir}` to use the music of the film"
+    if content.file != music.file:
         console.warning(f"{beats.FILE_NAME} is made from {content.file}, but the film plays {music.file}: {advice}")
+    elif content.start_s not in (None, music.start_s):
+        moved = f"counts {music.file} from {content.start_s:g} s, but the film plays it from {music.start_s:g} s"
+        console.warning(f"{beats.FILE_NAME} {moved}: {advice}")
     return content.beats
 
 
