@@ -9,10 +9,12 @@ from typing import Any
 from unittest import mock
 
 from reelskit.cli.app import main
+from reelskit.cli.params import options as repeating_options
 from reelskit.delivery.footage import UnusableClipError
 from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import EventLog
 from reelskit.project import workspace
+from reelskit.project.params import Chosen
 from support import scene, touch
 
 PROJECT = workspace.PROJECTS / "reel"
@@ -128,10 +130,35 @@ class AnimatedFilmTests(ParamsTestCase):
 class OptionTests(ParamsTestCase):
     def test_values_come_from_a_file_and_the_option_wins(self) -> None:
         touch(Path("offer.json"), '{"name": "Żółty płaszcz", "price": 49}'.encode())
-        output = self.run_film("check", "--params", "offer.json", "--set", "name=Żółw", "--set", "name=Łoś")
+        output = self.run_film("check", "--params", "offer.json", "--set", "name=Łoś")
         self.assertIn('Values: name = "Łoś", price = 49\n', output)
         output = self.run_film("check", "--params", "offer.json", code=1)
         self.assertIn("[FAIL] offer.json: name: must have at most 12 characters, not 13\n", output)
+
+    def test_repeated_name_is_refused(self) -> None:
+        for command, *options in COMMANDS:
+            with self.subTest(command):
+                values = ("price=1", "name=A", "price=2", "price=2")
+                output = self.run_film(command, *options, *(f"--set={value}" for value in values), code=2)
+                self.assertIn("[FAIL] --set price: given more than once, keep one\n", output)
+        self.render.assert_not_called()
+
+    def test_value_without_a_film_is_not_ignored(self) -> None:
+        (PROJECT / "data" / "motion.json").unlink()
+        self.run_film("check")
+        output = self.run_film("check", "--set", "price=1", code=1)
+        reason = "because the project has no motion.json or film.json yet"
+        self.assertIn(f"[FAIL] --set price: there is no parameter 'price', {reason}\n", output)
+
+    def test_options_that_repeat_a_film_keep_the_signs_of_a_shell(self) -> None:
+        for text, written in (
+            ("mug", "mug"),
+            ("Summer sale", '"Summer sale"'),
+            ("$5 off", "'$5 off'"),
+            ('A\\B "C"', "'A\\B \"C\"'"),
+            ("it's $5", """'it'"'"'s $5'"""),
+        ):
+            self.assertEqual(repeating_options(Chosen(changed={"name": text})), (f"--set name={written}",))
 
     def test_wrong_options_say_what_to_write(self) -> None:
         touch(Path("list.json"), b"[1]")

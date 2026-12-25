@@ -216,6 +216,7 @@ A new command needs no code for this, because every message that it prints with 
 | `param.value` | `--set price: must be from 0 to 9999, not -5` |
 | `param.definition` | `film.json: params: price: default must be a number such as 49 or 49.99, not 'cheap'` |
 | `param.unknown` | `--set prise: there is no parameter 'prise', did you mean price?` |
+| `param.repeated` | `--set price: given more than once, keep one` |
 | `table.format` | `offers.csv: is not saved as UTF-8, save it again as CSV with the UTF-8 encoding` |
 | `table.columns` | `offers.csv, row 1, column price: is there more than once` |
 | `table.cells` | `offers.csv, row 19: needs 3 cells like row 1, not 2` |
