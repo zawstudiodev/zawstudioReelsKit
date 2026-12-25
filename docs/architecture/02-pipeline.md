@@ -23,6 +23,7 @@ flowchart LR
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
+| `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
 | `reels loudness <file>` | sound | measures integrated loudness |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
@@ -36,12 +37,40 @@ All JSON files are UTF-8. A BOM, the hidden mark that Windows PowerShell 5.1 and
 is accepted in the files below and in `manifest.json`. The kit saves its files without it.
 In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, which every command refuses.
 
-`--out` saves the result somewhere else: `render` needs a name that ends with `.mp4`, `frames` one that ends with `.png`, and `cover` one that ends with `.png`, `.jpg` or `.jpeg`.
+`--out` saves the result somewhere else: `render` needs a name that ends with `.mp4`, `frames` one that ends with `.png`, `cover` one that ends with `.png`, `.jpg` or `.jpeg`,
+and `preview-image` one that ends like its format.
 Another name or a folder stops the command before any work starts.
 
 `reels render` writes the new film to a hidden file next to the old one, for example `.my-film-1a2b3c4d.mp4`, and replaces the old film only when the new one is complete.
 After an error or Ctrl+C the hidden file is removed and the old film stays as it was, also with `--out`. A program that is ended by force or a power cut can leave the hidden file behind, and you can delete it.
 A write-protected film is refused before the render starts. The same happens on Windows when another program has the film open, but some players allow the render to start, and then the command reports the open film at the end and keeps it.
+
+## Short preview as GIF, WebP or APNG
+
+`reels preview-image <folder> --from 2 --to 5 --format gif` saves a short animation for a README, an e-mail or a pull request.
+It has no sound and loops for ever. Without `--out` it goes to `out/<name>.preview` with the ending of the format.
+
+| `--format` | Ending | Colors |
+|---|---|---|
+| `gif`, the default | `.gif` | up to 256, chosen from the whole part and mixed with dithering |
+| `webp` | `.webp` | all, with lossy compression, so moving shapes can leave faint lines; the smallest file in our tests |
+| `apng` | `.png`, or `.apng` with `--out` | the same as in the film, until a small limit reduces them to 256 or 128; large files for footage |
+
+GitHub accepts PNG and GIF pictures up to 10 MB in comments, and its [list of file types](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files)
+does not name WebP, checked on 2026-12-25.
+
+- **Part:** the first 3 seconds. With only `--from` or only `--to` the part is 3 seconds long too.
+- **Source:** the finished film `out/<name>.mp4`, when it is newer than the files in the folders of the project and the files that `motion.json` or `film.json` names.
+  Otherwise the command renders only this part as a temporary draft, and the finished film stays as it is. It prints which one it used and why.
+- **Size:** at most 5 MB, or the value of `--max-mb`. The first try is 540 px wide, with 25 fps for a GIF and up to 30 fps for the others.
+  When it is too large, the command lowers the frame rate to 10 fps, then the width to 270 px, then the colors or the quality.
+  It needs five tries at most, and prints the final size and what was reduced.
+- **Your own values:** `--width` and `--fps` are never changed, so only the other settings are reduced.
+  A GIF counts time in [hundredths of a second](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) (checked on 2026-12-25), so it can play at 25, 20, 12.5 or 10 fps, but not at 30 fps.
+- **Impossible limit:** when the smallest file is still too large, the command says how large it is, saves nothing and keeps the old file.
+
+A GIF of a film with flat brand colors shows them at most 2 of 255 levels away from the film.
+Footage uses up most of the 256 colors, so a small logo over it can look different. Choose `--format webp` then.
 
 ## `data/reel.json`
 
