@@ -32,6 +32,10 @@ flowchart LR
 | `reels ci` | quality | runs all CI checks |
 | `reels version` | info | shows the version |
 
+All JSON files are UTF-8. A BOM, the hidden mark that Windows PowerShell 5.1 and some editors put at the start of a file,
+is accepted in the files below and in `manifest.json`. The kit saves its files without it.
+In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, which every command refuses.
+
 ## `data/reel.json`
 
 | Field | Required | Rule |
@@ -43,8 +47,17 @@ flowchart LR
 | `resolution` | yes | `auto`, `720p`, `1080p`, `4k` or a matching `[width, height]` |
 | `quality` | no | `draft`, `standard` or `master`, default `standard` |
 | `duration_s` | yes | from 3 to 180 s |
-| `loudness_lufs` | yes | loudness target |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
+| `lines` | no | list of texts, a note for you and your agent; no command reads it |
+| `loudness_lufs` | no | a number that older versions wrote; no command reads it |
+
+`reels check` refuses unknown fields and wrong types. For a typing error it names the closest field, also in the other files below:
+
+```text
+[FAIL] reel.json: unknown field platfrom, did you mean platform?
+```
+
+The loudness target of a film is `audio_lufs` in `motion.json` or `film.json`.
 
 [13-render-settings.md](13-render-settings.md) explains how `auto` is resolved.
 
@@ -71,17 +84,39 @@ When a project has both files, `reels render` uses `motion.json`.
 | `fps` | no | as in `motion.json` |
 | `size` | yes | layout, exactly `[1080, 1920]` |
 | `background` | yes | hex color `#RRGGBB` |
-| `font` | yes | relative path to an existing file |
-| `scenes` | yes | list of scenes, see below |
+| `font` | yes | relative path to an existing file that has every character of the text |
+| `scenes` | yes | list of at least one scene, see below |
 | `logo` | no | relative path to an existing file |
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | default −14 |
 | `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 
+`reels check` refuses a scene with a value outside these ranges:
+
+| Field | Default | Range |
+|---|---|---|
+| `start` | | 0 or more, lower than `end` |
+| `end` | | at most `duration_s` |
+| `text` | | not empty |
+| `size` | 96 | from 16 to 1464 px: smaller text cannot be read on a phone, and a single larger letter does not fit between the margins |
+| `color` | `#FFFFFF` | `#RRGGBB` |
+| `y` | 860 | top of the text, from 0 to 1920 px minus its height, which is lines × `size` × 1.2 |
+| `fade_s` | 0.4 | from 0 to the length of the scene; the default also works in a shorter scene |
+| `font` | `font` of the film | relative path to an existing file |
+| `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
+| `logo` | none | `x`, `y` and `w`, inside the frame |
+
 A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fade_s`, `font`, `boxes` and `logo`.
+It is on screen from `start` up to, but not including, `end`, so the next scene can start at the same second.
+Its text fades in from transparent within `fade_s` seconds, default 0.4, so save a cover after the fade. With `fade_s: 0` the text is fully visible from the first frame.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.
+
+`drawtext` draws an empty box for a character that the font does not have. `reels check`, `reels render` and `reels cover` therefore stop with `[FAIL]` and
+name the scene, the font and the missing characters. Characters that draw nothing, such as joiners and line breaks, are not reported.
+The check reads TrueType and OpenType files, and the first font of a `.ttc` file. `reels check` prints `[WARN]` for a font that it cannot read.
+It looks at single characters, so it does not find Arabic letters whose joined forms are missing in the font.
 
 The whole box of a logo must be inside the frame. `w` is its width, at least 1 px, and the height follows from the size of the picture.
 `reels check` reads that size from PNG, JPEG and WebP files. For another format, such as BMP or TIFF, it checks everything except the height.
@@ -127,10 +162,17 @@ The track is cut to the film, measured, and brought to `audio_lufs` with one con
 | captions overlap, end before they start or after the film | `[FAIL]`, nothing is imported |
 | text without a time, an unreadable time, a missing empty line | `[FAIL]`, nothing is imported |
 | more than 20 characters per second, 17 when the text has Polish letters | `[WARN]`, the import continues |
+| characters that the fonts of the film do not have | `[WARN]`, the import continues |
 
 Captions of up to three words that follow each other count as one sentence, because people read them together.
 The limits come from the Netflix guides for [English](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide)
 and [Polish](https://partnerhelp.netflixstudios.com/hc/en-us/articles/216787928-Polish-Timed-Text-Style-Guide), checked on 2026-12-22.
+
+The characters are compared with the TrueType and OpenType files in the `@font-face` rules of the film page and its stylesheets, or with the main `font`
+of `film.json`. A character is reported when none of these files has it. It is only a warning, because the browser draws the character with another font,
+which looks different and depends on the computer. Nothing is compared when the page has no such rule, when a stylesheet or a font comes from another
+server, or when a font file is missing or has another format such as WOFF2. The check does not know which of the fonts `.caption` uses, and does not see
+fonts loaded by JavaScript or `@import`, or other texts of the page.
 
 A film page shows the captions with one helper:
 
