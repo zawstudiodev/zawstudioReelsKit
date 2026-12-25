@@ -40,6 +40,7 @@ In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, wh
 Another name or a folder stops the command before any work starts.
 
 `reels render` writes the new film to a hidden file next to the old one, for example `.my-film-1a2b3c4d.mp4`, and replaces the old film only when the new one is complete.
+A clip or the sound of the film cannot be replaced: when `--out` names a file that the film uses, the render stops before it starts.
 After an error or Ctrl+C the hidden file is removed and the old film stays as it was, also with `--out`. A program that is ended by force or a power cut can leave the hidden file behind, and you can delete it.
 A write-protected film is refused before the render starts. The same happens on Windows when another program has the film open, but some players allow the render to start, and then the command reports the open film at the end and keeps it.
 
@@ -100,7 +101,7 @@ These three commands check the project before they draw: `reel.json`, the rules 
 | `logo` | no | relative path to a picture, best a PNG; an animation shows its first frame |
 | `provider` | no | default `ffmpeg` |
 | `audio_lufs` | no | from −70 to −5, default −14 |
-| `audio` | no | your own music or voice, see below; without it the film gets a plain tone |
+| `audio` | no | your own music or voice, see below; without it and without the sound of a clip the film gets a plain tone |
 | `captions` | no | the lines of a `captions.json` shown over the film, see [captions of a text film](#captions-of-a-text-film) |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 
@@ -110,19 +111,25 @@ These three commands check the project before they draw: `reel.json`, the rules 
 |---|---|---|
 | `start` | | 0 or more, lower than `end` |
 | `end` | | at most `duration_s` |
-| `text` | | not empty |
+| `text` | | not empty; only a scene with a `clip` can go without it |
+| `texts` | none | several texts instead of `text`, see [position of the texts](#position-of-the-texts) |
 | `size` | 96 | from 16 to 1464 px: smaller text cannot be read on a phone, and a single larger letter does not fit between the margins |
 | `color` | `#FFFFFF` | `#RRGGBB` |
-| `y` | 860 | top of the text, from 0 to 1920 px minus its height, which is lines × `size` × 1.2 |
-| `fade_s` | 0.4 | from 0 to the length of the scene; the default also works in a shorter scene |
+| `y` | 860 | top of the text, from 0 to 1920 px minus its height, which is `size` × 1.2 plus `size` × `line_height` for every further line |
+| `place` | none | `top`, `middle` or `lower-third` instead of `y` |
+| `align` | `center` | `left`, `center` or `right` |
+| `line_height` | 1.2 | distance from line to line as a multiple of `size`, from 0.8 to 3 |
+| `fade_s` | 0.4 | from 0 to the time of the text on screen; the default also works in a shorter scene |
 | `font` | `font` of the film | relative path to an existing file |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
+| `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
 
-A scene has `start`, `end` and `text`, and optionally `size`, `color`, `y`, `fade_s`, `font`, `boxes` and `logo`.
+A scene has `start`, `end` and either `text` or `texts`. Only a scene with a `clip` can go without a text. The other fields are optional.
 It is on screen from `start` up to, but not including, `end`, so the next scene can start at the same second.
 Its text fades in from transparent within `fade_s` seconds, default 0.4, so save a cover after the fade. With `fade_s: 0` the text is fully visible from the first frame.
-It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
+It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width of each line is measured with the font.
+The check adds 2 %, because ffmpeg can also move single pairs of letters apart. For a font that cannot be read, the width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.
 
 `drawtext` draws an empty box for a character that the font does not have. `reels check`, `reels render` and `reels cover` therefore stop with `[FAIL]` and
@@ -133,9 +140,44 @@ It looks at single characters, so it does not find Arabic letters whose joined f
 The whole box of a logo must be inside the frame. `w` is its width, at least 1 px, and the height follows from the size of the picture.
 `reels check` reads that size from PNG, JPEG and WebP files. For another format, such as BMP or TIFF, it checks everything except the height.
 
-`reels check` prints `[WARN]` with both scene numbers and the shared time when the texts of two scenes overlap.
-That means that the scenes share time and a line of one crosses a line of the other. A line counts as `size` high, and its width does not matter, because every line is centred.
-Scenes that only follow each other, texts at different heights and empty lines give no warning. A box that hides the text of another scene is not taken into account.
+`reels check` prints `[WARN]` with the names of both texts and the shared time when two texts overlap, also inside one scene or when [captions](#captions-of-a-text-film) cover a text.
+That means that they are on screen together and a line of one crosses a line of the other. A line counts as `size` high and as wide as in the margin check.
+Scenes that only follow each other, texts at different heights or next to each other and empty lines give no warning. A box that hides the text of another scene is not taken into account.
+
+### Position of the texts
+
+```json
+{
+  "scenes": [
+    {
+      "start": 0,
+      "end": 4,
+      "texts": [
+        { "text": "Opening hours", "size": 48, "color": "#9CA3AF", "place": "top", "align": "left" },
+        { "text": "Monday to Friday\n9:00 to 17:00\nFree parking", "size": 72, "line_height": 1.5, "place": "middle", "align": "left", "start": 0.5 },
+        { "text": "Book online", "size": 60, "place": "lower-third", "align": "right", "start": 1.5 }
+      ]
+    }
+  ]
+}
+```
+
+With `align`, every line starts at 130 px (`left`), ends at 950 px (`right`) or is in the middle of the frame (`center`). There is no field for another horizontal position.
+
+`place` puts the text between the [covered zones](13-render-settings.md#covered-zones) of the `platform` in `reel.json`:
+
+| Place | Position | With the platform `all` |
+|---|---|---|
+| `top` | the text starts where the upper zone ends | starts at 288 px |
+| `middle` | same distance to both zones, so a little above the middle of the frame | center at 768 px |
+| `lower-third` | the text ends where the lower zone starts, because the apps cover the real lower third of the frame | ends at 1248 px |
+
+`reels check`, `reels render` and `reels cover` use the same position, and stop with `[FAIL]` when the text is higher than the free part between the zones or has `place` and `y`.
+A text with its own `y` is not compared with the covered zones.
+
+Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s` and `font`, with the defaults from the table above. The scene itself then has none of these fields.
+`start` is a second of the film within the scene, by default the start of the scene. Every text stays until the scene ends, and a later one is drawn over an earlier one.
+The checks look at each text and name it, for example `scene 1, text 2`.
 
 ### Your own music or voice
 
@@ -161,6 +203,50 @@ Scenes that only follow each other, texts at different heights and empty lines g
 The track is cut to the film, measured, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
 `reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
 
+### Your own video clips
+
+A scene can show a video that you recorded, behind its text, boxes and logo:
+
+```json
+{
+  "scenes": [
+    { "start": 0, "end": 3, "text": "Monday, 7 am", "clip": { "file": "work/assets/video/bakery.mp4", "from_s": 4.5, "volume": 1 } },
+    { "start": 3, "end": 6, "clip": { "file": "work/assets/video/oven.mov", "fit": "contain" } }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
+| `from_s` | the second of the video at which the scene starts, default 0 |
+| `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
+| `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
+
+The video plays at its normal speed and changes only on the frames of the film, whatever its own frame rate is. The picture stands upright, as the phone recorded it.
+The colors are converted to BT.709. [03-providers.md](03-providers.md#ffmpeg-ready-tested) says how this works for HDR recordings.
+
+`volume` works after the loudness target. Every clip with sound is first brought to `audio_lufs`, so recordings made at different distances are equally loud, and then lowered by its `volume`.
+The sound of the clips is mixed with your own `audio`, and the whole mix is brought to `audio_lufs` with one gain, which keeps the balance.
+A film in which every sound is quieter than 1 stays quieter, as with `audio`: the loudest `volume` counts.
+The plain tone plays only when the film has no `audio` and every clip has `volume` 0.
+A quiet recording is raised together with its noise. The render stops when the used part of a clip with a `volume` above 0 has no sound at all.
+
+| `reels check` finds | Result |
+|---|---|
+| a missing file, or one that ffmpeg cannot read as a video | `[FAIL]` |
+| a video that ends more than one frame before its scene | `[FAIL]` with both lengths |
+| a `volume` above 0 for a video without sound | `[FAIL]` |
+| HDR or wide colors, and an ffmpeg without the filters that convert them | `[FAIL]` |
+| no license in the nearest `manifest.json` | `[WARN]` |
+| no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
+
+```text
+[FAIL] film.json: scene 2: the clip work/assets/video/oven.mov is shorter than its scene: 2.40 s are left after from_s 0, the scene lasts 3 s. Shorten the scene, lower from_s or use a longer clip
+```
+
+When the text and the picture have similar colors, put a box behind the text. `reels check` does not compare the text with the video.
+
 ### Captions of a text film
 
 ```json
@@ -185,7 +271,7 @@ The track is cut to the film, measured, and brought to `audio_lufs` with one con
 | `box_color` | `#RRGGBB` of a box behind every line; without it there is no box |
 
 The captions are drawn last, over the scenes and the logo, in the frames from `start` up to, but not including, `end`. `reels cover` shows them too.
-Every caption starts at `y`, and each further line of it stands 1.2 × `size` lower. All lines are centred.
+Every caption starts at `y`, and each further line of it stands 1.2 × `size` lower. All lines are centered.
 The kit does not wrap a long line. Put a line break in the text of the caption, in `captions.json` or in the SRT file.
 A box is wider than its line by 0.35 × `size` on each side, and it adds 0.15 × `size` above and below the caption.
 
@@ -196,7 +282,7 @@ A box is wider than its line by 0.35 × `size` on each side, and it adds 0.15 ×
 ```
 
 It reports a caption, with its box, that is wider than the safe area or enters a [covered zone](13-render-settings.md#covered-zones) of the platform in `reel.json`.
-The width is an estimate, as for a scene. It also reports a missing file, a caption outside the frame or the film, and characters that the font does not have.
+It also reports a missing file, a caption outside the frame or the film, and characters that the font does not have.
 `reels render` and `reels cover` stop for the same reasons, except for the covered zones.
 
 ## One film length

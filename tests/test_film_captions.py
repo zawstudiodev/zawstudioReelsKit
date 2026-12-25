@@ -13,7 +13,9 @@ from reelskit.delivery.profiles import QUALITIES, SIZES, Size
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
 from reelskit.film.captions import with_captions
-from reelskit.film.spec import FilmSpec
+from reelskit.film.clips import Part, Source
+from reelskit.film.spec import Clip, FilmSpec
+from reelskit.film.validation import overlapping_texts
 from reelskit.project.captions import Caption, save
 from reelskit.project.config import check_project, warnings
 from reelskit.schema import SpecError
@@ -58,6 +60,21 @@ class DrawingTests(CaptionTestCase):
                 ("scene2_line0.txt", second),
             ],
         )
+
+    def test_captions_are_drawn_over_clips_and_several_texts(self) -> None:
+        clip = Clip("clip.mp4")
+        texts = {"start": 0, "end": 2, "texts": [{"text": "A", "y": 300}, {"text": "B", "y": 500}]}
+        scenes = [texts | {"clip": {"file": clip.file}}, {"start": 2, "end": 4, "clip": {"file": clip.file}}]
+        self.film()
+        spec = with_captions(film_spec(scenes=scenes, captions={"file": FILE}), self.root)
+        source = Source(Path(clip.file), (1080, 1920), 9)
+        parts = [Part(clip, source, item.frames(30)) for item in spec.scenes if item.clip]
+        layers = re.findall(
+            r"\[v\d+\](?:\[(clip\d)\]overlay|drawtext)=([^;]*)", ffmpeg.build_filter_graph(spec, parts=parts)
+        )
+        drawn = [clip or re.findall(r"scene\d_line\d", options)[0] for clip, options in layers]
+        texts_and_captions = ["scene0_line0", "scene0_line1", "scene2_line0", "scene2_line1", "scene3_line0"]
+        self.assertEqual(drawn, ["clip0", "clip1", *texts_and_captions])
 
     def test_lines_stand_on_a_baseline_below_each_other(self) -> None:
         _, first, second, single = (options for _, options, _ in self.layers(self.film(size=50, y=1000)))
@@ -156,6 +173,29 @@ class CheckTests(CaptionTestCase):
                 (problem,) = self.check([*TWO, Caption(4, 9, "one two " + "x" * (count - 8))], **style)
                 self.assertRegex(problem, r"^film\.json: caption 3 'one two x+(\.\.\.)?': left edge at [\d.]+ px")
                 self.assertIn("minimum is 130 px, put a line break in its text or use a smaller size", problem)
+
+    def test_width_is_measured_with_the_font_of_the_captions(self) -> None:
+        for name, wide in ((FONT, 1000), ("fonts/Narrow.ttf", 100)):
+            touch(self.root / name, tiny_font("ABCFSW", (500, *[wide] * 6)))
+        fitting, long = ([Caption(0, 9, "W" * count)] for count in (14, 15))
+        self.assertEqual(self.check(fitting), [])
+        self.assertIn("left edge at 111.6 px", self.check(long)[0])
+        self.assertIn("left edge at 120.16 px", self.check(fitting, box_color="#000000")[0])
+        self.assertEqual(self.check(long, font="fonts/Narrow.ttf", box_color="#000000"), [])
+
+    def test_captions_that_cover_a_text_share_one_warning(self) -> None:
+        lines = [Caption(second, second + 1, f"Line {second}") for second in range(4)]
+        self.assertEqual(overlapping_texts(self.film(lines), self.root), [])
+        advice = "change y of the text or of the captions"
+        for style, captions, named in (
+            ({"y": 900}, lines, "caption 1 'Line 0' and 3 more: the texts overlap from 0 to 4 s"),
+            ({"y": 900}, lines[2:3], "caption 1 'Line 2': the texts overlap from 2 to 3 s"),
+        ):
+            with self.subTest(named=named):
+                notes = overlapping_texts(self.film(captions, **style), self.root)
+                self.assertEqual(notes, [f"scene 1 and {named}, {advice}"])
+        broken = [Caption(3, 2, "Backwards"), Caption(4, 5, " ")]
+        self.assertEqual(overlapping_texts(self.film(broken, y=900), self.root), [])
 
     def test_long_caption_is_named_by_its_first_words(self) -> None:
         (problem,) = self.check([Caption(0, 9, "A voice that\nsays much more than fits in one line")])

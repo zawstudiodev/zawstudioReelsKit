@@ -21,6 +21,10 @@ SYSTEM_FONTS = (
     "/System/Library/Fonts/Supplemental/Arial.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 )
+DASH_LIST = """<MPD profiles="urn:mpeg:dash:profile:isoff-on-demand:2011" type="static"
+mediaPresentationDuration="PT2S"><Period><AdaptationSet mimeType="video/mp4">
+<Representation id="1" bandwidth="1"><BaseURL>{}</BaseURL></Representation>
+</AdaptationSet></Period></MPD>"""
 STOPPED_COMMAND = """
 import os, signal, sys, threading, time
 from pathlib import Path
@@ -80,6 +84,14 @@ def shown_colors(file: Path, moment: float, points: Iterable[tuple[int, int]]) -
     command += ["-frames:v", "1", "-vf", filters, "-f", "rawvideo", "-"]
     pixels = subprocess.run(command, capture_output=True, check=True).stdout
     return [tuple(pixels[(y * width + x) * 3 :][:3]) for x, y in points]
+
+
+def bright_rows(file: Path, moment: float) -> dict[int, tuple[int, int]]:
+    """Return the first and the last bright column of every row of the layout that has one."""
+    width, height = LAYOUT_SIZE
+    bright = raw_picture(file, moment, LAYOUT_SIZE).translate(bytes(value > 128 for value in range(256)))
+    rows = [bright[row * width : (row + 1) * width] for row in range(height)]
+    return {number: (row.find(1), row.rfind(1)) for number, row in enumerate(rows) if 1 in row}
 
 
 def picture_distance(first: tuple[Path, float], second: tuple[Path, float]) -> float:
