@@ -28,6 +28,7 @@ flowchart LR
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
 | `reels render <folder> --set price=49` | render | renders the film with [other values](#parameters) to a file of its own, `out/<name>.price-49.mp4`; `--params offer.json` reads the values from a file |
+| `reels batch <folder> offers.csv` | render | renders [one film for each row](#many-films-from-a-table) of a table to `out/offers/`; a second run renders only what changed |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
@@ -338,6 +339,62 @@ The code at the end keeps films apart whose values look the same in a file name,
 - [`--keep`](#earlier-versions-of-a-film) saves the values with the version. The [event log](06-analytics-events.md) knows only that a film had other values, not which ones.
 - When a project has both film files, the values are for `motion.json`, which is the one that is rendered.
 - A file that only a value of the command names is not a part of the project for `reels credits` and `reels versions`. Keep it in the project folder or use it as the default.
+
+## Many films from a table
+
+`reels batch <folder> offers.csv` renders one film for each row of a table. The film needs [`params`](#parameters), and the columns of the table have their names:
+
+```text
+file,name,price,is_new
+winter-jacket,Winter jacket,49,true
+scarf,"Scarf, 100% wool",19,false
+```
+
+| Column | Use |
+|---|---|
+| name of a parameter | the value of this row; a parameter without a column keeps its default |
+| `file` | the name of the film; `--name name` takes the names from another column |
+| any other | an error, so a misspelled name is found |
+
+Without a column for the names, a film is named after its values, for example `offer.price-49.mp4`. A cell follows the same rules as `--set`, and an empty cell is an empty text and not the default.
+
+Save the table as CSV with the UTF-8 encoding. A comma, a semicolon or a tab can separate the cells. With semicolons `49,90` is a number too, as spreadsheets write it in many languages.
+
+**Every row is checked before the first render.** One mistake anywhere stops the command, and it names all of them:
+
+```text
+[FAIL] offers.csv, row 1, column prise: there is no parameter 'prise', did you mean price?
+[FAIL] offers.csv, row 4, column name: must have at most 24 characters, not 31
+[FAIL] offers.csv, row 19: needs 4 cells like row 1, not 3
+[FAIL] offers.csv, row 20, column file: names the same film as row 7
+```
+
+The rows have the numbers that a spreadsheet shows. The check knows the values and the rules of the film, but it does not draw anything. Look at the longest texts with [`reels frames`](#review-sheet) first.
+
+**Films.** They are saved in `out/offers/`, a folder with the name of the table. The command ends with a list and saves it there as `results.csv`, with the separator of your table:
+
+| Result | Meaning |
+|---|---|
+| `rendered` | the film is new |
+| `not changed` | the film is from an earlier run and would be the same |
+| `rendered, but a check failed` | the film exists, but its size or loudness is wrong; also `not changed, but a check failed` |
+| `failed: <reason>` | there is no film; the rows after it are still rendered |
+| `not rendered` | the command was stopped before this row |
+
+`(the file is an older film)` after a result warns about a file that still shows the values of an earlier run.
+The exit code is 0 when every film is ready, 1 when one is not, and 2 when nothing was rendered because of a mistake. A warning, for example about a frozen picture, stands only in the messages above the list.
+
+**A second run renders only what changed.** Fix the table and run the same command again. A film is rendered again when one of these is different:
+
+- its values, the settings or the version of the kit
+- a file of the project, or a shared file that the project or a value of this row names
+- the finished film itself, also when it was deleted
+
+So delete a film to render it again. A file outside the project whose name the page builds from a value, such as `photos/${name}.png`, is not noticed. Write the whole path in the table instead.
+`films.json` in the same folder remembers the finished films. Films of rows that are no longer in the table stay until you delete them.
+
+**Many films can take hours.** Above ten films that have to be rendered, the command asks first, and `--yes` skips the question. Ctrl+C stops it, the finished films stay, and the next run goes on with the others.
+`--provider`, `--fps`, `--size`, `--quality` and `--workers` work as in `reels render` and count for every film.
 
 ## Review sheet
 

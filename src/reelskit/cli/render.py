@@ -100,7 +100,7 @@ def _logged(
     args: argparse.Namespace, provider: str, settings: Settings, span: Span | None, job: Callable[[], Path]
 ) -> Path:
     """Run a render and record how it started and ended."""
-    project = _project_name(args)
+    project = project_name(args)
     details: dict[str, str | int | float | bool] = {
         "folder": path_from_run_folder(args.project_dir),
         "provider": provider,
@@ -127,7 +127,7 @@ def _logged(
     return result
 
 
-def _project_name(args: argparse.Namespace) -> str:
+def project_name(args: argparse.Namespace) -> str:
     """Name the project after its folder, also when the path is ``.`` or ends with ``..``."""
     project: Path = args.project_dir
     return os.path.basename(os.path.abspath(project))
@@ -201,7 +201,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
 
 def _output(args: argparse.Namespace, chosen: Chosen) -> Path:
     """Choose the MP4 file. A preview never replaces the full render."""
-    folder, name = args.project_dir / "out", params.named(_project_name(args), chosen)
+    folder, name = args.project_dir / "out", params.named(project_name(args), chosen)
     full: Path = folder / f"{name}.mp4"
     if not _is_preview(args):
         return args.out or full
@@ -211,7 +211,7 @@ def _output(args: argparse.Namespace, chosen: Chosen) -> Path:
     return out
 
 
-def _refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None:
+def refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None:
     if path.name == "motion.json" and args.provider is not None:
         raise ValueError(f"--provider works only with film.json, and {path} is rendered by the motion engine")
     if path.name == "film.json" and args.workers is not None:
@@ -219,12 +219,13 @@ def _refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None
 
 
 @console.progress()
-def _render(args: argparse.Namespace) -> int:
+def run(args: argparse.Namespace) -> int:
+    """Render the film of a project and check it. The exit code is 1 when a check fails."""
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
     if (project / "data" / "film.json").is_file() and path.name == "motion.json":
         print(f"Note: {path.parent} has motion.json and film.json, so motion.json is rendered.")
-    _refuse_options_without_effect(args, path)
+    refuse_options_without_effect(args, path)
     out = _output(args, params.choose(args, path))
     require_type(out, ".mp4")
     settings = resolve(project, Choice(args.fps, args.size, args.quality))
@@ -235,7 +236,7 @@ def _render(args: argparse.Namespace) -> int:
     for conflict in settings.platform.conflicts(settings.size):
         print(f"Note: {conflict}.")
     engine = _render_motion if path.name == "motion.json" else _render_film
-    loudness = versions.run_engine(engine, _project_name(args), args, path, out, settings)
+    loudness = versions.run_engine(engine, project_name(args), args, path, out, settings)
     if _is_preview(args):
         print("Note: file size, picture and loudness are checked only for the whole film.")
         return 0
@@ -290,24 +291,29 @@ def _loudness(args: argparse.Namespace) -> int:
     return print_report(args.file, args.target)
 
 
+def add_settings(parser: argparse.ArgumentParser) -> None:
+    """Add the options that decide how a whole film is rendered."""
+    parser.add_argument("--provider", help="engine for film.json only (default: the one set in the file)")
+    parser.add_argument("--fps", type=int, choices=FRAME_RATES, help="frame rate (default: project or recommendation)")
+    parser.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
+    parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
+    parser.add_argument("--workers", type=positive, help=f"browsers for motion.json only (default: {DEFAULT_WORKERS})")
+
+
 def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
-    render.add_argument("--provider", help="engine for film.json only (default: the one set in the file)")
+    add_settings(render)
     render.add_argument("--out", type=Path, help="output MP4 file")
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")
     render.add_argument(
         "--skip-picture-check", action="store_true", help="do not look for black, frozen and silent parts"
     )
-    render.add_argument("--fps", type=int, choices=FRAME_RATES, help="frame rate (default: project or recommendation)")
-    render.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
-    render.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     render.add_argument("--from", dest="start", type=float, metavar="SECOND", help="render a preview from this moment")
     render.add_argument("--to", dest="end", type=float, metavar="SECOND", help="render a preview up to this moment")
-    render.add_argument("--workers", type=positive, help=f"browsers for motion.json only (default: {DEFAULT_WORKERS})")
     render.add_argument("--keep", action="store_true", help="also save the film as a version, see reels versions")
     params.add_options(render)
-    render.set_defaults(handler=_render)
+    render.set_defaults(handler=run)
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
     frames.add_argument("project_dir", type=Path)
