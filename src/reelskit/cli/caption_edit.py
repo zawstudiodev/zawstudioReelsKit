@@ -52,12 +52,12 @@ def _refuse_wrong_options(args: argparse.Namespace) -> None:
         raise ValueError("--replace belongs to an import: --shift, --scale and --merge always save a backup")
 
 
-def _rest(count: int) -> list[str]:
-    return [f"and {count - SHOWN_LINES} more"] if count > SHOWN_LINES else []
+def _rest(count: int, limit: int | None) -> list[str]:
+    return [f"and {count - limit} more"] if limit is not None and count > limit else []
 
 
-def _warn_first(notes: list[str]) -> None:
-    for note in notes[:SHOWN_LINES] + _rest(len(notes)):
+def _warn(notes: list[str], limit: int | None) -> None:
+    for note in notes[:limit] + _rest(len(notes), limit):
         console.warning(note)
 
 
@@ -75,19 +75,20 @@ def _load(target: Path) -> caption_edit.Values:
 
 
 def run(args: argparse.Namespace, target: Path) -> int:
-    """Change the saved captions, or only show the change with ``--dry-run``."""
+    """Change the saved captions, or only show the whole change with ``--dry-run``."""
     _refuse_wrong_options(args)
     document = _load(target)
     edit = caption_edit.Edit(args.shift or 0.0, args.scale or 1.0, args.start, args.merge)
     result = caption_edit.apply(document, edit, film_length(args.project_dir))
-    _warn_first(result.notes)
+    limit = None if args.dry_run else SHOWN_LINES
+    _warn(result.notes, limit)
     if result.problems:
         return _report_problems(result.problems, args.start)
     rows = caption_edit.changes(document, result.parts)
     if not rows:
         return console.report([], f"nothing to change in {target}")
-    print("\n".join([console.table(HEADERS, rows[:SHOWN_LINES]), *_rest(len(rows))]))
-    _warn_first([f"result: {note}" for note in caption_notes(args.project_dir, result.captions)])
+    print("\n".join([console.table(HEADERS, rows[:limit]), *_rest(len(rows), limit)]))
+    _warn([f"result: {note}" for note in caption_notes(args.project_dir, result.captions)], limit)
     before, after = len(document["captions"]), len(result.parts)
     change = f"{before} captions became {after}" if after < before else f"{len(rows)} of {before} captions changed"
     if args.dry_run:

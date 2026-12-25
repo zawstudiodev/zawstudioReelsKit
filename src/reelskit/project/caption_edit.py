@@ -258,13 +258,16 @@ def apply(document: Values, edit: Edit, duration: float | None) -> Result:
     return _checked(*_merged(parts, edit.shortest, reading_speed(result.captions)), duration)
 
 
-def _preview(text: str) -> str:
-    words = " ".join(text.split())
-    return words if len(words) <= PREVIEW_LENGTH else f"{words[: PREVIEW_LENGTH - 3].rstrip()}..."
+def _preview(part: Part) -> str:
+    """Shorten a long text. A joined one stays whole, because two speakers could meet at its end."""
+    words = " ".join(part.values["text"].split())
+    if part.first != part.last or len(words) <= PREVIEW_LENGTH:
+        return words
+    return f"{words[: PREVIEW_LENGTH - 3].rstrip()}..."
 
 
 def changes(document: Values, parts: list[Part]) -> list[tuple[str, str, str, str]]:
-    """Return the number, the old time, the new time and the first words of every caption that is not as before."""
+    """Return the number, the old time, the new time and the text of every caption that is not as before."""
     items = document["captions"]
     rows = []
     for part in parts:
@@ -272,7 +275,7 @@ def changes(document: Values, parts: list[Part]) -> list[tuple[str, str, str, st
         if new != first:
             old_time = f"{clock(first['start'])} to {clock(last['end'])}"
             new_time = f"{clock(new['start'])} to {clock(new['end'])}"
-            rows.append((part.numbers, old_time, new_time, _preview(new["text"])))
+            rows.append((part.numbers, old_time, new_time, _preview(part)))
     return rows
 
 

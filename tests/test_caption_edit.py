@@ -241,10 +241,12 @@ class FileTests(unittest.TestCase):
 
     def test_changes_list_old_and_new_times_of_changed_captions(self) -> None:
         items = [caption(0, 1), caption(1, 2, "One,\ntwo"), caption(2, 2.5, "and"), caption(2.5, 9, "three " * 7)]
+        items.append(caption(9, 12, "four " * 9))
         document = {"captions": items}
         rows = [
             ("2", "0:01.000 to 0:02.000", "1:01.000 to 1:02.000", "One, two"),
-            ("3 to 4", "0:02.000 to 0:09.000", "1:02.000 to 1:09.000", "and three three three three three thr..."),
+            ("3 to 4", "0:02.000 to 0:09.000", "1:02.000 to 1:09.000", f"and{' three' * 7}"),
+            ("5", "0:09.000 to 0:12.000", "1:09.000 to 1:12.000", "four four four four four four four fo..."),
         ]
         result = apply(document, Edit(shift=60, origin=1, shortest=0.8), None)
         self.assertEqual(changes(document, result.parts), rows)
@@ -288,6 +290,21 @@ class CommandTests(unittest.TestCase):
         self.assertRegex(self.output.getvalue(), r"1 to 2 +0:00\.500 to 0:03\.000 +0:00\.480 to 0:02\.880 +Hi Second")
         self.assertIn("3 captions became 2, only shown and not saved", self.output.getvalue())
         self.assert_nothing_saved()
+
+    def test_dry_run_shows_every_change_and_every_warning(self) -> None:
+        self.write([caption(n, n + 0.5, f"Word {n}, a fast one") for n in range(12)])
+        self.assertEqual(self.captions("--shift", "0.25", "--merge", "0.6", "--dry-run"), 0)
+        self.assertEqual(self.output.getvalue().count(", a fast one"), 12)
+        self.assertEqual(self.errors.getvalue().count("still 0.5 s long"), 12)
+        self.assertEqual(self.errors.getvalue().count("[WARN] result: caption"), 12)
+        self.assertNotIn(" more", self.output.getvalue() + self.errors.getvalue())
+        self.assert_nothing_saved()
+
+    def test_a_second_speaker_in_a_joined_caption_can_be_seen(self) -> None:
+        question, answer = "Did you check the sound on every phone?", "Jan: No, I did not."
+        self.write([caption(0, 2.2, question), caption(2.2, 3.1, answer)])
+        self.assertEqual(self.captions("--merge", "1", "--dry-run"), 0)
+        self.assertIn(f"{question} {answer}\n", self.output.getvalue())
 
     def test_a_broken_result_is_not_saved(self) -> None:
         for options, message in (

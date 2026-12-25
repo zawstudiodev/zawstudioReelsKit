@@ -236,7 +236,7 @@ reels captions work/projects/launch --merge 0.8
 | `--scale 0.96` | all times are multiplied by 0.96, for a voice-over that is now 4% shorter; with `--from 12` the second 12 keeps its place and the rest moves towards it |
 | `--from 12` | only times from the second 12 on change, counted in the old captions; when a part was cut out, give the end of that part |
 | `--merge 0.8` | a caption shorter than 0.8 s joins the following ones until it is long enough, or else the one before |
-| `--dry-run` | shows the result and saves nothing |
+| `--dry-run` | shows every caption that changes and every warning, saves nothing |
 
 Options in one command work in this order: scale, shift, merge. Times that change are rounded to milliseconds, so captions that touch still touch.
 A caption that is on screen at the `--from` moment keeps its start and gets a new end. Times of `words` move with their caption.
@@ -252,11 +252,12 @@ Fields that the kit does not know, such as `speaker`, stay in the file, although
 
 - a pause above 0.2 s is between them,
 - a field such as `speaker` or a color is not the same in both, another field holds a list or an object, or only one of them has `words`,
-- the second one starts like a new speaker: with a hyphen, a dash, `>>` or a name such as `ANNA:`,
+- the second one starts like a new speaker: with a hyphen, a dash, `>>` or a name in capital letters such as `ANNA:`,
 - the text needs more than 2 lines of 42 characters, a limit from both Netflix guides, checked on 2026-12-25,
 - the joined caption has more characters per second than the table allows.
 
-The kit does not hear who speaks. When speakers are not marked in the file, look at the joined captions with `--dry-run` first.
+The kit does not hear who speaks. `Anna:` does not stop it either, because a sentence can start in the same way: "Remember: check the chain".
+When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 
 ## Events
 
