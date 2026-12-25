@@ -103,16 +103,18 @@ The path can count from the repository root, from the file itself or from the fi
 For projects in another folder add `--projects-root <folder>`, the same option as in `reels init`.
 
 - A name in a comment counts as use. A name in `brief.md`, in the manifest of the assets or in a `.txt` file next to them does not.
-- A folder counts only with a slash, such as `photos/` or `ASSETS / "photos"`. The folder `work/assets/` alone says nothing about a single file.
+- A folder counts with a slash, such as `photos/` or `ASSETS / "photos"`, in a call that joins a path, such as `os.path.join(ASSETS, "photos", name)`,
+  and next to its parent folder, such as `"assets", "photos"`. The folder `work/assets/` alone says nothing about a single file.
 - These files look unused, although code can use them: a name without its ending when no folder is written (`` `${name}.jpg` ``),
-  a name that code changes (`"day-NN.jpg".replace("NN", number)`) and a name that is written only in a type that is not searched, such as `.ts`.
+  a folder that is written as a single word (`folder = "photos"`), a name that code changes (`"day-NN.jpg".replace("NN", number)`)
+  and a name that is written only in a type that is not searched, such as `.ts`.
 - A `[WARN]` names each file that is not saved as UTF-8, because special letters in it cannot be read.
 - Links to other folders are not followed. A `[WARN]` names each one, because assets that are used only behind it look unused.
 - SVG and HEIC pictures, videos, music and fonts are compared only by their sum. ffmpeg cannot read some pictures, such as an animated WebP, and a `[WARN]` names them.
 - Without ffmpeg the report works, but it has no list of pictures that look the same.
 
 Two pictures look the same when they share 90 % of their edges (`SIMILAR_PICTURE_SHARE` in `standards.py`) in a small copy of 17 x 17 pixels.
-A cropped picture and a picture that is almost empty are not found, and two shades of one color can look the same.
+A cropped picture and a picture that is almost empty are not found, and two shades of one color or two screens of one app can look the same.
 
 ## Protection
 

@@ -119,6 +119,54 @@ class UsageTests(unittest.TestCase):
         ):
             self.assert_usage(expected, text, f"{FILM}/{source}", f"{ASSETS}/photos/trip/1.jpg")
 
+    def test_folder_that_a_call_joins_makes_the_files_below_maybe_used(self) -> None:
+        here = "HERE = os.path.dirname(os.path.abspath(__file__))\n"
+        module = "dirname(fileURLToPath(import.meta.url))"
+        for source, text in (
+            ("score.py", here + 'os.path.join(HERE, "..", "..", "assets", "music", f"{n}.wav")'),
+            ("score.py", 'os.path.join(os.path.dirname(__file__), "..", "..", "assets", "music", f"{n}.wav")'),
+            ("score.py", 'MUSIC = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "music")'),
+            ("score.py", 'os.path.join(os.getcwd(), "work", "assets", "music", n + ".wav")'),
+            ("score.py", 'os.path.join(BASE, "assets", "music", f"{str(i).zfill(2)}.wav")'),
+            ("score.py", 'os.path.join(BASE, "assets", "music", str(i).zfill(2) + ".wav")'),
+            ("score.py", 'os.path.join(\n    folder(),\n    "assets",\n    "music",\n    f"{n}.wav",\n)'),
+            ("score.py", 'os.path.join(ASSETS, "music", f"{n}.wav")'),
+            ("score.py", 'os.path.join(os.environ["ASSETS"], "music", n + ".wav")'),
+            ("score.py", 'Path(__file__).parent.joinpath("..", "..", "assets", "music", f"{n}.wav")'),
+            ("score.py", 'Path(os.getcwd(), "work", "assets", "music", n + ".wav")'),
+            ("film.js", f"path.join({module}, '../../../assets', 'music', `${{n}}.wav`)"),
+            ("film.js", f"path.resolve({module}, 'music', n + '.wav')"),
+        ):
+            self.assert_usage(MAYBE, text, f"{FILM}/{source}", f"{ASSETS}/music/kick.wav")
+            self.assert_usage(UNUSED, text, f"{FILM}/{source}", f"{ASSETS}/photos/a.jpg")
+
+    def test_folders_side_by_side_make_the_files_below_maybe_used(self) -> None:
+        for source, text, expected in (
+            ("score.py", 'FOLDER = ("work", "assets", "music")', MAYBE),
+            ("score.py", 'read("assets",  # shared\n     "music", name)', MAYBE),
+            ("score.py", 'root() + os.sep + "assets" + os.sep + "music" + os.sep + name', MAYBE),
+            ("film.js", "[root, 'assets', 'music', `${n}.wav`].join('/')", MAYBE),
+            ("score.py", 'os.path.join(root(), "work", "assets")', UNUSED),
+            ("score.py", 'os.path.join(root(), "assets", "photos", f"{n}.wav")', UNUSED),
+            ("score.py", 'os.path.join(root(), "assets", "music", "song.wav")', UNUSED),
+            ("score.py", 'SONG = ROOT / "work" / "assets" / "music" / "song.wav"', UNUSED),
+            ("score.py", 'SONG = Path(__file__).parents[3] / "assets" / "music" / "song.wav"', UNUSED),
+            ("score.py", 'FIRST = "assets"\nSECOND = "music"', UNUSED),
+            ("film.js", "list.join(' ')\nadd('music')", UNUSED),
+            ("data.json", '{"assets": 1, "music": 2}', UNUSED),
+            ("data.json", '{"tags": ["photos", "music"]}', UNUSED),
+        ):
+            self.assert_usage(expected, text, f"{FILM}/{source}", f"{ASSETS}/music/kick.wav")
+
+    def test_folder_next_to_the_film_that_a_script_joins(self) -> None:
+        own, other = (f"work/projects/{project}/assets/1.png" for project in ("spring", "autumn"))
+        for text in (
+            'os.path.join(os.path.dirname(__file__), "..", "assets", f"{n}.png")',
+            'PICTURES = Path(__file__).parents[1] / "assets"',
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(self.usage({f"{FILM}/score.py": text}, own, other), {own: MAYBE, other: UNUSED})
+
     def test_name_inside_a_longer_text_is_maybe_used(self) -> None:
         for source, text, expected in (
             ("film.js", 'const files = "logo.png|other.png".split("|")', MAYBE),
@@ -147,6 +195,8 @@ class UsageTests(unittest.TestCase):
         touch(self.root / FILM / "logo.png")
         self.assert_usage(UNUSED, '<img src="logo.png">', f"{FILM}/index.html")
         self.assert_usage(UNUSED, '<img src="https://example.com/logo.png">', f"{FILM}/index.html")
+        for text in ('open(BRAND / "logo.png")', 'open(os.path.join(brand(), "logo.png"))'):
+            self.assert_usage(MAYBE, text, f"{FILM}/score.py")
 
     def test_file_that_names_itself_is_not_used(self) -> None:
         asset = f"{ASSETS}/brand/logo.svg"

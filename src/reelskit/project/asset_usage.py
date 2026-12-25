@@ -11,7 +11,7 @@ from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from html import unescape
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PurePosixPath
 from posixpath import dirname, join, normpath
 from typing import NamedTuple
 from urllib.parse import unquote
@@ -33,7 +33,11 @@ _ESCAPED = re.compile(r"((?:\\u[0-9A-Fa-f]{4})+)|\\([^\w\r\n])")
 _FROM_CODE = re.compile(r"\$?\{[^{}]*\}|%(?:\(\w+\))?\d*[ds]|\*+|\ufffd+")
 _ADDED_BY_CODE = re.compile(r"""["'`]\s*\+.{1,80}?\+\s*["'`]|\$\{[^{}\n]*\}""")
 _JOINED_BY_SLASH = re.compile(r"""(?:(["'])\s*)?/\s*[FRfr]{0,2}["']""")
-_JOINED_BY_CALL = re.compile(r"\b(?:Path|join|joinpath)\(([^()]*)\)")
+_NEXT_PART = re.compile(r"""["'`]\s*[,/]\s*[FRfr]{0,2}["'`]""")
+_JOINED_BY_CALL = re.compile(
+    r"""\b(?:\w*Path|join|joinpath|resolve)\((?:(?:[^"'`;=)]|\)(?!\s*\n)){0,200}+["'`][^"'`\n]*+["'`])++"""
+)
+_SIDE_BY_SIDE = re.compile(r"""(?<=["'`])([^"'`\n]++)["'`]\s*[^\w\s"'`/;=:][^"'`;=:]{0,80}["'`](?=([^"'`\n]++)["'`])""")
 
 
 class Source(NamedTuple):
@@ -128,8 +132,8 @@ def _without_escape(found: re.Match[str]) -> str:
 
 
 def _one_path(call: re.Match[str]) -> str:
-    parts = (part.strip(" \r\n\"'") if re.search("[\"']", part) else "{}" for part in call[1].split(","))
-    return f'"/{"/".join(parts)}"'
+    """Join the quoted parts of a call. Code can stand before and between them, so each can have an unknown start."""
+    return re.sub(r"""["'`]([^"'`\n]*)["'`]""", r'"{}/\1"', _NEXT_PART.sub("/", call[0]))
 
 
 def _readings(content: str) -> set[str]:
@@ -139,7 +143,7 @@ def _readings(content: str) -> set[str]:
         unescape(content),
         _ESCAPED.sub(_without_escape, content),
         _ADDED_BY_CODE.sub("{}", content),
-        _JOINED_BY_SLASH.sub(lambda found: "/" if found[1] else " /", content),
+        _JOINED_BY_SLASH.sub(lambda found: "/" if found[1] else " {}/", content),
         _JOINED_BY_CALL.sub(_one_path, content),
     }
     return {_REMOTE.sub(" ", _SLASHES.sub("/", text.replace("</", "<"))) for text in texts}
@@ -149,6 +153,7 @@ def _paths(texts: Iterable[str]) -> set[str]:
     """Return every part of a text that can be a path: between two quotes, or without quotes a single word."""
     parts = {part for text in texts for quote in QUOTES for part in text.split(quote) if "\n" not in part}
     parts.update(*(_WORDS.findall(text) for text in texts))
+    parts.update([part.removeprefix("{}") for part in parts if part.startswith("{}/")])
     return {name for part in parts for name in (part, unquote(part), unquote(re.split("[?#]", part)[0]))}
 
 
@@ -173,7 +178,9 @@ def _in_folder(folder: str, homes: Iterable[str], index: _Index) -> list[str]:
     """Return the assets in a folder and below. Code can add the start of the path, so then its end is enough."""
     if _last(folder) not in index.folder_names:
         return []
-    if found := [asset for place in _places(folder, homes) for asset in index.folders.get(f"/{_key(place)}", ())]:
+    starts = {str(start) for home in homes for start in (PurePosixPath(home), *PurePosixPath(home).parents)}
+    places = {_key(place) for place in _places(folder.lstrip("/"), starts)}
+    if found := [asset for place in places for asset in index.folders.get(f"/{place}", ())]:
         return found
     parts = _key(normpath(join("/", folder))).strip("/").split("/")
     ends = ("/".join(parts[start:]) for start in range(len(parts)))
@@ -196,6 +203,12 @@ def _in_named_folder(name: str, homes: Iterable[str], index: _Index) -> list[str
         for asset in _in_folder(folder, homes, index)
         if f"/{beginning}" in "/" + _key(asset).partition(f"/{_last(folder)}/")[2]
     ]
+
+
+def _in_folders_side_by_side(content: str, index: _Index) -> Iterator[str]:
+    """Return the assets in a folder that is written next to its parent, such as ``"assets", "music"``."""
+    for parent, name in _SIDE_BY_SIDE.findall(_SLASHES.sub("/", _JOINED_BY_CALL.sub(_one_path, content))):
+        yield from index.folders.get(f"{_last(parent)}/{_key(name).strip('/')}", ())
 
 
 def _has_letters(text: str) -> bool:
@@ -249,6 +262,7 @@ def _used_in(content: str, homes: Iterable[str], index: _Index, root: Path) -> U
     for path in paths:
         found, is_certain = _matches(path, homes, index, root)
         (used.certain if is_certain else used.maybe).update(found)
+    used.maybe.update(_in_folders_side_by_side(content, index))
     for name in set(_names_inside(texts, index)).difference(map(_last, paths)):
         used.maybe.update(index.names[name])
     return used
