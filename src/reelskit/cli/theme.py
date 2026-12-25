@@ -6,11 +6,11 @@ from pathlib import Path
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
 from reelskit.project import theme
-from reelskit.project.design_tokens import EXTENSION, FONT
+from reelskit.project.design_tokens import FILE_FORM, FONT
 from reelskit.project.workspace import THEME
 from reelskit.schema import SpecError
 
-ADD_FILE = f'add "$extensions": {{"{EXTENSION}": {{"file": "work/assets/..."}}}} to it in theme.json'
+ADD_FILE = f"add {FILE_FORM} to it in theme.json"
 
 
 def _files(source: theme.Theme) -> dict[str, str]:
@@ -39,7 +39,7 @@ def _import(args: argparse.Namespace) -> int:
     except SpecError as error:
         return console.report(error.problems, "")
     print(console.table(("film.json", "type", "film page", "value"), imported.rows()))
-    for note in imported.skipped:
+    for note in (*imported.skipped, *imported.shared_variables()):
         console.warning(note)
     if target.is_file() and not args.replace and target.read_bytes() != source.read_bytes():
         raise FileExistsError(f"{THEME.as_posix()} holds another theme, add --replace to overwrite it")

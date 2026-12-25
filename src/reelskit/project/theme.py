@@ -29,7 +29,7 @@ from reelskit.project.design_tokens import (
 )
 from reelskit.project.workspace import THEME
 from reelskit.schema import SpecError, read_object
-from reelskit.standards import NEAR_COLOR_DISTANCE
+from reelskit.standards import NEAR_COLOR_DISTANCE, NEAR_COLOR_STEPS
 
 PREFIX = "brand."
 FIELDS = {
@@ -46,9 +46,10 @@ SOURCES = frozenset({".css", ".html", ".js", ".mjs"})
 GENERIC_FONTS = frozenset({"serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"})
 _VARIABLE = "--brand-"
 _SOLID = len("#RRGGBB")
+_ADD_THEME = f"{THEME.as_posix()}, add it or run `reels theme import <file>`"
 _COLOR = re.compile(r"(?<![\w&/#-])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![\w-])")
 _USED = re.compile(r"""(?:var|getPropertyValue)\(\s*["'`]?--brand-([\w-]+)["'`]?\s*\)""")
-_DECLARED = re.compile(r"""--brand-([\w-]+)(?:["'`]?\s*:|["'`]\s*,)""")
+_DECLARED = re.compile(r"""--brand-([\w-]+)(?:["'`]?\s*[:{]|["'`]\s*,)""")
 _SET_STYLE = """{
   const brand = new CSSStyleSheet();
   brand.replaceSync(%s);
@@ -87,10 +88,13 @@ def _described(token: Token) -> str:
 
 
 def _film_value(token: Token) -> Value:
+    """Return the value for ``film.json``. A size is a whole number there, so 102.4 px becomes 102."""
     if token.kind == FONT and not token.file:
         raise ValueError(f"{PREFIX}{token.name} has no font file, add one to it in {THEME.as_posix()}")
     if token.kind == COLOR and len(str(token.value)) > _SOLID:
         raise ValueError(f"{PREFIX}{token.name} is transparent ({token.value}), use a solid color here")
+    if token.kind in FIELDS["size"] and isinstance(token.value, (int, float)):
+        return round(token.value)
     return token.file or token.value
 
 
@@ -103,7 +107,7 @@ class Theme:
 
     def _missing(self, name: str, fitting: list[Token], label: str) -> str:
         if not self.tokens:
-            return f"{PREFIX}{name} needs {THEME.as_posix()}, add it or run `reels theme import <file>`"
+            return f"{PREFIX}{name} needs {_ADD_THEME}"
         names = {option.lower(): option for token in fitting for option in (token.name, token.short) if option}
         close = get_close_matches(name.lower(), names, n=1)
         known = f"it has: {', '.join(map(self.film_name, fitting))}" if fitting else f"it has no {label}"
@@ -130,18 +134,35 @@ class Theme:
                 return PREFIX + token.short
         return PREFIX + token.name
 
-    def variables(self) -> dict[str, str]:
-        """Return the CSS variables. A color also has the name without its first group when no other color has it."""
+    def _short_variables(self) -> dict[str, Token]:
+        """Return the colors by a variable without their first group, when no other token has that variable."""
         colors = [token for token in self.tokens if token.kind == COLOR and token.short]
-        uses = Counter(token.short for token in colors)
-        short = {_variable(token.short): _css_value(token) for token in colors if uses[token.short] == 1}
-        return short | {_variable(token.name): _css_value(token) for token in self.tokens}
+        uses = Counter([_variable(token.short) for token in colors] + [_variable(token.name) for token in self.tokens])
+        return {name: token for token in colors if uses[name := _variable(token.short)] == 1}
+
+    def variables(self) -> dict[str, str]:
+        """Return the CSS variables. A color can have two, one with its full name and a short one."""
+        names = self._short_variables() | {_variable(token.name): token for token in self.tokens}
+        return {name: _css_value(token) for name, token in names.items()}
+
+    def shared_variables(self) -> list[str]:
+        """Name the tokens that have one CSS variable for two values, because dots and spaces become hyphens."""
+        names: dict[str, dict[str, str]] = {}
+        for token in self.tokens:
+            names.setdefault(_variable(token.name), {})[token.name] = _css_value(token)
+        return [
+            f"{THEME.name}: {' and '.join(values)} have the same CSS variable {name}, rename one of them"
+            for name, values in names.items()
+            if len(set(values.values())) > 1
+        ]
 
     def rows(self) -> list[tuple[str, str, str, str]]:
         """Describe every token by its name in ``film.json``, its type, its CSS variable and its value."""
-        names = {token: self.film_name(token) for token in self.tokens}
-        pages = {token: names[token].removeprefix(PREFIX) if token.kind == COLOR else token.name for token in names}
-        return [(names[token], token.kind, _variable(pages[token]), _described(token)) for token in names]
+        short = {token: name for name, token in self._short_variables().items()}
+        return [
+            (self.film_name(token), token.kind, short.get(token, _variable(token.name)), _described(token))
+            for token in self.tokens
+        ]
 
     def missing_files(self, root: Path) -> list[str]:
         """Name the font and logo files that are not in place."""
@@ -246,14 +267,23 @@ def color_distance(first: str, second: str) -> float:
     return dist(_oklab(first[:_SOLID]), _oklab(second[:_SOLID]))
 
 
+def is_near(first: str, second: str) -> bool:
+    """Tell if two colors look the same. Close to black even one step of red, green and blue is far in OKLab."""
+    levels = zip(*(bytes.fromhex(color[1:_SOLID]) for color in (first, second)), strict=True)
+    return color_distance(first, second) <= NEAR_COLOR_DISTANCE or all(
+        abs(one - other) <= NEAR_COLOR_STEPS for one, other in levels
+    )
+
+
 def _near_colors(text: str, theme: Theme) -> list[str]:
     """Name each color that is almost, but not exactly, a color of the brand."""
     brand = {str(token.value)[:_SOLID]: token for token in reversed(theme.tokens) if token.kind == COLOR}
     notes: list[str] = []
     for written in dict.fromkeys(_COLOR.findall(text) if brand else []):
         color = full_hex(written)[:_SOLID]
-        nearest = min(brand, key=lambda known: color_distance(known, color))
-        if color not in brand and color_distance(nearest, color) <= NEAR_COLOR_DISTANCE:
+        near = [] if color in brand else [known for known in brand if is_near(known, color)]
+        if near:
+            nearest = min(near, key=lambda known: color_distance(known, color))
             name = theme.film_name(brand[nearest])
             notes.append(f"{written} is almost the brand color {nearest} ({name}), use that color")
     return notes
@@ -267,7 +297,8 @@ def _unset_variables(text: str, theme: Theme, declared: set[str]) -> list[str]:
         if name not in known and name not in declared:
             close = get_close_matches(name, known, n=1)
             advice = f"did you mean {_VARIABLE}{close[0]}?" if close else f"add it to {THEME.as_posix()}"
-            notes.append(f"{_VARIABLE}{name} has no value, {advice}")
+            problem = f"has no value, {advice}" if known else f"needs {_ADD_THEME}"
+            notes.append(f"{_VARIABLE}{name} {problem}")
     return notes
 
 
@@ -285,12 +316,10 @@ def _sources(project: Path) -> Iterator[Path]:
 def notes(project: Path, root: Path) -> list[str]:
     """Return what a person should look at: near colors, brand variables without a value and missing files."""
     theme = load(root)
-    if not theme.tokens:
-        return []
     texts = {path: path.read_text(encoding="utf-8", errors="replace") for path in _sources(project)}
     declared = {name for text in texts.values() for name in _DECLARED.findall(text)}
     found: list[str] = []
     for path, text in texts.items():
         place = path.relative_to(project).as_posix()
         found += [f"{place}: {note}" for note in _near_colors(text, theme) + _unset_variables(text, theme, declared)]
-    return found + theme.missing_files(root)
+    return found + theme.shared_variables() + theme.missing_files(root)

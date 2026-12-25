@@ -82,7 +82,7 @@ An entry that you filled in stays because the file can be somewhere else: files 
 ## Brand theme
 
 `work/assets/brand/theme.json` holds the look of the brand: colors, fonts, sizes, the radius of corners, logo files and the speed of motion.
-Every project in the folder where `reels` runs reads it, so one change there changes all films. Without the file nothing changes.
+Every project in the folder where `reels` runs reads it, so one change there changes all films. A film that uses no name of the brand does not need the file.
 
 ```json
 {
@@ -113,6 +113,7 @@ The file has the [Design Tokens format, version 2025.10](https://www.designtoken
 `reels theme import <file>` checks an export, shows every value with its names and saves the file as the theme. It replaces another theme only with `--replace`.
 
 The format has no type for files. The path of a font or a logo is therefore in `$extensions`, relative to the folder where `reels` runs.
+A path in `$value` with the type `file` is refused, and the message shows the right form.
 A design tool does not know this path, so the import names each font without a file, and you add the path by hand. Keep it when you import a new export.
 
 ### Names in a film
@@ -130,7 +131,10 @@ A design tool does not know this path, so the import names each font without a f
   of the type that fits the field has the rest of the name, so `brand.title` is a color in `color` and a font in `font`.
   Names work in `background`, `font`, `logo` and `fade_s`, and in every `color` and `size` that takes one value.
 - **An unknown name** stops the film, and the message has the closest name. The path of a file that exists, such as `brand.ttf`, stays a path.
-- **In a film page** a variable is `--brand-` and the full name with hyphens instead of dots and spaces. A color also has the short form when no other color has it.
+- **A size** in `film.json` is a whole number, so `6.4rem` (102.4 px) becomes 102 there. A film page gets `102.4px`.
+- **In a film page** a variable is `--brand-` and the full name with hyphens instead of dots and spaces. A color also has the short form
+  when no other token has that variable: next to the logo above, a color `color.logo` is only `--brand-color-logo`. The import shows the variable of each token.
+  When two full names become one variable, such as `color.a b` and `color.a-b`, the import and `reels check` print a `[WARN]`.
   The variables are there before the page runs. A page can replace one with its own rule, such as `:root { --brand-accent: #00C853; }`.
 - **Fonts** need no `@font-face` in the page, because the variable of a font already loads its file. Use a TTF or OTF file, which both engines read.
 - **In JavaScript** read a value with `getComputedStyle(document.documentElement).getPropertyValue("--brand-motion-enter")`. `parseFloat` turns it into pixels or seconds.
@@ -148,7 +152,8 @@ A design tool does not know this path, so the import names each font without a f
 | `number` | a number | |
 
 Groups, a `$type` of a group, `$root` and aliases such as `{color.accent}` work. Aliases that form a loop give an error with their names.
-Other types, such as `shadow` or `typography`, and `$extends` or `$ref` are left out with a `[WARN]` during the import. Resolver files are not supported.
+Other types, such as `shadow` or `typography`, and `$extends` or `$ref` are left out with a `[WARN]` during the import.
+When nothing else is in the file, the import stops and names them. Resolver files are not supported.
 A mistake in the theme stops `reels check` and every render with `[FAIL] theme.json: ...`.
 `reels assets scan` leaves out `theme.json`, so you can edit it at any time.
 
@@ -157,9 +162,13 @@ A mistake in the theme stops `reels check` and every render with `[FAIL] theme.j
 With a theme `reels check` reads the hex colors in `film.json` and in the CSS, HTML and JavaScript files of the project. It prints `[WARN]` for a color that is close
 to a color of the brand but not equal, for example `#FF3A30 is almost the brand color #FF3B30 (brand.accent), use that color`.
 The difference is measured in [OKLab](https://bottosson.github.io/posts/oklab/), where equal distances look equally large. The limit is 0.02, the smallest
-difference that people notice according to [CSS Color 4](https://www.w3.org/TR/css-color-4/) (read on 2026-12-25). Transparency does not count, and colors
-written as `rgb()` or by name are not read.
-The check also warns about a `--brand-` variable without a value, because CSS ignores such a rule without an error, and about a missing font or logo file.
+difference that people notice according to [CSS Color 4](https://www.w3.org/TR/css-color-4/) (read on 2026-12-25). Next to black this distance is large even
+for one step, so a color is also close when red, green and blue each differ by at most 3 of 255, such as `#010101` and `#000000`.
+Transparency does not count, and colors written as `rgb()` or by name are not read.
+
+The check also warns about a missing font or logo file, and about a `--brand-` variable without a value, because CSS ignores such a rule without an error.
+This works without `theme.json` too, for example in a project that was copied without it. A variable that the page sets itself or uses with a second value
+gives no warning. The check reads only the files of the project, not a stylesheet from another folder.
 
 ## Protection
 

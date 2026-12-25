@@ -14,6 +14,7 @@ from reelskit.schema import NUMBER_LIMIT, SpecError
 COLOR, DIMENSION, DURATION, FONT, NUMBER, FILE = "color", "dimension", "duration", "fontFamily", "number", "file"
 EXTENSION = "dev.zawstudio.reelskit"
 FONT_TYPES = frozenset({".ttf", ".otf"})
+FILE_FORM = f'"$extensions": {{"{EXTENSION}": {{"file": "work/assets/..."}}}}'
 REM_PX = 16
 _ROOT = "$root"
 _OLD_EXPORT = 'tokens have "value" and "type" without $, export the file in the Design Tokens (DTCG) format'
@@ -88,8 +89,9 @@ def _color(raw: object) -> str:
 def _measure(raw: object, units: dict[str, float], example: str) -> float:
     if isinstance(raw, str) and (match := _MEASURE.fullmatch(raw.strip())):
         raw = {"value": float(match[1]), "unit": match[2]}
-    if isinstance(raw, dict) and _is_number(raw.get("value")) and raw.get("unit") in units:
-        return round(float(raw["value"]) * units[raw["unit"]], 6)
+    value, unit = (raw.get("value"), raw.get("unit")) if isinstance(raw, dict) else (None, None)
+    if isinstance(value, (int, float)) and _is_number(value) and isinstance(unit, str) and unit in units:
+        return round(float(value) * units[unit], 6)
     raise ValueError(f"must be {example} with the unit {' or '.join(units)}")
 
 
@@ -143,17 +145,18 @@ class _Document:
         self.problems: list[str] = []
         self.notes: list[str] = []
         self._collect(data, "", None)
+        self.targets = [name for name, (node, _) in self.nodes.items() if "$value" in node]
 
     def _collect(self, node: dict[str, Any], name: str, kind: str | None) -> None:
-        kind = node.get("$type", kind)
+        kind, label = node.get("$type", kind), name or "the file"
         if not isinstance(kind, str | None):
-            self.problems.append(f"{name}: $type must be text")
+            self.problems.append(f"{label}: $type must be text")
             kind = None
         children = {key: child for key, child in node.items() if not key.startswith("$") or key == _ROOT}
         if name and ("$value" in node or "$extensions" in node):
             self.nodes[name] = (node, kind)
         if "$value" in node and children:
-            self.problems.append(f"{name} has a $value and holds {', '.join(children)}, move its value to {_ROOT}")
+            self.problems.append(f"{label} has a $value and holds {', '.join(children)}, move its value to {_ROOT}")
         self.notes += [
             f"{name}: {key} is not supported, write the values or aliases such as {{color.accent}}"
             for key in ("$ref", "$extends")
@@ -171,12 +174,11 @@ class _Document:
 
     def _target(self, alias: str) -> str:
         """Return the name that an alias points to, or explain why it points to nothing."""
-        tokens = [name for name, (node, _) in self.nodes.items() if "$value" in node]
-        if alias in tokens:
+        if alias in self.targets:
             return alias
-        if f"{alias}.{_ROOT}" in tokens:
+        if f"{alias}.{_ROOT}" in self.targets:
             raise ValueError(f"{{{alias}}} is a group, write {{{alias}.{_ROOT}}}")
-        close = get_close_matches(alias, tokens, n=1)
+        close = get_close_matches(alias, self.targets, n=1)
         raise ValueError(f"{{{alias}}} is not a token" + (f", did you mean {{{close[0]}}}?" if close else ""))
 
     def resolve(self, name: str, chain: tuple[str, ...] = ()) -> _Resolved:
@@ -189,7 +191,8 @@ class _Document:
         if alias is None:
             return _Resolved(inherited, value, file)
         target = self.resolve(self._target(alias[1]), (*chain, name))
-        return _Resolved(node.get("$type", target.kind), target.value, file or target.file)
+        own = node.get("$type")
+        return _Resolved(own if isinstance(own, str) else target.kind, target.value, file or target.file)
 
     def token(self, name: str) -> Token | None:
         """Read one token. A group without a value counts only when it has a file."""
@@ -200,6 +203,8 @@ class _Document:
             return Token(public, FILE, file=file) if file else None
         if kind is None:
             raise ValueError('has no type, add "$type" to it or to its group')
+        if kind == FILE:
+            raise ValueError(f"a file has no $value, write {FILE_FORM} instead")
         if kind not in _READERS:
             return Token(public, kind)
         if kind == FONT and file and not file.lower().endswith(tuple(FONT_TYPES)):
@@ -207,11 +212,21 @@ class _Document:
         return Token(public, kind, _READERS[kind](value), file)
 
 
+def _typo(kind: str) -> str:
+    """Suggest the type that a wrong name such as ``Color`` or ``colour`` stands for."""
+    known = {name.lower(): name for name in _READERS}
+    close = get_close_matches(kind.lower(), known, n=1, cutoff=0.8)
+    return f" (did you mean {known[close[0]]}?)" if close else ""
+
+
 def _skipped(tokens: list[Token]) -> list[str]:
     names: dict[str, list[str]] = {}
     for token in tokens:
         names.setdefault(token.kind, []).append(token.name)
-    return [f"skipped the type {kind}, which reels does not use: {', '.join(found)}" for kind, found in names.items()]
+    return [
+        f"skipped the type {kind}{_typo(kind)}, which reels does not use: {', '.join(found)}"
+        for kind, found in names.items()
+    ]
 
 
 def read_tokens(data: dict[str, Any], where: str) -> tuple[tuple[Token, ...], tuple[str, ...]]:
@@ -225,8 +240,10 @@ def read_tokens(data: dict[str, Any], where: str) -> tuple[tuple[Token, ...], tu
             problems.append(f"{name}: {error}")
     found = [token for token in tokens if token is not None]
     known = [token for token in found if token.kind in (*_READERS, FILE)]
+    notes = document.notes + _skipped([token for token in found if token not in known])
     if not known and not problems:
-        problems = ["no color, font, size or file with a $value found, export it in the Design Tokens (DTCG) format"]
+        nothing = "no color, font, size or file with a $value found, export it in the Design Tokens (DTCG) format"
+        problems = [nothing, *notes]
     if problems:
         raise SpecError([f"{where}: {problem}" for problem in problems])
-    return tuple(known), (*document.notes, *_skipped([token for token in found if token not in known]))
+    return tuple(known), tuple(notes)

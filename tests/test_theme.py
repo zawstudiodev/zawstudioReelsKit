@@ -14,7 +14,7 @@ from reelskit.project.design_tokens import EXTENSION, Token, read_tokens
 from reelskit.project.scaffold import scaffold
 from reelskit.project.workspace import THEME
 from reelskit.schema import SpecError
-from reelskit.standards import NEAR_COLOR_DISTANCE
+from reelskit.standards import NEAR_COLOR_DISTANCE, NEAR_COLOR_STEPS
 from support import ROOT, scene, tiny_font, touch
 
 FONT_FILE = "work/assets/fonts/Zażółć Bold.ttf"
@@ -159,9 +159,51 @@ class ReaderTests(unittest.TestCase):
         self.assert_problems({"a": white, "b": "#FFFFFF"}, "b is not a token")
         self.assert_problems({"a": white, "b.c": white}, "b.c: a name cannot have a dot")
         self.assert_problems({"a": {"value": "#FFF", "type": "color"}}, 'have "value" and "type" without $')
-        for empty in ({}, {"color": {"$type": "color"}}, {"a": {"$type": "shadow", "$value": {}}}):
+        self.assert_problems({"$value": 1, "a": white}, "the file has a $value and holds a")
+        for empty in ({}, {"color": {"$type": "color"}}):
             with self.subTest(empty=empty):
                 self.assert_problems(empty, "Design Tokens (DTCG) format")
+
+    def test_file_with_nothing_to_use_names_what_it_has(self) -> None:
+        nothing = "Design Tokens (DTCG) format"
+        for kind, part in (
+            ("shadow", "the type shadow, which reels does not use: a"),
+            ("Color", "the type Color (did you mean color?), which reels does not use: a"),
+            ("font-family", "the type font-family (did you mean fontFamily?)"),
+            ("fontWeight", "the type fontWeight, which"),
+        ):
+            with self.subTest(kind=kind):
+                self.assert_problems({"a": {"$type": kind, "$value": "#FFFFFF"}}, nothing, part)
+        self.assert_problems({"big": {"$extends": "{color}"}}, nothing, "big: $extends is not supported")
+
+    def test_wrong_json_types_name_the_token(self) -> None:
+        for template, place in (
+            ('{"a": {"$type": ?, "$value": "#FFF"}}', "a: $type must be text"),
+            ('{"$type": ?, "a": {"$value": "#FFF"}}', "the file: $type must be text"),
+            (
+                '{"a": {"$type": "color", "$value": "#FFF"}, "b": {"$type": ?, "$value": "{a}"}}',
+                "b: $type must be text",
+            ),
+            ('{"a": {"$type": "color", "$value": ?}}', "a: "),
+            ('{"a": {"$type": "color", "$value": {"colorSpace": ?, "components": [0, 0, 0]}}}', "a: "),
+            ('{"a": {"$type": "color", "$value": {"colorSpace": "srgb", "components": ?}}}', "a: components must be"),
+            ('{"a": {"$type": "color", "$value": {"colorSpace": "srgb", "components": [0, 0, ?]}}}', "a: components"),
+            ('{"a": {"$type": "color", "$value": {"colorSpace": "srgb", "alpha": ?}}}', "a: alpha must be"),
+            ('{"a": {"$type": "color", "$value": {"colorSpace": "oklch", "hex": ?}}}', "a: reels reads only srgb"),
+            ('{"a": {"$type": "dimension", "$value": {"value": 1, "unit": ?}}}', "with the unit px or rem"),
+            ('{"a": {"$type": "dimension", "$value": {"value": ?, "unit": "px"}}}', "with the unit px or rem"),
+            ('{"a": {"$type": "duration", "$value": {"value": 1, "unit": ?}}}', "with the unit ms or s"),
+            ('{"a": {"$type": "number", "$value": ?}}', "a: must be a number"),
+            ('{"a": {"$type": "fontFamily", "$value": [?]}}', "a: must be a font name"),
+            ('{"a": {"$extensions": {"dev.zawstudio.reelskit": {"file": ?}}}}', 'must be an object with "file"'),
+            ('{"a": {"$extensions": {"dev.zawstudio.reelskit": ?}}}', 'must be an object with "file"'),
+            ('{"a": ?}', "is not a token"),
+        ):
+            for wrong in ('["px"]', '{"px": 1}', "true"):
+                with self.subTest(template=template, wrong=wrong):
+                    with self.assertRaises(SpecError) as raised:
+                        read_tokens(json.loads(template.replace("?", wrong)), "theme.json")
+                    self.assertIn(place, raised.exception.problems[0])
 
     def test_other_types_and_references_are_skipped_with_a_note(self) -> None:
         extra = {"card": {"$type": "shadow", "$value": {}}, "big": {"$extends": "{color}"}}
@@ -181,6 +223,22 @@ class ReaderTests(unittest.TestCase):
         self.assert_problems(token(3), 'must be an object with "file"')
         font = {"$type": "fontFamily", "$value": "Inter"}
         self.assert_problems(token("a/Inter.woff2", **font), "must be a TTF or OTF file")
+
+    def test_path_of_a_file_as_a_value_is_refused_with_the_right_form(self) -> None:
+        own = {"$extensions": {EXTENSION: {"file": LOGO_FILE}}}
+        form = (
+            'logo: a file has no $value, write "$extensions": {"dev.zawstudio.reelskit": {"file": "work/assets/..."}}'
+        )
+        for data in (
+            {"logo": {"$type": "file", "$value": "logo.png"}},
+            {"logo": {"$type": "file", "$value": "logo.png"} | own},
+            {"brand": {"$type": "file", "logo": {"$value": "logo.png"}}},
+            BRAND | {"logo": {"$type": "file", "$value": "{font.title}"}},
+        ):
+            with self.subTest(data=data):
+                self.assert_problems(data, form)
+        tokens, notes = read_tokens({"logo": {"$type": "file"} | own}, "theme.json")
+        self.assertEqual((tokens, notes), ((Token("logo", "file", file=LOGO_FILE),), ()))
 
 
 class DocumentationTests(unittest.TestCase):
@@ -240,6 +298,19 @@ class FilmNameTests(ThemeTestCase):
         first = spec.scenes[0]
         self.assertEqual((first.size, first.color, first.fade_s, first.font), (120, "#FF3B30", 0.3, FONT_FILE))
         self.assertEqual(first.boxes[0].color, "#F3EAD7")
+
+    def test_size_becomes_a_whole_number_and_stays_exact_in_a_page(self) -> None:
+        for kind, written, size, page in (
+            ("dimension", "6.4rem", 102, "102.4px"),
+            ("dimension", {"value": 96.6, "unit": "px"}, 97, "96.6px"),
+            ("number", 71.8, 72, "71.8"),
+        ):
+            with self.subTest(written=written):
+                self.write_brand(size={"small": {"$type": kind, "$value": written}})
+                film = self.film(font="brand.title", scenes=[scene(size="brand.small", fade_s="brand.enter")])
+                found = load_spec(self.write("film.json", film)).scenes[0]
+                self.assertEqual((found.size, found.fade_s), (size, 0.3))
+                self.assertEqual(theme.load(self.root).variables()["--brand-size-small"], page)
 
     def test_field_that_does_not_exist_yet_needs_no_code(self) -> None:
         self.write_brand()
@@ -322,6 +393,30 @@ class FilmPageTests(ThemeTestCase):
         self.assertNotIn("--brand-paper", names)
         self.assertEqual(names["--brand-dark-paper"], "#101418")
 
+    def test_short_variable_never_hides_another_token(self) -> None:
+        colors = BRAND["color"] | {"logo": {"$value": "#0000FF"}, "a b": {"$value": "#111111"}}
+        self.write_brand(color=colors, dark={"$type": "color", "a-b": {"$value": "#222222"}})
+        brand = theme.load(self.root)
+        shown = {(name, kind): variable for name, kind, variable, _ in brand.rows()}
+        self.assertEqual(shown["brand.logo", "file"], "--brand-logo")
+        self.assertEqual(shown["brand.logo", "color"], "--brand-color-logo")
+        self.assertEqual(shown["brand.a b", "color"], "--brand-color-a-b")
+        self.assertEqual(shown["brand.accent", "color"], "--brand-accent")
+        variables = brand.variables()
+        self.assertEqual(variables["--brand-logo"], 'url("/work/assets/brand/logo.png")')
+        self.assertEqual((variables["--brand-color-logo"], variables["--brand-dark-a-b"]), ("#0000FF", "#222222"))
+        self.assertNotIn("--brand-a-b", variables)
+        self.assertEqual(len(set(shown.values())), len(shown))
+        self.assertEqual(brand.shared_variables(), [])
+
+    def test_two_values_with_one_variable_are_named(self) -> None:
+        both = "color.a b and color.a-b have the same CSS variable --brand-color-a-b, rename one of them"
+        colors = {"$type": "color", "a b": {"$value": "#111111"}, "a-b": {"$value": "#222222"}}
+        self.write(THEME, {"color": colors})
+        self.assertEqual(theme.load(self.root).shared_variables(), [f"theme.json: {both}"])
+        self.write(THEME, {"color": colors | {"a-b": {"$value": "{color.a b}"}}})
+        self.assertEqual(theme.load(self.root).shared_variables(), [])
+
     def test_broken_theme_stops_an_animated_film(self) -> None:
         self.write(THEME, color("{accent}"))
         found = motion.problems(motion.MotionSpec("film/index.html", 3), self.root)
@@ -352,6 +447,32 @@ class CheckTests(ThemeTestCase):
                 self.assertEqual(theme.color_distance(first, second) <= NEAR_COLOR_DISTANCE, near)
         self.assertEqual(theme.color_distance("#FF3B30", "#FF3B30"), 0)
         self.assertAlmostEqual(theme.color_distance("#000000", "#FFFFFF"), 1, places=3)
+
+    def test_steps_next_to_black_are_near(self) -> None:
+        self.assertEqual(NEAR_COLOR_STEPS, 3)
+        for first, second, near in (
+            ("#000000", "#010101", True),
+            ("#000000", "#030003", True),
+            ("#000000", "#040000", False),
+            ("#000000", "#101010", False),
+            ("#FF3B30", "#FF3A30", True),
+            ("#FF3B30", "#FF5030", False),
+        ):
+            with self.subTest(first=first, second=second):
+                self.assertEqual(theme.is_near(first, second), near)
+                self.assertEqual(theme.is_near(second, first), near)
+
+    def test_near_color_is_found_next_to_another_dark_color(self) -> None:
+        self.write(THEME, {"$type": "color", "ink": {"$value": "#000000"}, "night": {"$value": "#050505"}})
+        self.write("work/projects/reel/film/style.css", "a { color: #010101; fill: #000; top: #040404 }")
+        near = "is almost the brand color"
+        self.assertEqual(
+            theme.notes(self.project, self.root),
+            [
+                f"film/style.css: #010101 {near} #000000 (brand.ink), use that color",
+                f"film/style.css: #040404 {near} #050505 (brand.night), use that color",
+            ],
+        )
 
     def test_near_colors_are_found_in_every_file_of_the_project(self) -> None:
         self.write_brand()
@@ -391,9 +512,31 @@ class CheckTests(ThemeTestCase):
         expected = [f"film/film.js: --brand-z {advice}", f"film/style.css: --brand-y {advice}"]
         self.assertEqual(theme.notes(self.project, self.root), expected)
 
-    def test_project_without_a_theme_gets_no_notes(self) -> None:
-        self.write("work/projects/reel/film/style.css", "a { color: var(--brand-accent) }")
+    def test_project_without_a_theme_is_told_which_variables_need_it(self) -> None:
+        folder = Path("work/projects/reel/film")
+        self.write(folder / "style.css", "a { color: var(--brand-accent); fill: #FF3A30 }")
+        advice = "needs work/assets/brand/theme.json, add it or run `reels theme import <file>`"
+        self.assertEqual(theme.notes(self.project, self.root), [f"film/style.css: --brand-accent {advice}"])
+
+    def test_project_that_does_not_use_the_theme_gets_no_notes(self) -> None:
         self.assertEqual(theme.notes(self.project, self.root), [])
+        folder = Path("work/projects/reel/film")
+        self.write(folder / "style.css", ":root { --brand-own: red } @property --brand-turn { syntax: '<angle>' }")
+        self.write(folder / "index.html", "<b style='color: var(--brand-own); rotate: var(--brand-turn)'>")
+        self.write(folder / "film.js", "const css = 'fill: var(--brand-x, red); color: #FF3A30';")
+        self.assertEqual(theme.notes(self.project, self.root), [])
+
+    def test_wrong_type_in_the_theme_is_a_problem_of_the_check(self) -> None:
+        for value in ({"$type": "dimension", "$value": {"value": 12, "unit": ["px"]}}, {"$type": ["color"]}):
+            with self.subTest(value=value), contextlib.redirect_stderr(io.StringIO()) as errors:
+                self.write(THEME, color("#FFFFFF") | {"b": {"$value": "{accent}"} | value})
+                self.assertEqual(main(["check", str(self.project)]), 1)
+                self.assertIn("[FAIL] theme.json: b: ", errors.getvalue())
+
+    def test_two_tokens_with_one_variable_are_named_in_the_check(self) -> None:
+        colors = {"$type": "color", "a b": {"$value": "#111111"}, "a-b": {"$value": "#222222"}}
+        self.write(THEME, {"color": colors})
+        self.assertIn("color.a b and color.a-b have the same CSS variable", "".join(self.notes()))
 
     def test_missing_files_of_the_theme_are_named(self) -> None:
         self.write(THEME, BRAND)
@@ -442,6 +585,11 @@ class ImportTests(ThemeTestCase):
         self.assertIn("[OK] 9 values imported to work/assets/brand/theme.json", shown)
         for note in ("skipped the type shadow", f"missing file {LOGO_FILE}", "brand.body has no font file"):
             self.assertIn(note, self.errors.getvalue())
+
+    def test_import_names_two_tokens_with_one_variable(self) -> None:
+        colors = {"$type": "color", "a b": {"$value": "#111111"}, "a-b": {"$value": "#222222"}}
+        self.assertEqual(self.run_import({"color": colors}), 0)
+        self.assertIn("[WARN] theme.json: color.a b and color.a-b have the same", self.errors.getvalue())
 
     def test_export_of_an_older_draft_with_a_byte_order_mark(self) -> None:
         accent, gap = {"$type": "color", "$value": "#ff3b30"}, {"$type": "dimension", "$value": "16px"}
