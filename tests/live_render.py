@@ -8,7 +8,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
-from live_support import LiveTestCase, picture_distance, probe, raw_picture, run, sound_start
+from live_support import LiveTestCase, picture_distance, probe, raw_picture, raw_pictures, run, sound_start
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
@@ -198,6 +198,49 @@ class TextFilmTests(LiveTestCase):
             distance = picture_distance((preview, moment), (full, moment + 1.5))
             self.assertLess(distance, 2, f"other picture at {moment} s")
 
+    def test_scenes_that_touch_never_share_a_frame(self) -> None:
+        logo = self.write("logo.png", "")
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=white:s=80x80", "-frames:v", "1", logo)
+        scenes = [
+            {
+                "start": start,
+                "end": start + 1.5,
+                "text": text,
+                "size": 160,
+                "y": y,
+                "fade_s": 0,
+                "boxes": [{"x": 0, "y": y, "w": 80, "h": 160, "color": "#FFFFFF"}],
+                "logo": {"x": 1000, "y": y, "w": 80},
+            }
+            for start, text, y in ((0, "First", 600), (1.5, "Second", 1200))
+        ]
+        film = {"duration_s": 3, "scenes": scenes, "logo": "logo.png"}
+        self.write("work/projects/text/data/film.json", self.film | film)
+        first, second = ([f"{part} {top}" for part in ("box", "text", "logo")] for top in (600, 1200))
+
+        def visible(pixels: bytes) -> list[str]:
+            """Name the bright parts of a picture that is 20 times smaller than the layout."""
+            places = {"box": (0, 4), "text": (10, 44), "logo": (50, 54)}
+            return [
+                f"{part} {top}"
+                for top in (600, 1200)
+                for part, (left, right) in places.items()
+                if any(
+                    max(pixels[54 * row + left : 54 * row + right]) > 128 for row in range(top // 20, top // 20 + 10)
+                )
+            ]
+
+        for moment, expected in (("0", first), ("1.5", second)):
+            self.reels("cover", self.project, "--at", moment, "--size", "720p")
+            self.assertEqual(visible(raw_picture(self.project / "out/cover.png", 0, (54, 96))), expected)
+        options = ("--quality", "draft", "--size", "720p")
+        self.reels("render", self.project, *options)
+        shown = list(map(visible, raw_pictures(self.project / "out/text.mp4", (54, 96))))
+        self.assertEqual(shown, [first] * 45 + [second] * 45)
+        self.reels("render", self.project, *options, "--from", "1.4", "--to", "1.6")
+        shown = list(map(visible, raw_pictures(self.project / "out/text.preview.mp4", (54, 96))))
+        self.assertEqual(shown, [first] * 3 + [second] * 3)
+
     def test_old_film_survives_an_empty_render_and_a_stop(self) -> None:
         spec = load_spec(self.write("work/projects/text/data/film.json", self.film))
         old, after_the_end = self.old_film(self.project), Span(300, 330, 30)
@@ -278,6 +321,24 @@ class TextFilmTests(LiveTestCase):
     def test_missing_font_gives_a_readable_error(self) -> None:
         self.write("work/projects/text/data/film.json", self.film | {"font": "work/assets/fonts/None.ttf"})
         self.assertIn("missing font file", self.reels("render", self.project, code=2))
+
+    def test_characters_missing_in_the_font_stop_every_command(self) -> None:
+        scene = {"start": 0, "end": 2, "text": "Hi 你", "y": 800}
+        self.write("work/projects/text/data/film.json", self.film | {"scenes": [scene]})
+        message = f"characters missing in {self.film['font']}, use another font or change the text: 你 (U+4F60)"
+        for command, options, code in (("check", (), 1), ("render", (), 2), ("cover", ("--at", "1"), 2)):
+            with self.subTest(command=command):
+                self.assertIn(f"scene 1: {message}", self.reels(command, self.project, *options, code=code))
+
+    def test_characters_that_are_not_reported_draw_nothing(self) -> None:
+        pictures = []
+        for name, text in (("plain", "Hi there"), ("hidden", "Hi\u200b\u2060\ufe0f\u00a0th\u00ad\ufeffere")):
+            scene = {"start": 0, "end": 2, "text": text, "y": 800}
+            self.write("work/projects/text/data/film.json", self.film | {"scenes": [scene]})
+            self.reels("cover", self.project, "--at", "1", "--out", self.root / f"{name}.png")
+            pictures.append(raw_picture(self.root / f"{name}.png", 0, (1080, 1920)))
+        self.assertGreater(max(pictures[0]), 200, "no text")
+        self.assertTrue(pictures[0] == pictures[1], "a character without a warning draws something")
 
 
 class MotionFilmTests(LiveTestCase):
@@ -430,6 +491,21 @@ class FootageTests(LiveTestCase):
         output = self.reels("recommend", project)
         self.assertIn("doubled.mp4", output)
         self.assertIn("30 fps", output)
+
+    def test_damaged_clip_is_skipped_and_the_good_one_sets_the_fps(self) -> None:
+        self.reels("init", "clip")
+        project = self.root / "work/projects/clip"
+        shutil.copytree(ROOT / "templates/project/film", project / "film", dirs_exist_ok=True)
+        self.write("work/projects/clip/data/motion.json", {"page": "work/projects/clip/film/index.html", "duration": 2})
+        self.write("work/projects/clip/video/broken.mp4", "not a film")
+        good = project / "video/good.mp4"
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=2", good)
+        output = self.reels("render", project, "--quality", "draft", "--workers", "1", "--to", "0.5")
+        self.assertEqual(output.count("[WARN]"), 1, output)
+        self.assertIn("[WARN] video/broken.mp4", output)
+        self.assertIn("Settings: 24 fps (recommended)", output)
+        self.assertEqual(probe(project / "out/clip.preview.mp4")["video"]["nb_frames"], "12")
+        self.assertNotIn("[WARN]", self.reels("cover", project, "--at", "1", "--size", "720p"))
 
 
 if __name__ == "__main__":
