@@ -3,13 +3,12 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
-from math import ceil
 from pathlib import Path
 
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
-from reelskit.delivery.timing import Span
+from reelskit.delivery.timing import Span, first_frame
 from reelskit.film.soundtrack import Track, prepare, tone
 from reelskit.film.spec import FilmSpec, Scene
 
@@ -38,7 +37,7 @@ def _logo_sources(spec: FilmSpec) -> list[str]:
 
 def _visible(scene: Scene, fps: int) -> str:
     """Show a layer from ``start`` up to, not including, ``end``, in frames that no rounding of seconds can shift."""
-    first, after = (ceil(round(second * fps, 6)) for second in (scene.start, scene.end))
+    first, after = (first_frame(second, fps) for second in (scene.start, scene.end))
     return f"gte(n\\,{first})*lt(n\\,{after})"
 
 
@@ -120,6 +119,14 @@ def build_still_command(spec: FilmSpec, frame: Span, out: Path, size: Size) -> l
     return [*command, "-ss", f"{frame.start:.6f}", "-frames:v", "1", "-update", "1", str(out)]
 
 
+def build_stills_command(spec: FilmSpec, frames: list[int], folder: Path) -> list[str]:
+    """Build one command for all frames, because each start of ffmpeg draws the film from its beginning."""
+    chosen = "+".join(f"eq(n\\,{frame})" for frame in frames)
+    graph = ";".join(_picture(spec, f"select={chosen},format=rgb24"))
+    command = [*_start_command(spec), "-filter_complex", graph, "-map", "[vout]", "-fps_mode", "passthrough"]
+    return [*command, "-frames:v", str(len(frames)), str(folder).replace("%", "%%") + "/%06d.png"]
+
+
 def _save_logo(source: Path, folder: Path) -> None:
     """Save the logo as PNG. ffmpeg would repeat a damaged file for ever and cannot repeat a GIF at all."""
     shutil.copyfile(source, folder / "logo")
@@ -150,6 +157,13 @@ def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, 
 def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
     """Save one frame of the film as PNG, without video compression."""
     return _run(spec, root, build_still_command(spec, frame, out.resolve(), size), out.resolve())
+
+
+def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
+    """Save chosen frames, sorted and without duplicates, as PNG files of the layout size."""
+    folder = folder.resolve()
+    _run(spec, root, build_stills_command(spec, frames, folder), folder)
+    return sorted(folder.glob("*.png"))
 
 
 def _run(spec: FilmSpec, root: Path, command: list[str], out: Path) -> Path:

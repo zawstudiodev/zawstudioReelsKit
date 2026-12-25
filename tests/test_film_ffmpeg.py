@@ -9,7 +9,13 @@ from unittest import mock
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
-from reelskit.film.ffmpeg import LINE_SPACING, build_command, build_filter_graph, build_still_command
+from reelskit.film.ffmpeg import (
+    LINE_SPACING,
+    build_command,
+    build_filter_graph,
+    build_still_command,
+    build_stills_command,
+)
 from reelskit.film.providers import get_provider
 from reelskit.film.soundtrack import Track
 from reelskit.standards import FRAME_RATES
@@ -133,6 +139,13 @@ class CommandTests(unittest.TestCase):
             self.assertIn(part, joined)
         for part in ("libx264", "aout", "yuv420p", "bt709"):
             self.assertNotIn(part, joined)
+
+    def test_stills_are_chosen_by_number_after_the_last_layer(self) -> None:
+        command = build_stills_command(film_spec(), [12, 75], Path("50% off"))
+        graph = command[command.index("-filter_complex") + 1]
+        self.assertTrue(graph.endswith(r"[v2]select=eq(n\,12)+eq(n\,75),format=rgb24[vout]"), graph)
+        self.assertEqual(command[command.index("-frames:v") + 1], "2")
+        self.assertEqual(command[-1], "50%% off/%06d.png")
 
     def test_logo_input_is_added_only_when_needed(self) -> None:
         self.assertNotIn("-loop", build_command(film_spec(), Path("out.mp4")))

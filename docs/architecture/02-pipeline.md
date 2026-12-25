@@ -19,7 +19,7 @@ flowchart LR
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels captions <folder> file.srt` | captions | imports an SRT file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
-| `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames of a film with `motion.json` to `out/frames.png`; `--zones` shades what the platform covers |
+| `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
@@ -85,7 +85,24 @@ When a project has both files, `reels render` uses `motion.json`. `reels cover` 
 A new project has it, so delete `data/motion.json` to make a film from `film.json`.
 
 These three commands check the project before they draw: `reel.json`, the rules of the film file, and every file that it names.
-`reels frames` needs `motion.json`. For a project with only `film.json` it stops and names the commands to use instead.
+
+## Review sheet
+
+`reels frames <folder>` draws moments of the film side by side in one PNG, so you can look at the whole film before you render it.
+It works the same for both kinds of films: six frames in a row, each 360 px wide, in the order of time or of `--at`.
+
+| Film | Moments without `--at` |
+|---|---|
+| `motion.json` | 24 at even distances |
+| `film.json` with scenes | three of every scene: the first frame after the fade, the middle and the last frame |
+| `film.json` with a `composition` | 24 at even distances, because the scenes are inside the page |
+
+Without `--at` a sheet has at most 24 frames. A text film with too many scenes for three frames each shows two of every scene, after the fade and at the end.
+When these are still too many, it shows only the middle of every scene, and from the 25th scene on it leaves some scenes out at even distances.
+`--at` takes any number of moments. A text film shows the frame that is on screen at each of them, at the fps of its render.
+
+A text film is drawn with the same filters as its render, so text, fades, boxes and the logo look as in the finished film. It needs only `ffmpeg`.
+A composition is drawn by [HyperFrames](03-providers.md#hyperframes-optional-tested). The sheet shows no compression, so look for that in the finished file.
 
 ## `data/film.json`
 
@@ -124,7 +141,7 @@ Its text fades in from transparent within `fade_s` seconds, default 0.4, so save
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width is estimated as characters × size × 0.56.
 Each line of multi-line text becomes its own filter, because `drawtext` does not wrap lines.
 
-`drawtext` draws an empty box for a character that the font does not have. `reels check`, `reels render` and `reels cover` therefore stop with `[FAIL]` and
+`drawtext` draws an empty box for a character that the font does not have. `reels check`, `reels frames`, `reels render` and `reels cover` therefore stop with `[FAIL]` and
 name the scene, the font and the missing characters. Characters that draw nothing, such as joiners and line breaks, are not reported.
 The check reads TrueType and OpenType files, and the first font of a `.ttc` file. `reels check` prints `[WARN]` for a font that it cannot read.
 It looks at single characters, so it does not find Arabic letters whose joined forms are missing in the font.
