@@ -719,6 +719,7 @@ class RenderEventTests(unittest.TestCase):
 
         with (
             mock.patch("reelskit.motion.render.render", side_effect=draw),
+            mock.patch("reelskit.cli.render.has_sound", return_value=False),
             contextlib.redirect_stderr(io.StringIO()) as errors,
         ):
             self.assertEqual(main(["render", str(workspace.PROJECTS / "reel"), "--skip-picture-check"]), 0)

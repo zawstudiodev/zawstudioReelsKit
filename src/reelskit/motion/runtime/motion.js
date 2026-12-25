@@ -1,5 +1,6 @@
 import { film } from './film.js';
 
+export * from './cues.js';
 export * from './easing.js';
 export * from './film.js';
 export * from './timeline.js';

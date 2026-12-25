@@ -21,9 +21,12 @@ from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
-from reelskit.motion.score import level_score, run_score
+from reelskit.motion.cue_labels import strip_filter
+from reelskit.motion.cue_sound import save_cue_sound
+from reelskit.motion.score import level_score, load_score
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
+from reelskit.sound.cues import Cue, warn, warn_about_late
 from reelskit.work_folder import shielded, work_folder
 
 PACKAGES = ("numpy", "scipy", "playwright")
@@ -45,11 +48,13 @@ def _await_interrupt() -> None:
 
 
 @contextlib.contextmanager
-def _ffmpeg(command: list[str], stdin: int | None = None) -> Iterator[subprocess.Popen[bytes]]:
+def _ffmpeg(
+    command: list[str], stdin: int | None = None, folder: Path | None = None
+) -> Iterator[subprocess.Popen[bytes]]:
     """Run ffmpeg. An error or a stop in the block ends the process first, so it holds no file afterwards."""
     with (
         progress.read_frames() as output,
-        subprocess.Popen(command, stdin=stdin, stdout=output, stderr=subprocess.PIPE) as process,
+        subprocess.Popen(command, stdin=stdin, stdout=output, stderr=subprocess.PIPE, cwd=folder) as process,
     ):
         try:
             yield process
@@ -76,8 +81,13 @@ def _errors(
             check()
 
 
-def _run(command: list[str], data: bytes | None = None, check: Callable[[], None] = lambda: None) -> None:
-    with _ffmpeg(command, stdin=None if data is None else subprocess.PIPE) as process:
+def _run(
+    command: list[str],
+    data: bytes | None = None,
+    check: Callable[[], None] = lambda: None,
+    folder: Path | None = None,
+) -> None:
+    with _ffmpeg(command, None if data is None else subprocess.PIPE, folder) as process:
         errors = _errors(process, data, check)
     if process.returncode != 0:
         _await_interrupt()
@@ -282,20 +292,25 @@ def _clip_pictures(
         )
 
 
-def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
-    """Save the sound of the film. Without a chosen target it keeps the loudness that ``compose()`` gave it."""
+def compose_score(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue] = ()) -> Path | None:
+    """Save the sound of the film: its score, which can take the cues of the page, or the cues alone.
+
+    Without a chosen target the score keeps the loudness that ``compose()`` gave it.
+    """
+    warn_about_late(cues, spec.duration)
     if spec.score is None:
-        return None
-    progress.start("sound")
+        return save_cue_sound(cues, spec, target)
     from reelskit.sound.mix import write_wav
 
-    sound = run_score(root / spec.score, spec.score)
-    level = spec.chosen_lufs
+    score = load_score(root / spec.score, spec.score)
+    if cues and not score.takes_cues:
+        warn(f"the sounds of cue() in the film page are not heard, write compose(cues) in {spec.score} to get them")
+    sound, level = score.sound(cues), spec.chosen_lufs
     try:
-        score = write_wav(target if level is None else target.with_stem(f"{target.stem}-composed"), sound)
+        composed = write_wav(target if level is None else target.with_stem(f"{target.stem}-composed"), sound)
     except (TypeError, ValueError) as error:
         raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
-    return score if level is None else level_score(score, spec.duration, level, target)
+    return composed if level is None else level_score(composed, spec.duration, level, target)
 
 
 def render(
@@ -314,7 +329,8 @@ def render(
     _require_tools()
     span = span or Span(0, spec.frames, spec.fps)
     with replacing(out) as target, work_folder() as folder:
-        audio = compose_score(spec, root, folder / "score.wav")
+        progress.start("sound")
+        audio = compose_score(spec, root, folder / "score.wav", read_cues(spec, root))
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
         segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
         progress.start("joining", len(span.frames))
@@ -357,10 +373,18 @@ def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:
     return result
 
 
+def read_cues(spec: MotionSpec, root: Path) -> tuple[Cue, ...]:
+    """Open the page only for the sounds that it asks for."""
+    return survey(spec, root, Camera.cues)
+
+
 def contact_sheet(
     spec: MotionSpec, root: Path, times: list[float], out: Path, zones: Zones | None = None, columns: int = 6
 ) -> Path:
-    """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded."""
+    """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded.
+
+    The names and times of the cues stand under the pictures.
+    """
     _require_tools()
     from playwright.sync_api import sync_playwright
 
@@ -368,9 +392,10 @@ def contact_sheet(
     pictures = _clip_pictures(spec, root, 1.0, times)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
-        shots = [camera.shoot(time) for time in times]
+        shots, cues = [camera.shoot(time) for time in times], camera.cues()
         camera.close()
-    tiles = sheet_filter(len(times), zones, columns)
-    command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", tiles, "-frames:v", "1", str(out)]
-    _run(command, b"".join(shots))
+    with work_folder() as folder:
+        tiles = sheet_filter(len(times), zones, columns, strip_filter(cues, times, spec, folder))
+        command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", tiles, "-frames:v", "1"]
+        _run([*command, str(out.absolute())], b"".join(shots), folder=folder)
     return out

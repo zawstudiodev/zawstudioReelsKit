@@ -90,7 +90,8 @@ flowchart LR
     page[Film page] --> workers[Several headless browsers]
     workers --> blur[Average of samples = motion blur]
     blur --> segments[Segments]
-    score[score.py] --> wav[WAV at the loudness target]
+    page -->|sound cues| score[score.py or built-in effects]
+    score --> wav[WAV at the loudness target]
     segments --> mp4[MP4]
     wav --> mp4
 ```
@@ -100,6 +101,7 @@ flowchart LR
 - The animation library `motion/runtime/motion.js` is available to the page as `/@reelskit/motion.js`.
 - The page knows its [shape](#shape-of-the-page) before it draws anything.
 - Its helpers `sequence` and `stagger` place named parts one after another and move a group in turn, see [`data/timeline.json`](02-pipeline.md#datatimelinejson).
+- `cue(1.2, 'whoosh')` in the page names a sound and its time, for the built-in effects or for `compose(cues)` in `score.py`, see [sound cues](02-pipeline.md#sound-cues).
 - The page gets the colors, fonts, sizes and logos of the [brand theme](09-store-assets.md#brand-theme) as CSS variables such as `--brand-accent`.
 - The page gets the [parameters](02-pipeline.md#parameters) of the film as `film.params`, for example `film.params.price`. They are there before its first script runs and stay there after `createFilm`.
   Write a text with `textContent`, because a value can hold any signs, and `innerHTML` and the third argument of `el` read it as HTML.
