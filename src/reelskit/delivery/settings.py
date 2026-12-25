@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from reelskit.defaults import Value, choose
 from reelskit.delivery.advice import Advice, advise
 from reelskit.delivery.footage import scan
 from reelskit.delivery.picture_check import Part, allowed_parts
@@ -25,6 +26,8 @@ from reelskit.schema import SpecError, read_object
 from reelskit.standards import FRAME_RATES
 
 ENGINE_FILES = ("motion.json", "film.json")
+YOUR_CHOICE = "your choice"
+IN_REEL = "set in reel.json"
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +41,7 @@ class Choice:
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    """Final render settings. The sources say where the frame rate and the size came from.
+    """Final render settings. The sources say where a value came from.
 
     ``footage_warnings`` names the recordings that the recommendation could not use.
     """
@@ -49,11 +52,13 @@ class Settings:
     platform: Platform
     fps_source: str
     size_source: str
+    quality_source: str
     footage_warnings: tuple[str, ...] = ()
     allowed_parts: tuple[Part, ...] = ()
 
     def __str__(self) -> str:
-        return f"{self.fps} fps ({self.fps_source}), {self.size} ({self.size_source}), {self.quality.name} quality"
+        quality = f"{self.quality.name} quality ({self.quality_source})"
+        return f"{self.fps} fps ({self.fps_source}), {self.size} ({self.size_source}), {quality}"
 
 
 def read_json(path: Path) -> dict[str, Any]:
@@ -70,8 +75,14 @@ def _content(config: Mapping[str, Any]) -> Content | None:
     return pick({AUTO: None, **CONTENT}, str(config.get("content", AUTO)), "content")
 
 
+def default_for(config: Mapping[str, Any], name: str, option: str | None = None) -> Value:
+    """Return a setting that ``reels.toml`` can hold. The command option and ``reel.json`` win over it."""
+    written = str(config[name]) if name in config else None
+    return choose(name, (option, YOUR_CHOICE), (written, IN_REEL))
+
+
 def target_platform(config: Mapping[str, Any]) -> Platform:
-    return pick(PLATFORMS, str(config.get("platform", "all")), "platform")
+    return pick(PLATFORMS, default_for(config, "platform").value, "platform")
 
 
 def problems(config: Mapping[str, Any]) -> list[str]:
@@ -119,21 +130,23 @@ def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Sett
     engine = read_json(path) if path else {}
     if path and not isinstance(engine.get("fps", 0), (int, float)):
         raise SpecError([f"{path.name}: fps must be a whole number"])
-    quality = pick(QUALITIES, choice.quality or str(config.get("quality", "standard")), "quality")
+    chosen = default_for(config, "quality", choice.quality)
+    quality = pick(QUALITIES, chosen.value, "quality")
 
     fps, fps_source = _first(
-        (choice.fps, "your choice"),
+        (choice.fps, YOUR_CHOICE),
         (engine.get("fps"), f"set in {path.name if path else ''}"),
-        (None if config.get("fps", AUTO) == AUTO else config["fps"], "set in reel.json"),
+        (None if config.get("fps", AUTO) == AUTO else config["fps"], IN_REEL),
     )
     size, size_source = _first(
-        (parse_size(choice.size or AUTO), "your choice"),
+        (parse_size(choice.size or AUTO), YOUR_CHOICE),
         (SIZES["720p"] if quality.name == "draft" else None, "draft"),
-        (parse_size(config.get("resolution", AUTO)), "set in reel.json"),
+        (parse_size(config.get("resolution", AUTO)), IN_REEL),
     )
     if fps is None or size is None:
         advice = advice or recommend(project)
         fps, fps_source = _first((fps, fps_source), (advice.fps, "recommended"))
         size, size_source = _first((size, size_source), (advice.size, "recommended"))
     warnings = advice.footage_warnings if advice else ()
-    return Settings(int(fps), size, quality, target_platform(config), fps_source, size_source, warnings, allowed)
+    sources = (fps_source, size_source, chosen.source)
+    return Settings(int(fps), size, quality, target_platform(config), *sources, warnings, allowed)

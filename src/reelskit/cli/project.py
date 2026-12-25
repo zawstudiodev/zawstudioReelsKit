@@ -65,7 +65,7 @@ def register(commands: Commands) -> None:
     init.add_argument("slug", help="folder name, e.g. summer-in-gdansk")
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
-    init.add_argument("--platform", choices=tuple(PLATFORMS), default="all", help="where the film will be published")
+    init.add_argument("--platform", choices=tuple(PLATFORMS), help="where the film will be published")
     init.set_defaults(handler=_init)
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")

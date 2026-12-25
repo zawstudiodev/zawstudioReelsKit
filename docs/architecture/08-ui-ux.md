@@ -140,6 +140,7 @@ reels check work/projects/my-film --json
 | `check --deep` | also `texts_outside` with `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
+| `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
@@ -211,6 +212,11 @@ A new command needs no code for this, because every message that it prints with 
 | `json.wrong_type` | `film.json: fps must be a whole number` |
 | `json.not_object` | `reel.json: must hold a JSON object` |
 | `json.wrong_value` | `reel.json: allowed_parts item 1: kind must be one of: black, frozen, silent` |
+| `config.syntax` | `reels.toml: invalid TOML: Invalid value (at line 1, column 11). Write a text in quotes, and a Windows folder with / or in single quotes` |
+| `config.unknown_name` | `reels.toml: unknown name platfrom, did you mean platform?` |
+| `config.secret` | `~/reels.toml: a secret does not belong here, move webhook_token to an environment variable, such as REELS_SERVICE_TOKEN` |
+| `config.wrong_value` | `reels.toml: workers must be a whole number, 1 or more` |
+| `config.output_folder` | `reels.toml: output puts the results of work/projects/my-film between its own files, choose another folder` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
 | `project.exists` | `project already exists: work/projects/my-film` |

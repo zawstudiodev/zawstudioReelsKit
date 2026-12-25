@@ -11,6 +11,7 @@ from pathlib import Path
 
 from reelskit.cli import checks, console
 from reelskit.cli.arguments import Commands, positive
+from reelskit.defaults import choose
 from reelskit.delivery.footage import UnusableClipError, probe
 from reelskit.delivery.freshness import changed_input
 from reelskit.delivery.output import replacing
@@ -89,7 +90,9 @@ def _draft(args: argparse.Namespace, path: Path, file: Path) -> tuple[Source, Ca
         provider = require_provider(spec.provider)
         return source, partial(provider.render, spec, root, file, size, quality, span)
     silent = replace(spec, fps=settings.fps, samples=1, score=None)
-    return source, partial(motion_render.render, silent, root, file, size=size, quality=quality, span=span)
+    workers = choose("workers").value
+    job = partial(motion_render.render, silent, root, file, size=size, quality=quality, workers=workers, span=span)
+    return source, job
 
 
 def _draft_reason(project: Path, file: Path) -> str | None:

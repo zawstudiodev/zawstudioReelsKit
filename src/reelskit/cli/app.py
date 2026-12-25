@@ -4,12 +4,13 @@ import argparse
 import sys
 from functools import partial
 
-from reelskit import __version__
+from reelskit import __version__, defaults
 from reelskit.cli import (
     agents,
     assets,
     beats,
     captions,
+    config,
     console,
     cover,
     delivery,
@@ -32,6 +33,7 @@ from reelskit.cli.json_output import Parser, print_json, take_option
 COMMAND_GROUPS = (
     project,
     overview,
+    config,
     delivery,
     captions,
     beats,
@@ -71,6 +73,8 @@ def build_parser() -> argparse.ArgumentParser:
 def _run(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
     try:
+        for note in defaults.load().warnings:
+            console.warning(note)
         code: int = args.handler(args)
     except KeyboardInterrupt:
         console.warning("stopped by the user")
