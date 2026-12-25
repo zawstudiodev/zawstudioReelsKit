@@ -234,7 +234,7 @@ def _output(args: argparse.Namespace, chosen: Chosen) -> Path:
     return out
 
 
-def _refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None:
+def refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None:
     if path.name == "motion.json" and args.provider is not None:
         raise ValueError(f"--provider works only with film.json, and {path} is rendered by the motion engine")
     if path.name == "film.json" and args.workers is not None:
@@ -242,12 +242,13 @@ def _refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None
 
 
 @console.progress()
-def _render(args: argparse.Namespace) -> int:
+def run(args: argparse.Namespace) -> int:
+    """Render the film of a project and check it. The exit code is 1 when a check fails."""
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
     if (project / "data" / "film.json").is_file() and path.name == "motion.json":
         print(f"Note: {path.parent} has motion.json and film.json, so motion.json is rendered.")
-    _refuse_options_without_effect(args, path)
+    refuse_options_without_effect(args, path)
     out = _output(args, params.choose(args, path))
     require_type(out, ".mp4")
     settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio))
@@ -315,28 +316,33 @@ def _loudness(args: argparse.Namespace) -> int:
     return print_report(args.file, target_of(args.file, args.target))
 
 
+def add_settings(parser: argparse.ArgumentParser) -> None:
+    """Add the options that decide how a whole film is rendered."""
+    parser.add_argument(
+        "--provider", choices=tuple(PROVIDERS), help="engine for film.json only (default: the one set in the file)"
+    )
+    parser.add_argument("--fps", type=int, choices=FRAME_RATES, help="frame rate (default: project or recommendation)")
+    parser.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
+    ratio.add_option(parser)
+    parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
+    workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
+    parser.add_argument("--workers", type=positive, help=workers)
+
+
 def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
-    render.add_argument(
-        "--provider", choices=tuple(PROVIDERS), help="engine for film.json only (default: the one set in the file)"
-    )
+    add_settings(render)
     render.add_argument("--out", type=Path, help="output MP4 file")
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")
     render.add_argument(
         "--skip-picture-check", action="store_true", help="do not look for black, frozen and silent parts"
     )
-    render.add_argument("--fps", type=int, choices=FRAME_RATES, help="frame rate (default: project or recommendation)")
-    render.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
-    ratio.add_option(render)
-    render.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     render.add_argument("--from", dest="start", type=float, metavar="SECOND", help="render a preview from this moment")
     render.add_argument("--to", dest="end", type=float, metavar="SECOND", help="render a preview up to this moment")
-    workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
-    render.add_argument("--workers", type=positive, help=workers)
     render.add_argument("--keep", action="store_true", help="also save the film as a version, see reels versions")
     params.add_options(render)
-    render.set_defaults(handler=_render)
+    render.set_defaults(handler=run)
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
     frames.add_argument("project_dir", type=Path)

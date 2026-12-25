@@ -8,6 +8,7 @@ from reelskit import __version__, defaults
 from reelskit.cli import (
     agents,
     assets,
+    batch,
     beats,
     captions,
     completion,
@@ -43,6 +44,7 @@ COMMAND_GROUPS = (
     beats,
     cut,
     render,
+    batch,
     versions,
     loop,
     flashing,
