@@ -12,7 +12,7 @@ work/
     film/              scenes, animation, music
     assets/            images used only by this reel
     video/             source footage
-    out/               finished films and previews
+    out/               finished films, their versions and previews
   assets/              files shared by all reels
     manifest.json      list with licenses and sums
     brand/ fonts/ music/ photos/ video/ copy/
