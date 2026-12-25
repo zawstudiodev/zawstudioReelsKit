@@ -14,7 +14,6 @@ const polynomial = (first, second) => {
   return { at: (s) => ((a * s + b) * s + c) * s, slope: (s) => (3 * a * s + 2 * b) * s + c };
 };
 
-/** Find where a rising polynomial reaches the target. A Newton step that leaves the known range becomes a bisection. */
 function solve({ at, slope }, target) {
   let [low, high, s] = [0, 1, target];
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -30,7 +29,6 @@ function solve({ at, slope }, target) {
   return s;
 }
 
-/** Return the curve of `cubic-bezier(x1, y1, x2, y2)` in CSS. */
 export function bezier(x1, y1, x2, y2) {
   for (const [name, x] of Object.entries({ x1, x2 })) {
     demand(Number.isFinite(x) && x >= 0 && x <= 1, `bezier(): ${name} must be a number from 0 to 1, not ${x}`);
@@ -42,7 +40,6 @@ export function bezier(x1, y1, x2, y2) {
   return (p) => (p <= 0 ? 0 : p >= 1 ? 1 : y.at(solve(x, p)));
 }
 
-/** Return the curve of `steps(count)` in CSS. The margin for rounding keeps a jump on its frame. */
 export function steps(count) {
   demand(Number.isInteger(count) && count > 0, `steps(): the count must be a whole number above 0, not ${count}`);
   return (p) => Math.floor(p * count + ROUNDING) / count;
@@ -62,7 +59,6 @@ function readPoints(item) {
   return inputs.map((input) => ({ input, output: Number(value) }));
 }
 
-/** Give every point a position by the rules of CSS: never before an earlier one, and gaps are filled evenly. */
 function placePoints(points) {
   points[0].input ??= 0;
   points.at(-1).input ??= 1;
@@ -80,7 +76,6 @@ function placePoints(points) {
   return points;
 }
 
-/** Return the curve of a CSS text such as `linear(0, 0.8 30%, 1)`. */
 export function linear(text) {
   const list = /^\s*linear\(([^()]*)\)\s*$/i.exec(typeof text === 'string' ? text.replace(COMMENT, ' ') : '');
   demand(list, `linear(): write the curve as in CSS, for example 'linear(0, 0.8 30%, 1)', not ${text}`);
@@ -96,7 +91,6 @@ export function linear(text) {
   };
 }
 
-/** Return the curve of a spring that starts from rest and stays within 0.1 percent after `settle` seconds. */
 function springCurve(settle, dampingRatio) {
   const swing = Math.sqrt(1 - dampingRatio ** 2);
   const decay = -Math.log(SETTLED * swing);
