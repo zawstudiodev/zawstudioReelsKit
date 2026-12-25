@@ -13,7 +13,7 @@ from pathlib import Path
 
 from reelskit.delivery.file_type import refuse_folder
 from reelskit.delivery.timing import Span, choose_span
-from reelskit.standards import PREVIEW_IMAGE_S
+from reelskit.standards import PREVIEW_IMAGE_MB, PREVIEW_IMAGE_S
 
 WIDTHS = (540, 450, 360, 270)
 GIF_RATES = (Fraction(25), Fraction(20), Fraction(25, 2), Fraction(10))
@@ -21,6 +21,8 @@ SMOOTHEST_RATE = 30
 SLOWEST_RATE = 10
 MAX_TRIES = 5
 HEADROOM = 0.95
+STOP_AT_LIMITS = 20
+LARGEST_FILE = 1e18
 WIDTH_EXPONENT = 1.5
 SRGB = "setparams=range=pc:colorspace=gbr:color_primaries=bt709:color_trc=iec61966-2-1"
 
@@ -59,6 +61,15 @@ class Request:
     limit: float
     width: int | None = None
     fps: Fraction | None = None
+
+    @property
+    def stop(self) -> int:
+        """Return the size in bytes at which a try ends early.
+
+        It is so far above the limit that no other try could be expected to fit, so the search goes on as it would with
+        the whole file. A small limit gets the size for the usual one, because the user learns the real size then.
+        """
+        return int(min(STOP_AT_LIMITS * max(self.limit, PREVIEW_IMAGE_MB * 1e6), LARGEST_FILE))
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,7 +258,7 @@ def search(recipes: Sequence[Recipe], weigh: Callable[[Recipe], int], limit: flo
         if not left or (best and not likely):
             break
         recipe = likely[0] if likely else left[-1]
-    return best or min(tries, key=lambda item: item.size)
+    return best or min(reversed(tries), key=lambda item: item.size)
 
 
 def _run(command: list[str]) -> None:
@@ -263,8 +274,11 @@ def _picture_filter(source: Source, recipe: Recipe) -> str:
     return f"[0:v]fps={recipe.fps}:round=up,scale={size}:{colors},format=rgb24"
 
 
-def encode(source: Source, kind: Format, recipe: Recipe, encoder: str, out: Path) -> int:
-    """Save one endless animation and return its size. Colors that must be counted come from the whole part."""
+def encode(source: Source, kind: Format, recipe: Recipe, encoder: str, out: Path, stop: int | None = None) -> int:
+    """Save one endless animation and return its size, or ``stop`` when it is as large as that and may be cut off.
+
+    Colors that must be counted come from the whole part.
+    """
     command = ["ffmpeg", "-v", "error", "-y", "-abort_on", "empty_output"]
     command += ["-ss", f"{source.offset:.6f}", "-t", f"{source.part.duration:.6f}", "-i", str(source.file)]
     pictures = _picture_filter(source, recipe)
@@ -275,8 +289,10 @@ def encode(source: Source, kind: Format, recipe: Recipe, encoder: str, out: Path
         command += ["-i", str(palette)]
         pictures += "[picture];[picture][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle"
     command += ["-filter_complex", f"{pictures},format={kind.pixels},{SRGB}", "-c:v", encoder]
-    _run([*command, *recipe.detail.arguments, *kind.arguments, str(out)])
-    return out.stat().st_size
+    largest = [] if stop is None else ["-fs", str(stop)]
+    _run([*command, *recipe.detail.arguments, *kind.arguments, *largest, str(out)])
+    size = out.stat().st_size
+    return size if stop is None else min(size, stop)
 
 
 def _too_large(request: Request, source: Source, result: Result) -> ValueError:
@@ -286,9 +302,10 @@ def _too_large(request: Request, source: Source, result: Result) -> ValueError:
         advice.append("leave out --width and --fps")
     if kind.name != "webp":
         advice.append("use --format webp")
+    size = f"{result.size / 1e6:.2f}" if result.size < request.stop else f"more than {request.stop / 1e6:g}"
     return ValueError(
         f"cannot save {source.part.duration:g} s as {kind.name} within {request.limit / 1e6:g} MB: the smallest try "
-        f"has {result.size / 1e6:.2f} MB at {recipe.width} px, {rate_name(recipe.fps)} fps and {recipe.detail.name}: "
+        f"has {size} MB at {recipe.width} px, {rate_name(recipe.fps)} fps and {recipe.detail.name}: "
         f"{', '.join(advice[:-1])} or {advice[-1]}"
     )
 
@@ -300,7 +317,7 @@ def save(request: Request, source: Source, recipes: Sequence[Recipe], encoder: s
 
         def weigh(recipe: Recipe) -> int:
             files[recipe] = Path(folder) / f"try{len(files)}"
-            return encode(source, request.format, recipe, encoder, files[recipe])
+            return encode(source, request.format, recipe, encoder, files[recipe], request.stop)
 
         result = search(recipes, weigh, request.limit)
         if result.size > request.limit:

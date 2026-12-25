@@ -12,7 +12,9 @@ from unittest import mock
 from reelskit.cli.app import main
 from reelskit.delivery.preview_image import (
     FORMATS,
+    HEADROOM,
     MAX_TRIES,
+    STOP_AT_LIMITS,
     Recipe,
     Request,
     Result,
@@ -21,6 +23,7 @@ from reelskit.delivery.preview_image import (
     find_encoder,
     plan,
     require_ending,
+    save,
     search,
 )
 from reelskit.delivery.timing import Span
@@ -120,12 +123,12 @@ class SearchTests(unittest.TestCase):
     def size(self, recipe: Recipe, power: float) -> int:
         return round(10_000_000 * math.pow(recipe.weight / self.plan[0].weight, power))
 
-    def search(self, limit: int, power: float = 1) -> Result:
+    def search(self, limit: int, power: float = 1, stop: int = 10**18) -> Result:
         self.tries.clear()
 
         def weigh(recipe: Recipe) -> int:
             self.tries.append(recipe)
-            return self.size(recipe, power)
+            return min(self.size(recipe, power), stop)
 
         result = search(self.plan, weigh, limit)
         self.assertLessEqual(len(self.tries), MAX_TRIES)
@@ -156,6 +159,21 @@ class SearchTests(unittest.TestCase):
         sizes = dict.fromkeys(self.plan, 9000) | {self.plan[-1]: 10_000}
         self.assertEqual(search(self.plan, sizes.__getitem__, 8000).size, 9000)
 
+    def test_try_that_ends_early_leads_to_the_same_result(self) -> None:
+        for kind in FORMATS:
+            for fps in (8, 24, 30, 60):
+                plan = recipes(kind, (2160, fps))
+                self.assertGreater(STOP_AT_LIMITS, plan[0].weight / plan[-1].weight / HEADROOM)
+        for power in (0.4, 1, 3):
+            for limit in range(self.size(self.plan[-1], power), 500_000, 2_000):
+                whole, tries = self.search(limit, power), list(self.tries)
+                with self.subTest(power=power, limit=limit):
+                    self.assertEqual(self.search(limit, power, STOP_AT_LIMITS * limit), whole)
+                    self.assertEqual(self.tries, tries)
+
+    def test_smallest_settings_are_named_when_every_try_ends_early(self) -> None:
+        self.assertEqual(search(self.plan, lambda _: 20_000, 1000).recipe, self.plan[-1])
+
     def test_reductions_are_named(self) -> None:
         self.assertEqual(self.plan[0].reductions(self.plan[0]), [])
         self.assertEqual(self.plan[2].reductions(self.plan[0]), ["frame rate from 25 to 12.5 fps"])
@@ -163,6 +181,22 @@ class SearchTests(unittest.TestCase):
             self.plan[-1].reductions(self.plan[0]),
             ["frame rate from 25 to 10 fps", "width from 540 to 270 px", "detail from 256 colors to 128 colors"],
         )
+
+
+class SaveTests(unittest.TestCase):
+    def test_refusal_does_not_need_the_whole_file(self) -> None:
+        source = Source(Path("film.mp4"), 1080, 1920, Fraction(30), Span(0, 5400, 30), 0)
+        for limit, size in ((5e6, "100"), (1000, "100"), (50e6, "1000")):
+            request = Request(FORMATS["apng"], limit)
+            with (
+                self.subTest(limit=limit),
+                mock.patch("reelskit.delivery.preview_image.encode", side_effect=lambda *arguments: arguments[-1]),
+                self.assertRaisesRegex(ValueError, f"the smallest try has more than {size} MB at 270 px, 10 fps"),
+            ):
+                save(request, source, plan(request, source), "apng", Path("preview.png"))
+
+    def test_endless_limit_gives_a_size_that_ffmpeg_accepts(self) -> None:
+        self.assertEqual(Request(FORMATS["gif"], math.inf).stop, 10**18)
 
 
 class EncoderTests(unittest.TestCase):

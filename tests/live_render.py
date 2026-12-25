@@ -8,6 +8,7 @@ import sys
 import time
 import unittest
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from unittest import mock
 
@@ -21,6 +22,7 @@ from live_support import (
     shown_colors,
     sound_start,
 )
+from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, plan
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
@@ -474,12 +476,14 @@ class TextFilmTests(PaletteTestCase):
         self.reels("render", self.project, "--quality", "draft", "--size", "720p")
         film, first, second = self.project / "out/text.mp4", self.root / "first.gif", self.root / "second.gif"
         image = ("preview-image", self.project, "--from", "1.5", "--to", "2.5", "--out")
-        self.assertIn("Source: 1.5 to 2.5 s of ", self.reels(*image, first))
+        output = self.reels(*image, first)
+        self.assertIn("Source: 1.5 to 2.5 s of ", output)
+        self.assertIn("Not checked: files outside the project that film.json does not name.", output)
         self.write("work/projects/text/data/film.json", self.film)
         before = film.read_bytes()
-        self.assertRegex(
-            self.reels(*image, second), r"Source: a new draft of 1\.5 to 2\.5 s, .*film\.json changed after"
-        )
+        output = self.reels(*image, second)
+        self.assertRegex(output, r"Source: a new draft of 1\.5 to 2\.5 s, .*film\.json changed after")
+        self.assertNotIn("Not checked", output)
         self.assertEqual(film.read_bytes(), before)
         for file in (first, second):
             self.assertEqual(len(raw_pictures(file, (9, 16))), 25)
@@ -496,6 +500,19 @@ class TextFilmTests(PaletteTestCase):
         output = self.reels(*image, "0.005", code=2)
         self.assertRegex(output, r"cannot save 3 s as gif within 0\.005 MB: the smallest try has .* at 270 px, 10 fps")
         self.assertEqual([(item.name, item.read_bytes()) for item in file.parent.iterdir()], [(file.name, before)])
+
+    def test_try_of_a_preview_image_ends_soon_after_the_largest_size(self) -> None:
+        film, out = self.root / "noise.mp4", self.root / "try"
+        noise = "testsrc2=s=270x480:r=10:d=2,noise=alls=60:allf=t"
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", noise, "-c:v", "libx264", film)
+        source = Source(film, 270, 480, Fraction(10), Span(0, 20, 10), 0)
+        for kind in ("gif", "apng"):
+            recipe = plan(Request(FORMATS[kind], 1), source)[0]
+            whole = encode(source, FORMATS[kind], recipe, kind, out)
+            with self.subTest(kind=kind):
+                self.assertEqual(encode(source, FORMATS[kind], recipe, kind, out, whole // 4), whole // 4)
+                self.assertLess(out.stat().st_size, whole / 2)
+                self.assertEqual(encode(source, FORMATS[kind], recipe, kind, out, whole * 2), whole)
 
     def test_own_track_is_cut_faded_and_brought_to_the_target(self) -> None:
         self.track("work/assets/music/song.wav", "volume=0.05:enable=lt(t\\,9),volume=0:enable=lt(t\\,2)")

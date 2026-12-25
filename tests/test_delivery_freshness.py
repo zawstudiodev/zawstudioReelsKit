@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -45,9 +46,34 @@ class ChangedInputTests(unittest.TestCase):
         self.assertEqual(self.changed(), logo)
 
     def test_results_notes_and_hidden_files_do_not_count(self) -> None:
-        for name in ("out/cover.png", "brief.md", ".cache/page.js", "film/.DS_Store"):
+        names = ("out/cover.png", "brief.md", ".cache/page.js", "film/.DS_Store", "film/.cache/page.js")
+        for name in (*names, "film/__pycache__/score.pyc", "assets/Thumbs.db", "assets/~$text.docx", "~$brief.docx"):
+            with self.subTest(name=name):
+                self.file(f"projects/reel/{name}", 9)
+                self.assertIsNone(self.changed())
+
+    def test_file_next_to_the_folders_counts_when_it_is_code_or_the_code_names_it(self) -> None:
+        self.file("projects/reel/film/index.html", -5, '<img src="../logo%20one.png"> <img src="../żółw.png">')
+        for name in ("publish.md", "preview.gif", "cover.png"):
             self.file(f"projects/reel/{name}", 9)
         self.assertIsNone(self.changed())
+        for name in ("logo one.png", "żółw.png", "start.js", "sounds.py"):
+            with self.subTest(name=name):
+                path = self.file(f"projects/reel/{name}", 9)
+                self.assertEqual(self.changed(), path)
+                path.unlink()
+
+    def test_older_file_counts_when_it_came_after_the_render(self) -> None:
+        self.file("projects/reel/assets/logo.png", -9)
+        for name, seconds, up_to_date in (
+            ("the film is newer than all files", 30, True),
+            ("the files came after the film", -30, False),
+            ("the film was copied with them", -120, True),
+        ):
+            with self.subTest(name):
+                rendered = time.time() + seconds
+                os.utime(self.film, (rendered, rendered))
+                self.assertEqual(self.changed() is None, up_to_date)
 
 
 if __name__ == "__main__":

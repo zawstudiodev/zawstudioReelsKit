@@ -100,9 +100,12 @@ def _draft_reason(project: Path, path: Path, file: Path) -> str | None:
     return f"{changed} changed after {file} was rendered" if changed else None
 
 
-def _describe(source: Source, reason: str | None) -> str:
+def _describe(source: Source, path: Path, reason: str | None) -> str:
     part = f"{source.part.start:g} to {source.part.start + source.part.duration:g} s"
-    return f"Source: {part} of {source.file}" if reason is None else f"Source: a new draft of {part}, because {reason}"
+    if reason is not None:
+        return f"Source: a new draft of {part}, because {reason}"
+    unchecked = f"Not checked: files outside the project that {path.name} does not name"
+    return f"Source: {part} of {source.file}\n{unchecked}. After a change there run `reels render` first."
 
 
 def _describe_result(request: Request, source: Source, result: Result) -> str:
@@ -127,7 +130,7 @@ def _preview_image(args: argparse.Namespace) -> int:
         else:
             source, render = _draft(args, path, Path(folder) / "draft.mp4")
         recipes = plan(request, source)
-        print(_describe(source, reason))
+        print(_describe(source, path, reason))
         with replacing(out) as target:
             if render is not None:
                 render()

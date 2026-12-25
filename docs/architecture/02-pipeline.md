@@ -60,14 +60,19 @@ GitHub accepts PNG and GIF pictures up to 10 MB in comments, and its [list of fi
 does not name WebP, checked on 2026-12-25.
 
 - **Part:** the first 3 seconds. With only `--from` or only `--to` the part is 3 seconds long too.
-- **Source:** the finished film `out/<name>.mp4`, when it is newer than the files in the folders of the project and the files that `motion.json` or `film.json` names.
+- **Source:** the finished film `out/<name>.mp4`, when it is newer than the files of the project and the files that `motion.json` or `film.json` names.
   Otherwise the command renders only this part as a temporary draft, and the finished film stays as it is. It prints which one it used and why.
+- **What counts as a change:** every file in the folders of the project except `out/`, hidden files and files that programs create again, such as `__pycache__`.
+  Next to these folders there are also notes and saved previews, so there only code counts, and files that the code names.
+- **Not noticed:** a changed file outside the project that only the page or the score names, such as a picture in `work/assets`, and on Windows an older file
+  copied over a newer one. Run `reels render` first after such a change. The command reminds you of the files outside the project when it uses the finished film.
 - **Size:** at most 5 MB, or the value of `--max-mb`. The first try is 540 px wide, with 25 fps for a GIF and up to 30 fps for the others.
   When it is too large, the command lowers the frame rate to 10 fps, then the width to 270 px, then the colors or the quality.
-  It needs five tries at most, and prints the final size and what was reduced.
+  It needs five tries at most, and prints the final size and what was reduced. A GIF or APNG try ends at 20 times the limit, or at 100 MB for a limit below 5 MB,
+  so a long part does not fill the disk.
 - **Your own values:** `--width` and `--fps` are never changed, so only the other settings are reduced.
   A GIF counts time in [hundredths of a second](https://www.w3.org/Graphics/GIF/spec-gif89a.txt) (checked on 2026-12-25), so it can play at 25, 20, 12.5 or 10 fps, but not at 30 fps.
-- **Impossible limit:** when the smallest file is still too large, the command says how large it is, saves nothing and keeps the old file.
+- **Impossible limit:** when the smallest file is still too large, the command says how large it is, or at which size it stopped, saves nothing and keeps the old file.
 
 A GIF of a film with flat brand colors shows them at most 2 of 255 levels away from the film.
 Footage uses up most of the 256 colors, so a small logo over it can look different. Choose `--format webp` then.
