@@ -9,6 +9,7 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from live_support import (
@@ -119,6 +120,7 @@ window.film = { ready: true, seek(t) { if (t >= 1) throw new Error('late scene')
 STOPPED_RENDER = """
 import _thread, sys, tempfile, threading, time
 from pathlib import Path
+from typing import Any
 
 from reelskit.cli.app import main
 
@@ -307,6 +309,23 @@ class TextFilmTests(PaletteTestCase):
         empty = raw_picture(out, 1, (180, 40), "iw:ih*200/1920:0:ih*1200/1920")
         self.assertLess(max(empty) - min(empty), 10, "the second scene shows too early")
         self.assertIn("render_finished", self.reels("events"))
+
+    def test_the_list_knows_a_real_check_and_render_until_the_film_changes(self) -> None:
+        def listed() -> dict[str, Any]:
+            project: dict[str, Any] = json.loads(self.reels("list", "--json"))["data"]["projects"][0]
+            return project
+
+        film = self.write("work/projects/text/data/film.json", self.film)
+        self.reels("check", self.project)
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        project = listed()
+        self.assertEqual((project["engine"], project["length_s"], project["status"]), ("text", 4, "passed"))
+        self.assertEqual((project["render"]["result"], project["render"]["outdated"]), ("finished", False))
+        self.assertEqual(project["film"], "work/projects/text/out/text.mp4")
+        later = film.stat().st_mtime + 3600
+        os.utime(film, (later, later))
+        project = listed()
+        self.assertEqual((project["status"], project["render"]["outdated"]), ("outdated", True))
 
     def test_preview_matches_the_same_part_of_the_film(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
