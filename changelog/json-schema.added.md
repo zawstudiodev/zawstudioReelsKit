@@ -1,0 +1,1 @@
+`reels schema` prints a JSON Schema for each data file of a project, so an editor completes the fields and marks wrong values. `reels init` adds its address as `$schema`, and files without it still work.
