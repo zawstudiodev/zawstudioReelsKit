@@ -26,6 +26,7 @@ from reelskit.delivery.video_input import video_input
 from reelskit.film.clips import FRAME_SHIFT, SEEK_MARGIN_S, video_colors
 from reelskit.film.soundtrack import SAMPLE_RATE
 from reelskit.standards import CUT_FADE_S, LAYOUT_SIZE
+from reelskit.work_folder import work_folder
 
 MARK = "clip of a cut list, saved by reels cut"
 SHAPE_TOLERANCE = 0.01
@@ -246,8 +247,8 @@ def _encoding(command: list[str], frames: int) -> Iterator[IO[bytes]]:
 def save(clip: CutClip, quality: Quality, out: Path) -> None:
     """Write the clip. The recordings are only read, and an old clip stays until the new one is ready."""
     require_ffmpeg()
-    with replacing(out) as unfinished, tempfile.TemporaryDirectory() as folder:
-        sound = Path(folder) / "sound.raw" if clip.has_sound else None
+    with replacing(out) as unfinished, work_folder("reels-cut-") as folder:
+        sound = folder / "sound.raw" if clip.has_sound else None
         if sound:
             _save_sound(clip, sound)
         with _encoding(_encoder(clip, sound, quality, unfinished), clip.frames) as pixels:
