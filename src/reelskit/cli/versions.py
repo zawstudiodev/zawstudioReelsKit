@@ -19,7 +19,7 @@ from reelskit.project.versions import Description, RenderSettings, SavedVersion
 type Engine = Callable[[argparse.Namespace, Path, Path, Settings], float | None]
 
 SHOWN_DIFFERENCES = 5
-RENDER_OPTIONS = ("provider", "fps", "size", "ratio", "quality", "workers")
+RENDER_OPTIONS = ("provider", "fps", "size", "ratio", "quality", "workers", "platform")
 
 
 def _wanted(args: argparse.Namespace, settings: Settings) -> bool:
@@ -40,7 +40,7 @@ def _wanted(args: argparse.Namespace, settings: Settings) -> bool:
 def _render_settings(args: argparse.Namespace, path: Path, settings: Settings) -> RenderSettings:
     animated = path.name == "motion.json"
     engine = "motion" if animated else args.provider or film_spec.load_spec(path, settings.ratio).provider
-    given = {name: getattr(args, name) for name in RENDER_OPTIONS}
+    given = {name: getattr(args, name, None) for name in RENDER_OPTIONS}
     options = tuple(f"--{name} {value}" for name, value in given.items() if value is not None)
     size = settings.size
     return RenderSettings(engine, settings.fps, size.name, size.width, size.height, settings.quality.name, options)
