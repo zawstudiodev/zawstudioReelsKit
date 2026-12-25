@@ -161,7 +161,7 @@ reels check work/projects/my-film --json
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
-| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
+| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
 | `render`, `export`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
 | `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
@@ -337,6 +337,10 @@ A new command needs no code for this, because every message that it prints with 
 | `audio.voice_level` | `voice is 12 dB above the music` |
 | `audio.unreadable` | `cannot read any sound from song.wav` |
 | `audio.silent` | `the chosen part of song.wav is silent` |
+| `stems.no_sound` | `the film has no sound of its own, so there are no stems to save. Render it without --stems` |
+| `stems.one_sound` | `compose() returns one finished sound, so there are no stems to save. Return a dictionary with a sound for each role: {"voice": ..., "music": ..., "effect": ...}` |
+| `stems.composition` | `--stems does not work with a composition, because HyperFrames gives one finished sound` |
+| `stems.old_file` | `out/my-film.music.wav is from an earlier render, so it does not belong to the new film. Delete it` |
 | `footage.skipped` | `footage/clip.mov is left out of the recommendation: the file is empty` |
 | `footage.unusable` | `no clip can be used, so the recommendation is the same as without footage` |
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |

@@ -234,6 +234,7 @@ NAMED = (
     ("clip.unreadable", "{} is damaged, not fully copied or not a video"),
     ("clip.missing", "film.json: scene 1: missing fill image: {} (put it in work/assets/photos)"),
     ("clip.fill_image", "cannot read the fill image {}, save it as PNG"),
+    ("stems.old_file", "{} is from an earlier render, so it does not belong to the new film. Delete it"),
     ("beats.none", "{}: no clear beat, the sound has no hits that stand out"),
     ("versions.film_missing", "{} is missing, --remove 3 deletes its description"),
     ("versions.film_changed", "{} is not the saved film any more, another program changed it"),
