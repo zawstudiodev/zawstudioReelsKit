@@ -13,7 +13,7 @@ flowchart LR
 
 | Command | Stage | Purpose |
 |---|---|---|
-| `reels doctor` | start | checks Python, ffmpeg, the motion packages, Chromium and write access, and names the ready engines |
+| `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
@@ -454,6 +454,7 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 | `from_s` | the second of the video at which the scene starts, default 0 |
 | `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
+| `stabilize` | `true` or a strength from 0 to 1 makes a [shaky recording](#shaky-recordings) steady; default `false` |
 
 The video plays at its normal speed and changes only on the frames of the film, whatever its own frame rate is. The picture stands upright, as the phone recorded it.
 Its sound follows its own time stamps, also when the frame rate changes or the microphone runs a little faster than the camera, so a long clip stays in sync to the end.
@@ -472,6 +473,7 @@ A quiet recording is raised together with its noise. The render stops when the u
 | a video that ends more than one frame before its scene | `[FAIL]` with both lengths |
 | a `volume` above 0 for a video without sound | `[FAIL]` |
 | HDR or wide colors, and an ffmpeg without the filters that convert them | `[FAIL]` |
+| `stabilize`, and an ffmpeg without `vidstabdetect` and `vidstabtransform` | `[FAIL]` |
 | no license in the nearest `manifest.json` | `[WARN]` |
 | no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
 
@@ -480,6 +482,25 @@ A quiet recording is raised together with its noise. The render stops when the u
 ```
 
 When the text and the picture have similar colors, put a box behind the text. `reels check` does not compare the text with the video.
+
+#### Shaky recordings
+
+`"stabilize": true` takes the shake of the hand out of a clip and keeps the movement that was meant, such as a slow pan. It is the same as 0.5.
+A number says how calm the picture gets: 0.2 removes only the fast shake, and 1 also slow swaying. In an animated film the option has the same name and values in `clip()`.
+
+A steady picture needs room at the edges, so the clip is enlarged just enough that no border shows. `reels render` names this zoom:
+
+```text
+[OK] work/assets/video/walk.mp4: stabilized, zoom 8%
+[WARN] work/assets/video/run.mp4: stabilized, zoom 24%, strength 0.51 instead of 1.00, because more would cut off too much. Look at the clip in the film, a calmer recording gives a steadier picture
+```
+
+- **Limit.** The zoom is never more than 25%. A stronger shake gets a lower strength, and the render says so with `[WARN]`.
+- **One zoom** holds for the whole part that the film shows, so the picture does not breathe. A shorter part without the worst moment needs less.
+- **Cuts** inside the clip are found, and each shot gets its own calm path. The first and the last picture of a shot stay where they were recorded.
+- **What stays.** Blur that a fast shake has already drawn into a picture, and the wobble of a rolling shutter.
+- **Second render.** The measured movement is saved in `work/.cache/stabilize`, also for another strength, size or quality. A changed video or another part of it is measured again. You can delete the folder at any time.
+- **ffmpeg** needs the library [vid.stab](https://github.com/georgmartius/vid.stab). `reels doctor` says whether your build has it. The builds that the doctor recommends for Windows, macOS and Linux do.
 
 ### Captions of a text film
 

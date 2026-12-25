@@ -10,6 +10,7 @@ from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
+from reelskit.film.stabilize import strength
 from reelskit.project import theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
@@ -53,12 +54,16 @@ class Logo:
 
 @dataclass(frozen=True, slots=True)
 class Clip:
-    """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out."""
+    """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
+
+    ``stabilize`` is true, false or a strength.
+    """
 
     file: str
     from_s: float = 0
     fit: str = "cover"
     volume: float = 0
+    stabilize: object = False
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -67,6 +72,7 @@ class Clip:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
+        strength(self.stabilize)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

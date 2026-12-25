@@ -48,12 +48,17 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
 - Clips: `film/clips.py` turns every video into RGB pictures at the size, the frame rate and the time of its scene, and `overlay` paints them above the background and below everything else.
   Each video is opened a moment before its part and cut by frame number, so the first picture is exact in the film, in a preview and in a cover.
   AVI files with B-frames start one or two pictures late, because AVI does not store when a picture is shown.
-- Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, fit.
+- Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, stabilize, fit.
   The frame rate is first, so every later step works on the frames of the film. A new treatment is a field of its own at its place in this order.
 - Colors of clips: BT.601 and full range become BT.709. HDR (HLG and PQ) and wide colors such as Display P3 go through `zscale`, and `tonemap=mobius` darkens the highlights of HDR.
   White is 203 cd/m² and the brightest highlight 1000 cd/m², the reference levels of [Report ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408).
   A video without color tags counts as BT.601 up to 576 lines and below 1280 px of width, and as BT.709 above that, the [rule of libplacebo](https://raw.githubusercontent.com/haasn/libplacebo/master/src/colorspace.c).
   Both sources were checked on 2026-12-25. The kit does not recognize log recordings without tags and Dolby Vision profile 5, so save them with BT.709 colors first.
+- Shaky clips: `film/stabilize.py` lets `vidstabdetect` measure the movement of the camera in gray pictures of 540 lines, plans the calm path itself, and `vidstabtransform` only applies it.
+  That filter crashes on RGB pictures, which the conversion of HDR gives, so `transform` turns every picture into 8-bit YUV first.
+  The path is a Gaussian average over time, with a sigma of 0.7 s at strength 1. The automatic zoom of the filter is not used:
+  it covers 99% of the pictures and does not count the rotation ([source of vid.stab 1.1.1](https://github.com/georgmartius/vid.stab/blob/v1.1.1/src/transform.c), checked on 2026-12-25), so a border could stay.
+  The kit computes the zoom from the corners of every picture. The one-pass filter `deshake` does not replace a missing vid.stab, because it never zooms and fills empty borders with mirrored pixels.
 - Captions: the last layers, one `drawtext` per line with the same time limits and without a fade. The lines stand on a common baseline, so the text does not jump between captions.
   Boxes are filters of their own below all lines of the caption, so a box never covers the letters of the line above it.
 - Long films: Windows limits a command to 32,767 characters. A filter graph above 30,000 characters, or 120,000 on other systems, goes to ffmpeg in a file.
@@ -137,7 +142,7 @@ tween(t, 0.4, springs.snappy.settle, springs.snappy);
 
 ### Video clips in the film
 
-`clip(parent, file, { at, from, duration, speed })` plays a video inside an animated film, for example a phone recording on a tilted card.
+`clip(parent, file, { at, from, duration, speed, stabilize })` plays a video inside an animated film, for example a phone recording on a tilted card.
 A `<video>` element does not work here, because the browser decides on its own when a new picture of it is ready.
 
 ```js
@@ -156,6 +161,7 @@ createFilm({ duration: 6, scenes: [], always: play });
 | `from` | second of the video file that is shown first | `0` |
 | `duration` | how many seconds of the film the clip stays visible | as long as the film asks for it |
 | `speed` | `0.5` is slow motion, `2` is twice as fast | `1` |
+| `stabilize` | `true` or a strength from 0 to 1 makes a [shaky recording](02-pipeline.md#shaky-recordings) steady | `false` |
 
 Create clips before `createFilm`, and call the returned function in `update` or `always`. It depends only on the time that it gets,
 so `play(Math.min(t, 2))` freezes the picture after two seconds.
@@ -171,6 +177,7 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
   In a rotated or scaled box the graphics card can round a few pixels differently by one level of 255, with a clip or without one.
 - **Phone recordings.** The rotation, a variable frame rate and HDR (HLG and PQ) are handled in the same chain as [clips in text films](#ffmpeg-ready-tested). HDR becomes standard color with white at 203 cd/m²,
   the HDR Reference White of [Report ITU-R BT.2408-9](https://www.itu.int/pub/R-REP-BT.2408), section 2.1 (checked 2026-12-25). This needs an `ffmpeg` with the `zscale` filter.
+- **Shaky recordings.** `stabilize` plans the calm path over the whole film, also for a preview, a cover and a review sheet, so they show the same picture as the finished film.
 - **Disk.** The pictures are JPEG files of high quality (`-q:v 2`, full color resolution), scaled down until they just cover the film, and never up.
   A very detailed picture of 1080×1920 took 1.9 MB in a test, and 4.7 MB as PNG. So one second at 30 fps needs up to about 60 MB,
   and a landscape clip about three times as much, because the sides outside the film are kept.
