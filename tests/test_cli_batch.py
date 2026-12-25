@@ -8,6 +8,7 @@ from unittest import mock
 
 from reelskit.film.providers import FfmpegProvider
 from reelskit.project.assets import sha256_file
+from reelskit.project.results_owner import OWNER_FILE, claim
 from reelskit.project.versions import FilmFacts
 from reelskit.standards import MAX_UNCONFIRMED_FILMS
 from support import touch
@@ -117,6 +118,19 @@ class FilmsTests(BatchTestCase):
         touch(Path("reels.toml"), b'output = "ready"')
         self.batch()
         self.assertTrue((Path("ready") / PROJECT.name / "offers" / "results.csv").is_file())
+
+    def test_folder_of_another_project_is_refused_before_the_first_film(self) -> None:
+        touch(Path("reels.toml"), b'output = "ready"')
+        touch(Path("shop") / PROJECT.name / "data" / "reel.json")
+        claim(Path("ready") / PROJECT.name, Path("shop") / PROJECT.name)
+        self.assertIn("choose another output in reels.toml", self.batch(code=2))
+        self.assertEqual(self.rendered(), [])
+        self.assertFalse((Path("ready") / PROJECT.name / "offers").exists())
+
+    def test_folder_in_output_belongs_to_the_project_after_a_batch(self) -> None:
+        touch(Path("reels.toml"), b'output = "ready"')
+        self.batch()
+        self.assertTrue((Path("ready") / PROJECT.name / OWNER_FILE).is_file())
 
     def test_platform_from_reels_toml_renders_the_films_again(self) -> None:
         touch(PROJECT / "data" / "reel.json", b"{}")

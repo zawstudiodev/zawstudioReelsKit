@@ -22,6 +22,7 @@ from reelskit.project.loudness_target import (
     project_of,
     with_target,
 )
+from reelskit.project.results_owner import claim
 from reelskit.schema import SpecError
 from reelskit.sound.target import LoudnessTarget
 from support import film_spec, scene, touch
@@ -137,6 +138,9 @@ class ProjectOfTests(ProjectTestCase):
         for film in ("films/reel/reel.mp4", "films/reel/versions/reel-v01.mp4"):
             self.assertEqual(project_of(Path(film)), self.project)
         self.assertIsNone(project_of(Path("films/other/other.mp4")))
+        touch(Path("shop/reel/data/reel.json"))
+        claim(Path("films/reel"), Path("shop/reel"))
+        self.assertIsNone(project_of(Path("films/reel/reel.mp4")))
 
 
 class CheckTests(ProjectTestCase):

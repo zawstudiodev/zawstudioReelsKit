@@ -77,8 +77,14 @@ output    D:\films\summer-in-gdansk  set in reels.toml  folder that gets a folde
   line when `reels.toml` should decide. New projects do not have it.
 - **Finished films in another folder:** with `output` every project gets a folder with its name there, for films, covers, previews and
   saved versions. The path starts at the folder of the `reels.toml` that holds it, and `~` is your user folder. Films that are already in
-  `out/` stay there, so move them if `reels list` and `reels versions` should see them. Two projects with the same folder name share one folder.
+  `out/` stay there, so move them if `reels list` and `reels versions` should see them.
   Git ignores `work/`, so `work/films` keeps your films out of the repository.
+- **Two projects with the same folder name:** the folder in `output` belongs to the project that used it first, and the small file
+  `.reels-project.json` in it holds the path of that project. A command that would save there for another project, or read from there,
+  stops before its work and names both. Rename one of the two project folders, also in the paths of its `motion.json` or `film.json`,
+  or choose another `output`. `reels render --out` still saves a film anywhere. When the first project no longer exists at its path, the next one takes the folder over with everything in it.
+  So after you move or rename a project, rename its folder in `output` in the same way.
+- **A draft from `reels.toml`** renders at 720p only when `resolution` in `reel.json` is `auto`. A size in the project wins over your defaults.
 - **Mistakes:** an unknown name gives a warning with the closest match. A wrong value or a file that is not valid TOML stops the
   command, so no film gets settings that you did not want.
 - **No secrets:** a name such as `token`, `password` or `api_key` stops the command too. A token belongs in an

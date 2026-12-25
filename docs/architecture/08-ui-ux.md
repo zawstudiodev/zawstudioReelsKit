@@ -251,6 +251,7 @@ A new command needs no code for this, because every message that it prints with 
 | `table.cells` | `offers.csv, row 19: needs 3 cells like row 1, not 2` |
 | `table.film_name` | `offers.csv, row 19, column file: names the same film as row 4` |
 | `table.film` | `offers.csv, row 19: film.json: scenes item 1: text cannot be empty` |
+| `config.output_taken` | `the results folder D:/films/offer belongs to D:/shop/work/projects/offer, not to D:/school/work/projects/offer: rename one of the two project folders, or choose another output in reels.toml` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
 | `project.exists` | `project already exists: work/projects/my-film` |

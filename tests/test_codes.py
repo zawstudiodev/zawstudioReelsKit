@@ -31,6 +31,7 @@ from reelskit.motion import safe_area
 from reelskit.motion.camera import MotionError
 from reelskit.motion.score import load_score
 from reelskit.project import beats, workspace
+from reelskit.project.results_owner import claim
 from reelskit.project.timeline import Beats, Timeline
 from reelskit.sound import meter
 from reelskit.sound.levels import Hit, Levels
@@ -101,6 +102,11 @@ QUOTED = (
     ),
     ("table.film", "offers.csv, row 3: film.json: {}"),
     ("batch.not_saved", "the results were not saved: {}"),
+    (
+        "config.output_taken",
+        "the results folder D:/films/offer belongs to {}, not to D:/school/offer: "
+        "rename one of the two project folders, or choose another output in reels.toml",
+    ),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
     ("film.color", "film.json: scenes item 1: clip: invalid fill_end_color: {}"),
     ("clip.setting", "film.json: scenes item 1: clip: unknown fill '{}', use one of: blur, color, gradient, image"),
@@ -401,6 +407,10 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("config"), ["config.syntax"])
         touch(Path("reels.toml"), b"output = '.'")
         self.assertEqual(self.codes("config", PROJECT), ["config.output_folder"])
+        touch(Path("reels.toml"), b"output = 'films'")
+        touch(Path("shop/film/data/reel.json"))
+        claim(Path("films") / PROJECT.name, Path("shop/film"))
+        self.assertEqual(self.codes("versions", PROJECT), ["config.output_taken"])
 
     def test_cleaning(self) -> None:
         with mock.patch("tempfile.tempdir", str(Path("temp").absolute())):

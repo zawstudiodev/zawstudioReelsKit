@@ -8,7 +8,7 @@ from reelskit.cli import console
 from reelskit.cli.arguments import Commands
 from reelskit.defaults import FILE_NAME, SETTINGS, Value, load
 from reelskit.delivery.settings import default_for, problems, read_json
-from reelskit.project.results import results_folder
+from reelskit.project.results import results_place
 from reelskit.schema import SpecError
 
 IN_PROJECT = ("platform", "quality")
@@ -41,7 +41,7 @@ def _config(args: argparse.Namespace) -> int:
     values = dict(defaults.values)
     if args.project_dir is not None:
         values |= _of_project(args.project_dir)
-        values["output"] = Value(results_folder(args.project_dir), values["output"].source)
+        values["output"] = Value(results_place(args.project_dir), values["output"].source)
     console.show(_table(values, defaults.files), settings=values, config_files=defaults.files)
     return 0
 

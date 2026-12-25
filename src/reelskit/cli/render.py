@@ -41,7 +41,7 @@ from reelskit.project import workspace
 from reelskit.project.config import film_length, length_notes
 from reelskit.project.loudness_target import after_volume, loudness_target, with_target
 from reelskit.project.params import Chosen, Given
-from reelskit.project.results import finished_film, project_name, results_folder
+from reelskit.project.results import claim_results, project_name, results_place
 from reelskit.project.scaffold import path_from_run_folder
 from reelskit.sound.target import LoudnessTarget
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
@@ -224,9 +224,10 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
 
 def _output(args: argparse.Namespace, chosen: Chosen) -> Path:
     """Choose the MP4 file. A preview never replaces the full render."""
-    usual = finished_film(args.project_dir)
-    name = params.named(ratio.named(args.project_dir, usual.stem, ratio.chosen(args)), chosen)
-    full = usual.with_name(f"{name}.mp4")
+    project: Path = args.project_dir
+    folder = results_place(project) if args.out else claim_results(project)
+    name = params.named(ratio.named(project, project_name(project), ratio.chosen(args)), chosen)
+    full = folder / f"{name}.mp4"
     if not _is_preview(args):
         return args.out or full
     out: Path = args.out or full.with_name(f"{full.stem}.preview.mp4")
@@ -306,7 +307,7 @@ def _frames(args: argparse.Namespace) -> int:
     path = checks.require_engine_file(args.project_dir)
     project: Path = args.project_dir
     name = params.named(ratio.named(project, "frames", ratio.chosen(args)), params.choose(args, path))
-    out: Path = args.out or results_folder(project) / f"{name}.png"
+    out: Path = args.out or claim_results(project) / f"{name}.png"
     require_type(out, ".png")
     draw = _motion_sheet if path.name == "motion.json" else _film_sheet
     if args.zones:

@@ -17,6 +17,7 @@ from reelskit.project import film_table, finished_films
 from reelskit.project.film_table import NAME_COLUMN, Table
 from reelskit.project.finished_films import Finished
 from reelskit.project.params import NOTHING, Chosen
+from reelskit.project.results import claim_results
 from reelskit.project.versions import measure
 from reelskit.schema import SpecError
 from reelskit.standards import MAX_UNCONFIRMED_FILMS
@@ -161,6 +162,7 @@ class Batch:
 
     def run(self, waiting: Sequence[Job]) -> None:
         """Render the films. The results are saved first too, so a file that cannot be replaced is known at once."""
+        claim_results(self.source.args.project_dir)
         file = self.folder / RESULTS_FILE
         _save(self.jobs, self.table, file)
         try:

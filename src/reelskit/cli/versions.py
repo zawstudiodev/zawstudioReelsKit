@@ -12,7 +12,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.settings import Settings
 from reelskit.film import spec as film_spec
 from reelskit.project import versions
-from reelskit.project.results import results_folder
+from reelskit.project.results import claim_results, results_folder
 from reelskit.project.sources import Sources, differences, not_compared, snapshot
 from reelskit.project.versions import Description, RenderSettings, SavedVersion
 from reelskit.sound.target import LoudnessTarget
@@ -80,7 +80,7 @@ def run_engine(
     sources = _snapshot(args.project_dir)
     choices = _render_settings(args, path, settings)
     with replacing(out) as usual:
-        with versions.next_version(results_folder(args.project_dir), name) as (number, film):
+        with versions.next_version(claim_results(args.project_dir), name) as (number, film):
             target = engine(args, path, film, settings)
         now = datetime.now(UTC).astimezone().isoformat(timespec="seconds")
         facts = versions.measure(film, with_loudness=target is not None)

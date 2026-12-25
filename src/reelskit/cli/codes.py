@@ -156,6 +156,11 @@ CATALOGUE = (
         ),
     ),
     ("table.film", rf"^{_ROW}: {_JSON}.+$"),
+    (
+        "config.output_taken",
+        r"^the results folder .+ belongs to .+, not to .+: "
+        r"rename one of the two project folders, or choose another output in reels\.toml$",
+    ),
     ("project.created", r"^project created: (?P<file>[^\n]+)"),
     ("project.next_steps", r"^It already has a short sample film\. Next steps:"),
     ("project.exists", r"^project already exists: "),

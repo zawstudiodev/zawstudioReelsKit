@@ -14,6 +14,7 @@ from reelskit.motion import spec as motion
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import workspace
 from reelskit.project.results import results_folder
+from reelskit.project.results_owner import OtherProjectError
 from reelskit.schema import SpecError
 from reelskit.sound.target import DEFAULT, LoudnessTarget
 from reelskit.standards import TARGET_LUFS
@@ -65,6 +66,14 @@ def planned_target(project: Path) -> LoudnessTarget | None:
     return finished_target(project)
 
 
+def _results(project: Path) -> Path | None:
+    """Return the full path of the results, or None when their folder belongs to another project."""
+    try:
+        return Path(os.path.abspath(results_folder(project)))
+    except OtherProjectError:
+        return None
+
+
 def project_of(film: Path) -> Path | None:
     """Return the project that keeps a finished film or one of its saved versions in its results.
 
@@ -73,5 +82,5 @@ def project_of(film: Path) -> Path | None:
     folders = Path(os.path.abspath(film)).parents
     named = (out.parent for out in folders if out.name == RESULTS and (out.parent / "data" / "reel.json").is_file())
     projects = (file.parents[1] for file in workspace.PROJECTS.glob("*/data/reel.json"))
-    others = (project for project in projects if Path(os.path.abspath(results_folder(project))) in folders)
+    others = (project for project in projects if _results(project) in folders)
     return next(named, None) or next(others, None)
