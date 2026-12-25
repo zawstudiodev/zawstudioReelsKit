@@ -53,7 +53,7 @@ output = 'D:\films'
 | `output` | folder for finished films, see below | `out/` in every project |
 
 The kit reads the file in the folder where you run `reels`, which is the main folder of the repository, and a second one in your user
-folder: `C:\Users\<name>` on Windows, `~` on macOS and Linux. The first of these that has a value decides:
+folder: `%USERPROFILE%` on Windows, `~` on macOS and Linux. The first of these that has a value decides:
 
 1. the option of the command,
 2. the file of the project, such as `reel.json`,
