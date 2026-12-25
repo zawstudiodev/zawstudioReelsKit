@@ -1,8 +1,12 @@
+import contextlib
 import html
+import io
 import re
+import tempfile
 import unittest
 
 from reelskit import doctor
+from reelskit.cli.app import main
 from reelskit.motion.render import PACKAGES_FIX
 from support import ROOT, load_script
 
@@ -37,6 +41,18 @@ class ReadmeInstallTests(unittest.TestCase):
             for fix in fixes:
                 with self.subTest(system=system, fix=fix):
                     self.assertLessEqual(set(fix.replace("&&", "").split()), set(block.split()))
+
+    def test_first_film_has_the_same_steps_as_the_message_after_init(self) -> None:
+        section = self.readme.partition("\n### Your first film\n")[2].partition("\n## ")[0]
+        create, render = readme_install.code_block(self.readme, "### Your first film").splitlines()
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main(create.split()[1:]), 0)
+        commands = re.findall(r"`(reels (?!doctor)[^`]+)`", output.getvalue())
+        self.assertEqual(commands, [render, *re.findall(r"`(reels [^`]+)`", section)])
+        for name in ("brief.md", "film/"):
+            self.assertIn(name, output.getvalue())
+            self.assertIn(f"`{name}`", section)
 
     def test_the_site_installs_the_kit_like_the_readme(self) -> None:
         page = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
