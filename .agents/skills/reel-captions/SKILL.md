@@ -23,11 +23,25 @@ Text first, timing second. Captions are only as good as the text behind them.
    missing characters, use a font that has them. Import again with `--replace`.
    When the recording was cut again, move the saved captions instead: `--shift -0.4 --from 12`, `--scale 0.96` or
    `--merge 0.8`. Show the user the table from `--dry-run` first.
-7. **Show.** In an animated film use `captions()` from `motion.js`, described in `docs/architecture/02-pipeline.md`. Style
-   `.caption`, `.word` and `.word.spoken`. In a text film add `captions` with the path of the file to `film.json`. It shows
-   whole captions without a highlight. When `reels check` names a caption that is too wide, put a line break in its text.
+7. **Show.** In an animated film use `captions(stage, list, { style: 'pop', accent: '#FF3B30' })` from `motion.js`, described
+   in `docs/architecture/02-pipeline.md`. Choose one style for the whole film from the table below. Only for another look leave
+   out `style` and write CSS for `.caption`, `.word` and `.word.spoken`. In a text film add `captions` with the path of the file
+   to `film.json`. It shows whole captions without a highlight. When `reels check` names a caption that is too wide, put a line
+   break in its text.
 8. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
 9. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
+
+## Styles
+
+| Content | Style |
+|---|---|
+| calm film, interview, product, long sentences | `minimal` |
+| song, rhyme, text to read along | `karaoke` |
+| opening, short statements, fast cuts, up to 3 words in a caption | `pop` |
+| tutorial, list, busy picture behind the text | `box` |
+| command, message, quote, search | `typewriter` |
+
+`karaoke`, `pop` and `box` follow single words, so they need word times or short captions. Take the accent from the brand.
 
 ## Report
 
