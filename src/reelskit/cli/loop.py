@@ -18,12 +18,13 @@ def _find_film(path: Path) -> Path:
         return path
     film = path / "out" / f"{os.path.basename(os.path.abspath(path))}.mp4"
     if not film.is_file():
-        raise FileNotFoundError(f"{film} does not exist, run `reels render {path}` first or name another film")
+        raise FileNotFoundError(f"there is no {film}, run `reels render {path}` first or name another film")
     return film
 
 
 def _checked(film: Path) -> Loop:
     loop = check(film)
+    console.provide(loop={"film": film, "smooth": loop.smooth, "picture": loop.picture, "sound": loop.sound})
     show = console.success if loop.smooth else console.warning
     show(f"loop of {film.name}, {loop}")
     return loop

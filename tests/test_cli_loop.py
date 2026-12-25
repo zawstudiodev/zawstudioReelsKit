@@ -17,13 +17,13 @@ class LoopCommandTests(unittest.TestCase):
         project, film = Path("work", "projects", "reel"), Path("work", "projects", "reel", "out", "reel.mp4")
         project.mkdir(parents=True)
         self.assertEqual(main(["loop", str(project)]), 2)
-        self.assertIn(f"[FAIL] {film} does not exist, run `reels render {project}` first", self.errors.getvalue())
+        self.assertIn(f"[FAIL] there is no {film}, run `reels render {project}` first", self.errors.getvalue())
 
     def test_project_in_the_current_folder_keeps_its_name(self) -> None:
         Path("reel").mkdir()
         self.enterContext(contextlib.chdir("reel"))
         self.assertEqual(main(["loop", "."]), 2)
-        self.assertIn(f"{Path('out', 'reel.mp4')} does not exist", self.errors.getvalue())
+        self.assertIn(f"there is no {Path('out', 'reel.mp4')}, run", self.errors.getvalue())
 
     def test_preview_must_be_an_mp4_file(self) -> None:
         touch(Path("film.mp4"))
