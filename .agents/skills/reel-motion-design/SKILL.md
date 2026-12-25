@@ -36,6 +36,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `pulse(t, at, decay)` | hit on the beat: scale, flash, shake |
    | `track(t, keys)` | camera path through several points |
    | `split` and `reveal` | letters rising from a mask |
+   | `clip(parent, file, { at, from, duration, speed })` | a video inside the film, see `docs/architecture/03-providers.md` |
 
 5. Build depth: background, middle and foreground move at different speeds. The camera never stops completely.
 6. Look at frames with `reels frames work/projects/<slug> --at 0.2 0.8 1.6` and fix problems before the render.
