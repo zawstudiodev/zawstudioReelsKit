@@ -11,7 +11,7 @@ from reelskit.cli.arguments import Commands
 from reelskit.delivery import review_page
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.footage import Clip, UnusableClipError, probe
-from reelskit.delivery.settings import engine_file
+from reelskit.delivery.freshness import changed_input
 from reelskit.project import notes
 from reelskit.project.review import collect, film_id, length_note
 from reelskit.standards import MAX_DURATION_S, REVIEW_PAGE_MEGABYTES
@@ -44,9 +44,8 @@ def _probe(film: Path) -> Clip:
 
 
 def _warn_about_film(project: Path, film: Path, clip: Clip) -> None:
-    source = engine_file(project)
-    if source and source.stat().st_mtime > film.stat().st_mtime:
-        console.warning(f"{source.name} is newer than {film.name}: render the film again if its scenes have changed")
+    if changed := changed_input(project, film, Path.cwd()):
+        console.warning(f"{changed.name} is newer than {film.name}: render the film again if the client should see it")
     if note := length_note(project, clip):
         console.warning(f"{note}, so the page lists equal parts of the film and not its scenes")
 

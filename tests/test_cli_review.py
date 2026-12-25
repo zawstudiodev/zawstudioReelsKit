@@ -80,14 +80,18 @@ class ReviewCommandTests(unittest.TestCase):
         self.assertIn("reel.mp4: the file is empty", self.errors.getvalue())
 
     def test_film_older_than_its_project_gives_a_warning(self) -> None:
-        source = touch(self.project / "data" / "motion.json", b'{"page": "film/index.html", "duration": 4}')
-        film = touch(self.project / "out" / "reel.mp4")
-        os.utime(source, (film.stat().st_mtime - 60,) * 2)
+        source = touch(self.project / "data" / "motion.json", b'{"page": "reel/film/index.html", "duration": 4}')
+        page = touch(self.project / "film" / "index.html", b"<img src='/work/assets/logo.png'>")
+        logo, film = touch(Path("work/assets/logo.png")), touch(self.project / "out" / "reel.mp4")
+        for path in (self.project / "data" / "reel.json", source, page, logo, film):
+            os.utime(path, (1_000_000, 1_000_000))
         self.assertEqual(self.review(), 0)
         self.assertNotIn("newer", self.errors.getvalue())
-        os.utime(source, (film.stat().st_mtime + 60,) * 2)
-        self.assertEqual(self.review(duration=2), 0)
-        self.assertIn("[WARN] motion.json is newer than reel.mp4", self.errors.getvalue())
+        for seconds, path in enumerate((source, page, logo), start=1):
+            with self.subTest(path.name):
+                os.utime(path, (1_000_000 + seconds, 1_000_000 + seconds))
+                self.assertEqual(self.review(duration=2), 0)
+                self.assertIn(f"[WARN] {path.name} is newer than reel.mp4", self.errors.getvalue())
         self.assertIn("the page lists equal parts of the film and not its scenes", self.errors.getvalue())
 
 

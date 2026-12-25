@@ -7,18 +7,45 @@ from reelskit import __version__
 from reelskit.cli import (
     agents,
     assets,
+    beats,
     captions,
     console,
     cover,
     delivery,
+    flashing,
     integrations,
+    overview,
+    preview_image,
     project,
     quality,
     render,
     review,
+    theme,
+    versions,
+    wave,
 )
+from reelskit.cli import credits as film_credits
 
-COMMAND_GROUPS = (project, delivery, captions, render, cover, review, agents, assets, integrations, quality)
+COMMAND_GROUPS = (
+    project,
+    overview,
+    delivery,
+    captions,
+    beats,
+    render,
+    versions,
+    flashing,
+    wave,
+    cover,
+    preview_image,
+    review,
+    agents,
+    assets,
+    theme,
+    film_credits,
+    integrations,
+    quality,
+)
 
 
 def _version(_: argparse.Namespace) -> int:
