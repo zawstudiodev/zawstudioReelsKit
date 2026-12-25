@@ -3,16 +3,17 @@ import io
 import json
 import math
 import re
+import shutil
 import tempfile
 import unittest
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import Any
 from unittest import mock
 
 from reelskit.agents.sync import RECORD_NAME, TARGETS
 from reelskit.cli.app import main
-from reelskit.cli.codes import CATALOGUE, GENERAL, identify, separate
+from reelskit.cli.codes import CATALOGUE, GENERAL, identify
 from reelskit.delivery.footage import Clip, Footage
 from reelskit.delivery.profiles import PLATFORMS
 from reelskit.film import soundtrack
@@ -33,17 +34,75 @@ FILM: dict[str, Any] = {
     "scenes": [scene(size=90, y=900)],
 }
 MOTION = {"page": "page.html", "duration": 4}
+SENTENCES = (
+    "Next steps: follow us",
+    "Find the missing file in time",
+    "Your goal must be a number",
+    "a; b must be text",
+)
+QUOTED = (
+    ("command.crashed", "unexpected error: ValueError: {}"),
+    ("argument.unknown", "unrecognized arguments: {}"),
+    ("argument.invalid", "argument --size: {}"),
+    ("argument.invalid", "argument --size: invalid choice: '{}' (choose from 720p, 1080p, 4k)"),
+    ("program.failed", "ffmpeg failed: {}"),
+    ("program.failed", "[image2 @ 0x55d0c8a0] {}"),
+    ("program.failed", "Stream map failed.\n[out#0/mp4 @ 0000021bfe9d7140] {}"),
+    ("page.not_started", "the film page did not start: {}"),
+    ("page.failed", "the film page failed at 1.5 s: {}"),
+    ("page.not_captured", "the browser cannot capture 1.5 s of the film: {}"),
+    ("file.system_error", "[Errno 13] Permission denied: {}"),
+    ("score.failed", "film/score.py, line 3: ValueError: {}"),
+    ("score.type", "motion.json: score must be a Python file with a compose() function, not {}"),
+    ("name.unknown", "reel.json: unknown platform '{}'. Available: all, instagram, tiktok, youtube"),
+    ("json.unknown_field", "reel.json: unknown fields: {}"),
+    ("film.color", "film.json: scenes item 1: invalid color: {}"),
+    ("composition.provider", "film.json: composition needs the provider 'hyperframes', not '{}'"),
+    ("scene.time", "film.json: scenes item 1: scene '{}': start must be lower than end"),
+    ("captions.no_time", "caption 2, after 0:01.000: text without a time: '{}'"),
+    ("assets.path", "asset path is not allowed: {}"),
+    ("assets.path", "song: asset path is not allowed: {}"),
+    ("assets.kind", "song: unknown kind '{}'"),
+    ("chromium.broken", "Chromium is installed but does not start. Run: playwright install chromium\n{}"),
+)
+NAMED = (
+    ("file.missing", "{}: missing file music/song.wav"),
+    ("margin.left", "{}: left edge at 100 px, minimum is 130 px"),
+    ("margin.right", "{}: right edge at 980.5 px, maximum is 950 px"),
+    ("margin.top", "{}: top edge at -5 px, the apps cover everything above 288 px"),
+    ("margin.bottom", "{}: bottom edge at 1800 px, tiktok covers everything below 1248 px"),
+    ("element.size", "{}: y and height must be set together"),
+    ("font.not_checked", "{} is damaged, so its characters were not checked"),
+    ("footage.few_frames", "{}: saved as 60 fps, but shows about 30 new frames/s"),
+    ("footage.soft_crop", "{}: a full-screen vertical crop is enlarged 1.8 times and looks soft"),
+    ("captions.encoding", "{} was read as Windows-1250. Check the special characters."),
+    ("assets.path", "{}: asset path is not allowed: ../song.wav"),
+    ("assets.duplicate", "{}: duplicate id"),
+    ("assets.kind", "{}: unknown kind 'melody'"),
+    ("assets.license", "{}: missing license (required for music)"),
+    ("assets.changed", "{}: SHA-256 does not match the manifest (was the file changed?)"),
+    ("skills.header", "{}: the header is not closed with ---"),
+    ("skills.name", "{}: name must match the folder"),
+    ("skills.no_description", "{}: missing description"),
+    ("skills.own_folder", "{} was not created by a sync, rename or remove it first"),
+)
 REEL = {"slug": "reel", "format": "9:16", "fps": "auto", "resolution": "auto", "duration_s": 4, "elements": []}
+
+
+def examples() -> list[tuple[str, str]]:
+    """Return the codes of the docs with their messages."""
+    text = (ROOT / "docs/architecture/08-ui-ux.md").read_text(encoding="utf-8")
+    rows = ROW.findall(text.partition("### Message codes")[2])
+    return [(code, example.strip("` ").replace(r"\n", "\n")) for code, example in rows]
 
 
 class CatalogueTests(unittest.TestCase):
     def test_docs_list_every_code_with_a_message_that_gets_it(self) -> None:
-        text = (ROOT / "docs/architecture/08-ui-ux.md").read_text(encoding="utf-8")
-        rows = ROW.findall(text.partition("### Message codes")[2])
+        rows = examples()
         self.assertEqual([code for code, _ in rows], [*(code for code, _ in CATALOGUE), GENERAL])
         for code, example in rows:
             with self.subTest(code):
-                self.assertEqual(identify(example.strip("` ").replace(r"\n", "\n"))[0], code)
+                self.assertEqual(identify(example)[0], code)
 
     def test_codes_are_unique_and_name_their_area(self) -> None:
         codes = [code for code, _ in CATALOGUE]
@@ -62,17 +121,36 @@ class CatalogueTests(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(identify(text)[1], file)
 
-    def test_joined_problems_are_separated_only_when_every_part_is_known(self) -> None:
-        self.assertEqual(
-            separate("reel.json: format must be 9:16; fps must be one of: auto, 24"),
-            ["reel.json: format must be 9:16", "reel.json: fps must be one of: auto, 24"],
-        )
-        for text in (
-            "one text; with a semicolon",
-            "missing file a; b.html",
-            "reel.json: format must be 9:16; and more",
-        ):
-            self.assertEqual(separate(text), [text])
+    def test_choices_of_a_pattern_are_in_a_group(self) -> None:
+        """The order of the patterns depends on their first and last character, so a loose ``|`` would mislead it."""
+        for code, pattern in CATALOGUE:
+            rest = re.sub(r"\\.|\[[^]]+\]", "", pattern)
+            while (shorter := re.sub(r"\([^()]*\)", "", rest)) != rest:
+                rest = shorter
+            with self.subTest(code):
+                self.assertNotRegex(rest, "[(|)]")
+
+
+class UserTextTests(unittest.TestCase):
+    """A text of the user or of another program must never choose the code of the message that holds it."""
+
+    def assert_code(self, code: str, template: str, texts: Collection[str]) -> None:
+        for text in texts:
+            with self.subTest(code, text=text):
+                self.assertEqual(identify(template.format(text))[0], code)
+
+    def test_quoted_text_that_looks_like_another_message(self) -> None:
+        texts = [*SENTENCES, *(example for _, example in examples())]
+        texts += [f"a; {text}" for text in texts]
+        for code, template in QUOTED:
+            self.assert_code(code, template, texts)
+
+    def test_names_that_look_like_the_start_of_another_message(self) -> None:
+        """A name such as ``ffmpeg failed`` is left out: a message with any text after it cannot be told apart."""
+        starts = [example.partition(": ")[0] for _, example in examples() if ": " in example]
+        names = {"build failed", "score.py", *starts} - {template.partition(": {}")[0] for _, template in QUOTED}
+        for code, template in NAMED:
+            self.assert_code(code, template, names)
 
 
 class RealMessagesTests(unittest.TestCase):
@@ -134,6 +212,27 @@ class RealMessagesTests(unittest.TestCase):
             self.assert_check([({"reel": reel}, codes)])
         half, negative = high | {"height": None}, wide | {"width": -5}
         self.assert_check([({"reel": REEL | {"elements": [half, negative]}}, ["element.size", "element.size"])])
+
+    def test_texts_of_the_user_do_not_choose_the_code(self) -> None:
+        for text in SENTENCES:
+            with self.subTest(text):
+                touch(Path("film.srt"), f"1\n00:00:00,000 --> 00:00:01,000\nA\n\n{text}\n".encode())
+                self.assertEqual(self.codes("captions", PROJECT, "film.srt"), ["captions.no_time"])
+                reversed_scene = FILM | {"scenes": [scene(size=90, y=900, start=2, text=text)]}
+                self.assert_check([({"film": reversed_scene}, ["scene.time"])])
+        names = ("usage", "removed", "build failed", "tests", "python", "missing file")
+        elements = [{"name": name, "x": 200, "width": 800} for name in names]
+        self.assert_check([({"reel": REEL | {"elements": elements}}, ["margin.right"] * len(names))])
+        touch(workspace.ASSETS / "music" / "one.wav", b"1")
+        self.assertIn("assets.scanned", self.codes("assets", "scan"))
+        manifest = workspace.ASSETS / "manifest.json"
+        entry = json.loads(manifest.read_text(encoding="utf-8"))["assets"][0]
+        manifest.write_text(json.dumps({"assets": [entry | {"id": name} for name in names]}), encoding="utf-8")
+        self.assertEqual(self.codes("assets", "verify"), ["assets.license"] * len(names))
+
+    def test_every_problem_of_a_render_is_a_message(self) -> None:
+        self.write(motion=MOTION | {"page": "none; score.py.html", "width": 720, "audio_lufs": 0})
+        self.assertEqual(self.codes("render", PROJECT), ["setting.layout_size", "setting.loudness", "file.missing"])
 
     def test_animated_film(self) -> None:
         touch(Path("song.wav"))
@@ -278,6 +377,9 @@ class RealMessagesTests(unittest.TestCase):
                 touch(Path(".agents/skills/demo/SKILL.md"), text.encode())
                 self.assertEqual(self.codes("skills", "list"), [code])
         self.assertEqual(self.codes("skills", "sync", "--agent", "none"), ["argument.invalid"])
+        touch(Path(".agents/skills/other/SKILL.md"), b"---\nname: demo\n---")
+        self.assertEqual(self.codes("skills", "sync"), ["skills.name", "skills.no_description"])
+        shutil.rmtree(".agents/skills/other")
         for agent, folder in TARGETS.items():
             code = "skills.not_needed" if folder is None else "skills.copied"
             self.assertEqual(self.codes("skills", "sync", "--agent", agent), [code])
@@ -299,6 +401,7 @@ class RealMessagesTests(unittest.TestCase):
             (["render", PROJECT, "--provider", "ffmpeg"], "argument.no_effect"),
             (["render", PROJECT, "--fps", "29"], "argument.invalid"),
             (["render", PROJECT, "--workers", "0"], "argument.invalid"),
+            (["render", PROJECT, "--s", "1"], "argument.invalid"),
             (["render", PROJECT, "--fast"], "argument.unknown"),
             (["render"], "argument.missing"),
             (["render", PROJECT, "--from", "3", "--to", "9"], "moment.outside"),

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import inspect
 import io
 import json
@@ -56,10 +57,11 @@ class Report:
         self._data: dict[str, object] = {}
         self.printed = io.TextIOWrapper(self._bytes, "utf-8", errors="replace", newline="\n", write_through=True)
 
-    def add(self, level: Level, text: str) -> None:
+    def add(self, level: Level, text: str, name: str | None = None) -> None:
+        """Add one message. With the name of a check, the rest of the text does not decide the code."""
         with self._lock:
             self._take_printed()
-            self._add(level, text)
+            self._add(level, text, name)
 
     def add_file(self, path: str) -> None:
         if path not in self._files:
@@ -74,12 +76,12 @@ class Report:
         content = {"ok": ok, "messages": self._messages, "files": self._files, "data": _plain(self._data)}
         return json.dumps(content, indent=2)
 
-    def _add(self, level: Level, text: str) -> None:
-        for part in codes.separate(text) if level == "fail" else [text]:
-            code, file = codes.identify(part)
-            self._messages.append({"level": level, "code": code, "text": part})
-            if file is not None:
-                self.add_file(file)
+    def _add(self, level: Level, text: str, name: str | None = None) -> None:
+        """Keep a message. Only success names a file that is there, and ``score.py`` can print any other line."""
+        code, file = codes.identify(text if name is None else f"{name}: ")
+        self._messages.append({"level": level, "code": code, "text": text})
+        if file is not None and level == "ok":
+            self.add_file(file)
 
     def _take_printed(self, finished: bool = False) -> None:
         """Turn printed text into messages. A line without its end waits for the rest of it."""
@@ -111,6 +113,7 @@ class Parser(argparse.ArgumentParser):
         if _active is None:
             super().print_help(file)
         else:
+            self.color = False
             _active.add("note", self.format_help().strip())
 
     def error(self, message: str) -> NoReturn:
@@ -167,6 +170,17 @@ def _exit_code(command: Callable[[], int], report: Report) -> int:
     return 1
 
 
+def _print_object(text: str) -> None:
+    """Print the object. A reader may close the pipe early, which is no error. Windows reports it in two ways."""
+    try:
+        print(text, flush=True)
+    except OSError as error:
+        if error.errno not in (errno.EPIPE, errno.EINVAL):
+            raise
+        with open(os.devnull, "wb") as nowhere:
+            os.dup2(nowhere.fileno(), sys.stdout.fileno())
+
+
 def print_json(command: Callable[[], int]) -> int:
     """Run a command and print one JSON object about it, whatever the command does."""
     global _active
@@ -176,5 +190,5 @@ def print_json(command: Callable[[], int]) -> int:
             code = _exit_code(command, report)
     finally:
         _active = None
-    print(report.as_json(ok=code == 0))
+    _print_object(report.as_json(ok=code == 0))
     return code

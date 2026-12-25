@@ -81,7 +81,8 @@ reels check work/projects/my-film --json
 | `files` | paths that the command wrote |
 | `data` | values of the command, see the table below; `_s`, `_mb` and `_lufs` at the end of a name are units, and `null` means that there is no value |
 
-- Compare the `code`, never the `text`. A text can be improved in any release, a code stays the same.
+- Compare the `code`, never the `text`. A text can be improved in any release, a code stays the same. It also does not depend on a
+  caption, a name or an error of another program inside the text.
 - The exit codes are the same as without the option. The object is also printed for a wrong argument, an error and Ctrl+C.
 - The object comes at the end of the command. `reels webhook serve --json` prints it when the receiver stops.
 - Standard output holds nothing but the object, and failures and warnings are in it too. What other programs print, for example a tool
@@ -102,8 +103,13 @@ reels check work/projects/my-film --json
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
 
 - `console.show(table, name=values)` prints a table, and with `--json` it gives the values instead. `console.provide(name=value)` only gives the values.
-- `console.wrote(path)` adds a file. The messages `rendered: <path>` and `saved ...: <path>` do it by themselves.
+- `console.wrote(path)` adds a file. The messages `[OK] rendered: <path>` and `[OK] saved ...: <path>` do it by themselves.
+- `console.row(ok, name, message)` prints the result of a check. A failure can have many lines and stays one message.
+- An error with several problems is a `SpecError` with a list of them. Each problem becomes a message.
 - A new message gets its code in `src/reelskit/cli/codes.py` and a row in the list below. A test keeps the two equal.
+- The pattern of a message that holds a text of the user starts with `^` and ends with `$`: `^caption \d+: no time: '.*'$`. When a name
+  comes first, the pattern ends with the fixed words and `$`: `: duplicate id$`. Then no caption or name can give another code. Add
+  such a message to `UserTextTests` in `tests/test_codes.py`.
 
 ### Message codes
 

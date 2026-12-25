@@ -16,7 +16,7 @@ def _ci(args: argparse.Namespace) -> int:
         results = ci.run(root, include_tests=not args.skip_tests)
     console.provide(checks=results)
     for result in results:
-        print(console.status(result.ok, f"{result.name}: {result.message}"))
+        console.row(result.ok, result.name, result.message)
     failed = [result.name for result in results if not result.ok]
     print(console.status(not failed, f"CI: failed checks: {', '.join(failed)}" if failed else "CI: all checks passed"))
     return 1 if failed else 0

@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from reelskit.cli import json_output
+from reelskit.schema import SpecError
 
 
 def status(ok: bool, message: str) -> str:
@@ -17,6 +18,22 @@ def _collected(level: json_output.Level, message: str) -> bool:
     if report is not None:
         report.add(level, message)
     return report is not None
+
+
+def error(error: Exception) -> None:
+    """Print an error. With ``--json`` every problem of a ``SpecError`` is a message of its own."""
+    several = error.problems if isinstance(error, SpecError) else [str(error)]
+    for message in several if json_output.active() else [str(error)]:
+        failure(message)
+
+
+def row(ok: bool, name: str, message: str) -> None:
+    """Print the result of a check. A failure can hold any text and many lines, so its name decides the code."""
+    text = f"{name}: {message}"
+    if report := json_output.active():
+        report.add("ok" if ok else "fail", text.strip(), None if ok else name)
+    else:
+        print(status(ok, text))
 
 
 def success(message: str) -> None:

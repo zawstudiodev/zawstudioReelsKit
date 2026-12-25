@@ -6,6 +6,7 @@ from reelskit.delivery.settings import engine_file
 from reelskit.film.spec import FilmSpec
 from reelskit.film.validation import validate_film
 from reelskit.motion import spec as motion
+from reelskit.schema import SpecError
 
 
 def require_engine_file(project: Path) -> Path:
@@ -20,4 +21,4 @@ def require_renderable(spec: motion.MotionSpec | FilmSpec) -> None:
     root = Path.cwd()
     problems = validate_film(spec, root) if isinstance(spec, FilmSpec) else motion.problems(spec, root)
     if problems:
-        raise ValueError("; ".join(problems))
+        raise SpecError(problems)

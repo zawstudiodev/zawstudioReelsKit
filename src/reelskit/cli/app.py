@@ -35,7 +35,7 @@ def _run(argv: list[str]) -> int:
         console.warning("stopped by the user")
         return 130
     except (RuntimeError, ValueError, OSError) as error:
-        console.failure(str(error))
+        console.error(error)
         return 2
     return code
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from reelskit import __version__, doctor
+from reelskit import __version__, ci, doctor
 from reelskit.cli import app, console, json_output
 from reelskit.cli.app import main
 from reelskit.integrations.events import Event, EventLog
@@ -47,6 +47,12 @@ def handler(_):
 
 app.COMMAND_GROUPS = (Group,)
 sys.exit(app.main(sys.argv[1:]))
+"""
+LONG_COMMAND = """
+import sys
+from reelskit.cli import console, json_output
+
+sys.exit(json_output.print_json(lambda: console.provide(text="a" * 10**6) or 3))
 """
 
 
@@ -114,6 +120,8 @@ class OptionTests(JsonTestCase):
         (message,) = self.run_json("check", "--help")["messages"]
         self.assertEqual((message["level"], message["code"]), ("note", "command.help"))
         self.assertIn("project_dir", message["text"])
+        with mock.patch.dict("os.environ", FORCE_COLOR="1"):
+            self.assertEqual(self.run_json("check", "--help")["messages"], [message])
 
     def test_exit_codes_are_the_same_as_for_text(self) -> None:
         self.write("film", [])
@@ -149,6 +157,7 @@ class ForeignCommandTests(JsonTestCase):
 
     def test_printed_text_becomes_messages(self) -> None:
         def handler() -> None:
+            print("saved stems: song.wav")
             print("[OK] rendered: out/żółw.mp4")
             print(console.table(("Name", "Size"), [("A", "1")]))
             print("\nNote: first.\n[WARN] second\n[--] tool: missing\n       Install: tool")
@@ -159,6 +168,7 @@ class ForeignCommandTests(JsonTestCase):
         self.assertEqual(
             [(message["level"], message["code"], message["text"]) for message in content["messages"]],
             [
+                ("note", "file.saved", "saved stems: song.wav"),
                 ("ok", "render.done", "rendered: out/żółw.mp4"),
                 ("note", "output.table", "Name  Size\n----  ----\nA     1"),
                 ("note", "other", "first."),
@@ -217,6 +227,15 @@ class ForeignCommandTests(JsonTestCase):
         lines = sorted(result.stderr.splitlines())
         self.assertEqual(lines, ["a line of a library", "a line of a program", "a line to the real stream"])
 
+    def test_reader_can_close_the_pipe_early(self) -> None:
+        reader, writer = os.pipe()
+        process = subprocess.Popen([sys.executable, "-c", LONG_COMMAND], stdout=writer, stderr=subprocess.PIPE)
+        os.close(writer)
+        self.assertEqual(os.read(reader, 1), b"{")
+        os.close(reader)
+        errors = process.communicate(timeout=60)[1]
+        self.assertEqual((process.returncode, errors), (3, b""))
+
 
 class DataTests(JsonTestCase):
     def test_check_gives_the_settings_and_the_free_area(self) -> None:
@@ -269,6 +288,29 @@ class DataTests(JsonTestCase):
         )
         self.assertEqual(content["data"]["ready_engines"], [])
         self.assertEqual(content["messages"][0]["text"], "ffmpeg: not found\nFix: install it")
+
+    def test_every_check_of_ci_is_one_message(self) -> None:
+        error = "*** Error compiling 'a.py'...\n  File \"a.py\", line 1\n    def a(:\nSyntaxError: invalid syntax\n"
+        results = [
+            ci.CheckResult("compile", False, error),
+            ci.CheckResult("projects", False, "reel: reel.json: format must be 9:16; reel: title: duplicate id"),
+            ci.CheckResult("assets", True, "2 entries match the manifest"),
+        ]
+        touch(Path("src/reelskit/cli.py"))
+        touch(Path(".agents/skills/demo/SKILL.md"))
+        with mock.patch.object(ci, "run", return_value=results):
+            messages = self.run_json("ci", code=1)["messages"]
+            output = self.run_text("ci")[1]
+        self.assertEqual(
+            [(message["level"], message["code"], message["text"]) for message in messages],
+            [
+                ("fail", "ci.check", f"compile: {error.strip()}"),
+                ("fail", "ci.check", f"projects: {results[1].message}"),
+                ("ok", "assets.valid", "assets: 2 entries match the manifest"),
+                ("fail", "ci.result", "CI: failed checks: compile, projects"),
+            ],
+        )
+        self.assertTrue(output.startswith(f"[FAIL] compile: {error}\n[FAIL] projects: reel: "), output)
 
     def test_render_gives_its_settings_before_it_fails(self) -> None:
         touch(Path("main.ttf"), tiny_font("A"))
