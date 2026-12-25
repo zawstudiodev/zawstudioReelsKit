@@ -236,7 +236,7 @@ A new command needs no code for this, because every message that it prints with 
 | `margin.bottom` | `title: bottom edge at 1800 px, the apps cover everything below 1248 px` |
 | `element.size` | `title: y and height must be set together` |
 | `film.missing` | `no motion.json or film.json in work/projects/my-film/data` |
-| `film.not_rendered` | `there is no work/projects/my-film/out/my-film.mp4, render the project first or give the path of a film` |
+| `film.not_rendered` | `` there is no work/projects/my-film/out/my-film.mp4, run `reels render work/projects/my-film` first or name another film `` |
 | `film.two_files` | `motion.json is rendered and film.json is not: delete data/motion.json to render film.json` |
 | `film.length_differs` | `different film lengths: 4 s in reel.json (duration_s), 6 s in motion.json (duration). The render uses motion.json, set the same length everywhere` |
 | `film.no_length` | `no length of the film in work/projects/my-film/data, find the reason: reels check work/projects/my-film` |

@@ -17,6 +17,7 @@ from reelskit.motion.render import packages_fix
 from reelskit.motion.score import run_score
 from reelskit.project.config import film_length
 from reelskit.schema import build, read_object
+from reelskit.shell import quoted
 
 if TYPE_CHECKING:
     from reelskit.sound.beats import Beats, Curve
@@ -73,7 +74,7 @@ def path_of(project_dir: Path) -> Path:
 def load(project_dir: Path) -> BeatFile:
     path = path_of(project_dir)
     if not path.is_file():
-        raise FileNotFoundError(f"no {path}, find the beats first: reels beats {project_dir}")
+        raise FileNotFoundError(f"no {path}, find the beats first: reels beats {quoted(project_dir)}")
     return build(BeatFile, read_object(path), path.name)
 
 
@@ -103,7 +104,9 @@ def _choose_music(project_dir: Path, file: Path | None) -> Music:
     music = film_music(project_dir)
     if file is None:
         if music is None:
-            raise ValueError(f"{project_dir} has no music of its own, name a file: reels beats {project_dir} <file>")
+            raise ValueError(
+                f"{project_dir} has no music of its own, name a file: reels beats {quoted(project_dir)} <file>"
+            )
         return music
     root, path = Path.cwd().resolve(), file.resolve()
     if music is not None and (root / music.file).resolve() == path:
@@ -155,7 +158,9 @@ def find(
 
     length = film_length(project_dir)
     if length is None:
-        raise ValueError(f"no length of the film in {project_dir / 'data'}, find the reason: reels check {project_dir}")
+        raise ValueError(
+            f"no length of the film in {project_dir / 'data'}, find the reason: reels check {quoted(project_dir)}"
+        )
     if first_bar is not None:
         require_moment(first_bar, length)
     music = _choose_music(project_dir, file)

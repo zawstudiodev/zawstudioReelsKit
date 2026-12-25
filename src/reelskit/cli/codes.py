@@ -138,8 +138,8 @@ CATALOGUE = (
     (
         "film.not_rendered",
         (
-            r"^(there is no .+, (render the project first or give the path of a film"
-            r"|run `reels render .+` first or name another film)|there is no film to review at .+: .+)$"
+            r"^(there is no .+, run `reels render .+` first or name another film"
+            r"|there is no film to review at .+: .+)$"
         ),
     ),
     ("film.two_files", r"(^|, so )motion\.json is rendered( and film\.json is not: |\.$)"),
