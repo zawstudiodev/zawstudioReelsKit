@@ -139,6 +139,51 @@ sys.exit(code)
 LONGER_PAGE = """
 window.film = { duration: 9, ready: true, seek() { throw new Error('first frame') } };
 """
+SAFE_AREA_FILM = """
+import { captions, createFilm, el, pose, svg, tween } from 'motion';
+
+const stage = document.getElementById('stage');
+
+function text(words, style, parent = stage) {
+  const node = el(parent, 'p', words);
+  node.style = `position: absolute; white-space: nowrap; font: 60px/1 sans-serif; color: #fff; left: 200px; ${style}`;
+  return node;
+}
+
+const late = text('Order <b>today</b>', 'top: 400px; left: 130px');
+const short = text('Short visit', 'top: 480px; left: 130px');
+const flying = text('Flies in', 'top: 560px');
+const box = text('', 'top: 640px; width: 600px; height: 80px; overflow: hidden');
+text('Cut by its box', 'left: -190px', box);
+text('Decoration', 'top: 720px; left: 20px').dataset.decor = '';
+text('Nearly transparent', 'left: -190px', text('', 'top: 800px; opacity: 0.05'));
+text('Not displayed', 'top: 800px; left: 20px; display: none');
+text('Not visible', 'top: 800px; left: 20px; visibility: hidden');
+text('Wiped away', 'top: 800px; left: 20px; clip-path: inset(0 100% 0 0)');
+text('Waits outside', 'top: 800px; left: -900px');
+text('Rounding', 'top: 880px; left: 127px');
+text('Enlarged', 'top: 960px; left: 150px; transform: translateX(-40px) scale(1.5); transform-origin: 0 0');
+text('Under the buttons', 'top: 1250px');
+const drawing = svg(stage, 'svg', { viewBox: '0 0 540 960', width: 1080, height: 1920 });
+svg(drawing, 'text', { x: 50, y: 575, 'font-size': 30, fill: '#fff' }).textContent = 'Drawn text';
+const show = captions(stage, [{ start: 0, end: 4, text: 'Words of one caption' }]);
+
+createFilm({
+  duration: 4,
+  scenes: [],
+  always(t) {
+    show(t);
+    pose(late, { x: t >= 1 && t < 1.5 ? -24 : 0 });
+    pose(short, { x: t >= 1 && t < 1.4 ? -60 : 0 });
+    pose(flying, { x: -900 * (1 - tween(t, 0.5, 0.4)) });
+  },
+});
+"""
+SAFE_AREA_STYLE = """
+body { margin: 0; background: #000; }
+p { margin: 0; }
+.caption { position: absolute; left: 90px; top: 1060px; font: 60px/1 sans-serif; color: #fff; }
+"""
 CAPTION_SRT = "1\n00:00:00,200 --> 00:00:01,200\nZażółć\nGĘŚLĄ\n"
 CAPTION_STYLE = """
 body { margin: 0; background: #000; color: #808080; font: 700 180px sans-serif; }
@@ -531,8 +576,9 @@ class MotionFilmTests(LiveTestCase):
         self.page = "work/projects/motion/film/index.html"
 
     def test_new_project_renders_without_any_change(self) -> None:
-        self.assertNotIn("[WARN]", self.reels("check", self.project))
-        self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        self.assertNotIn("[WARN]", self.reels("check", self.project, "--deep"))
+        options = ("--quality", "draft", "--size", "720p", "--workers", "2")
+        self.assertNotIn("[WARN]", self.reels("render", self.project, *options))
         out = self.project / "out/motion.mp4"
         self.assertEqual((probe(out)["video"]["width"], probe(out)["video"]["nb_frames"]), (720, "120"))
         self.assertGreater(picture_distance((out, 0), (out, 2)), 2)
@@ -633,6 +679,26 @@ class MotionFilmTests(LiveTestCase):
             [place for place, value in changed.items() if value],
             ["above the top edge", "below the bottom edge", "left margin", "right margin"],
         )
+
+    def test_text_outside_the_safe_area_fails_the_check_and_warns_after_a_render(self) -> None:
+        self.write("work/projects/motion/film/film.js", SAFE_AREA_FILM)
+        self.write("work/projects/motion/film/style.css", SAFE_AREA_STYLE)
+        check = self.reels("check", self.project, "--deep", code=1)
+        render = self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        for output, label in ((check, "[FAIL]"), (render, "[WARN]")):
+            messages = [line for line in output.splitlines() if line.startswith(label)]
+            with self.subTest(label):
+                self.assertEqual(len(messages), 5, output)
+                for expected in (
+                    '"Order today" leaves the safe area by 24 px at 1 s: its left edge is at 106 px',
+                    '"Enlarged" leaves the safe area by 20 px at 0 s: its left edge is at 110 px',
+                    '"Drawn text" leaves the safe area by 30 px at 0 s: its left edge is at 100 px',
+                    '"Words of one caption" leaves the safe area by 40 px at 0 s: its left edge is at 90 px',
+                ):
+                    self.assertIn(f"{label} {expected}, the limit is 130 px", messages)
+                self.assertRegex(
+                    output, r'"Under the buttons" leaves .* its bottom edge is at \d+ px, the limit is 1248 px'
+                )
 
     def test_cover_is_drawn_at_the_output_size(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})

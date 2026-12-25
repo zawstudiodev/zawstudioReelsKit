@@ -9,7 +9,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from reelskit.cli import checks, console
+from reelskit.cli import checks, console, safe_area
 from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
@@ -117,10 +117,11 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     span = choose_span(args.start, args.end, spec.duration, spec.fps) if _is_preview(args) else None
     size, quality, workers = settings.size, settings.quality, args.workers or DEFAULT_WORKERS
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
+    inspect = None if span else partial(safe_area.warn, spec, settings.platform)
 
     def job() -> Path:
         return motion_render.render(
-            spec, root, out, size=size, quality=quality, workers=workers, span=span, on_length=warn
+            spec, root, out, size=size, quality=quality, workers=workers, span=span, on_length=warn, inspect=inspect
         )
 
     _logged(_project_name(args), "motion", settings, span, job)
