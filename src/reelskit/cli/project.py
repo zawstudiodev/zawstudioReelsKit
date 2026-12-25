@@ -5,13 +5,13 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import doctor
-from reelskit.cli import console, json_data, params, ratio, safe_area
+from reelskit.cli import console, json_data, params, platforms, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
 from reelskit.cli.overview import record_check
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS
-from reelskit.delivery.settings import engine_file
+from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
 from reelskit.project.config import check_project, warnings
@@ -42,6 +42,7 @@ def _init(args: argparse.Namespace) -> int:
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
+    platforms.explain(target_platform(read_json(target / "data" / "reel.json")))
     print(f"It already has a short sample film. Next steps:\n{_next_steps(target)}")
     return 0
 
@@ -81,7 +82,7 @@ def register(commands: Commands) -> None:
     init.add_argument("slug", help="folder name, e.g. summer-in-gdansk")
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
-    init.add_argument("--platform", choices=tuple(PLATFORMS), help="where the film will be published")
+    init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)
     init.set_defaults(handler=_init)
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")

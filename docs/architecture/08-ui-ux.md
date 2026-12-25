@@ -126,7 +126,12 @@ reels check work/projects/my-film --json
     },
     "target_lufs": null,
     "target_source": null,
-    "tolerance_lu": null
+    "tolerance_lu": null,
+    "platforms": [
+      "instagram",
+      "tiktok",
+      "youtube"
+    ]
   }
 }
 ```
@@ -148,14 +153,14 @@ reels check work/projects/my-film --json
 
 | Command | `data` |
 |---|---|
-| `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, `safe_area` with the edges in layout pixels, `ratios` with these edges for every checked shape, and the loudness as `target_lufs`, `target_source` and `tolerance_lu`, null when there are problems or no sound is planned |
+| `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, `safe_area` with the edges in layout pixels, `ratios` with these edges for every checked shape, `platforms` that the check stands for, and the loudness as `target_lufs`, `target_source` and `tolerance_lu`, null when there are problems or no sound is planned |
 | `check --deep` | also `texts_outside` with `ratio`, `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `schema` | `schemas` with `file` and `address`; with the name of a file its `schema`; with `--out` only the saved `files` |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
-| `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
+| `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
 | `render`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
@@ -217,7 +222,7 @@ A new command needs no code for this, because every message that it prints with 
 | `score.no_compose` | `score.py has no compose() function` |
 | `score.no_sound` | `compose() in score.py returns nothing, end it with return and the sound` |
 | `score.type` | `motion.json: score must be a Python file with a compose() function, not film/song.wav` |
-| `name.unknown` | `reel.json: unknown platform 'vimeo'. Available: all, instagram, tiktok, youtube` |
+| `name.unknown` | `reel.json: unknown platform 'vimeo'. Available: all, instagram, tiktok, youtube, facebook, linkedin, x, threads, pinterest, snapchat` |
 | `file.missing` | `missing file: work/projects/my-film/data/reel.json` |
 | `file.unreadable` | `cannot read film.mp4: it is damaged, not fully copied or not a video` |
 | `file.system_error` | `[Errno 13] Permission denied: 'out/cover.png'` |
@@ -345,6 +350,11 @@ A new command needs no code for this, because every message that it prints with 
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |
 | `platform.bitrate` | `4k peaks at 68 Mbps, the limit for instagram is 25 Mbps.` |
+| `platform.length` | `the film is 120 s long, the limit for facebook is 90 s` |
+| `platform.ratio` | `the film is 16:9, pinterest asks for 9:16, 4:5 or 1:1` |
+| `platform.shared` | `the platform all stands for instagram, tiktok and youtube, choose another platform for its own limits.` |
+| `platform.no_zones` | `linkedin publishes no covered zones, so the kit uses the ones of the platform all.` |
+| `platform.outdated` | `` the limits of the platform facebook were read on 2026-12-25, more than six months ago, and can be out of date: update reelskit or compare them with the sources in `reels profiles` `` |
 | `output.folder` | `cannot save to out, it is a folder: give --out a file name that ends with .mp4` |
 | `output.file_type` | `--out must end with .mp4, not 'film.mov'` |
 | `output.locked` | `cannot replace out/my-film.mp4: close the program that has it open, remove its write protection or choose another --out` |

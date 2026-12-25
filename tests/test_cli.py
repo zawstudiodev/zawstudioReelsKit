@@ -16,7 +16,7 @@ from reelskit.cli.app import main
 from reelskit.cli.codes import identify
 from reelskit.delivery.loop import Loop
 from reelskit.delivery.picture_check import Part, allowed_parts
-from reelskit.delivery.profiles import PLATFORMS
+from reelskit.delivery.profiles import PLATFORMS, VERTICAL
 from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import Event, EventLog
@@ -148,7 +148,11 @@ class CommandTests(unittest.TestCase):
         self.write_text_film({"platform": "tiktok", "fps": 50})
         for options, frames, zones in (
             ((), [20, 49, 99], None),
-            (("--at", "3", "0.5", "3.01", "--zones", "--out", "sheet.png"), [150, 25, 150], PLATFORMS["tiktok"].zones),
+            (
+                ("--at", "3", "0.5", "3.01", "--zones", "--out", "sheet.png"),
+                [150, 25, 150],
+                PLATFORMS["tiktok"].zones_for(VERTICAL),
+            ),
         ):
             with self.subTest(options=options), mock.patch("reelskit.film.sheet.contact_sheet") as sheet:
                 self.assertEqual(main(["frames", "reel", *options]), 0)
@@ -210,7 +214,7 @@ class CommandTests(unittest.TestCase):
         ):
             self.assertEqual(main(["frames", "reel", "--zones"]), 0)
         scan.assert_not_called()
-        self.assertEqual(sheet.call_args.args[4], PLATFORMS["tiktok"].zones)
+        self.assertEqual(sheet.call_args.args[4], PLATFORMS["tiktok"].zones_for(VERTICAL))
 
     def test_cover_explains_a_wrong_moment_format_and_project(self) -> None:
         touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
@@ -352,6 +356,7 @@ class CommandTests(unittest.TestCase):
         failed = subprocess.CompletedProcess([], 1, "", "moov atom not found")
         self.enterContext(mock.patch("shutil.which", return_value="tool"))
         self.enterContext(mock.patch("subprocess.run", return_value=failed))
+        self.enterContext(mock.patch("reelskit.cli.delivery.outdated", return_value=[]))
         render = ("render", project, "--skip-picture-check")
         for command in (("recommend", project), render, ("cover", project, "--at", "1")):
             with self.subTest(command=command[0]):
@@ -380,9 +385,9 @@ class CommandTests(unittest.TestCase):
     def test_profiles_show_the_loudness_of_a_platform(self) -> None:
         with mock.patch.dict(PLATFORMS, {"youtube": replace(PLATFORMS["youtube"], target_lufs=-13.5)}):
             self.assertEqual(main(["profiles"]), 0)
-        platforms = self.output.getvalue().split("Loudness\n")[1].splitlines()
-        self.assertRegex(platforms[-1], r"^youtube .*  -13\.5 LUFS$")
-        self.assertRegex(platforms[-2], r"^tiktok .*  not stated$")
+        platforms = self.output.getvalue().split("Loudness\n")[1].split("\n\n")[0]
+        self.assertRegex(platforms, r"(?m)^youtube .*  -13\.5 LUFS$")
+        self.assertRegex(platforms, r"(?m)^tiktok .*  not stated$")
 
     def test_events_show_only_the_requested_number(self) -> None:
         log = EventLog(workspace.EVENTS)

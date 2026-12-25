@@ -6,6 +6,7 @@ from unittest import mock
 
 from reelskit import defaults
 from reelskit.defaults import BUILT_IN, SETTINGS, Value, choose, load
+from reelskit.delivery.profiles import PLATFORMS
 from reelskit.schema import SpecError
 from support import touch
 
@@ -112,7 +113,7 @@ class ValueTests(DefaultsCase):
         self.assert_refused(
             'platform = "vimeo"\nquality = "best"\nworkers = 0\noutput = ""',
             "~/reels.toml: workers must be a whole number, 1 or more",
-            "reels.toml: unknown platform 'vimeo'. Available: all, instagram, tiktok, youtube",
+            f"reels.toml: unknown platform 'vimeo'. Available: {', '.join(PLATFORMS)}",
             "reels.toml: unknown quality 'best'. Available: draft, standard, master",
             "reels.toml: workers must be a whole number, 1 or more",
             "reels.toml: output must be a folder, written with / or in single quotes, such as 'D:\\films'",
