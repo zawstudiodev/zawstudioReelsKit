@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import doctor
-from reelskit.cli import console, json_data, ratio, safe_area
+from reelskit.cli import console, json_data, platforms, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
@@ -39,6 +39,7 @@ def _init(args: argparse.Namespace) -> int:
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
+    platforms.explain(PLATFORMS[args.platform])
     print(f"It already has a short sample film. Next steps:\n{_next_steps(target)}")
     return 0
 
@@ -73,7 +74,7 @@ def register(commands: Commands) -> None:
     init.add_argument("slug", help="folder name, e.g. summer-in-gdansk")
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
-    init.add_argument("--platform", choices=tuple(PLATFORMS), default="all", help="where the film will be published")
+    init.add_argument("--platform", choices=tuple(PLATFORMS), default="all", help=platforms.CHOICE_HELP)
     init.set_defaults(handler=_init)
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")
