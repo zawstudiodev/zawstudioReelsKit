@@ -19,6 +19,7 @@ from reelskit.integrations.events import Event, EventLog
 from reelskit.motion.render import LengthReport
 from reelskit.project import workspace
 from reelskit.sound.loudness import NoSoundTrackError
+from reelskit.sound.meter import Moment, NoLoudnessError, SoundLevels
 from support import scene, tiny_font, touch
 
 
@@ -133,12 +134,39 @@ class CommandTests(unittest.TestCase):
                     self.assertTrue(errors.getvalue().startswith(f"[FAIL] {message}"), errors.getvalue())
                     draw.assert_not_called()
 
-    def test_frames_explain_that_they_need_an_animated_film(self) -> None:
-        path = touch(Path("reel/data/film.json"), b"{}")
-        self.assertEqual(main(["frames", "reel"]), 2)
-        message = f"[FAIL] reels frames works only with motion.json, and {path.parent} has only film.json: "
-        self.assertTrue(self.errors.getvalue().startswith(message), self.errors.getvalue())
-        self.assertIn("`reels cover --at 1`", self.errors.getvalue())
+    def write_text_film(self, reel: dict[str, Any], **changes: Any) -> None:
+        touch(Path("Main.ttf"), tiny_font("A"))
+        film = {"duration_s": 4, "size": [1080, 1920], "background": "#101018", "font": "Main.ttf"}
+        touch(Path("reel/data/film.json"), json.dumps(film | {"scenes": [scene()]} | changes).encode())
+        touch(Path("reel/data/reel.json"), json.dumps(reel).encode())
+
+    def test_frames_of_a_text_film_use_the_settings_of_its_render(self) -> None:
+        self.write_text_film({"platform": "tiktok", "fps": 50})
+        for options, frames, zones in (
+            ((), [20, 49, 99], None),
+            (("--at", "3", "0.5", "3.01", "--zones", "--out", "sheet.png"), [150, 25, 150], PLATFORMS["tiktok"].zones),
+        ):
+            with self.subTest(options=options), mock.patch("reelskit.film.sheet.contact_sheet") as sheet:
+                self.assertEqual(main(["frames", "reel", *options]), 0)
+                spec, _, *arguments = sheet.call_args.args
+                self.assertEqual((spec.fps, arguments[0], arguments[2]), (50, frames, zones))
+        self.assertEqual(arguments[1], Path("sheet.png"))
+        self.assertIn(f"saved a sheet of 3 frames: {Path('reel/out/frames.png')}", self.output.getvalue())
+
+    def test_frames_of_a_text_film_refuse_what_its_render_refuses(self) -> None:
+        for reel, changes, options, message in (
+            ({}, {}, ("--at", "1", "4"), "4 s is outside the film, choose a moment from 0 to less than 4 s"),
+            ({}, {}, ("--out", "sheet.jpg"), "--out must end with .png, not 'sheet.jpg'"),
+            ({"platform": "vine"}, {}, (), "unknown platform 'vine'"),
+            ({}, {"font": "none.ttf"}, (), "missing font file"),
+            ({}, {"scenes": []}, (), "scenes is empty, add at least one scene"),
+            ({}, {"provider": "none"}, (), "unknown provider 'none'"),
+        ):
+            self.write_text_film(reel, **changes)
+            with self.subTest(message=message), mock.patch.object(FfmpegProvider, "stills") as draw:
+                self.assertEqual(main(["frames", "reel", *options]), 2)
+                self.assertIn(message, self.errors.getvalue())
+                draw.assert_not_called()
 
     def test_frames_use_the_zones_of_the_platform_without_reading_the_footage(self) -> None:
         page = touch(Path("page.html")).name
@@ -362,12 +390,13 @@ class CommandTests(unittest.TestCase):
 
     def test_loudness_of_a_file_without_sound_is_a_failed_check(self) -> None:
         error = NoSoundTrackError("the file has no sound track: clip.mp4")
-        self.enterContext(mock.patch("reelskit.cli.render.measure_integrated_lufs", side_effect=error))
+        self.enterContext(mock.patch("reelskit.cli.loudness.measure", side_effect=error))
         self.assertEqual(main(["loudness", "clip.mp4"]), 1)
         self.assertIn("[FAIL] the file has no sound track: clip.mp4", self.output.getvalue())
 
     def test_loudness_of_silence_says_it_is_silent(self) -> None:
-        self.enterContext(mock.patch("reelskit.cli.render.measure_integrated_lufs", return_value=float("-inf")))
+        error = NoLoudnessError("the sound track is silent: quiet.mp4")
+        self.enterContext(mock.patch("reelskit.cli.loudness.measure", side_effect=error))
         self.assertEqual(main(["loudness", "quiet.mp4"]), 1)
         self.assertIn("[FAIL] the sound track is silent: quiet.mp4", self.output.getvalue())
         self.assertNotIn("inf", self.output.getvalue())
@@ -469,6 +498,23 @@ class RenderEventTests(unittest.TestCase):
         events = self.render([touch(Path("FILM.MP4"))], "--out", "FILM.MP4")
         self.assertEqual((self.code, events[-1]["event"]), (0, "render_finished"))
 
+    def test_loudness_after_a_render_is_short_and_warns_about_a_high_peak(self) -> None:
+        out = touch(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
+        for peak, warnings in ((-1.5, 0), (-0.7, 1)):
+            sound = SoundLevels(-14.2, peak, 6, (Moment(0, -13), Moment(3, -25)))
+            with (
+                self.subTest(peak=peak),
+                mock.patch.object(FfmpegProvider, "available", return_value=True),
+                mock.patch.object(FfmpegProvider, "render", return_value=out),
+                mock.patch("reelskit.cli.render.has_sound", return_value=True),
+                mock.patch("reelskit.cli.loudness.measure", return_value=sound),
+                contextlib.redirect_stdout(io.StringIO()) as output,
+                contextlib.redirect_stderr(io.StringIO()) as errors,
+            ):
+                self.assertEqual(main(["render", str(workspace.PROJECTS / "reel")]), 0)
+                self.assertEqual(output.getvalue().splitlines()[-1], "[OK] loudness -14.2 LUFS (target -14)")
+                self.assertEqual(errors.getvalue().count("[WARN] true peak -0.7 dB is above the limit"), warnings)
+
     def test_project_in_the_current_folder_keeps_its_name(self) -> None:
         self.enterContext(contextlib.chdir(workspace.PROJECTS / "reel"))
         touch(Path("Main.ttf"))
@@ -497,6 +543,34 @@ class RenderEventTests(unittest.TestCase):
         self.job.assert_not_called()
         message = "characters missing in Main.ttf, use another font or change the text: A (U+0041)"
         self.assertEqual(errors.getvalue(), f"[FAIL] scene 1: {message}\n")
+
+    def test_render_says_how_clear_the_voice_is(self) -> None:
+        advice = "it needs at least 10 dB to be clear: lower the volume of music or raise duck_db in film.json"
+        for difference, expected in (
+            (None, ""),
+            (13.6, "[OK] voice is 14 dB above the music\n"),
+            (9.6, "[OK] voice is 10 dB above the music\n"),
+            (6.4, f"[WARN] voice is 6 dB above the music, {advice}\n"),
+            (-2.6, f"[WARN] voice is 3 dB below the music, {advice}\n"),
+        ):
+            shown = io.StringIO()
+            with (
+                self.subTest(difference=difference),
+                contextlib.redirect_stdout(shown),
+                contextlib.redirect_stderr(shown),
+                mock.patch("reelskit.cli.render.voice_over_music", return_value=difference),
+            ):
+                self.render(lambda *arguments: arguments[2], "--from", "1", "--to", "3")
+                self.assertEqual(self.code, 0)
+                self.assertEqual(
+                    "".join(line for line in shown.getvalue().splitlines(True) if "music" in line), expected
+                )
+
+    def test_unusable_voice_stops_the_render(self) -> None:
+        with mock.patch("reelskit.cli.render.voice_over_music", side_effect=ValueError("voice.wav is silent")):
+            events = self.render(None)
+        self.assertEqual((self.code, events[-1]["event"]), (2, "render_failed"))
+        self.job.assert_not_called()
 
     def test_another_planned_length_gives_a_warning_and_the_render_goes_on(self) -> None:
         out = touch(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
