@@ -9,7 +9,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from reelskit.cli import checks, console
+from reelskit.cli import checks, console, json_data
 from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
@@ -39,11 +39,13 @@ FAILURE_REASONS: tuple[tuple[type[BaseException], str], ...] = (
 
 
 def _report_loudness(file: Path, target: float) -> int:
+    console.provide(loudness_lufs=None, target_lufs=target)
     try:
         measured = measure_integrated_lufs(file)
     except NoSoundTrackError as error:
         print(console.status(False, str(error)))
         return 1
+    console.provide(loudness_lufs=measured)
     if math.isinf(measured):
         print(console.status(False, f"the sound track is silent: {file.name}"))
         return 1
@@ -54,6 +56,7 @@ def _report_loudness(file: Path, target: float) -> int:
 
 def _report_file_size(file: Path, platform: Platform) -> int:
     megabytes = file.stat().st_size / 1e6
+    console.provide(file_size_mb=megabytes, max_file_size_mb=platform.max_megabytes)
     ok = platform.max_megabytes is None or megabytes <= platform.max_megabytes
     limit = "no stated limit" if platform.max_megabytes is None else f"limit {platform.max_megabytes} MB"
     print(console.status(ok, f"file size {megabytes:.1f} MB ({platform.name}: {limit})"))
@@ -75,6 +78,7 @@ def _logged(project: str, provider: str, settings: Settings, span: Span | None, 
     }
     if span is not None:
         details |= {"preview": True, "from": span.start, "to": span.start + span.duration}
+    console.provide(engine=provider, preview=span and {"from_s": details["from"], "to_s": details["to"]})
     log = EventLog(Path.cwd() / workspace.EVENTS)
     log.append(Event("render_started", project, details))
     started = time.monotonic()
@@ -173,7 +177,8 @@ def _render(args: argparse.Namespace) -> int:
     settings = resolve(project, Choice(args.fps, args.size, args.quality))
     for problem in settings.footage_warnings:
         console.warning(problem)
-    print(f"Settings: {settings}")
+    console.provide(project=project, film_file=path)
+    console.show(f"Settings: {settings}", settings=json_data.render_settings(settings))
     for conflict in settings.platform.conflicts(settings.size):
         print(f"Note: {conflict}.")
     engine = _render_motion if path.name == "motion.json" else _render_film
@@ -202,11 +207,13 @@ def _frames(args: argparse.Namespace) -> int:
     out: Path = args.out or project / "out" / "frames.png"
     require_type(out, ".png")
     motion_render.contact_sheet(spec, Path.cwd(), times, out, zones)
+    console.provide(times_s=times)
     console.success(f"saved a sheet of {len(times)} frames: {out}")
     return 0
 
 
 def _loudness(args: argparse.Namespace) -> int:
+    console.provide(file=args.file)
     return _report_loudness(args.file, args.target)
 
 

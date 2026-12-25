@@ -31,6 +31,7 @@ flowchart LR
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
 | `reels version` | info | shows the version |
+| `reels <any command> --json` | all | prints one JSON object with the messages, their codes, the written files and the values, see [JSON output](08-ui-ux.md#json-output) |
 
 All JSON files are UTF-8. A BOM, the hidden mark that Windows PowerShell 5.1 and some editors put at the start of a file,
 is accepted in the files below and in `manifest.json`. The kit saves its files without it.

@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 from reelskit import doctor
-from reelskit.cli import console
+from reelskit.cli import console, json_data
 from reelskit.cli.arguments import Commands
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
 from reelskit.project import workspace
@@ -40,7 +40,9 @@ def _init(args: argparse.Namespace) -> int:
 
 def _check(args: argparse.Namespace) -> int:
     problems = check_project(args.project_dir)
-    for note in [] if problems else warnings(args.project_dir):
+    notes = [] if problems else warnings(args.project_dir)
+    console.provide(**json_data.checked_project(args.project_dir, problems, notes))
+    for note in notes:
         console.warning(note)
     return console.report(problems, "configuration and margins are valid")
 
