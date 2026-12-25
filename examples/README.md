@@ -26,7 +26,7 @@ Each film is saved in the `out/` folder of its example, which git ignores.
 
 ## Make it yours
 
-Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font` in `film.json`, or `page` and `score` in `motion.json`. In the animated film, change the font address in `film/style.css` to `/examples/assets/fonts/ArchivoBlack-Regular.ttf` or to your own font.
+Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font` in `film.json`, or `page` and `score` in `motion.json`. In the animated film, change the font address in `film/style.css` to `/examples/assets/fonts/ArchivoBlack-Regular.ttf` or to your own font. The copy may read `examples/assets/`, because `allow_folders` in its `motion.json` names that folder.
 
 ## Licenses
 

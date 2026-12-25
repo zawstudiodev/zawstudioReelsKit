@@ -106,7 +106,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.errors.getvalue().count("outside the film, choose a moment from 0 to less than 4 s"), 4)
 
     def test_render_cover_and_frames_refuse_the_same_projects(self) -> None:
-        page = touch(Path("page.html")).name
+        page = touch(Path("reel/page.html")).as_posix()
         good = {"page": page, "duration": 4}
         for motion, reel, message in (
             (None, {}, "no motion.json or film.json in "),
@@ -141,7 +141,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn("`reels cover --at 1`", self.errors.getvalue())
 
     def test_frames_use_the_zones_of_the_platform_without_reading_the_footage(self) -> None:
-        page = touch(Path("page.html")).name
+        page = touch(Path("reel/page.html")).as_posix()
         touch(Path("reel/data/motion.json"), json.dumps({"page": page, "duration": 4}).encode())
         touch(Path("reel/data/reel.json"), b'{"platform": "tiktok"}')
         with (
@@ -181,8 +181,8 @@ class CommandTests(unittest.TestCase):
         self.assertIn("cannot save to cover.grid.png, it is a folder", self.errors.getvalue())
 
     def test_frames_refuse_a_wrong_output_before_the_browser_starts(self) -> None:
-        touch(Path("a.html"))
-        touch(Path("reel/data/motion.json"), b'{"page": "a.html", "duration": 4}')
+        touch(Path("reel/a.html"))
+        touch(Path("reel/data/motion.json"), b'{"page": "reel/a.html", "duration": 4}')
         Path("sheets.png").mkdir()
         with mock.patch("reelskit.motion.render.contact_sheet") as sheet:
             for name, message in (
@@ -509,7 +509,7 @@ class RenderEventTests(unittest.TestCase):
 
     def test_animated_film_names_the_length_that_its_page_reports(self) -> None:
         out = touch(workspace.PROJECTS / "reel" / "out" / "reel.mp4")
-        page = touch(Path("page.html"))
+        page = touch(workspace.PROJECTS / "reel" / "page.html")
         film = {"page": page.as_posix(), "duration": 5}
         (self.data / "motion.json").write_text(json.dumps(film), encoding="utf-8")
 

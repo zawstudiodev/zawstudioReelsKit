@@ -66,6 +66,13 @@ window.film = { ready: fetch('../data/none.json'), seek() {} };
 LATE_FILE = """
 window.film = { seek(t) { document.body.style.background = t >= 1 ? 'url(late.png)' : ''; } };
 """
+SHARED_FILES = """<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; background: #000; } img { display: block; width: 1080px; height: 960px; }
+</style></head><body>
+<img src="/work/assets/logos/red.svg"><img src="../../../brand/blue.svg">
+<script type="module">window.film = { seek() {} };</script></body></html>
+"""
 COMPOSITION = """<!doctype html>
 <html><head><meta charset="utf-8"><style>
 body { margin: 0; background: #000; }
@@ -685,6 +692,32 @@ class MotionFilmTests(LiveTestCase):
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
         output = self.reels("cover", self.project, "--at", "1.5", code=2)
         self.assertIn("the film page failed at 1.5 s: cannot load late.png (status 404)", output)
+
+    def test_page_cannot_draw_a_file_of_another_project(self) -> None:
+        secret = "work/projects/client/notes.svg"
+        self.write(secret, "<svg/>")
+        self.write(self.page, MISSING_FILES.replace("missing.png", f"/{secret}"))
+        output = self.reels("cover", self.project, "--at", "1", code=2)
+        self.assertIn(f"cannot load {secret} (status 403): it is outside the project and work/assets/", output)
+        self.assertIn("name its folder in allow_folders of motion.json", output)
+        self.assertEqual(list((self.project / "out").glob("*.*")), [])
+
+    def test_shared_files_and_named_folders_reach_the_picture(self) -> None:
+        self.write(self.page, SHARED_FILES)
+        for file, color in (("work/assets/logos/red.svg", "#f00"), ("work/brand/blue.svg", "#00f")):
+            drawing = f'<rect width="1080" height="960" fill="{color}"/>'
+            self.write(file, f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 960">{drawing}</svg>')
+        data = {"page": self.page, "duration": 3}
+        self.write("work/projects/motion/data/motion.json", data)
+        output = self.reels("cover", self.project, "--at", "1", code=2)
+        self.assertEqual(output.count("cannot load"), 1, output)
+        self.assertIn("cannot load work/brand/blue.svg (status 403)", output)
+        self.write("work/projects/motion/data/motion.json", data | {"allow_folders": ["work/brand"]})
+        out = self.root / "cover.png"
+        self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", out)
+        shared, named = shown_colors(out, 0, ((540, 480), (540, 1440)))
+        self.assertGreater(shared[0] - shared[2], 250, "the file from work/assets is not shown")
+        self.assertGreater(named[2] - named[0], 250, "the file from work/brand is not shown")
 
     def test_page_that_breaks_during_the_film_is_explained(self) -> None:
         self.write("work/projects/motion/film/film.js", LATE_FAILURE)

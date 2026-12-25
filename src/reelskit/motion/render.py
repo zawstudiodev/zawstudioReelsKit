@@ -240,7 +240,7 @@ def _capture(
             failures.append(error)
             stop.request()
 
-    with serve(root) as base:
+    with serve(root, spec) as base:
         url = _page_url(base, spec)
         _supervise([threading.Thread(target=work, args=(url,), daemon=True) for _ in range(workers)], stop)
         if failures:
@@ -311,7 +311,7 @@ def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) ->
     _require_tools()
     from playwright.sync_api import sync_playwright
 
-    with serve(root) as base, sync_playwright() as playwright:
+    with serve(root, spec) as base, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, size.scale)
         picture = camera.photograph(second)
         camera.close()
@@ -339,7 +339,7 @@ def contact_sheet(
     from playwright.sync_api import sync_playwright
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    with serve(root) as base, sync_playwright() as playwright:
+    with serve(root, spec) as base, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec)
         shots = [camera.shoot(time) for time in times]
         camera.close()
