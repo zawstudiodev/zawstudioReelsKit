@@ -137,6 +137,7 @@ The limits describe uploads through an API, on LinkedIn to a Page and on Pintere
 | after a render | `[FAIL]` when the file is too large |
 
 `reels recommend --platform facebook` compares a film with another platform without changing the project.
+`reels export --platform facebook,x` makes the files for [several platforms](02-pipeline.md#files-for-several-platforms), each in the settings recommended for it.
 
 A limit can change at any time. Six months after the day in the table `reels recommend` and `reels profiles` warn that somebody should read the
 sources again.
