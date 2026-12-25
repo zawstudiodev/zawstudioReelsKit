@@ -30,7 +30,7 @@ from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
 from reelskit.project.config import length_notes
-from reelskit.project.results import finished_film, project_name, results_folder
+from reelskit.project.results import claim_results, project_name, results_place
 from reelskit.project.scaffold import path_from_run_folder
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
@@ -191,7 +191,9 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
 
 def _output(args: argparse.Namespace) -> Path:
     """Choose the MP4 file. A preview never replaces the full render."""
-    full = finished_film(args.project_dir)
+    project: Path = args.project_dir
+    folder = results_place(project) if args.out else claim_results(project)
+    full = folder / f"{project_name(project)}.mp4"
     if not _is_preview(args):
         return args.out or full
     out: Path = args.out or full.with_name(f"{full.stem}.preview.mp4")
@@ -265,7 +267,7 @@ def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
 def _frames(args: argparse.Namespace) -> int:
     """Save the review sheet of the film that a render would make."""
     path = checks.require_engine_file(args.project_dir)
-    out: Path = args.out or results_folder(args.project_dir) / "frames.png"
+    out: Path = args.out or claim_results(args.project_dir) / "frames.png"
     require_type(out, ".png")
     draw = _motion_sheet if path.name == "motion.json" else _film_sheet
     times = draw(args, path, out)

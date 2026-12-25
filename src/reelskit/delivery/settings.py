@@ -120,7 +120,8 @@ def _first(*options: tuple[Any, str]) -> tuple[Any, str]:
 def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Settings:
     """Pick each setting from the command line, the engine file, ``reel.json`` or the recommendation, in that order.
 
-    The footage is analysed only when a setting is still open.
+    The footage is analysed only when a setting is still open. A draft is small, but one that only ``reels.toml`` asks
+    for keeps the resolution of ``reel.json``.
     """
     config = read_json(project / "data" / "reel.json")
     if found := problems(config):
@@ -138,10 +139,12 @@ def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Sett
         (engine.get("fps"), f"set in {path.name if path else ''}"),
         (None if config.get("fps", AUTO) == AUTO else config["fps"], IN_REEL),
     )
+    draft = (SIZES["720p"] if quality.name == "draft" else None, "draft")
+    resolution = (parse_size(config.get("resolution", AUTO)), IN_REEL)
+    from_defaults = chosen.source not in (YOUR_CHOICE, IN_REEL)
     size, size_source = _first(
         (parse_size(choice.size or AUTO), YOUR_CHOICE),
-        (SIZES["720p"] if quality.name == "draft" else None, "draft"),
-        (parse_size(config.get("resolution", AUTO)), IN_REEL),
+        *((resolution, draft) if from_defaults else (draft, resolution)),
     )
     if fps is None or size is None:
         advice = advice or recommend(project)

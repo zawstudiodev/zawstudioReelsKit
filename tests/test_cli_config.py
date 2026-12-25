@@ -80,6 +80,7 @@ class EveryCommandTests(ConfigCase):
                 code, output, errors = self.run_reels(*command)
                 self.assertEqual((code, output), (2, ""))
                 self.assertIn("reels.toml: a secret does not belong here, move api_key", errors)
+                self.assertIn("reels.toml: workers must be a whole number, 1 or more", errors)
                 self.assertNotIn("hunter2", errors)
         self.assertFalse(PROJECT.exists())
 
@@ -100,6 +101,25 @@ class EveryCommandTests(ConfigCase):
         film = touch(Path("work/films/reel/reel.mp4"))
         self.assertEqual(self.data("list")["projects"][0]["film"], film.as_posix())
 
+    def test_commands_agree_on_the_size_of_a_draft_from_the_file(self) -> None:
+        self.assertEqual(self.run_reels("init", "reel")[0], 0)
+        path = PROJECT / "data" / "reel.json"
+        touch(Path("reels.toml"), b"quality = 'draft'")
+        for resolution, size in (("auto", "720p"), ("4k", "4k")):
+            with (
+                self.subTest(resolution),
+                mock.patch("reelskit.motion.render.render", side_effect=ValueError) as render,
+            ):
+                reel = json.loads(path.read_text(encoding="utf-8")) | {"resolution": resolution}
+                path.write_text(json.dumps(reel), encoding="utf-8")
+                self.assertEqual(
+                    self.data("config", str(PROJECT))["settings"]["quality"]["source"], "set in reels.toml"
+                )
+                settings = self.data("recommend", str(PROJECT))["settings"]
+                self.assertEqual((settings["quality"], settings["size"]), ("draft", size))
+                self.run_reels("render", str(PROJECT))
+                self.assertEqual(render.call_args.kwargs["size"].name, size)
+
     def test_render_uses_every_default_until_an_option_is_given(self) -> None:
         self.assertEqual(self.run_reels("init", "reel")[0], 0)
         touch(Path("reels.toml"), b"quality = 'draft'\nworkers = 2\noutput = 'work/films'")
@@ -109,3 +129,65 @@ class EveryCommandTests(ConfigCase):
                 self.assertEqual(render.call_args.kwargs["workers"], workers)
                 self.assertEqual(render.call_args.kwargs["quality"].name, quality)
                 self.assertEqual(render.call_args.args[2], Path("work/films/reel/reel.mp4"))
+
+
+class SharedOutputTests(ConfigCase):
+    """Two repositories have a project with the same name, and both use the ``output`` of the user."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.top = Path.cwd().resolve()
+        touch(self.top / "home" / "reels.toml", b"output = 'films'")
+        self.enterContext(mock.patch.object(defaults, "user_folder", return_value=self.top / "home"))
+        self.film = self.top / "home" / "films" / "reel" / "reel.mp4"
+        self.engine = self.enterContext(mock.patch("reelskit.motion.render.render", side_effect=self.draw))
+        for place in ("second", "first"):
+            (self.top / place).mkdir()
+            self.enterContext(contextlib.chdir(self.top / place))
+            self.assertEqual(self.run_reels("init", "reel")[0], 0)
+        self.assertEqual(self.render(), 0)
+        self.enterContext(contextlib.chdir(self.top / "second"))
+
+    def draw(self, _spec: object, _root: Path, out: Path, **_: object) -> Path:
+        return touch(out, Path.cwd().name.encode())
+
+    def render(self, *options: str, project: Path = PROJECT) -> int:
+        return self.run_reels("render", str(project), "--skip-loudness", "--skip-picture-check", *options)[0]
+
+    def test_commands_never_touch_or_show_the_film_of_the_other_project(self) -> None:
+        self.engine.reset_mock()
+        for command in (
+            ["render"],
+            ["render", "--from", "0", "--to", "1"],
+            ["render", "--keep", "--out", "own.mp4"],
+            ["frames"],
+            ["cover", "--at", "1"],
+            ["wave"],
+            ["preview-image"],
+            ["review"],
+            ["loop"],
+            ["flashing"],
+            ["versions"],
+            ["notes"],
+        ):
+            with self.subTest(command):
+                code, _, errors = self.run_reels(command[0], str(PROJECT), *command[1:])
+                self.assertEqual(code, 2)
+                self.assertIn(
+                    f"the results folder {self.film.parent} belongs to {self.top / 'first' / PROJECT},", errors
+                )
+                self.assertIn(f", not to {self.top / 'second' / PROJECT}: rename one", errors)
+        self.engine.assert_not_called()
+        self.assertEqual(self.film.read_bytes(), b"first")
+        self.assertIsNone(self.data("list")["projects"][0]["film"])
+
+    def test_other_name_or_other_file_works(self) -> None:
+        self.assertEqual(self.render("--out", "own.mp4"), 0)
+        self.assertEqual(Path("own.mp4").read_bytes(), b"second")
+        self.assertEqual(self.data("config", str(PROJECT))["settings"]["output"]["value"], str(self.film.parent))
+        renamed = PROJECT.rename(PROJECT.with_name("other"))
+        path = renamed / "data" / "motion.json"
+        path.write_text(path.read_text(encoding="utf-8").replace("projects/reel/", "projects/other/"), encoding="utf-8")
+        self.assertEqual(self.render(project=renamed), 0)
+        self.assertEqual((self.film.parent.with_name("other") / "other.mp4").read_bytes(), b"second")
+        self.assertEqual(self.film.read_bytes(), b"first")
