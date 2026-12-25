@@ -10,6 +10,7 @@ from reelskit.cli import (
     assets,
     beats,
     captions,
+    completion,
     config,
     console,
     cover,
@@ -70,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     for group in COMMAND_GROUPS:
         group.register(commands)
+    completion.register(commands, parser)
     commands.add_parser("version", help="show the version").set_defaults(handler=_version)
     return parser
 
