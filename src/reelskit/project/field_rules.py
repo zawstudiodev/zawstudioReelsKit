@@ -115,6 +115,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "loop": _about("true checks after each full render if the film loops smoothly.", type="boolean"),
         "lines": _about("Texts of the film, a note for you and your agent. No command reads it."),
         "allowed_parts": _about("Black, frozen or silent parts that belong in the film."),
+        "target_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS, type=["number", "null"]),
         "loudness_lufs": _about(
             "Older versions wrote this number.",
             default=None,
@@ -148,6 +149,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "audio_lufs": _about("Older name of target_lufs.", _LOUDNESS),
         "allow_network": _about("Addresses outside the film that the page may use, such as https://example.com."),
         "allow_folders": _about(f"Folders outside the project that the page may read, each a {_RUN_FOLDER}."),
+        "params": _about("Values that can change from film to film, such as a price. Each has a type and a default."),
     },
     FilmSpec: {
         "duration_s": _about("Length of the film in seconds.", _LENGTH),
@@ -174,6 +176,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         ),
         "tracks": _about("Sounds that start at their own times: voices, music and effects."),
         "composition": _about(f"index.html of a HyperFrames project, {_RUN_FOLDER}.", _ending("html")),
+        "params": _about("Values that can change from film to film, such as a price. Each has a type and a default."),
     },
     TextBlock: {
         "text": _about(r"Text on the screen. \n starts a new line.", _NOT_EMPTY),
