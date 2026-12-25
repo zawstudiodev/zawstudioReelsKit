@@ -138,6 +138,10 @@ NAMED = (
     ("captions.encoding", "{} was read as Windows-1250. Check the special characters."),
     ("cuts.other_file", "{} is not a clip from `reels cut`, so it stays as it is. Choose another --out"),
     (
+        "cuts.own_clip",
+        "cuts.json names {}, the file that this command saves. Choose another --out, or another recording in the list",
+    ),
+    (
         "cuts.captions_kept",
         "{} was not changed, because no recording has captions of its own. If its times belong to a recording, "
         "copy it to video/talk.captions.json and cut again",

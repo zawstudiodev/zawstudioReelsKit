@@ -731,7 +731,8 @@ part  recording       from      to        speed  in the clip           note
 ```
 
 The clip is an ordinary video, so a scene of `film.json` can show it with `"clip": { "file": "work/projects/launch/video/cut-01.mp4", "volume": 1 }`.
-`--out other.mp4` saves it under another name, and `--quality draft` makes a quick version to look at.
+`--quality draft` makes a quick version to look at. `--out other.mp4` saves it under another name, but only `cut-01.mp4` stays connected with the list:
+in a film with `other.mp4`, `reels check` and `reels credits` ask for a license of that file and not of the recordings.
 
 - **Your recordings are only read.** The command replaces its own clips and refuses to replace any other video.
 - **Sound and picture stay together.** Every part gets whole frames and exactly as much sound as its frames last. A part is therefore up to half a frame longer or shorter than in the list, and no difference grows from cut to cut.
@@ -754,8 +755,12 @@ Their times belong to the whole recording. `reels cut` moves them to the times o
 |---|---|
 | a wrong field, time or speed in the list | `[FAIL]` |
 | a missing recording, one that ffmpeg cannot read, or a part that ends after its recording | `[WARN]`, because a finished clip does not need the recordings; `reels cut` stops there |
+| another list than the one that `cut-01.mp4` was made from | `[WARN]` with the command that makes the clip again; `reels render` and `reels credits` say it too |
 
-The licenses of the recordings count for the clip. `reels check` and `reels credits` name the recordings and not `cut-01.mp4`.
+The licenses of the recordings count for the clip. `reels check` and `reels credits` name the recordings and not `cut-01.mp4`, also a recording that you deleted after the cut, so keep its entry in the manifest.
+
+The clip keeps a check sum of its list in its metadata, without the names of your files. A changed `note` does not count, because the clip stays the same.
+A text film takes over no metadata of its clips and sounds, so nothing of this is in the finished film.
 
 ## `data/captions.json`
 
