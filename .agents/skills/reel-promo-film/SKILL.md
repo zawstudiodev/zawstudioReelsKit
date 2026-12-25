@@ -15,7 +15,7 @@ A film that shows how to do one task in an app or on a website follows `reel-pro
 
 1. **Brand.** Open the website and note colors, fonts, tone, services, numbers and the call to action. Mark gaps as `[to be completed]`.
 2. **Project.** Run `reels init <slug>` if the folder does not exist, then fill in `brief.md` (`reel-brief`). The new project holds a sample film to replace.
-3. **Hook and time grid:** `reel-hook-pacing`.
+3. **Hook and time grid:** `reel-hook-writer` for the opening line, then `reel-hook-pacing`.
 4. **Sound:** `reel-sound-design`. It comes before the picture because it sets the cuts.
 5. **Picture:** `reel-motion-design`, and `reel-transitions-typography` for joining scenes.
 6. **Check:** `reels check work/projects/<slug>` and `reels frames work/projects/<slug>`.
