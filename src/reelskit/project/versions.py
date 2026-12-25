@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 import shutil
@@ -20,7 +19,8 @@ from reelskit.delivery.settings import read_json
 from reelskit.project.assets import sha256_file
 from reelskit.project.sources import Sources
 from reelskit.schema import SpecError, build, read_object
-from reelskit.sound.loudness import NoSoundTrackError, measure_integrated_lufs
+from reelskit.sound import meter
+from reelskit.sound.loudness import NoSoundTrackError
 
 HOW_TO_KEEP = 'add --keep to `reels render` or "keep_versions": true to reel.json'
 _NUMBERED = re.compile(r".+-v([0-9]{2,})", re.IGNORECASE)
@@ -143,10 +143,9 @@ def _length(film: Path) -> float | None:
 
 def _loudness(film: Path) -> float | None:
     try:
-        measured = measure_integrated_lufs(film)
-    except NoSoundTrackError, RuntimeError:
+        return round(meter.measure(film).integrated, 1)
+    except NoSoundTrackError, meter.NoLoudnessError, RuntimeError:
         return None
-    return round(measured, 1) if math.isfinite(measured) else None
 
 
 def measure(film: Path, with_loudness: bool) -> FilmFacts:

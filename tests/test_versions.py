@@ -1,7 +1,6 @@
 import contextlib
 import io
 import json
-import math
 import os
 import shutil
 import tempfile
@@ -17,6 +16,7 @@ from reelskit.delivery.output import replacing
 from reelskit.film.providers import FfmpegProvider
 from reelskit.project import sources, versions, workspace
 from reelskit.project.assets import sha256_file
+from reelskit.sound import meter
 from reelskit.sound.loudness import NoSoundTrackError
 from support import scene, touch
 from test_sources import link_folder
@@ -285,10 +285,12 @@ class KeepTests(VersionTestCase):
 class MeasureTests(unittest.TestCase):
     def test_loudness_without_a_number_stays_empty(self) -> None:
         film = touch(Path(self.enterContext(tempfile.TemporaryDirectory())) / "film.mp4")
-        for answer, expected in ((-14.04, -14), (-math.inf, None), (NoSoundTrackError(), None), (RuntimeError(), None)):
+        heard = meter.SoundLevels(-14.04, -2, None, ())
+        failures = (NoSoundTrackError(), meter.NoLoudnessError(), RuntimeError())
+        for answer, expected in ((heard, -14), *((failure, None) for failure in failures)):
             with (
                 self.subTest(answer=answer),
-                mock.patch.object(versions, "measure_integrated_lufs", side_effect=[answer]) as measured,
+                mock.patch.object(meter, "measure", side_effect=[answer]) as measured,
             ):
                 self.assertEqual(versions.measure(film, with_loudness=True).loudness_lufs, expected)
                 self.assertIsNone(versions.measure(film, with_loudness=False).loudness_lufs)

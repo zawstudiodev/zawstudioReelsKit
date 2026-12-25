@@ -12,13 +12,28 @@ from reelskit.cli import (
     cover,
     delivery,
     integrations,
+    overview,
     project,
     quality,
     render,
+    theme,
     versions,
 )
 
-COMMAND_GROUPS = (project, delivery, captions, render, versions, cover, agents, assets, integrations, quality)
+COMMAND_GROUPS = (
+    project,
+    overview,
+    delivery,
+    captions,
+    render,
+    versions,
+    cover,
+    agents,
+    assets,
+    theme,
+    integrations,
+    quality,
+)
 
 
 def _version(_: argparse.Namespace) -> int:
