@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.video_input import video_input
-from reelskit.film.clips import Source, read_source
+from reelskit.film.clips import Source, color_problems, read_source, video_colors
 
 RATES = (
     *(Fraction(24000, 1001), Fraction(24), Fraction(25), Fraction(30000, 1001), Fraction(30)),
@@ -80,6 +80,11 @@ def read_recording(file: Path) -> Recording:
     sounds = [stream for stream in streams if stream["codec_type"] == "audio"]
     rate = usual_rate(_ratio(picture.get("avg_frame_rate"), "/"))
     return Recording(source, _shown_size(picture), rate, int(sounds[0].get("channels", 0)) if sounds else 0)
+
+
+def picture_colors(recording: Recording) -> list[str]:
+    """Return the filters that show a recording in usual colors. An ffmpeg that cannot convert HDR shows it pale."""
+    return [] if color_problems(recording.file.name, recording.source) else video_colors(recording.source)
 
 
 def file_tags(file: Path) -> dict[str, str]:
