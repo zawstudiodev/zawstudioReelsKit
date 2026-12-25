@@ -456,6 +456,7 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
 
 The video plays at its normal speed and changes only on the frames of the film, whatever its own frame rate is. The picture stands upright, as the phone recorded it.
+Its sound follows its own time stamps, also when the frame rate changes or the microphone runs a little faster than the camera, so a long clip stays in sync to the end.
 The colors are converted to BT.709. [03-providers.md](03-providers.md#ffmpeg-ready-tested) says how this works for HDR recordings.
 
 `volume` works after the loudness target. Every clip with sound is first brought to `audio_lufs`, so recordings made at different distances are equally loud, and then lowered by its `volume`.
