@@ -11,14 +11,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from reelskit.project import params
-from reelskit.project.params import INTEGER, MAX_NAME_LENGTH, NUMBER, Entry, Given, Param, quoted
+from reelskit.project.params import BOOLEAN, INTEGER, MAX_NAME_LENGTH, NUMBER, Entry, Given, Param, quoted
 from reelskit.schema import SpecError
 
 NAME_COLUMN = "file"
 FILM_TYPE = ".mp4"
 SEPARATORS = ",;\t"
 HEADER = 1
-_DECIMAL_COMMA = re.compile(r"(-?[0-9]+),([0-9]+)")
+_DECIMAL_COMMA = {
+    ";": re.compile(r"(-?[0-9]+),([0-9]+)"),
+    "\t": re.compile(r"(-?[0-9]+),([0-9]{1,2}|[0-9]{4,})"),
+}
+_POLISH_BOOLEANS = {"prawda": "true", "fałsz": "false"}
+_SEPARATOR_LINE = re.compile(rf'"?sep=([{SEPARATORS}])"?', re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,9 +91,14 @@ class Table:
         return f"{number:g}".replace(".", "," if self.separator == ";" else ".")
 
     def _written(self, cell: str, rule: Param) -> str:
-        """Read 49,90 as 49.90 where semicolons separate the cells, as spreadsheets do in languages that write so."""
-        has_comma = self.separator == ";" and rule.type in (NUMBER, INTEGER)
-        number = _DECIMAL_COMMA.fullmatch(cell) if has_comma else None
+        """Read 49,90 as 49.90 and PRAWDA as true, as spreadsheets write them in some languages.
+
+        A comma between cells can also be in a number, and between tabs 1,234 can mean 1234, so both stay an error.
+        """
+        if rule.type == BOOLEAN:
+            return _POLISH_BOOLEANS.get(cell.lower(), cell)
+        has_comma = self.separator in _DECIMAL_COMMA and rule.type in (NUMBER, INTEGER)
+        number = _DECIMAL_COMMA[self.separator].fullmatch(cell) if has_comma else None
         return f"{number[1]}.{number[2]}" if number else cell
 
 
@@ -97,19 +107,28 @@ def _place(path: Path, row: int, column: str | None = None) -> str:
     return where if column is None else params.place(f"{where}, column", column)
 
 
+def _separated(text: str) -> tuple[str, str]:
+    """Return the separator and the rows. A first line such as ``sep=;`` only names it, and Excel hides it."""
+    first, _, rest = text.partition("\n")
+    if named := _SEPARATOR_LINE.fullmatch(first.rstrip("\r")):
+        return named[1], rest
+    return max(SEPARATORS, key=first.count), text
+
+
 def _records(path: Path) -> tuple[str, list[list[str]]]:
-    """Return the separator of the first line and the cells of every row. An open quotation mark would hide rows."""
+    """Return the separator and the cells of every row. An open quotation mark would hide rows."""
     try:
         text = path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:
         advice = "save it again as CSV with the UTF-8 encoding"
         raise SpecError([f"{path.name}: is not saved as UTF-8, {advice}"]) from None
-    separator = max(SEPARATORS, key=text.partition("\n")[0].count)
-    reader = csv.reader(io.StringIO(text), delimiter=separator, strict=True)
+    separator, rows = _separated(text)
+    reader = csv.reader(io.StringIO(rows), delimiter=separator, strict=True)
     try:
         return separator, [[cell.strip() for cell in cells] for cells in reader]
     except csv.Error as error:
-        raise SpecError([f"{path.name}: line {reader.line_num}: wrong quotation marks, {error}"]) from None
+        line = reader.line_num + text.count("\n") - rows.count("\n")
+        raise SpecError([f"{path.name}: line {line}: wrong quotation marks, {error}"]) from None
 
 
 def _without_empty_end(cells: Sequence[str]) -> list[str]:

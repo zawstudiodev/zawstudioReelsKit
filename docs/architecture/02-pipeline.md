@@ -478,7 +478,9 @@ scarf,"Scarf, 100% wool",19,false
 
 Without a column for the names, a film is named after its values, for example `offer.price-49.mp4`. A cell follows the same rules as `--set`, and an empty cell is an empty text and not the default.
 
-Save the table as CSV with the UTF-8 encoding. A comma, a semicolon or a tab can separate the cells. With semicolons `49,90` is a number too, as spreadsheets write it in many languages.
+Save the table as CSV with the UTF-8 encoding. A comma, a semicolon or a tab can separate the cells, and a first line such as `sep=;` can name the separator. The numbers of the rows do not count this line, because Excel hides it.
+With semicolons or tabs `49,90` is a number too, as spreadsheets write it in many languages. Between tabs `1,234` is an error, because it can also mean 1234. `PRAWDA` and `FAŁSZ` of a Polish spreadsheet are `true` and `false`.
+Keep the table outside `data/` of the project. A changed file in `data/` renders every film again, and that includes another table that lies there.
 
 **Every row is checked before the first render.** One mistake anywhere stops the command, and it names all of them:
 
@@ -491,7 +493,8 @@ Save the table as CSV with the UTF-8 encoding. A comma, a semicolon or a tab can
 
 The rows have the numbers that a spreadsheet shows. The check knows the values and the rules of the film, but it does not draw anything. Look at the longest texts with [`reels frames`](#review-sheet) first.
 
-**Films.** They are saved in `out/offers/`, a folder with the name of the table. The command ends with a list and saves it there as `results.csv`, with the separator of your table:
+**Films.** They are saved in `out/offers/`, a folder with the name of the table. The folder belongs to this table. When another table with the same name still exists, for example `jan/offers.csv` and `feb/offers.csv`, the command renders nothing and names both, so rename one of them. A table that was moved or renamed leaves its folder to the next one.
+A batch makes no [versions](#earlier-versions-of-a-film), also with `keep_versions` in `reel.json`. The command ends with a list and saves it there as `results.csv`, with the separator of your table:
 
 | Result | Meaning |
 |---|---|
@@ -511,7 +514,7 @@ The exit code is 0 when every film is ready, 1 when one is not, and 2 when nothi
 - the finished film itself, also when it was deleted
 
 So delete a film to render it again. A file outside the project whose name the page builds from a value, such as `photos/${name}.png`, is not noticed. Write the whole path in the table instead.
-`films.json` in the same folder remembers the finished films. Films of rows that are no longer in the table stay until you delete them.
+`films.json` in the same folder remembers the finished films and their table. Films of rows that are no longer in the table stay until you delete them.
 
 **Many films can take hours.** Above ten films that have to be rendered, the command asks first, and `--yes` skips the question. Ctrl+C stops it, the finished films stay, and the next run goes on with the others.
 `--provider`, `--fps`, `--size`, `--ratio`, `--quality` and `--workers` work as in `reels render` and count for every film. Another shape has its own folder, for example `out/offers.1x1/`.

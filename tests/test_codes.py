@@ -109,6 +109,11 @@ QUOTED = (
         "the results folder D:/films/offer belongs to {}, not to D:/school/offer: "
         "rename one of the two project folders, or choose another output in reels.toml",
     ),
+    (
+        "batch.other_table",
+        "this folder belongs to another table: {} holds the films of a.csv, not of b.csv. Rename one",
+    ),
+    ("batch.folder", "the films need a folder with the name of the table: {}. Rename reel.mp4.csv"),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
     ("film.color", "film.json: scenes item 1: clip: invalid fill_end_color: {}"),
     ("clip.setting", "film.json: scenes item 1: clip: unknown fill '{}', use one of: blur, color, gradient, image"),

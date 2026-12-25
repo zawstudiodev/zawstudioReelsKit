@@ -7,6 +7,7 @@ from typing import Any
 from unittest import mock
 
 from reelskit.film.providers import FfmpegProvider
+from reelskit.project import finished_films
 from reelskit.project.assets import sha256_file
 from reelskit.project.results_owner import OWNER_FILE, claim
 from reelskit.project.versions import FilmFacts
@@ -144,6 +145,82 @@ class FilmsTests(BatchTestCase):
         self.batch()
         self.assertEqual([file.read_bytes() for file in other], [b"x", b"x"])
 
+    def test_batch_makes_no_versions(self) -> None:
+        path = PROJECT / "data" / "reel.json"
+        touch(path, json.dumps(json.loads(path.read_text(encoding="utf-8")) | {"keep_versions": True}).encode())
+        self.batch()
+        self.assertEqual([file.name for file in OUT.iterdir()], ["offers"])
+
+
+class SameNameTests(BatchTestCase):
+    """Two tables with one name have one folder for their films."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.first = touch(Path("jan/offers.csv"), THREE.encode())
+        self.second = touch(Path("feb/offers.csv"), THREE.replace("Coat", "Belt").encode())
+        self.run_table(self.first)
+        self.saved = self.films()
+
+    def run_table(self, table: Path, *options: str, code: int = 0) -> str:
+        self.render.reset_mock()
+        return self.reels("batch", str(PROJECT), str(table), *options, code=code)
+
+    def films(self) -> dict[str, bytes]:
+        return {file.name: file.read_bytes() for file in FILMS.iterdir()}
+
+    def test_films_of_another_table_are_not_replaced(self) -> None:
+        other = touch(Path("feb/offers.tsv"), b"file\tprice\nfirst\t1\n")
+        for table in (self.second, other):
+            with self.subTest(table=table):
+                message = json.loads(self.run_table(table, "--json", code=2))["messages"][0]
+                places = f"{self.first.resolve()}, not of {table.resolve()}"
+                self.assertEqual(message["code"], "batch.other_table")
+                self.assertIn(f"{FILMS} holds the films of {places}. Rename one of the two tables", message["text"])
+                self.assertEqual((self.rendered(), self.films()), ([], self.saved))
+
+    def test_moved_table_leaves_its_folder(self) -> None:
+        self.first.rename("jan/january.csv")
+        self.run_table(self.second)
+        self.assertEqual(self.rendered(), ["second.mp4"])
+        touch(self.first, THREE.encode())
+        self.assertIn("holds the films of", self.run_table(self.first, code=2))
+
+    def test_same_table_by_another_path_is_the_same_table(self) -> None:
+        paths = [Path("feb/../jan/offers.csv"), self.first.resolve()]
+        if Path("JAN/OFFERS.CSV").is_file():
+            paths.append(Path("JAN/OFFERS.CSV"))
+        for path in paths:
+            with self.subTest(path=path):
+                self.run_table(path)
+                self.assertEqual(self.rendered(), [])
+
+    def test_folder_that_was_taken_during_the_question_is_refused(self) -> None:
+        self.first.unlink()
+        touch(self.second, rows_of(11).encode())
+        others = touch(Path("mar/offers.csv"))
+
+        def answer(_: str) -> str:
+            finished_films.save(FILMS, others, {})
+            return "y"
+
+        with mock.patch("builtins.input", side_effect=answer):
+            self.assertIn("holds the films of", self.run_table(self.second, code=2))
+        self.assertEqual(self.rendered(), [])
+
+    def test_name_that_no_folder_can_have_is_explained(self) -> None:
+        usual = touch(OUT / "reel.mp4")
+        for name, reason in (
+            ("reel.mp4.csv", f"{usual} is a file"),
+            ("con!.csv", "Windows keeps the name con for a device"),
+        ):
+            with self.subTest(name):
+                table = touch(Path(name), THREE.encode())
+                message = json.loads(self.run_table(table, "--json", code=2))["messages"][0]
+                self.assertEqual(message["code"], "batch.folder")
+                self.assertTrue(message["text"].endswith(f" the name of the table: {reason}. Rename {name}"), message)
+        self.assertEqual(usual.read_bytes(), b"x")
+
 
 class TextFilmTests(BatchTestCase):
     def test_values_are_in_the_scene_texts(self) -> None:
@@ -201,6 +278,15 @@ class SecondRunTests(BatchTestCase):
         self.batch("--size", "720p", "--workers", "1")
         self.assertEqual(self.rendered(), [])
 
+    def test_option_that_replaces_the_samples_of_the_film_renders_every_film(self) -> None:
+        self.save(params=PARAMS, fps=30, samples=2)
+        for options, samples in (([], 2), (["--fps", "30"], 16), (["--quality", "master"], 24)):
+            with self.subTest(options=options):
+                self.batch(*options)
+                self.assertEqual([call.args[0].samples for call in self.render.call_args_list], [samples] * 3)
+                self.batch(*options)
+                self.assertEqual(self.rendered(), [])
+
     def test_deleted_or_edited_film_is_rendered_again(self) -> None:
         (FILMS / "first.mp4").unlink()
         touch(FILMS / "third.mp4", b"edited")
@@ -219,6 +305,7 @@ class SecondRunTests(BatchTestCase):
         self.assertEqual(self.rendered(), ["first.mp4"])
 
     def test_table_in_the_project_is_not_a_source_of_its_films(self) -> None:
+        Path("offers.csv").unlink()
         table = PROJECT / "data" / "offers.csv"
         for text in (THREE, THREE.replace("49", "45")):
             touch(table, text.encode())

@@ -119,6 +119,7 @@ class Batch:
         self.source = source
         self.table = table
         self.folder = batch_plan.folder(source.args)
+        finished_films.refuse_other_table(self.folder, table.path)
         self.record = finished_films.load(self.folder)
         self.jobs = [Job(planned) for planned in films]
 
@@ -146,7 +147,7 @@ class Batch:
         """Render a film and keep the result. A failure never stops the films after it."""
         try:
             film = self.record[job.planned.out.name] = self._render(job)
-            finished_films.save(self.folder, self.record)
+            finished_films.save(self.folder, self.table.path, self.record)
             job.finish("rendered", film)
         except (RuntimeError, ValueError, OSError) as error:
             console.error(error)
@@ -161,10 +162,15 @@ class Batch:
             console.warning(f"the results were not saved: {error}")
 
     def run(self, waiting: Sequence[Job]) -> None:
-        """Render the films. The results are saved first too, so a file that cannot be replaced is known at once."""
+        """Render the films. The results are saved first too, so a file that cannot be replaced is known at once.
+
+        Another table can take the folder while the question waits for an answer, so the owner is checked again.
+        """
         claim_results(self.source.args.project_dir)
         file = self.folder / RESULTS_FILE
+        finished_films.refuse_other_table(self.folder, self.table.path)
         _save(self.jobs, self.table, file)
+        finished_films.save(self.folder, self.table.path, self.record)
         try:
             for number, job in enumerate(waiting, 1):
                 console.show(f"\nFilm {number} of {len(waiting)}: row {job.planned.row}, {job.planned.out.name}")
