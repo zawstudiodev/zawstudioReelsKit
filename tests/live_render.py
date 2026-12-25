@@ -1,6 +1,7 @@
 import itertools
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -178,6 +179,48 @@ createFilm({
     pose(flying, { x: -900 * (1 - tween(t, 0.5, 0.4)) });
   },
 });
+"""
+SCALED_FILM = """
+import { createFilm, el, pose, svg } from 'motion';
+
+const stage = document.getElementById('stage');
+
+function text(words, top, style, parent = stage) {
+  const node = el(parent, 'p', words);
+  node.style = `position: absolute; white-space: nowrap; font: 60px/1 sans-serif; color: #fff; top: ${top}px;
+    transform-origin: 0 0; ${style}`;
+  return node;
+}
+
+const scene = el(stage, 'div');
+scene.style = 'position: absolute; inset: 0; perspective: 1000px; perspective-origin: 0 0';
+
+text('scaled', 400, 'left: 30px; font-size: 400px; scale: 0.3');
+pose(text('overseas', 1300, 'left: 100px; font-size: 150px', scene), { z: -1500 });
+text('zoomed', 2000, 'left: 200px; font-size: 200px; zoom: 0.3');
+text('nested', 200, 'left: 100px; scale: 0.4', text('', 600, 'left: 10px; font-size: 300px; transform: scale(0.5)'));
+text('mirrored', 800, 'left: 1000px; font-size: 200px; scale: -0.25 0.25');
+text('turned', 200, 'left: 600px; rotate: 90deg');
+const drawing = svg(stage, 'svg', { width: 400, height: 100, style: 'position: absolute; left: 70px; top: 1100px' });
+text('embedded', 0, 'left: 0', svg(drawing, 'foreignObject', { width: 400, height: 100 }));
+
+text('grown', 240, 'left: 200px; scale: 3');
+text('shrunk to nothing', 1200, 'left: 20px; scale: 0');
+text('in an empty parent', 0, 'left: 20px', text('', 1200, 'left: 0; scale: 0 1'));
+text('seen from its edge', 1200, 'left: 20px; transform: rotateY(90deg)');
+text('without a size', 1200, 'left: 20px; font-size: 0');
+pose(text('behind the camera', 1200, 'left: 20px', scene), { z: 1200 });
+el(stage, 'div', '<iframe srcdoc="Decoration"></iframe>').dataset.decor = '';
+
+createFilm({ duration: 3, scenes: [] });
+"""
+UNREAD_FILM = """
+import { createFilm, el } from 'motion';
+
+const stage = document.getElementById('stage');
+el(stage, 'p', 'Read').style = 'position: absolute; left: 200px; top: 500px';
+UNREAD
+createFilm({ duration: 3, scenes: [] });
 """
 SAFE_AREA_STYLE = """
 body { margin: 0; background: #000; }
@@ -699,6 +742,35 @@ class MotionFilmTests(LiveTestCase):
                 self.assertRegex(
                     output, r'"Under the buttons" leaves .* its bottom edge is at \d+ px, the limit is 1248 px'
                 )
+
+    def test_safe_area_is_checked_with_the_painted_size_of_the_text(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        self.write("work/projects/motion/film/film.js", SCALED_FILM)
+        self.write("work/projects/motion/film/style.css", SAFE_AREA_STYLE)
+        output = self.reels("check", self.project, "--deep", code=1)
+        expected = {
+            ("scaled", "left", "30"),
+            ("overseas", "left", "40"),
+            ("zoomed", "left", "60"),
+            ("nested", "left", "60"),
+            ("mirrored", "right", "1000"),
+            ("turned", "top", "200"),
+            ("embedded", "left", "70"),
+        }
+        self.assertEqual(set(re.findall(r'"(.*)" leaves .* its (.*) edge is at (\d+) px', output)), expected, output)
+        self.assertEqual(output.count(" leaves the safe area "), len(expected), output)
+        self.assertNotIn("Note:", output)
+
+    def test_check_names_parts_of_the_page_that_it_cannot_read(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        for part in (
+            "el(stage, 'iframe').srcdoc = 'Order today';",
+            "el(stage, 'div').attachShadow({ mode: 'open' }).append('Order today');",
+        ):
+            self.write("work/projects/motion/film/film.js", UNREAD_FILM.replace("UNREAD", part))
+            with self.subTest(part):
+                output = self.reels("check", self.project, "--deep")
+                self.assertIn("Note: text in the iframe or the shadow root of the film page is not checked", output)
 
     def test_cover_is_drawn_at_the_output_size(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})

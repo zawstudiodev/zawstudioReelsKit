@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from operator import attrgetter
 from pathlib import Path
 
-from reelskit.delivery.profiles import Zones
+from reelskit.delivery.profiles import PLATFORMS, Zones
 from reelskit.motion.camera import Camera
 from reelskit.motion.spec import MotionSpec
 from reelskit.standards import (
@@ -22,6 +22,8 @@ from reelskit.standards import (
 
 MAX_MESSAGES = 10
 MAX_QUOTE = 40
+WINDOW = round(OUTSIDE_LIMIT_S / OUTSIDE_STEP_S)
+LARGEST_ZONES = PLATFORMS["all"].zones
 SCRIPT = Path(__file__).with_name("text_boxes.js")
 
 
@@ -39,8 +41,11 @@ class TextBox:
 
 @dataclass(frozen=True, slots=True)
 class Moment:
+    """Visible texts at one time. ``unread`` means that the page also has a part that the script cannot read."""
+
     time: float
     boxes: tuple[TextBox, ...]
+    unread: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,10 +70,37 @@ _distance = attrgetter("distance")
 
 
 def look(spec: MotionSpec, camera: Camera) -> list[Moment]:
-    """Read the boxes of all visible texts at moments that are close enough to notice every longer stay outside."""
+    """Read the boxes of all visible texts at moments that are close enough to notice every longer stay outside.
+
+    Drawing a heavy page takes long, so only one moment per time limit is always read. Every longer stay meets one of
+    them. The steps before and after it are read for as long as the same text stays outside. The rest stays empty.
+    """
     script = SCRIPT.read_text(encoding="utf-8")
-    times = (round(index * OUTSIDE_STEP_S, 3) for index in range(math.ceil(spec.duration / OUTSIDE_STEP_S)))
-    return [Moment(time, tuple(TextBox(**box) for box in camera.ask(time, script, VISIBLE_OPACITY))) for time in times]
+    times = [round(index * OUTSIDE_STEP_S, 3) for index in range(math.ceil(spec.duration / OUTSIDE_STEP_S))]
+    seen: dict[int, Moment] = {}
+
+    def outside(index: int) -> set[str]:
+        if index not in seen:
+            answer = camera.ask(times[index], script, VISIBLE_OPACITY)
+            seen[index] = Moment(times[index], tuple(TextBox(**box) for box in answer["boxes"]), answer["unread"])
+        return _outside(seen[index])
+
+    for start in range(0, len(times), WINDOW):
+        before = range(start - 1, max(start - WINDOW, -1), -1)
+        after = range(start + 1, min(start + WINDOW, len(times)))
+        for steps in (before, after):
+            staying = outside(start)
+            for index in steps:
+                if not staying:
+                    break
+                staying &= outside(index)
+    return [seen.get(index, Moment(time, ())) for index, time in enumerate(times)]
+
+
+def _outside(moment: Moment) -> set[str]:
+    """Return the elements that are outside the safe area of at least one platform."""
+    edges = ((box.element, _worst_edge(box, moment.time, LARGEST_ZONES)) for box in moment.boxes)
+    return {element for element, edge in edges if edge.distance > OUTSIDE_TOLERANCE}
 
 
 def _worst_edge(box: TextBox, time: float, zones: Zones) -> _Edge:
@@ -83,14 +115,24 @@ def _worst_edge(box: TextBox, time: float, zones: Zones) -> _Edge:
     return max(edges, key=_distance)
 
 
-def _lasting(edges: Sequence[_Edge]) -> _Edge:
-    """Return the farthest edge that the text keeps for the whole time limit.
+def _lasting(edges: Sequence[_Edge]) -> list[_Edge]:
+    """Return the farthest edge that each text of an element keeps for the whole time limit.
 
-    A text that flies through the margin is far outside, but only for a moment, so it does not count.
+    A text that flies through the margin is far outside, but only for a moment, so it does not count. A text that
+    changes faster than the limit, such as a counter, gives one edge for all its values.
     """
-    count = round(OUTSIDE_LIMIT_S / OUTSIDE_STEP_S)
-    stays = (min(edges[start : start + count], key=_distance) for start in range(len(edges) - count + 1))
-    return max(stays, key=_distance, default=_ABSENT)
+    steady: dict[str, _Edge] = {}
+    changing: list[_Edge] = []
+    for start in range(len(edges) - WINDOW + 1):
+        window = edges[start : start + WINDOW]
+        edge = min(window, key=_distance)
+        if edge.distance <= OUTSIDE_TOLERANCE:
+            continue
+        if any(other.text != edge.text for other in window):
+            changing.append(edge)
+        else:
+            steady[edge.text] = max(steady.get(edge.text, edge), edge, key=_distance)
+    return list(steady.values()) or ([max(changing, key=_distance)] if changing else [])
 
 
 def problems(moments: Sequence[Moment], zones: Zones) -> list[str]:
@@ -100,7 +142,7 @@ def problems(moments: Sequence[Moment], zones: Zones) -> list[str]:
         for box in moment.boxes:
             track = tracks.setdefault(box.element, [_ABSENT] * len(moments))
             track[index] = _worst_edge(box, moment.time, zones)
-    found = [edge for edge in map(_lasting, tracks.values()) if edge.distance > OUTSIDE_TOLERANCE]
+    found = [edge for track in tracks.values() for edge in _lasting(track)]
     messages = [str(edge) for edge in sorted(found, key=attrgetter("time"))]
     if len(messages) > MAX_MESSAGES:
         messages[MAX_MESSAGES:] = [f"{len(messages) - MAX_MESSAGES} more texts leave the safe area"]

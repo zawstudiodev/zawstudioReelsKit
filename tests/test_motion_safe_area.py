@@ -1,11 +1,13 @@
+import random
 import unittest
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Any
 from unittest import mock
 
 from reelskit.delivery.profiles import PLATFORMS, Zones
 from reelskit.motion import safe_area
-from reelskit.motion.safe_area import MAX_MESSAGES, Moment, TextBox
+from reelskit.motion.safe_area import LARGEST_ZONES, MAX_MESSAGES, Moment, TextBox
 from reelskit.motion.spec import MotionSpec
 from reelskit.standards import OUTSIDE_LIMIT_S, OUTSIDE_STEP_S, OUTSIDE_TOLERANCE, SAFE_MARGIN, VISIBLE_OPACITY
 
@@ -34,10 +36,25 @@ def between(start: float, end: float, **changes: Any) -> Show:
     return lambda time: [text_box(**changes if start <= time < end else {})]
 
 
-def problems(show: Show, zones: Zones = ZONES) -> list[str]:
-    """Check a film of three seconds with the boxes that the function gives for each moment."""
+def every_moment(show: Show) -> list[Moment]:
+    """Return a film of three seconds with the boxes that the function gives for each moment."""
     times = [round(index * OUTSIDE_STEP_S, 3) for index in range(round(3 / OUTSIDE_STEP_S))]
-    return safe_area.problems([Moment(time, tuple(show(time))) for time in times], zones)
+    return [Moment(time, tuple(show(time))) for time in times]
+
+
+def problems(show: Show, zones: Zones = ZONES) -> list[str]:
+    return safe_area.problems(every_moment(show), zones)
+
+
+def film_page(show: Show, unread: bool = False) -> mock.Mock:
+    """Return a camera whose page answers like the script."""
+    camera = mock.Mock()
+    camera.ask.side_effect = lambda time, *_: {"boxes": [asdict(box) for box in show(time)], "unread": unread}
+    return camera
+
+
+def reading_times(camera: mock.Mock) -> list[float]:
+    return sorted(call.args[0] for call in camera.ask.call_args_list)
 
 
 class LastingTextTests(unittest.TestCase):
@@ -109,6 +126,24 @@ class MessageTests(unittest.TestCase):
         starts = [message.split(" by ")[0] for message in problems(show)]
         self.assertEqual(starts, ['"Early" leaves the safe area', '"Late" leaves the safe area'])
 
+    def test_two_texts_of_one_element_give_two_messages(self) -> None:
+        def show(time: float) -> list[TextBox]:
+            return [text_box(text="First", left=60) if time < 1 else text_box(text="Second", left=20)]
+
+        starts = [message.split(" at ")[0] for message in problems(show)]
+        self.assertEqual(starts, ['"First" leaves the safe area by 70 px', '"Second" leaves the safe area by 110 px'])
+
+    def test_counter_gives_one_message(self) -> None:
+        for step in (0.1, 0.3):
+
+            def show(time: float, step: float = step) -> list[TextBox]:
+                return [text_box(text=f"{time // step:g}", left=60)]
+
+            with self.subTest(step=step):
+                found = problems(show)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("leaves the safe area by 70 px", found[0])
+
     def test_many_texts_are_summed_up(self) -> None:
         for count, last in (
             (MAX_MESSAGES, '"Order today" leaves'),
@@ -125,16 +160,58 @@ class MessageTests(unittest.TestCase):
 
 
 class LookTests(unittest.TestCase):
-    def test_whole_film_is_read_in_steps(self) -> None:
-        camera = mock.Mock()
-        camera.ask.return_value = [{"element": "/0", "text": "A", "left": 1, "top": 2, "right": 3, "bottom": 4}]
+    def test_good_film_is_read_once_per_time_limit(self) -> None:
+        camera = film_page(always())
         moments = safe_area.look(MotionSpec("page.html", 3.05), camera)
         times = [moment.time for moment in moments]
         self.assertEqual((times[:3], times[-1], len(times)), ([0, 0.1, 0.2], 3, 31))
-        self.assertEqual(moments[1], Moment(0.1, (TextBox("/0", "A", 1, 2, 3, 4),)))
+        self.assertEqual(reading_times(camera), [0, 0.5, 1, 1.5, 2, 2.5, 3])
+        self.assertEqual(moments[:2], [Moment(0, (text_box(),)), Moment(0.1, ())])
         time, script, opacity = camera.ask.call_args.args
         self.assertEqual((time, opacity), (3, VISIBLE_OPACITY))
         self.assertIn("getClientRects", script)
+
+    def test_text_outside_is_followed_until_it_is_back(self) -> None:
+        for start, end, expected in (
+            (0.7, 1.2, [0.6, 0.7, 0.8, 0.9, 1.1, 1.2]),
+            (1.1, 1.5, []),
+            (2.6, 3.0, []),
+            (0, 0.3, [0.1, 0.2, 0.3]),
+        ):
+            camera = film_page(between(start, end, left=20))
+            safe_area.look(MotionSpec("page.html", 3), camera)
+            with self.subTest(start=start, end=end):
+                extra = [time for time in reading_times(camera) if time not in {0, 0.5, 1, 1.5, 2, 2.5}]
+                self.assertEqual(extra, expected)
+
+    def test_fewer_readings_give_the_same_messages(self) -> None:
+        numbers = random.Random(183)
+        for film in range(200):
+            places: dict[tuple[str, float], float] = {}
+            for element in ("/0", "/1", "/2"):
+                left = 200.0
+                for moment in range(30):
+                    left = numbers.choice((200.0, 135.0, 128.0, 90.0, 20.0)) if numbers.random() < 0.25 else left
+                    places[element, round(moment * OUTSIDE_STEP_S, 3)] = left
+
+            def show(time: float, places: dict[tuple[str, float], float] = places) -> list[TextBox]:
+                return [text_box(element, text=element, left=places[element, time]) for element in ("/0", "/1", "/2")]
+
+            moments = safe_area.look(MotionSpec("page.html", 3), film_page(show))
+            with self.subTest(film=film):
+                self.assertEqual(safe_area.problems(moments, ZONES), problems(show))
+
+    def test_readings_fit_every_platform(self) -> None:
+        for name, platform in PLATFORMS.items():
+            with self.subTest(name):
+                self.assertLessEqual(platform.zones.top, LARGEST_ZONES.top)
+                self.assertLessEqual(platform.zones.bottom, LARGEST_ZONES.bottom)
+
+    def test_part_of_the_page_without_an_answer_is_passed_on(self) -> None:
+        for unread in (False, True):
+            moments = safe_area.look(MotionSpec("page.html", 3), film_page(always(), unread))
+            with self.subTest(unread=unread):
+                self.assertEqual(any(moment.unread for moment in moments), unread)
 
     def test_steps_are_close_enough_for_the_time_limit(self) -> None:
         self.assertEqual((OUTSIDE_LIMIT_S, OUTSIDE_STEP_S), (0.5, 0.1))

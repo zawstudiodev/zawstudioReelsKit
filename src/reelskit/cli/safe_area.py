@@ -10,6 +10,7 @@ from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.render import survey
 from reelskit.motion.safe_area import look, problems
 from reelskit.motion.spec import MotionSpec, load_spec
+from reelskit.standards import OUTSIDE_LIMIT_S
 
 
 def film_problems(project: Path) -> list[str]:
@@ -20,14 +21,17 @@ def film_problems(project: Path) -> list[str]:
         return []
     spec = load_spec(path)
     moments = survey(spec, Path.cwd(), partial(look, spec))
+    frames = f"`reels frames {project.as_posix()} --zones`"
+    if any(moment.unread for moment in moments):
+        print(f"Note: text in the iframe or the shadow root of the film page is not checked, look at it with {frames}.")
     if not any(moment.boxes for moment in moments):
-        advice = f"look at text in a canvas or a picture with `reels frames {project.as_posix()} --zones`"
+        advice = f"look at text in a canvas or a picture with {frames}"
         print(f"Note: the film page has no text that the browser can measure, {advice}.")
         return []
     platform = target_platform(read_json(project / "data" / "reel.json"))
     found = problems(moments, platform.zones)
     if not found:
-        console.success(f"text stays in the safe area at {len(moments)} moments of the film")
+        console.success(f"no text stays outside the safe area for {OUTSIDE_LIMIT_S:g} s")
     return found
 
 

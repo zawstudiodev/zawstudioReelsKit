@@ -50,7 +50,8 @@ class SafeAreaCommandTests(unittest.TestCase):
 
     def test_deep_check_confirms_a_good_film(self) -> None:
         self.assertEqual(main(["check", str(PROJECT), "--deep"]), 0)
-        self.assertIn("[OK] text stays in the safe area at 30 moments of the film\n", self.output.getvalue())
+        self.assertIn("\n[OK] no text stays outside the safe area for 0.5 s\n", self.output.getvalue())
+        self.assertNotIn("Note:", self.output.getvalue())
         self.assertTrue(self.output.getvalue().endswith("[OK] configuration and margins are valid\n"))
 
     def test_deep_check_fails_like_the_margins_of_a_text_film(self) -> None:
@@ -81,7 +82,19 @@ class SafeAreaCommandTests(unittest.TestCase):
         self.look.return_value = [Moment(0, ()), Moment(0.1, ())]
         self.assertEqual(main(["check", str(PROJECT), "--deep"]), 0)
         self.assertIn("with `reels frames work/projects/reel --zones`", self.output.getvalue())
-        self.assertNotIn("text stays in the safe area", self.output.getvalue())
+        self.assertNotIn("the safe area for", self.output.getvalue())
+
+    def test_part_of_the_page_that_is_not_checked_is_named(self) -> None:
+        unread = Moment(3, (), unread=True)
+        note = (
+            "Note: text in the iframe or the shadow root of the film page is not checked, look at it with `reels frames"
+        )
+        for moments, code in (([*INSIDE, unread], 0), ([*OUTSIDE, unread], 1), ([unread], 0)):
+            with self.subTest(code=code, moments=len(moments)):
+                self.look.return_value = moments
+                self.assertEqual(main(["check", str(PROJECT), "--deep"]), code)
+                self.assertEqual(self.output.getvalue().count(f"{note} work/projects/reel --zones`.\n"), 1)
+                self.output.truncate(self.output.seek(0))
 
     def test_missing_browser_is_explained(self) -> None:
         self.survey.side_effect = MotionError("Chromium is not installed. Run: playwright install chromium")
