@@ -79,7 +79,7 @@ class ProblemTests(unittest.TestCase):
         address = dict(option.split("=", 1) for option in guard.browser_arguments)["--proxy-server"]
         connection = http.client.HTTPConnection(address.removeprefix("http://"), timeout=10)
         self.addCleanup(connection.close)
-        connection.request(method, target, body="secret" if method == "POST" else None)
+        connection.request(method, target)
         return connection.getresponse().status
 
     def test_film_and_allowed_addresses_are_no_problem(self) -> None:
