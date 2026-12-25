@@ -28,7 +28,7 @@ SPEECH = (*VOICE, *[-60.0] * 200, *VOICE, *[-60.0] * 50, *VOICE, *[-60.0] * 100)
 
 def fake_recording(file: Path) -> Recording:
     """Read a recording of 6.5 seconds without ffprobe. The name tells if it has sound."""
-    return Recording(Source(file, (720, 1280), 6.5, None, None), (720, 1280), Fraction(30), "mute" not in file.name)
+    return Recording(Source(file, (720, 1280), 6.5), (720, 1280), Fraction(30), "mute" not in file.name)
 
 
 def fake_measure(file: Path, duration: float) -> Levels:

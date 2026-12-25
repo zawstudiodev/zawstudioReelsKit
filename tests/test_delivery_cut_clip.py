@@ -17,7 +17,7 @@ NTSC = Fraction(30000, 1001)
 def recording(
     size: tuple[int, int] = (1080, 1920), rate: Fraction = Fraction(30), channels: int = 2, transfer: str | None = None
 ) -> Recording:
-    return Recording(Source(Path("talk.mp4"), size, 60.0, None, None, transfer), size, rate, channels)
+    return Recording(Source(Path("talk.mp4"), size, 60.0, transfer=transfer), size, rate, channels)
 
 
 def picture_filters(clip: CutClip) -> str:
@@ -60,7 +60,7 @@ class PlanTests(unittest.TestCase):
         self.assertFalse(has_one_shape(clip))
 
     def test_every_second_part_is_enlarged_only_where_one_recording_jumps(self) -> None:
-        talk, other = recording(), Recording(Source(Path("b.mp4"), (9, 16), 9, None, None), (9, 16), Fraction(30), 0)
+        talk, other = recording(), Recording(Source(Path("b.mp4"), (9, 16), 9), (9, 16), Fraction(30), 0)
         parts = [(talk, 0, 1), (talk, 2, 3), (talk, 3, 4), (talk, 5, 6), (talk, 1, 2), (other, 2, 3), (other, 0, 1)]
         clip = plan([(*part, 1.0) for part in parts], 1.1)
         self.assertEqual([piece.zoom for piece in clip.pieces], [1, 1.1, 1.1, 1, 1.1, 1, 1.1])
@@ -87,7 +87,8 @@ class FilterTests(unittest.TestCase):
         self.assertIn("scale=w=max(1166\\,round(2074*dar)):h=max(2074\\,round(1166/dar)):", filters)
         self.assertIn(",crop=1080:1920,", filters)
 
-    def test_hdr_gets_the_colors_of_the_film(self) -> None:
+    @mock.patch("reelskit.film.libplacebo.is_usable", return_value=False)
+    def test_hdr_gets_the_colors_of_the_film(self, _usable: mock.Mock) -> None:
         self.assertIn("tonemap", picture_filters(plan([(recording(transfer="arib-std-b67"), 0, 1, 1)])))
         self.assertNotIn("tonemap", picture_filters(plan([(recording(), 0, 1, 1)])))
 

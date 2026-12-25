@@ -29,7 +29,7 @@ class RecordingTests(unittest.TestCase):
 
     def read(self, *streams: dict[str, Any]) -> tuple[tuple[int, int], Fraction, int]:
         self.answer({"streams": list(streams)})
-        source = Source(FILE, (1920, 1080), 3.0, None, None, None)
+        source = Source(FILE, (1920, 1080), 3.0)
         with mock.patch("reelskit.delivery.recording.read_source", return_value=source):
             found = read_recording(FILE)
         self.assertEqual((found.file, found.duration), (FILE, 3))

@@ -27,7 +27,7 @@ def fake_recording(file: Path) -> Recording:
         raise ValueError(f"cannot read {file.name}, it is damaged, not fully copied or not a video")
     size = (1920, 1080) if "wide" in file.name else (720, 1280)
     transfer = "smpte2084" if "hdr" in file.name else None
-    return Recording(Source(file, size, 6.0, None, None, transfer, True), size, Fraction(30), 2)
+    return Recording(Source(file, size, 6.0, has_sound=True, transfer=transfer), size, Fraction(30), 2)
 
 
 def fake_save(clip: CutClip, quality: Quality, out: Path) -> None:
