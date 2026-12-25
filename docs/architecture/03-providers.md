@@ -55,7 +55,8 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   White is 203 cd/m² and the brightest highlight 1000 cd/m², the reference levels of [Report ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408).
   A video without color tags counts as BT.601 up to 576 lines and below 1280 px of width, and as BT.709 above that, the [rule of libplacebo](https://raw.githubusercontent.com/haasn/libplacebo/master/src/colorspace.c).
   When a small test shows that [`libplacebo`](https://ffmpeg.org/ffmpeg-filters.html#libplacebo-1) works, HDR goes through this filter instead (`film/libplacebo.py`).
-  It keeps more detail in the highlights, but it needs a full build of ffmpeg and a graphics driver with Vulkan. So the highlights can differ a little between two computers.
+  It keeps more detail in the highlights, but it needs a full build of ffmpeg and a graphics driver with Vulkan. So the highlights can differ a little between two computers,
+  and between two renders on a very busy one, because the test has a time limit of 20 seconds.
   All three sources were checked on 2026-12-25. The kit does not recognize log recordings without tags and Dolby Vision profile 5, so save them with BT.709 colors first.
 - Captions: the last layers, one `drawtext` per line with the same time limits and without a fade. The lines stand on a common baseline, so the text does not jump between captions.
   Boxes are filters of their own below all lines of the caption, so a box never covers the letters of the line above it.

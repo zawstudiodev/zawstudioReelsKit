@@ -182,6 +182,16 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
     ]
 
 
+def _color_problem(name: str, reason: str) -> str:
+    """Explain a failure of the filter ``zscale``, which is missing or does not know the colors."""
+    if "No such filter" not in reason:
+        return f"{name} has colors that ffmpeg cannot convert. Save the clip with BT.709 colors"
+    return (
+        f"{name} has HDR or wide colors, and this ffmpeg has no zscale to convert them. "
+        "Install a full build of ffmpeg or save the clip with BT.709 colors"
+    )
+
+
 @dataclass
 class ClipPictures:
     """Pictures of all clips in one render.
@@ -240,10 +250,7 @@ class ClipPictures:
                 self.run(cut_arguments(cut, recording, size, run, target))
         except MotionError as error:
             if recording.has_wide_colors and "zscale" in str(error):
-                raise MotionError(
-                    f"{cut.name} has HDR or wide colors, and this ffmpeg has no zscale to convert them. "
-                    "Install a full build of ffmpeg or save the clip with BT.709 colors"
-                ) from None
+                raise MotionError(_color_problem(cut.name, str(error))) from None
             raise MotionError(f"cannot cut {cut.name} into pictures: {error}") from error
         for picture in cut.pictures:
             if not (target / f"{picture:06d}.jpg").is_file():

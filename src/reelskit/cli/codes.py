@@ -252,6 +252,7 @@ CATALOGUE = (
             r"ffmpeg or save the clip with BT\.709 colors$"
         ),
     ),
+    ("clip.colors", r" has colors that ffmpeg cannot convert\. Save the clip with BT\.709 colors$"),
     (
         "clip.unreadable",
         (

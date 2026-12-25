@@ -289,6 +289,7 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip` |
 | `clip.no_sound` | `film.json: scene 1: the clip shop.mp4 has no sound, set its volume to 0` |
 | `clip.hdr` | `clip("shop.mp4") has HDR or wide colors, and this ffmpeg has no zscale to convert them. Install a full build of ffmpeg or save the clip with BT.709 colors` |
+| `clip.colors` | `clip("shop.mp4") has colors that ffmpeg cannot convert. Save the clip with BT.709 colors` |
 | `clip.unreadable` | `film.json: scene 1: cannot read shop.mp4, it is damaged, not fully copied or not a video` |
 | `clip.no_picture` | `film.json: scene 1: song.mp4 has no picture, it is not a video` |
 | `clip.not_cut` | `cannot cut shop.mp4 into pictures: ffmpeg failed: Error opening input` |
