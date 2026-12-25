@@ -576,6 +576,7 @@ A sound shorter than 3 seconds has only the first two lines and a note. A file w
 `beats` are seconds of the film, so `start_s` of the track is already counted in. `bars` are the first beats of the bars.
 `start_s` only says from which second of the track the beats were counted. A file that you write by hand may leave it out.
 The music is `audio` in `film.json`, or `music` in a film with a voice, or `score` in `motion.json`. For other music name a sound or film file, which counts from its own start: `reels beats <folder> song.mp3`.
+The sound of a video counts from the start of the video, in the beats and in the render, also when it starts later than the picture.
 The command needs the motion packages (`python -m pip install -e ".[motion]"`), also for a text film. Run it again after you change the track or `start_s`.
 `--beats` and `--snap` print `[WARN]` when `film.json` names another file or another `start_s` than `data/beats.json`.
 

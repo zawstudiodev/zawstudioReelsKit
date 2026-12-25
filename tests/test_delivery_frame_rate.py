@@ -45,9 +45,9 @@ class ChangingRateTests(unittest.TestCase):
     """The answer of ffprobe is replaced, so the tests run without it."""
 
     def setUp(self) -> None:
-        listed = "\n".join(f"{time:.6f}," for time in times((30, 50), (20, 50)))
-        answer = subprocess.CompletedProcess([], 0, f"{listed}\nN/A\n", "")
-        self.process = self.enterContext(mock.patch("subprocess.run", return_value=answer))
+        self.listed = "\n".join(f"{time:.6f}," for time in times((30, 50), (20, 50)))
+        self.answer = subprocess.CompletedProcess([], 0, self.listed, "")
+        self.process = self.enterContext(mock.patch("subprocess.run", return_value=self.answer))
 
     def rate(self, container: str = MP4, **stream: str) -> float | None:
         return changing_rate(Path("clip.mp4"), {"avg_frame_rate": "30/1", "r_frame_rate": "30/1"} | stream, container)
@@ -64,6 +64,10 @@ class ChangingRateTests(unittest.TestCase):
         ):
             with self.subTest(name):
                 self.assertAlmostEqual(self.rate(container, **stream) or 0, 30, delta=0.01)
+
+    def test_missing_times_give_no_answer(self) -> None:
+        self.answer.stdout = f"N/A\n{self.listed}"
+        self.assertIsNone(self.rate("avi", nb_frames="100"))
 
 
 if __name__ == "__main__":

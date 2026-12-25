@@ -10,8 +10,9 @@ from typing import Any
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
-from reelskit.film.soundtrack import IN_PLACE, SAMPLE_RATE, Track, prepare, save_sound
+from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
+from reelskit.sound.in_place import IN_PLACE
 
 COLOR_FILTERS = ("zscale", "tonemap")
 PROGRAMS = ("ffmpeg", "ffprobe")
