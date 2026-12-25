@@ -10,13 +10,13 @@ from itertools import chain
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
+from reelskit.delivery.freshness import CREATED_BY_PROGRAMS, RESULTS
 from reelskit.project import picture_match, workspace
 from reelskit.project.asset_usage import ASSETS_WITH_PATHS, SEARCHED_TYPES, Source, Usage, find_usage, is_searched
-from reelskit.project.assets import IGNORED_FILES, sha256_file
+from reelskit.project.assets import sha256_file
 
 EXAMPLES = Path("examples")
 PROJECT_ASSETS = "assets"
-SKIPPED_NAMES = IGNORED_FILES | {"node_modules"}
 TEXT_TYPES = (SEARCHED_TYPES - ASSETS_WITH_PATHS) | {".md", ".pdf", ".srt", ".vtt"}
 NAMED_FILES = 5
 
@@ -76,7 +76,7 @@ def _from_root(path: Path, root: Path) -> str:
 
 
 def _is_skipped(name: str) -> bool:
-    return name.startswith(".") or name.lower() in SKIPPED_NAMES
+    return name.startswith(".") or name.lower() in CREATED_BY_PROGRAMS
 
 
 def _files(folder: Path, root: Path, problems: list[str]) -> Iterator[Path]:
@@ -141,7 +141,7 @@ def _collect(root: Path, project_folders: Sequence[Path], problems: list[str]) -
         if _is_asset(path, inner):
             found.assets.append(file)
         if is_searched(path):
-            found.sources.append(Source(str(path), project or str(path)))
+            found.sources.append(Source(str(path), project or str(path), inner.is_relative_to(RESULTS)))
     return found
 
 

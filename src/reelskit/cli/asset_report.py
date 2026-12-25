@@ -76,7 +76,8 @@ def _report(args: argparse.Namespace) -> int:
     limit = len(report.assets) if args.all else SHORT_LIST
     _print_groups(report, "Equal files", report.equal, limit)
     _print_groups(report, "Pictures that look the same, compare them yourself", report.similar, limit)
-    _print_files("Maybe used, only the file name or the folder is written", report.maybe_used, limit, report)
+    title = "Maybe used, named only in part or by an earlier version of a film"
+    _print_files(title, report.maybe_used, limit, report)
     _print_files("Not used", report.unused, limit)
     print(
         "Nothing was deleted. Look at a file before you delete it: a film that is packed, "

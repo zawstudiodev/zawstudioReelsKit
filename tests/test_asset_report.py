@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import subprocess
 import tempfile
@@ -13,7 +14,8 @@ from reelskit.cli.asset_report import SHORT_LIST
 from reelskit.project import asset_report
 from reelskit.project.asset_report import Asset
 from reelskit.project.assets import sha256_file
-from support import touch
+from reelskit.project.workspace import THEME
+from support import film_with_shared_files, touch
 
 
 def link_folder(link: Path, target: Path) -> None:
@@ -56,6 +58,42 @@ class AssetReportTests(ReportTestCase):
         self.assertEqual(report.usage["work/projects/autumn/assets/track.mp3"].certain, {"autumn"})
         self.assertEqual(paths(report.unused), ["work/assets/music/other.mp3"])
         self.assertEqual((report.projects, report.problems), (3, []))
+
+    def test_file_of_an_earlier_version_is_only_maybe_used(self) -> None:
+        new, old, own = (
+            "work/assets/photos/new.jpg",
+            "work/assets/photos/old.jpg",
+            "work/projects/spring/assets/own.png",
+        )
+        for size, name in enumerate((new, old, own), 1):
+            self.write(name, "x" * size)
+        self.write("work/projects/spring/film/index.html", f'<img src="/{new}">')
+        self.write("work/projects/spring/out/spring-v01.json", f'{{"files": ["assets/own.png", "{old}", "{new}"]}}')
+        report = asset_report.search(self.root)
+        self.assertEqual((paths(report.maybe_used), report.unused), ([own, old], []))
+        self.assertEqual(report.usage[new], ({"spring"}, set()))
+
+    def test_no_file_of_a_text_film_looks_unused(self) -> None:
+        film, names = film_with_shared_files(self.root)
+        self.write("work/projects/spring/data/film.json", json.dumps(film))
+        report = asset_report.search(self.root)
+        users = {path: {THEME.as_posix()} if Path(path).stem in ("title", "logo") else {"spring"} for path in names}
+        self.assertEqual(len(report.assets), 8)
+        self.assertEqual(
+            {path: usage.certain for path, usage in report.usage.items()},
+            {asset.path: users[asset.path] for asset in report.assets},
+        )
+
+    def test_clips_sounds_and_opened_folders_of_an_animated_film_are_used(self) -> None:
+        for name in ("video/walk.mp4", "music/song.wav", "photos/day-1.jpg", "voice/other.wav"):
+            self.write(f"work/assets/{name}", name)
+        project = "work/projects/spring"
+        self.write(f"{project}/data/motion.json", '{"allow_folders": ["work/assets/photos"]}')
+        self.write(f"{project}/film/index.html", "<script>clip('/work/assets/video/walk.mp4')</script>")
+        self.write(f"{project}/film/score.py", 'SONG = Path("work") / "assets" / "music" / "song.wav"')
+        report = asset_report.search(self.root)
+        self.assertEqual(paths(report.unused), ["work/assets/voice/other.wav"])
+        self.assertEqual(report.usage["work/assets/video/walk.mp4"].certain, {"spring"})
 
     def test_file_with_a_size_of_its_own_is_not_read(self) -> None:
         for name, content in (("a.mp3", "1"), ("b.mp3", "22"), ("c.mp3", "33"), ("empty.mp3", ""), ("none.mp3", "")):
@@ -177,7 +215,7 @@ class CommandTests(ReportTestCase):
                 "1      1.5 kB  work/assets/music/copy.mp3  nobody",
                 "1      1.5 kB  work/assets/music/song.mp3  spring",
                 "",
-                "Maybe used, only the file name or the folder is written (1 file, 20 B)",
+                "Maybe used, named only in part or by an earlier version of a film (1 file, 20 B)",
                 "",
                 "Size  File                       Used by",
                 "----  -------------------------  ------------",

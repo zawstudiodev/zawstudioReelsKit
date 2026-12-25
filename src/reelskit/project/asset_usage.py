@@ -41,10 +41,14 @@ _SIDE_BY_SIDE = re.compile(r"""(?<=["'`])([^"'`\n]++)["'`]\s*[^\w\s"'`/;=:][^"'`
 
 
 class Source(NamedTuple):
-    """A file to search, as a path from the root, and the project that it belongs to."""
+    """A file to search, as a path from the root, and the project that it belongs to.
+
+    A result, such as the record of an earlier version, names what an old film used, so it proves no use today.
+    """
 
     path: str
     user: str
+    is_result: bool = False
 
 
 class Usage(NamedTuple):
@@ -271,7 +275,7 @@ def _used_in(content: str, homes: Iterable[str], index: _Index, root: Path) -> U
 def _folders_of_pages(sources: Iterable[Source]) -> dict[str, set[str]]:
     """A script or data file is loaded by a page, so its paths can count from the folder of the page."""
     folders: defaultdict[str, set[str]] = defaultdict(set)
-    for path, user in sources:
+    for path, user, _ in sources:
         if Path(path).suffix.lower() in PAGES:
             folders[user].add(dirname(path))
     return folders
@@ -282,7 +286,7 @@ def find_usage(root: Path, sources: Sequence[Source], assets: Iterable[str], pro
     index = _index(assets)
     usage = {asset: Usage(set(), set()) for found in index.files.values() for asset in found}
     pages = _folders_of_pages(sources)
-    for path, user in sources:
+    for path, user, is_result in sources:
         try:
             content = _read(root, path, problems)
         except OSError as error:
@@ -290,7 +294,7 @@ def find_usage(root: Path, sources: Sequence[Source], assets: Iterable[str], pro
             continue
         used = _used_in(content, {"", dirname(path), *pages.get(user, ())}, index, root)
         for asset in used.certain - {path}:
-            usage[asset].certain.add(user)
+            (usage[asset].maybe if is_result else usage[asset].certain).add(user)
         for asset in used.maybe - {path}:
             usage[asset].maybe.add(user)
     return {asset: Usage(certain, maybe - certain) for asset, (certain, maybe) in usage.items()}
