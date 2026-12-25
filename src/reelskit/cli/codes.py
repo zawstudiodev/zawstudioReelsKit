@@ -224,6 +224,7 @@ CATALOGUE = (
     ("footage.not_analysed", r"^[\w ]+ not found in PATH, so the footage cannot be analysed$"),
     ("footage.few_frames", r": saved as \d+ fps, but shows about \d+ new frames/s\.?$"),
     ("footage.changing_rate", r": its frame rate changes around \d+ fps, .+ keeps the sound in place\.?$"),
+    ("footage.hdr", r" is HDR, it will be converted to the normal colors of the film\.?$"),
     ("footage.soft_crop", r": a full-screen vertical crop is enlarged \S+ times and looks soft\.?$"),
     (
         "clip.missing",
@@ -247,9 +248,8 @@ CATALOGUE = (
     (
         "clip.hdr",
         (
-            r"( has HDR or wide colors, and this ffmpeg has no [\w ]+ to convert them\. Install a full build of "
-            r"ffmpeg or save the clip with BT\.709 colors| is an HDR video, and this ffmpeg has no zscale "
-            r"filter\. Install a full ffmpeg or save the video without HDR)$"
+            r" has HDR or wide colors, and this ffmpeg has no [\w ]+ to convert them\. Install a full build of "
+            r"ffmpeg or save the clip with BT\.709 colors$"
         ),
     ),
     (
