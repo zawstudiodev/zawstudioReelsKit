@@ -1,13 +1,17 @@
 import contextlib
 import io
+import json
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.sound.meter import Moment, NoLoudnessError, SoundLevels
+from support import touch
 
 MOMENTS = (Moment(0, -20), Moment(1, -18), Moment(3, -13.3), Moment(6, -15.5), Moment(9, -14.1), Moment(12, -70))
+AVERAGE = "the average of the whole file, also called integrated loudness"
 RANGE_HINT = "between the quiet and the loud parts, only a hint in a film under 2 minutes"
 
 
@@ -15,7 +19,9 @@ class LoudnessReportTests(unittest.TestCase):
     def setUp(self) -> None:
         self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
 
-    def report(self, sound: SoundLevels | Exception, *options: str) -> tuple[int, list[str], str]:
+    def report(
+        self, sound: SoundLevels | Exception, *options: str, file: Path = Path("film.mp4")
+    ) -> tuple[int, list[str], str]:
         """Return the exit code, the printed lines and the warnings."""
         measured = {"side_effect": [sound]} if isinstance(sound, Exception) else {"return_value": sound}
         with (
@@ -23,7 +29,7 @@ class LoudnessReportTests(unittest.TestCase):
             contextlib.redirect_stdout(io.StringIO()) as output,
             contextlib.redirect_stderr(io.StringIO()) as errors,
         ):
-            code = main(["loudness", "film.mp4", *options])
+            code = main(["loudness", str(file), *options])
         return code, output.getvalue().splitlines(), errors.getvalue()
 
     def test_every_value_has_its_own_line_with_an_explanation(self) -> None:
@@ -36,7 +42,7 @@ class LoudnessReportTests(unittest.TestCase):
         self.assertEqual(
             lines,
             [
-                "[OK] loudness -14.1 LUFS (target -14): the average of the whole file, also called integrated loudness",
+                f"[OK] loudness -14.1 LUFS, target -14 LUFS (default): {AVERAGE}",
                 "[OK] true peak -3.4 dB (limit -1.5): the highest point of the sound wave, also between two samples",
                 f"Loudness range: 1.3 LU {RANGE_HINT}",
                 "Highest short-term loudness: -13.3 LUFS in the loudest 3 seconds",
@@ -72,6 +78,25 @@ class LoudnessReportTests(unittest.TestCase):
             with self.subTest(integrated=integrated, target=target):
                 sound = SoundLevels(integrated, 0, 20, MOMENTS)
                 self.assertEqual(self.report(sound, "--target", str(target))[0], code)
+
+    def test_film_is_compared_with_the_target_of_its_project(self) -> None:
+        film = Path("work/projects/reel/out/reel.mp4")
+        settings = {"fps": "auto", "resolution": "auto", "target_lufs": -20}
+        touch(film.parents[1] / "data" / "reel.json", json.dumps(settings).encode())
+        sound = SoundLevels(-20.2, -6, 3, MOMENTS)
+        for options, code, printed in (
+            ((), 0, "[OK] loudness -20.2 LUFS, target -20 LUFS (from reel.json)"),
+            (("--target", "-14"), 1, "[FAIL] loudness -20.2 LUFS, target -14 LUFS (your choice)"),
+        ):
+            with self.subTest(options=options):
+                found, lines, _ = self.report(sound, *options, file=film)
+                self.assertEqual((found, lines[0]), (code, f"{printed}: {AVERAGE}"))
+
+    def test_target_on_the_command_line_has_the_same_range(self) -> None:
+        for value, reason in (("-3", "must be from -70 to -5, not -3"), ("nan", "must be a number")):
+            with self.subTest(value=value):
+                code, lines, errors = self.report(SoundLevels(-14, -3, 3, MOMENTS), "--target", value)
+                self.assertEqual((code, lines, errors), (2, [], f"[FAIL] --target {reason}\n"))
 
     def test_short_sound_says_why_values_are_missing(self) -> None:
         lines = self.report(SoundLevels(-14, -3, None, ()))[1]
