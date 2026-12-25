@@ -199,7 +199,7 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 |---|---|---|
 | `slug`, `format` | yes | folder name and the [shape](13-render-settings.md#shape) that commands use without `--ratio`: `9:16`, `4:5`, `1:1` or `16:9` |
 | `content` | no | a name from `reels profiles`, default `auto` |
-| `platform` | no | `all`, `instagram`, `tiktok` or `youtube`, default `all` |
+| `platform` | no | `instagram`, `tiktok`, `youtube`, `facebook`, `linkedin`, `x`, `threads`, `pinterest`, `snapchat`, or `all` for the first three together, default `all`, see [Platform limits](13-render-settings.md#platform-limits) |
 | `fps` | yes | `auto`, 24, 25, 30, 50 or 60 |
 | `resolution` | yes | `auto`, `720p`, `1080p`, `4k` or a matching `[width, height]` |
 | `quality` | no | `draft`, `standard` or `master`, default `standard` |

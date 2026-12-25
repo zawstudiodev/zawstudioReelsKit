@@ -67,7 +67,7 @@ QUOTED = (
     ("file.system_error", "[Errno 13] Permission denied: {}"),
     ("score.failed", "film/score.py, line 3: ValueError: {}"),
     ("score.type", "motion.json: score must be a Python file with a compose() function, not {}"),
-    ("name.unknown", "reel.json: unknown platform '{}'. Available: all, instagram, tiktok, youtube"),
+    ("name.unknown", "reel.json: unknown platform '{}'. Available: all, instagram, tiktok"),
     ("json.unknown_field", "reel.json: unknown fields: {}"),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
     ("composition.provider", "film.json: composition needs the provider 'hyperframes', not '{}'"),
@@ -338,7 +338,8 @@ class RealMessagesTests(unittest.TestCase):
 
     def test_every_problem_of_a_render_is_a_message(self) -> None:
         self.write(motion=MOTION | {"page": "reel/none; score.py.html", "duration": 200, "audio_lufs": 0})
-        self.assertEqual(self.codes("render", PROJECT), ["setting.duration", "setting.loudness", "file.missing"])
+        codes = ["platform.length", "setting.duration", "setting.loudness", "file.missing"]
+        self.assertEqual(self.codes("render", PROJECT), codes)
         self.write(motion=MOTION | {"width": 720, "samples": 0})
         self.assertEqual(self.codes("render", PROJECT), ["setting.layout_size", "setting.motion_blur"])
 
@@ -543,6 +544,17 @@ class RealMessagesTests(unittest.TestCase):
         self.assertNotIn(GENERAL, found)
         self.assertLessEqual({"footage.few_frames", "footage.soft_crop", "footage.skipped"}, set(found))
         self.assertLessEqual({"platform.width", "platform.bitrate", "recommend.reason", "recommend.choose"}, set(found))
+
+    def test_limits_of_the_platforms(self) -> None:
+        self.write(motion=MOTION, reel=REEL | {"format": "16:9", "platform": "snapchat"})
+        self.assertEqual(self.codes("check", PROJECT), ["platform.length", "project.valid"])
+        for platform, code in (("all", "platform.shared"), ("x", "platform.no_zones"), ("facebook", "platform.ratio")):
+            with self.subTest(platform):
+                found = self.codes("recommend", PROJECT, "--platform", platform)
+                self.assertNotIn(GENERAL, found)
+                self.assertIn(code, found)
+        with mock.patch("reelskit.delivery.platform_limits.PLATFORM_MAX_AGE_DAYS", -999999):
+            self.assertEqual(self.codes("profiles"), ["platform.outdated"] * len(PLATFORMS))
 
     def test_tools_and_services(self) -> None:
         touch(workspace.EVENTS, b"damaged\n")
