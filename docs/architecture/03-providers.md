@@ -71,6 +71,7 @@ flowchart LR
 - A file that the page cannot load stops the render, for example `cannot load missing.png (status 404)`.
   Files needed at the start stop it before the first frame, and files that a later scene asks for stop it at that moment. Only a missing `favicon.ico` is ignored.
 - The file server binds to `127.0.0.1` and runs only during a render.
+- The page cannot reach the internet or another local server, unless `allow_network` in `motion.json` names the address, see [network access](11-security-privacy.md#network-access-of-a-film-page).
 - Ctrl+C ends a render within five seconds: the workers stop, the browsers and `ffmpeg` of the render are closed, and the temporary files are removed. When one worker fails, the others stop too.
 - It needs `ffmpeg`, `numpy`, `scipy`, `playwright` and Chromium.
 
@@ -92,6 +93,7 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
 - **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
 - `scenes`, `logo` and `audio` are not used with a composition.
 - Telemetry and update checks of HyperFrames are turned off during a render. It leaves a `.hyperframes` folder next to the page.
+- The kit cannot block the internet for a composition, because HyperFrames starts its own browser.
 
 The live tests render a short film with it on every system in CI. On your computer they are skipped when HyperFrames is not installed.
 

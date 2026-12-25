@@ -133,6 +133,22 @@ class CommandTests(unittest.TestCase):
                     self.assertTrue(errors.getvalue().startswith(f"[FAIL] {message}"), errors.getvalue())
                     draw.assert_not_called()
 
+    def test_allowed_addresses_are_named_before_every_drawing(self) -> None:
+        film = {"page": touch(Path("page.html")).name, "duration": 4}
+        addresses = ["https://example.com", "http://127.0.0.1:8080"]
+        warning = "[WARN] motion.json allows the film page to use https://example.com, http://127.0.0.1:8080\n"
+        for spec, expected in ((film, ""), (film | {"allow_network": addresses}, warning)):
+            touch(Path("reel/data/motion.json"), json.dumps(spec).encode())
+            for command, engine in (("render", "render"), ("cover", "still"), ("frames", "contact_sheet")):
+                options = ("--at", "1") if command == "cover" else ()
+                with (
+                    self.subTest(expected=expected, command=command),
+                    mock.patch(f"reelskit.motion.render.{engine}", side_effect=ValueError("drawn")),
+                    contextlib.redirect_stderr(io.StringIO()) as errors,
+                ):
+                    self.assertEqual(main([command, "reel", *options]), 2)
+                    self.assertEqual(errors.getvalue(), f"{expected}[FAIL] drawn\n")
+
     def test_frames_explain_that_they_need_an_animated_film(self) -> None:
         path = touch(Path("reel/data/film.json"), b"{}")
         self.assertEqual(main(["frames", "reel"]), 2)
