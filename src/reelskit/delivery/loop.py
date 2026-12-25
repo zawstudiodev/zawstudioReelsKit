@@ -73,7 +73,7 @@ class Loop:
 
 def _side(frames: int, fps: float) -> int:
     """Count the frames on each side of the join. A shorter film stands there as a whole."""
-    return min(frames, round(SIDE_S * fps))
+    return min(frames, max(round(SIDE_S * fps), 1))
 
 
 def _length(frames: int, fps: float) -> int:
