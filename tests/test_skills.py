@@ -1,6 +1,7 @@
 import codecs
 import shutil
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -61,6 +62,8 @@ class HookWriterTests(unittest.TestCase):
     HOOK_S = 2
     WORDS = range(3, 7)
     KINDS = 10
+    ROWS = 3
+    ROW_LENGTH = 13
 
     def setUp(self) -> None:
         self.text = (ROOT / SKILLS_DIR / "reel-hook-writer" / "SKILL.md").read_text(encoding="utf-8")
@@ -70,8 +73,9 @@ class HookWriterTests(unittest.TestCase):
         self.assertIn(f"divided by {READING_SPEED_CPS}, or by {POLISH_READING_SPEED_CPS} in Polish", text)
         english, polish = self.HOOK_S * READING_SPEED_CPS, self.HOOK_S * POLISH_READING_SPEED_CPS
         self.assertIn(f"at most {english} characters in English and {polish} in Polish", text)
+        self.assertIn(f"About {self.ROW_LENGTH} characters fill the safe width", text)
 
-    def test_examples_can_be_read_in_time_in_both_languages(self) -> None:
+    def test_examples_can_be_read_in_time_and_fit_in_three_rows(self) -> None:
         section = self.text.partition("## Ten kinds")[2].partition("\n## ")[0]
         table = [line.strip("|").split("|") for line in section.splitlines() if line.startswith("|")]
         examples = [[cell.strip() for cell in row] for row in table[2:]]
@@ -81,6 +85,7 @@ class HookWriterTests(unittest.TestCase):
                 with self.subTest(line):
                     self.assertIn(len(line.split()), self.WORDS)
                     self.assertLessEqual(len(line) / speed, self.HOOK_S)
+                    self.assertLessEqual(len(textwrap.wrap(line, self.ROW_LENGTH)), self.ROWS)
 
 
 class SyncTests(unittest.TestCase):

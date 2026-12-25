@@ -43,13 +43,13 @@ The film in these examples is invented: how to clean a bicycle chain. Take the k
 |---|---|---|---|
 | question | Is your chain squeaking again? | Łańcuch znowu skrzypi? | none |
 | instruction | Check your chain before you ride | Sprawdź łańcuch przed jazdą | none |
-| address | For everyone who rides in winter | Do wszystkich, którzy jeżdżą zimą | none |
+| address | For everyone who rides in winter | Dla każdego, kto jeździ zimą | none |
 | demonstration | Watch this rag turn black | Zobacz, co zostaje na szmatce | the real process, filmed or drawn |
 | result | Same chain, one cleaning later | Ten sam łańcuch po czyszczeniu | a true picture of the result |
 | contrast | Dirty left, clean right | Po lewej brud, po prawej blask | both sides, shown in the same way |
 | mistake | Stop oiling a dirty chain | Nie oliw brudnego łańcucha | who says so, and the reason |
 | myth | More oil does not help | Więcej oleju wcale nie pomaga | a source that disproves it |
-| number | A clean chain in four steps | Czysty łańcuch w czterech krokach | the number with its source |
+| number | A clean chain in four steps | Cztery kroki do czystego łańcucha | the number with its source |
 | story | My chain snapped in the rain | Łańcuch pękł mi w deszczu | a true event and its owner's consent |
 
 ## Length
