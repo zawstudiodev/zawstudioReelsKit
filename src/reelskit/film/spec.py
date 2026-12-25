@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from math import log10
+from math import ceil, log10
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +74,11 @@ class Scene:
     def estimated_width(self) -> float:
         """Estimate the widest line in pixels from the average glyph width."""
         return max(map(len, self.lines)) * self.size * CHAR_WIDTH_RATIO
+
+    def frames(self, fps: int) -> range:
+        """Return the film frames from ``start`` up to, not including, ``end``, unmoved by rounded seconds."""
+        first, after = (ceil(round(second * fps, 6)) for second in (self.start, self.end))
+        return range(first, after)
 
 
 @dataclass(frozen=True, slots=True)

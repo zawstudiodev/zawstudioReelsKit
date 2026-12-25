@@ -9,6 +9,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
+from reelskit import progress
 from reelskit.cli import checks, console
 from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.file_type import require_type
@@ -162,6 +163,7 @@ def _refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None
         raise ValueError(f"--workers works only with motion.json, and {path} is rendered by its film provider")
 
 
+@progress.shown()
 def _render(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
@@ -181,6 +183,7 @@ def _render(args: argparse.Namespace) -> int:
     if _is_preview(args):
         print("Note: file size and loudness are checked only for the whole film.")
         return 0
+    progress.start("checks")
     code = _report_file_size(out, settings.platform)
     return code if loudness is None else max(code, _report_loudness(out, loudness))
 

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from math import isinf
 from pathlib import Path
 
+from reelskit import progress
 from reelskit.film.spec import Audio
 from reelskit.sound.loudness import analyse, loudnorm, loudnorm_after
 
@@ -71,6 +72,7 @@ def cut(audio: Audio, length: float, duration: float) -> list[str]:
 
 def prepare(audio: Audio, root: Path, duration: float, lufs: float) -> Track:
     """Measure the chosen part of a track, then bring it to the target loudness. The volume lowers it afterwards."""
+    progress.start("sound")
     file = (root / audio.file).resolve()
     filters = cut(audio, _length(file), duration)
     measured = analyse(file, *filters, target=lufs)

@@ -3,9 +3,10 @@ from __future__ import annotations
 import shutil
 import subprocess
 import tempfile
-from math import ceil
+from itertools import accumulate
 from pathlib import Path
 
+from reelskit import progress
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
@@ -14,6 +15,7 @@ from reelskit.film.soundtrack import Track, prepare, tone
 from reelskit.film.spec import FilmSpec, Scene
 
 LINE_SPACING = 1.2
+BOX_WORK = 2
 LOGO_FILE = "logo.png"
 
 
@@ -37,9 +39,8 @@ def _logo_sources(spec: FilmSpec) -> list[str]:
 
 
 def _visible(scene: Scene, fps: int) -> str:
-    """Show a layer from ``start`` up to, not including, ``end``, in frames that no rounding of seconds can shift."""
-    first, after = (ceil(round(second * fps, 6)) for second in (scene.start, scene.end))
-    return f"gte(n\\,{first})*lt(n\\,{after})"
+    frames = scene.frames(fps)
+    return f"gte(n\\,{frames.start})*lt(n\\,{frames.stop})"
 
 
 def _fade_in(scene: Scene, fps: int) -> str:
@@ -84,7 +85,7 @@ def build_filter_graph(spec: FilmSpec, track: Track | None = None) -> str:
         sound = tone(spec.duration_s, spec.audio_lufs)
     else:
         sound = [f"[{0 if spec.logo is None else 1}:a:0]{track.filters}[aout]"]
-    return ";".join([*_picture(spec, video_filter(*spec.size)), *sound])
+    return ";".join([*_picture(spec, f"{video_filter(*spec.size)},{progress.FRAME_FILTER}"), *sound])
 
 
 def _start_command(spec: FilmSpec) -> list[str]:
@@ -140,10 +141,20 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
 
 
+def _work(spec: FilmSpec, frames: range) -> list[float]:
+    """Add up the work of the frames. A box as large as the picture takes about twice as long as the rest of a frame."""
+    picture = spec.size[0] * spec.size[1]
+    boxes = [(scene.frames(spec.fps), sum(box.w * box.h for box in scene.boxes) / picture) for scene in spec.scenes]
+    shares = (sum(share for shown, share in boxes if frame in shown) for frame in frames)
+    return list(accumulate((1 + BOX_WORK * share for share in shares), initial=0.0))
+
+
 def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
     track = prepare(spec.audio, root, spec.duration_s, spec.audio_lufs) if spec.audio else None
+    frames = span.frames if span else range(round(spec.duration_s * spec.fps))
+    progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
     with replacing(out) as target:
-        _run(spec, root, build_command(spec, target, size, quality, span, track), target)
+        _run(spec, root, build_command(spec, target, size, quality, span, track), target, frames.start)
     return out.resolve()
 
 
@@ -152,17 +163,19 @@ def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Pat
     return _run(spec, root, build_still_command(spec, frame, out.resolve(), size), out.resolve())
 
 
-def _run(spec: FilmSpec, root: Path, command: list[str], out: Path) -> Path:
+def _run(spec: FilmSpec, root: Path, command: list[str], out: Path, first_frame: int = 0) -> Path:
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH")
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="reels-render-") as temporary:
+    counted = progress.read_frames(first=first_frame)
+    with tempfile.TemporaryDirectory(prefix="reels-render-") as temporary, counted as output:
         folder = Path(temporary)
         _collect_inputs(spec, root, folder)
         result = subprocess.run(
             command,
             cwd=folder,
-            capture_output=True,
+            stdout=output,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
