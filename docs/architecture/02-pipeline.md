@@ -20,7 +20,7 @@ flowchart LR
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels captions <folder> file.srt` | captions | imports an SRT file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames of a film with `motion.json` to `out/frames.png`; `--zones` shades what the platform covers |
-| `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
+| `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loudness <file>` | sound | measures integrated loudness |
@@ -56,6 +56,7 @@ A write-protected film is refused before the render starts. The same happens on 
 | `duration_s` | yes | from 3 to 180 s |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
 | `lines` | no | list of texts, a note for you and your agent; no command reads it |
+| `allowed_parts` | no | black, frozen or silent parts that belong in the film, see [below](#checks-after-a-render) |
 | `loudness_lufs` | no | a number that older versions wrote; no command reads it |
 
 `reels check` refuses unknown fields and wrong types. For a typing error it names the closest field, also in the other files below:
@@ -67,6 +68,39 @@ A write-protected film is refused before the render starts. The same happens on 
 The loudness target of a film is `audio_lufs` in `motion.json` or `film.json`.
 
 [13-render-settings.md](13-render-settings.md) explains how `auto` is resolved.
+
+## Checks after a render
+
+`reels render` checks the finished file in this order: its size, its black, frozen and silent parts, and its loudness.
+A preview is not checked. `--skip-picture-check` leaves out the second check, and `--skip-loudness` the third.
+
+The second check finds what is easy to miss in a long film, such as a gap between two scenes:
+
+| Kind | Reported from | Rule |
+|---|---|---|
+| `black` | 0.5 s | the whole picture is black, at most about `#060606`; a dark background such as `#0B0B0F` is not black |
+| `frozen` | 3 s | nothing moves; a small counter or a blinking cursor is enough movement |
+| `silent` | 2 s | every sound is below −60 dB |
+
+```text
+[WARN] black picture from 12.0 s to 13.1 s
+```
+
+It is a warning and never changes the exit code, because such a part can be there on purpose. Add it to `data/reel.json`, and the next render stays quiet.
+The warning shows an example that you can copy. Its times may differ by 0.2 s from the real part:
+
+```json
+{
+  "allowed_parts": [
+    { "kind": "frozen", "start": 8, "end": 12 }
+  ]
+}
+```
+
+- The text of a scene in `film.json` stands still by design, so in such a film only the time without any scene is reported as frozen.
+- A black part is also frozen, but it is reported only as black.
+- A film without a sound track has no silent parts, and up to 2 s of silence at the start or the end is normal.
+- A slow zoom into a soft gradient changes so little that it can count as frozen.
 
 ## `data/motion.json`
 

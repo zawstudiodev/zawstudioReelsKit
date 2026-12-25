@@ -9,6 +9,7 @@ import time
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 from live_support import (
@@ -279,7 +280,7 @@ class TextFilmTests(PaletteTestCase):
         self.reels("init", "text")
         self.project = self.root / "work/projects/text"
         (self.project / "data/motion.json").unlink()
-        self.film = {
+        self.film: dict[str, Any] = {
             "duration_s": 4,
             "fps": 30,
             "size": [1080, 1920],
@@ -297,6 +298,7 @@ class TextFilmTests(PaletteTestCase):
         output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
         out = self.project / "out/text.mp4"
         self.assertIn("[OK] loudness", output)
+        self.assertIn("[OK] no unexpected black, frozen or silent parts", output)
         streams = probe(out)
         video, audio = streams["video"], streams["audio"]
         self.assertEqual((video["width"], video["height"], video["nb_frames"]), (720, 1280, "120"))
@@ -307,6 +309,30 @@ class TextFilmTests(PaletteTestCase):
         empty = raw_picture(out, 1, (180, 40), "iw:ih*200/1920:0:ih*1200/1920")
         self.assertLess(max(empty) - min(empty), 10, "the second scene shows too early")
         self.assertIn("render_finished", self.reels("events"))
+
+    def warnings(self, **changes: Any) -> list[str]:
+        """Render the film with other values and return its warnings."""
+        self.write("work/projects/text/data/film.json", self.film | changes)
+        output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        return [line for line in output.splitlines() if line.startswith("[WARN]")]
+
+    def test_black_stopped_and_silent_parts_are_found(self) -> None:
+        first, second = self.film["scenes"]
+        gap = [first | {"end": 1.5}, second | {"start": 2.5}]
+        self.track("pause.wav", "volume=0:enable=between(t\\,1\\,3.5)")
+        for name, changes, warning in (
+            ("black", {"background": "#000000", "scenes": gap}, "black picture from 1.5 s to 2.5 s"),
+            ("stopped", {"scenes": [first | {"end": 0.5}]}, "frozen picture from 0.5 s to 4.0 s"),
+            ("silent", {"audio": {"file": "pause.wav"}}, "silence from 1.0 s to 3.5 s"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.warnings(**changes), [f"[WARN] {warning}"])
+
+    def test_allowed_part_gives_no_warning(self) -> None:
+        reel = json.loads((self.project / "data/reel.json").read_text(encoding="utf-8"))
+        still = {"kind": "frozen", "start": 0.5, "end": 4}
+        self.write("work/projects/text/data/reel.json", reel | {"allowed_parts": [still]})
+        self.assertEqual(self.warnings(scenes=[self.film["scenes"][0] | {"end": 0.5}]), [])
 
     def test_preview_matches_the_same_part_of_the_film(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
@@ -532,10 +558,20 @@ class MotionFilmTests(LiveTestCase):
 
     def test_new_project_renders_without_any_change(self) -> None:
         self.assertNotIn("[WARN]", self.reels("check", self.project))
-        self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        output = self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        self.assertNotIn("[WARN]", output)
         out = self.project / "out/motion.mp4"
         self.assertEqual((probe(out)["video"]["width"], probe(out)["video"]["nb_frames"]), (720, "120"))
         self.assertGreater(picture_distance((out, 0), (out, 2)), 2)
+
+    def test_animated_film_that_stops_gives_a_warning(self) -> None:
+        page = self.project / "film/film.js"
+        moving = "update(t) {"
+        script = page.read_text(encoding="utf-8")
+        self.assertIn(moving, script)
+        page.write_text(script.replace(moving, f"{moving} t = Math.min(t, 0.5);"), encoding="utf-8")
+        output = self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        self.assertRegex(output, r"\[WARN\] frozen picture from 0\.[45] s to 4\.0 s")
 
     def test_animated_film_moves_and_plays_its_score(self) -> None:
         score = "work/projects/motion/film/score.py"

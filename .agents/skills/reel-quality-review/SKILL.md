@@ -14,7 +14,7 @@ Goal: find the flaws before the viewer does. A render without errors is not yet 
 1. **Whole film:** `reels frames work/projects/<slug>` saves 24 frames. Open the image and describe what you really see.
 2. **Cuts:** `reels frames work/projects/<slug> --at 3.9 4.0 4.1` for every transition.
 3. **Finished file:** extract frames from the MP4 as well. Only there can you see motion blur and compression.
-4. **File data:** `ffprobe` should show the agreed size and fps, `yuv420p`, AAC and the expected length.
+4. **File data:** `ffprobe` should show the agreed size and fps, `yuv420p`, AAC and the expected length. For every black, frozen or silent part that `reels render` reports, look at that moment and correct it, or add it to `allowed_parts` in `data/reel.json` when it belongs in the film.
 5. **Sound:** `reels loudness <file>`.
 6. List the flaws in a table with time, problem and fix. Correct every serious one and go back to step 1.
 
