@@ -76,9 +76,18 @@ def _leftover_text(items: Sequence[Leftover]) -> str:
     parts.append(f"Left behind by stopped commands: {_count(len(stopped), 'folder')}, {_total(stopped)}.")
     if used := [item for item in own if item.state is State.IN_USE]:
         parts.append(f"In use by a running command, so they stay: {_count(len(used), 'folder')}, {_total(used)}.")
+    if others := [item for item in own if item.state is State.OTHER_COMPUTER]:
+        parts.append(_others_text(others))
     if unknown := [item for item in items if item.state is State.NO_MARKER]:
         parts.append(_unknown_text(unknown))
     return "\n".join(parts)
+
+
+def _others_text(items: Sequence[Leftover]) -> str:
+    return (
+        f"Made on another computer, so they stay: {_count(len(items), 'folder')}, {_total(items)}.\n"
+        "A command can still run there. Run `reels clean` on that computer, or delete them yourself."
+    )
 
 
 def _unknown_text(items: Sequence[Leftover]) -> str:
@@ -110,7 +119,7 @@ def _preview_text(previews: Sequence[Item]) -> str:
     rows = [(size_text(item.bytes), _since(item.changed_at), printable(str(item.path))) for item in shown]
     rest = len(previews) - len(shown)
     more = f"\n... and {rest} more, see them all with --json" if rest else ""
-    return "Previews that a command makes again, delete the ones you do not need:\n" + (
+    return "Files that look like previews. Look at them before you delete them:\n" + (
         console.table(("Size", "Last change", "Preview"), rows) + more
     )
 

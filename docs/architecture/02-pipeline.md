@@ -129,7 +129,7 @@ autumn-sale    340.2 MB  18.3 MB                  6.1 MB
 opening-hours  1.9 MB    4.0 MB                   0 B
 work/assets    88.5 MB   -                        -
 
-Previews that a command makes again, delete the ones you do not need:
+Files that look like previews. Look at them before you delete them:
 Size    Last change  Preview
 ------  -----------  ------------------------------------------------------
 6.1 MB  9 days ago   work/projects/autumn-sale/out/autumn-sale.preview.mp4
@@ -139,11 +139,15 @@ Nothing is deleted yet. To delete what stopped commands left (2 folders, 260.4 M
 
 `reels clean --yes` shows the same list and then deletes the folders with the state `stopped`. Sources, shared assets, films and previews always stay.
 
-- **Marker.** Each temporary folder holds a file `.reels-work-folder` with the name of the folder in it. Without this file, or when you rename the folder to keep it, the folder is never deleted.
+- **Marker.** Each temporary folder holds a file `.reels-work-folder` with the name of the folder and of the computer in it. Without this file, or when you rename the folder to keep it, the folder is never deleted.
   Folders of version 0.3.0 and older have no marker. They are only counted, and you delete them yourself.
+- **Previews.** The list has only names that the commands write: `<film>.preview.<type>`, `<film>.loop.mp4`, `<film>-flashing` next to its film, `frames.png` and `wave.png`.
+  You can have given such a name to a file of your own, so look at it first. The command never deletes one.
 - **Running commands.** A command keeps its marker locked as long as it runs, so its folder has the state `in use` and stays, however old it is. The system frees the lock when the command ends in any way.
   Some network drives have no locks. The marker then stays empty, and the folder is never deleted.
-- **Places.** The command looks in the temp folder of the system and in every project in `work/projects/`. Name other folders yourself, for example the one where you saved a film with `--out`: `reels clean ~/Videos`.
+  Only the computer that runs the command knows its lock. In a synchronized or shared folder, a temporary folder of another computer, or of this one before you renamed it, has the state `other computer` and stays.
+- **Places.** The command looks in the temp folder of the system and in every project in `work/projects/`. Name other folders yourself, for example the one where you saved a film with `--out`: `reels clean "$HOME/Videos"`.
+  Folders that were left in `examples/` or next to a page outside a project are not found by default. For the examples use `--projects-root examples`, and name any other folder.
 - **Not listed.** The browser of an animated film makes temporary folders of its own, with names that start with `playwright`. After a command that was ended by force they stay in the temp folder of the system,
   and you delete them yourself.
 

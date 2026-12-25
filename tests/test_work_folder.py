@@ -105,10 +105,26 @@ class StateTests(WorkFolderCase):
         folder = left_behind(self.root)
         text = (folder / MARKER).read_bytes()
         self.assertEqual(state(folder), State.STOPPED)
-        for content in (b"", b"temporary", text + b"more", text.replace(folder.name.encode(), b"reels-other")):
+        no_computer = text[: text.rindex(b"computer ") + len(b"computer ")] + b"\n"
+        other_folder = text.replace(folder.name.encode(), b"reels-other")
+        for content in (b"", b"temporary", text + b"more", no_computer, other_folder):
             with self.subTest(content):
                 touch(folder / MARKER, content)
                 self.assertEqual(state(folder), State.NO_MARKER)
+
+    def test_folder_of_another_computer_is_never_a_stopped_one(self) -> None:
+        """A shared disk or a synchronized folder brings the marker to this computer, but not its lock."""
+        folder = left_behind(self.root)
+        for change in (mock.patch("socket.gethostname", return_value="other"), mock.patch("sys.platform", "other")):
+            with self.subTest(change), change:
+                self.assertEqual(state(folder), State.OTHER_COMPUTER)
+        self.assertEqual(state(folder), State.STOPPED)
+
+    def test_marker_text_stays_the_same_in_every_version(self) -> None:
+        with mock.patch("socket.gethostname", return_value="studio"), mock.patch("sys.platform", "linux"):
+            text = (left_behind(self.root, "reels-1") / MARKER).read_text(encoding="utf-8")
+        expected = "reels-1 is a temporary folder of reels, and `reels clean --yes` deletes it on the computer studio"
+        self.assertEqual(text, f"{expected} (linux)\n")
 
     def test_renamed_folder_is_kept(self) -> None:
         kept = left_behind(self.root).rename(self.root / "rescued film")
@@ -131,7 +147,7 @@ class StateTests(WorkFolderCase):
             self.assertEqual(state(folder), State.NO_MARKER)
 
     def test_disk_without_locks_never_gives_a_stopped_folder(self) -> None:
-        with mock.patch("reelskit.work_folder._lock", side_effect=OSError), work_folder() as folder:
+        with mock.patch("reelskit.work_folder.lock", side_effect=OSError), work_folder() as folder:
             self.assertEqual((folder / MARKER).read_bytes(), b"")
             self.assertEqual(state(folder), State.NO_MARKER)
 

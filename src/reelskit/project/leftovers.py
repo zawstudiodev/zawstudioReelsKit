@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from reelskit.delivery.freshness import RESULTS
 from reelskit.delivery.loop_preview import is_loop_preview
+from reelskit.delivery.preview_image import FORMATS
 from reelskit.motion.access import CACHE
 from reelskit.project import workspace
 from reelskit.project.overview import is_project
@@ -19,7 +21,8 @@ from reelskit.project.results import project_name, results_folder
 from reelskit.work_folder import MARKER, PREFIX, State, is_link, remove, state
 
 FLASHING = "-flashing"
-_PREVIEW = re.compile(rf"(frames|wave)\b.*\.png|.+\.preview\..+|.+{FLASHING}")
+PREVIEWS = tuple(f".preview{ending}" for ending in (".mp4", *(kind.endings[0] for kind in FORMATS.values())))
+_SHEET = re.compile(r"frames(\.\d+x\d+)?\.png|wave\.png")
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,9 +93,9 @@ class _Scale:
 
 
 def _is_work_folder(folder: Path) -> bool:
-    """Recognize a folder by its marker, and in the cache also by its name: version 0.3.0 did not write markers."""
+    """Recognize a folder by its marker, or by its name when an older version or a stop at the start left no marker."""
     in_cache = folder.parent.parent.name == CACHE and folder.name.startswith(PREFIX)
-    return in_cache or os.path.lexists(folder / MARKER)
+    return in_cache or folder.name.startswith(f".{PREFIX}") or os.path.lexists(folder / MARKER)
 
 
 def _in_temp() -> Iterator[Path]:
@@ -107,23 +110,38 @@ def _in_folder(folder: Path) -> Iterator[Path]:
     yield from (item for item in (folder, *folder.iterdir()) if item.is_dir() and _is_work_folder(item))
 
 
+def _is_flashing(folder: Path) -> bool:
+    """Recognize the folder of `reels flashing`. It has the full name of a film that lies next to it."""
+    film = folder.name.removesuffix(FLASHING)
+    return film != folder.name and folder.with_name(film).is_file()
+
+
 def _walk(top: Path, work_folders: list[Path]) -> Iterator[Path]:
     """Yield the files of a project and each folder with pictures of flashing. Temporary folders go to the list."""
     for here, folders, files in _tree(top):
         found = [folder for folder in folders if _is_work_folder(here / folder)]
-        pictures = [folder for folder in folders if folder.endswith(FLASHING)]
+        pictures = [folder for folder in folders if _is_flashing(here / folder)]
         work_folders += [here / folder for folder in found]
         folders[:] = [folder for folder in folders if folder not in {*found, *pictures}]
         yield from (here / item for item in (*files, *pictures))
 
 
 def _is_preview(path: Path) -> bool:
-    """Recognize the results that a command makes again in a moment. A film or a cover is never one of them."""
-    return _PREVIEW.fullmatch(path.name) is not None or is_loop_preview(path)
+    """Recognize the exact names that commands write. A person can still have given one of them to an own file."""
+    by_name = path.name.endswith(PREVIEWS) or _SHEET.fullmatch(path.name) is not None
+    return by_name or is_loop_preview(path) or _is_flashing(path)
+
+
+def _own_results(project: Path) -> Path:
+    """Return the folder with the results. When it cannot be the one of this project, only the project is searched."""
+    try:
+        return results_folder(project)
+    except ValueError:
+        return project / RESULTS
 
 
 def _read_project(project: Path, scale: _Scale, work_folders: list[Path]) -> Kept:
-    results = results_folder(project)
+    results = _own_results(project)
     tops = [project] if results.is_relative_to(project) else [project, results]
     sizes = {"sources": 0, "results": 0}
     previews = []

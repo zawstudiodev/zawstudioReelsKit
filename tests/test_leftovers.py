@@ -58,6 +58,27 @@ class PlacesTests(LeftoversCase):
         self.assertEqual([item.path for item in found.leftovers], [stopped])
         self.assertEqual((found.projects[0].results_bytes, found.projects[0].sources_bytes), (5, 1))
 
+    def test_project_without_a_folder_for_its_results_does_not_stop_the_search(self) -> None:
+        touch(REEL / "data/reel.json")
+        touch(Path("reels.toml"), f"output = '{(REEL / 'films').as_posix()}'".encode())
+        stopped = left_behind(REEL / ".cache/clips")
+        found = self.find()
+        self.assertEqual([item.path for item in found.leftovers], [stopped])
+        self.assertEqual([project.name for project in found.projects], ["reel"])
+
+    def test_note_about_the_owner_of_a_results_folder_is_no_leftover(self) -> None:
+        touch(REEL / "data/reel.json")
+        touch(Path("reels.toml"), b"output = 'films'")
+        touch(Path("films/reel/.reels-project.json"), b'{"project": "work/projects/reel"}')
+        found = self.find(Path("films"), Path("films/reel"))
+        self.assertEqual((found.leftovers, found.projects[0].previews), ((), ()))
+
+    def test_folder_that_was_stopped_before_its_marker_is_only_counted(self) -> None:
+        touch(REEL / "data/reel.json")
+        empty = REEL / "out/.reels-1a2b3c4d"
+        empty.mkdir(parents=True)
+        self.assertEqual(self.states(), {empty: State.NO_MARKER})
+
     def test_other_folder_is_searched_when_it_is_named(self) -> None:
         stopped = left_behind(Path("films"), ".reels-1")
         left_behind(Path("films/deep"), ".reels-2")
@@ -111,6 +132,17 @@ class SizeTests(LeftoversCase):
         self.assertEqual(sizes, dict.fromkeys(previews, 3) | {"reel.loop.mp4": len(MARK), "reel.mp4-flashing": 8})
         assert found.assets is not None
         self.assertEqual(found.assets.bytes, 7)
+
+    def test_only_names_that_commands_write_are_previews(self) -> None:
+        touch(REEL / "data/reel.json")
+        own = ["wave-cover.png", "frames-final.png", "my.preview.final.mp4", "a.preview.mov", "client-flashing/raw.mov"]
+        for name in (*own, "client.mp4", "old.mp4-flashing/flash-001.000s.jpg", "reel.softened.mp4"):
+            touch(REEL / "out" / name)
+        written = {"reel.preview.webp", "reel.preview.png", "client.mp4-flashing"}
+        touch(REEL / "out/reel.preview.webp")
+        touch(REEL / "out/reel.preview.png")
+        touch(REEL / "out/client.mp4-flashing/flash-001.000s.jpg")
+        self.assertEqual({item.path.name for item in self.find().projects[0].previews}, written)
 
     def test_version_that_shares_its_space_with_the_film_counts_once(self) -> None:
         touch(REEL / "data/reel.json", bytes(1))

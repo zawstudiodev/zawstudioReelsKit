@@ -80,6 +80,17 @@ class CleanCommandTests(unittest.TestCase):
                 output = self.clean(*arguments)[1]
                 self.assertTrue(output.endswith("\nThere is nothing to delete.\n"), output)
 
+    def test_folder_of_another_computer_stays(self) -> None:
+        with mock.patch("socket.gethostname", return_value="secret-name"):
+            folder = self.stopped(REEL / "out", ".reels-1", 1500)
+        touch(REEL / "data/reel.json")
+        code, output, _ = self.clean("--yes")
+        self.assertEqual((code, folder.is_dir()), (0, True))
+        self.assertRegex(output, r"1\.5 kB +1 min ago +other computer +\S+\.reels-1\n")
+        self.assertIn("\nMade on another computer, so they stay: 1 folder, 1.5 kB.\n", output)
+        self.assertTrue(output.endswith("\nThere is nothing to delete.\n"), output)
+        self.assertNotIn("secret-name", output)
+
     def test_only_old_folders_are_deleted(self) -> None:
         old, new = self.stopped(self.temp, "reels-1", days=8), self.stopped(self.temp, "reels-2", days=6)
         self.assertIn("`reels clean --older-than 7d --yes`", self.clean("--older-than", "7d")[1])
@@ -123,7 +134,8 @@ class CleanCommandTests(unittest.TestCase):
         self.assertRegex(output, r"\nwork/assets +5\.5 kB +- +-\n")
         self.assertEqual((output.count(".preview.mp4"), "... and 2 more" in output), (10, True))
         self.assertEqual(len(list((REEL / "out").iterdir())), 13)
-        self.assertNotIn("Previews that", self.clean("--older-than", "1h")[1])
+        self.assertIn("\nFiles that look like previews. Look at them before you delete them:\n", output)
+        self.assertNotIn("look like previews", self.clean("--older-than", "1h")[1])
 
     def test_json_names_every_folder(self) -> None:
         folder = self.stopped(self.temp, size=1500)
