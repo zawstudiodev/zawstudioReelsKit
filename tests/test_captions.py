@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -70,6 +71,14 @@ class ParsingTests(unittest.TestCase):
     def test_missing_empty_line_is_reported(self) -> None:
         text = "1\n00:00:01,000 --> 00:00:02,000\nA\n2\n00:00:02,000 --> 00:00:03,000\nB"
         self.assert_problem(text, "caption 1 (0:01.000 to 0:02.000)", "an empty line is missing")
+
+    def test_many_unfinished_tags_are_read_quickly(self) -> None:
+        for start in ("<a", "{\\"):
+            with self.subTest(start=start):
+                began = time.process_time()
+                captions, _ = parse_srt(f"1\n00:00:01,000 --> 00:00:02,000\n{start * 100_000}")
+                self.assertEqual(captions[0].text, start * 100_000)
+                self.assertLess(time.process_time() - began, 5)
 
     def test_empty_captions_and_files_are_reported(self) -> None:
         self.assert_problem("1\n00:00:01,000 --> 00:00:02,000\n<b></b>", "caption 1", "has no text")

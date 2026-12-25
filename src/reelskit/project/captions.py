@@ -21,7 +21,7 @@ STREAM_GAP_S = 0.2
 _ARROW = "-->"
 _TIME = r"(?:(\d+):)?([0-5]?\d):([0-5]?\d)[,.](\d{1,3})"
 _TIMES = re.compile(rf"\s*{_TIME}\s*{_ARROW}\s*{_TIME}(\s.*)?")
-_STYLE = re.compile(r"</?[a-zA-Z][^>]*>|\{\\[^}]*\}")
+_STYLE = re.compile(r"</?[a-zA-Z][^<>]*>|\{\\[^{}]*\}")
 _POLISH = re.compile("[ąćęłńóśźż]", re.IGNORECASE)
 
 
