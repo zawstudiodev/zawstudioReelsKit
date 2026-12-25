@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from contextlib import suppress
 from pathlib import Path
 
 from reelskit.film.ffmpeg import LINE_SPACING
+from reelskit.film.font import FontError, describe, load_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.spec import FilmSpec, Scene, is_hex_color
 from reelskit.project.margins import Element, violations
@@ -77,6 +79,28 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec) -> list[str]:
     return problems
 
 
+def _character_problems(spec: FilmSpec, root: Path) -> list[str]:
+    problems: list[str] = []
+    for index, scene in enumerate(spec.scenes, start=1):
+        font = scene.font or spec.font
+        with suppress(FontError):
+            if missing := load_font(root / font).missing(scene.text):
+                problems.append(f"scene {index}: {describe(font, missing)}")
+    return problems
+
+
+def font_notes(spec: FilmSpec, root: Path) -> list[str]:
+    """Return fonts that cannot be checked. It is no problem, because ffmpeg reads more kinds of font files."""
+    notes: list[str] = []
+    for font in spec.fonts:
+        if (root / font).is_file():
+            try:
+                load_font(root / font)
+            except FontError as error:
+                notes.append(f"{font} {error}, so its characters were not checked")
+    return notes
+
+
 def _has_valid_size(scene: Scene) -> bool:
     return MIN_TEXT_SIZE <= scene.size <= MAX_TEXT_SIZE
 
@@ -104,7 +128,7 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     problems = _shared_problems(spec)
     if spec.composition is not None:
         return problems + _composition_problems(spec, root / spec.composition)
-    problems += _text_problems(spec, root)
+    problems += _text_problems(spec, root) + _character_problems(spec, root)
     elements: list[Element] = []
     for index, scene in enumerate(spec.scenes, start=1):
         problems += _scene_problems(index, scene, spec)
