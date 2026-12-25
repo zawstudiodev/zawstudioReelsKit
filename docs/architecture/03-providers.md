@@ -50,6 +50,8 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   AVI files with B-frames start one or two pictures late, because AVI does not store when a picture is shown.
 - Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, fit.
   The frame rate is first, so every later step works on the frames of the film. A new treatment is a field of its own at its place in this order.
+- Space around a clip: `film/clip_fill.py` makes the background of a clip with a `fill`, and `overlay` puts the clip on it, so both leave the chain as one picture of the size of the frame.
+  The blur works on a copy with a shorter side of 135 px. It costs little there and looks the same in a 720p and in a 4K film.
 - Colors of clips: BT.601 and full range become BT.709. HDR (HLG and PQ) and wide colors such as Display P3 go through `zscale`, and `tonemap=mobius` darkens the highlights of HDR.
   White is 203 cd/m² and the brightest highlight 1000 cd/m², the reference levels of [Report ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408).
   A video without color tags counts as BT.601 up to 576 lines and below 1280 px of width, and as BT.709 above that, the [rule of libplacebo](https://raw.githubusercontent.com/haasn/libplacebo/master/src/colorspace.c).
