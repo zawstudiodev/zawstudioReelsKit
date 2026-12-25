@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from fractions import Fraction
@@ -161,9 +162,21 @@ def _try_probe(path: Path) -> Clip | UnusableClipError:
         return error
 
 
+def _files(folder: Path) -> Iterator[Path]:
+    """Yield the files of a folder. Linked folders count too, each one only once, because links can form a circle."""
+    seen: set[Path] = set()
+    for place, folders, names in folder.walk(follow_symlinks=True):
+        real = place.resolve()
+        if real in seen:
+            folders.clear()
+            continue
+        seen.add(real)
+        yield from (place / name for name in names)
+
+
 def scan(folder: Path) -> Footage:
     """Analyse every recording in a folder. The middle seconds of each clip stand for the whole clip."""
-    videos = (path for path in folder.rglob("*") if path.suffix.lower() in VIDEO_SUFFIXES)
+    videos = (path for path in _files(folder) if path.suffix.lower() in VIDEO_SUFFIXES)
     paths = sorted(path for path in videos if not is_loop_preview(path))
     if not paths:
         return Footage()
