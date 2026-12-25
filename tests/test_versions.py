@@ -165,6 +165,30 @@ class KeepTests(VersionTestCase):
         self.render("last", "--keep")
         self.assertEqual([version.number for version in versions.load(self.out)[0]], [3])
 
+    def test_stop_right_after_the_claim_leaves_the_number_free(self) -> None:
+        self.render("usual")
+        create, claims = Path.mkdir, []
+
+        def stopped(folder: Path, *arguments: Any, **options: Any) -> None:
+            create(folder, *arguments, **options)
+            if folder.suffix == ".claim":
+                claims.append(folder.name)
+                raise KeyboardInterrupt
+
+        with mock.patch.object(Path, "mkdir", stopped):
+            self.render("half", "--keep", code=130)
+        self.assertEqual((claims, self.files()), ([".version-1.claim"], {"reel.mp4": "usual"}))
+        self.render("first", "--keep")
+        self.assertEqual(self.description(1)["version"], 1)
+
+    def test_claim_of_another_render_stays(self) -> None:
+        claim = self.out / ".version-1.claim"
+        claim.mkdir()
+        self.render("second", "--keep")
+        self.assertTrue(claim.is_dir())
+        claim.rmdir()
+        self.assertEqual(sorted(self.files()), ["reel-v02.json", "reel-v02.mp4", "reel.mp4"])
+
     def test_renders_at_the_same_time_take_different_numbers(self) -> None:
         def second() -> None:
             self.job.side_effect = lambda *arguments: touch(arguments[2], b"second")

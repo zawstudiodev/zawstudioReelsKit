@@ -98,32 +98,36 @@ def _highest_number(folder: Path, name: str) -> int:
     return max((number for file in files if (number := _number(file)) is not None), default=0)
 
 
-def _claim(folder: Path, name: str) -> tuple[int, Path]:
-    """Take the next free number with a hidden file. Only one render can create it."""
-    number = _highest_number(folder, name) + 1
-    while True:
-        claim = folder / f".version-{number}.claim"
-        with suppress(FileExistsError):
-            claim.touch(exist_ok=False)
-            if _highest_number(folder, name) < number:
-                return number, claim
-            claim.unlink()
-        number += 1
-
-
 @contextmanager
 def next_version(folder: Path, name: str) -> Iterator[tuple[int, Path]]:
-    """Yield a number that no other render can take and the file for its film. A failed render leaves no file."""
+    """Yield a number that no other render can take and the file for its film. A failed render leaves no file.
+
+    A render takes a number with a hidden folder, because only one of them can create it. A stop can come right after
+    that, so the folder counts as the own one as soon as nobody else had it before.
+    """
     folder.mkdir(parents=True, exist_ok=True)
-    number, claim = _claim(folder, name)
-    film = folder / f"{name}-v{number:02d}.mp4"
-    try:
-        yield number, film
-    except BaseException:
-        film.unlink(missing_ok=True)
-        raise
-    finally:
-        claim.unlink(missing_ok=True)
+    number = _highest_number(folder, name)
+    while True:
+        number += 1
+        film = folder / f"{name}-v{number:02d}.mp4"
+        claim = folder / f".version-{number}.claim"
+        own = not claim.exists()
+        try:
+            try:
+                claim.mkdir()
+            except FileExistsError:
+                own = False
+            if own and _highest_number(folder, name) < number:
+                try:
+                    yield number, film
+                except BaseException:
+                    film.unlink(missing_ok=True)
+                    raise
+                return
+        finally:
+            if own:
+                with suppress(OSError):
+                    claim.rmdir()
 
 
 def _length(film: Path) -> float | None:
