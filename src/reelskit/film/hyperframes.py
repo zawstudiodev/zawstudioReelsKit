@@ -25,6 +25,7 @@ PRIVATE = {"HYPERFRAMES_NO_TELEMETRY": "1", "DO_NOT_TRACK": "1", "HYPERFRAMES_NO
 INTERMEDIATE_CRF = 6
 CAPTURED_FRAME = re.compile(rb'@hf-progress \{"code":"capture","done":(\d+)')
 FAILURE_SIGN = "\N{BALLOT X}"
+DETAILS_LIMIT = 600
 
 
 def _run(command: list[str], name: str, stdout: int = subprocess.PIPE) -> str:
@@ -42,8 +43,9 @@ def _run(command: list[str], name: str, stdout: int = subprocess.PIPE) -> str:
     )
     output = result.stdout or ""
     if result.returncode != 0:
-        details = result.stderr.rpartition(FAILURE_SIGN)[2].strip() or output.strip()
-        raise RuntimeError(f"{name} failed: {details[-600:] or f'exit code {result.returncode}'}")
+        _, sign, reason = result.stderr.rpartition(FAILURE_SIGN)
+        details = reason.strip()[:DETAILS_LIMIT] if sign else (reason.strip() or output.strip())[-DETAILS_LIMIT:]
+        raise RuntimeError(f"{name} failed: {details or f'exit code {result.returncode}'}")
     return output
 
 

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -32,6 +33,16 @@ for frame in range(int(sys.argv[1]), int(sys.argv[2])):
     print(f"frame:{frame}    pts:{frame}       pts_time:0.5", "lavfi.reels=1", sep="\\n")
 sys.stderr.write("error " * 50_000)
 """
+FILM = """
+import sys
+from reelskit import progress
+with progress.shown():
+    progress.start("frames", 10)
+    sys.stdin.readline()
+    for _ in range(10):
+        progress.advance()
+print("rendered: film.mp4")
+"""
 
 
 class Clock:
@@ -56,6 +67,20 @@ class Terminal(io.StringIO):
                 lines[-1] = lines[-1][:column] + character + lines[-1][column + 1 :]
             column = 0 if character in "\r\n" else column + 1
         return [line.rstrip() for line in lines]
+
+
+class StuckTerminal(Terminal):
+    """Takes no text until it is released, as an old Windows console does while text is selected in it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reached = threading.Event()
+        self.released = threading.Event()
+
+    def write(self, text: str) -> int:
+        self.reached.set()
+        self.released.wait(10)
+        return super().write(text)
 
 
 def film(reporter: Reporter, clock: Clock, durations: Iterable[float]) -> None:
@@ -174,11 +199,24 @@ class LogTests(unittest.TestCase):
         self.assertEqual([line.split(", ")[1] for line in lines], ["0%", "25%", "50%", "75%", "100%"])
 
     def test_closed_log_does_not_stop_the_render(self) -> None:
-        full = mock.Mock(**{"write.side_effect": OSError("disk full")})
+        full = mock.Mock(**{"write.side_effect": OSError("disk full"), "fileno.side_effect": io.UnsupportedOperation})
         self.stream.close()
         for stream in (full, self.stream):
             LogReporter(stream).start(Stage("frames", 5))
-            LineReporter(stream).start(Stage("frames", 5))
+            line = LineReporter(stream)
+            line.start(Stage("frames", 5))
+            line.draw()
+
+    def test_reader_that_leaves_early_does_not_change_the_exit_code(self) -> None:
+        pipe, command = subprocess.PIPE, [sys.executable, "-c", FILM]
+        with subprocess.Popen(command, stdin=pipe, stdout=pipe, stderr=pipe, text=True) as process:
+            assert process.stdin and process.stdout and process.stderr
+            self.assertEqual(process.stdout.readline(), "Render: frames 0/10, 0%\n")
+            process.stdout.close()
+            process.stdin.write("\n")
+            process.stdin.close()
+            errors = process.stderr.read()
+        self.assertEqual((process.returncode, errors), (0, ""))
 
 
 class TerminalTests(unittest.TestCase):
@@ -258,11 +296,25 @@ class TerminalTests(unittest.TestCase):
     def test_line_changes_at_most_ten_times_per_second(self) -> None:
         clock = Clock()
         reporter = LineReporter(self.terminal, clock)
-        stage = Stage("frames", 5000)
-        reporter.start(stage)
-        film(reporter, clock, itertools.repeat(0.002, 5000))
-        self.assertLessEqual(self.terminal.getvalue().count("\r"), 102)
-        self.assertGreater(self.terminal.getvalue().count("\r"), 90)
+        with mock.patch.object(reporter, "_show") as shown:
+            reporter.start(Stage("frames", 5000))
+            film(reporter, clock, itertools.repeat(0.002, 5000))
+        self.assertLessEqual(shown.call_count, 102)
+        self.assertGreater(shown.call_count, 90)
+
+    def test_terminal_that_takes_no_text_does_not_hold_the_render(self) -> None:
+        terminal = StuckTerminal()
+        with contextlib.redirect_stdout(terminal), self.stage():
+            self.assertTrue(terminal.reached.wait(10))
+            for _ in range(99):
+                progress.advance()
+            with progress.read_frames() as output:
+                os.write(output, b"frame:99    pts:99\n" * 5000)
+            self.assertEqual(terminal.getvalue(), "")
+            terminal.released.set()
+            print("rendered")
+            self.assertEqual(terminal.screen(), ["rendered", "Render: frames 100/100, 100%"])
+        self.assertEqual(terminal.screen(), ["rendered", ""])
 
     def test_narrow_terminal_keeps_what_matters_on_one_line(self) -> None:
         clock = Clock()
@@ -279,13 +331,22 @@ class TerminalTests(unittest.TestCase):
                 reporter = LineReporter(terminal, clock)
                 reporter.start(stage)
                 film(reporter, clock, [0.1] * 100)
+                reporter.draw()
                 self.assertEqual(terminal.screen(), [expected])
                 self.assertLess(max(map(len, terminal.getvalue().split("\r"))), int(columns))
 
     def test_shorter_line_wipes_the_longer_one(self) -> None:
         with self.stage():
-            progress.start("checks")
-            self.assertEqual(self.terminal.screen(), ["Render: checks"])
+            for name in ("frames of a long film", "checks"):
+                progress.start(name)
+                self.wait_for([f"Render: {name}"])
+
+    def wait_for(self, expected: list[str]) -> None:
+        """Wait for the thread that draws the line."""
+        end = time.monotonic() + 10
+        while self.terminal.screen() != expected and time.monotonic() < end:
+            time.sleep(0.01)
+        self.assertEqual(self.terminal.screen(), expected)
 
     def test_ci_and_a_simple_terminal_get_a_log(self) -> None:
         for changes in ({"CI": "true"}, {"TERM": "dumb"}):

@@ -4,6 +4,7 @@ import contextlib
 import os
 import re
 import shutil
+import stat
 import sys
 import threading
 import time
@@ -125,9 +126,24 @@ class Reporter:
 
 def _put(stream: TextIO, text: str) -> None:
     """Write at once. A closed window or a full disk must not stop the render because of its progress."""
-    with contextlib.suppress(OSError, ValueError):
+    try:
         stream.write(text)
         stream.flush()
+    except (OSError, ValueError) as error:
+        with contextlib.suppress(OSError, ValueError):
+            _leave_closed_pipe(stream, error)
+
+
+def _leave_closed_pipe(stream: TextIO, error: Exception) -> None:
+    """Send the rest of the output to nowhere when its reader has left, as ``head`` does after the lines it wants.
+
+    The failed text stays in the stream. Python would write it again at the end, fail and change the exit code.
+    """
+    target = stream.fileno()
+    if isinstance(error, BrokenPipeError) or stat.S_ISFIFO(os.fstat(target).st_mode):
+        nowhere = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(nowhere, target)
+        os.close(nowhere)
 
 
 class LogReporter(Reporter):
@@ -146,17 +162,50 @@ class LogReporter(Reporter):
 
 
 class LineReporter(Reporter):
-    """Changes one line of a terminal. The cursor waits at its start, so other text never continues the line."""
+    """Changes one line of a terminal. The cursor waits at its start, so other text never continues the line.
+
+    A thread draws the line, because a terminal can stop taking text, for example an old Windows console while text is
+    selected in it. The render goes on in that time.
+    """
 
     def __init__(self, stream: TextIO, clock: Clock = time.monotonic) -> None:
         super().__init__(clock)
         self._stream = stream
         self._length = 0
         self._paused = False
+        self._terminal = threading.RLock()
+        self._changed = threading.Event()
+        self._finished = False
 
     def _show(self, stage: Stage) -> None:
-        if not self._paused:
-            self._paint(stage.text(shutil.get_terminal_size().columns - 1))
+        self._changed.set()
+
+    @contextlib.contextmanager
+    def drawing(self) -> Iterator[None]:
+        """Draw the line in this block and remove it at the end."""
+        drawer = threading.Thread(target=self._draw_changes, daemon=True)
+        drawer.start()
+        try:
+            yield
+        finally:
+            self._finish()
+            drawer.join()
+
+    def _draw_changes(self) -> None:
+        while True:
+            self._changed.wait()
+            self._changed.clear()
+            if self._finished:
+                return
+            self.draw()
+
+    def draw(self) -> None:
+        """Show the current stage, unless other text has not ended its line yet."""
+        with self._terminal:
+            with self._lock:
+                text = self._stage.text(shutil.get_terminal_size().columns - 1) if self._stage else ""
+            if text and not self._paused:
+                self._paint(text)
 
     def _paint(self, text: str) -> None:
         if text or self._length:
@@ -165,19 +214,21 @@ class LineReporter(Reporter):
 
     def write_above(self, stream: TextIO, text: str) -> int:
         """Write other text in the place of the line, and show the line again below when that text has ended."""
-        with self._lock:
+        with self._terminal:
             self._paint("")
             written = stream.write(text)
             self._paused = not text.endswith("\n")
-            if self._stage is not None:
-                self._show(self._stage)
+            self.draw()
             return written
 
-    def finish(self) -> None:
+    def _finish(self) -> None:
         """Remove the line for good, also when something kept the stream and still writes to it afterwards."""
-        with self._lock:
+        with self._terminal:
             self._paint("")
-            self._stage = None
+            with self._lock:
+                self._stage = None
+        self._finished = True
+        self._changed.set()
 
 
 class _Neighbour:
@@ -243,11 +294,8 @@ def _is_terminal(stream: TextIO) -> bool:
 def _above(line: LineReporter) -> Iterator[None]:
     """Send everything that is printed in this block through the line, also the output of a user's ``compose()``."""
     output, errors = (stream and cast(TextIO, _Neighbour(stream, line)) for stream in (sys.stdout, sys.stderr))
-    try:
-        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
-            yield
-    finally:
-        line.finish()
+    with line.drawing(), contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+        yield
 
 
 @contextlib.contextmanager

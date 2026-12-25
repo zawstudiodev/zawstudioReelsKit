@@ -111,7 +111,12 @@ class ProgramTests(unittest.TestCase):
 
     def test_only_the_reason_of_an_error_is_shown(self) -> None:
         report = "[INFO] Compiling\n[WARN] Slow font\n\n\N{BALLOT X}  Render failed\n\n   No page\n"
+        long = f"No page. {'Hint. ' * 200}"
         reasons = {report: "Render failed\n\n   No page", "unknown option\n": "unknown option", "": "exit code 1"}
+        reasons |= {
+            f"\N{BALLOT X}  {long}": long[:600],
+            f"{'at line 1. ' * 200}no page": f"{'at line 1. ' * 200}no page"[-600:],
+        }
         for errors, expected in reasons.items():
             answer = mock.Mock(returncode=1, stderr=errors, stdout=None)
             with (
