@@ -14,12 +14,13 @@ from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
 from reelskit.project.config import check_project, warnings
 from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
+from reelskit.shell import quoted
 
 
 def _next_steps(project: Path) -> str:
     """Tell how to get from a new project to a film, starting with what this computer or folder still needs."""
     folder, path = run_folder(project), path_from_run_folder(project)
-    argument = f'"{path}"' if " " in path else path
+    argument = quoted(path)
     steps = [
         f"run `reels render {argument}`",
         "fill in brief.md and change the animation in film/",
