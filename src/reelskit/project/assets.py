@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Container
+from collections.abc import Container, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from itertools import chain, count
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, NamedTuple
 
 from reelskit.schema import SpecError, read_object
 
@@ -15,6 +15,12 @@ LICENSE_REQUIRED = frozenset({"font", "music", "photo", "video"})
 FOLDERS = {"font": "fonts", "photo": "photos"}
 MANIFEST_NAME = "manifest.json"
 IGNORED_FILES = frozenset({"thumbs.db", "desktop.ini"})
+FILE_TYPES = {
+    ("fonts",): frozenset({".otf", ".ttf", ".woff", ".woff2"}),
+    ("music",): frozenset({".aac", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}),
+    ("photos", "brand"): frozenset({".avif", ".gif", ".heic", ".jpeg", ".jpg", ".png", ".svg", ".webp"}),
+    ("video",): frozenset({".avi", ".m4v", ".mkv", ".mov", ".mp4", ".webm"}),
+}
 REQUIRED_FIELDS = ("id", "kind", "path", "sha256")
 
 
@@ -35,6 +41,12 @@ class AssetRecord:
     source: str = ""
     tags: tuple[str, ...] = ()
     extra: dict[str, Any] = field(default_factory=dict, hash=False)
+
+    @property
+    def notes(self) -> dict[str, str]:
+        """Return the fields that a person filled in by hand."""
+        values = {"license": self.license.strip(), "source": self.source.strip(), "tags": ", ".join(self.tags)}
+        return {name: value for name, value in values.items() if value}
 
     @classmethod
     def from_dict(cls, data: object, where: str = "manifest entry") -> AssetRecord:
@@ -71,6 +83,15 @@ class AssetRecord:
 
 
 KNOWN_FIELDS = frozenset(item.name for item in fields(AssetRecord)) - {"extra"}
+
+
+class ScanResult(NamedTuple):
+    """The new manifest entries and what happened to the old ones. ``records`` also holds the ``missing`` entries."""
+
+    records: list[AssetRecord]
+    moved: list[tuple[str, str]]
+    missing: list[AssetRecord]
+    removed: list[AssetRecord]
 
 
 def safe_relative_path(value: str) -> PurePosixPath:
@@ -151,6 +172,24 @@ def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -
     return problems
 
 
+def scanned_folders() -> tuple[str, ...]:
+    return tuple(sorted(FOLDERS.get(kind, kind) for kind in KINDS))
+
+
+def suggested_folders(path: Path) -> tuple[str, ...]:
+    """Return the folders that fit the file type, or every folder for an unknown type."""
+    suffix = path.suffix.lower()
+    return next((folders for folders, suffixes in FILE_TYPES.items() if suffix in suffixes), scanned_folders())
+
+
+def skipped(root: Path) -> list[Path]:
+    """List the files that a scan does not read, relative to the root. System and hidden files are left out."""
+    known = [path for name in (*scanned_folders(), MANIFEST_NAME) if (path := root / name).exists()]
+    others = [entry for entry in sorted(root.iterdir()) if entry.exists() and not any(map(entry.samefile, known))]
+    files = [path for entry in others for path in (sorted(entry.rglob("*")) if entry.is_dir() else [entry])]
+    return [path.relative_to(root) for path in files if path.is_file() and not _is_ignored_file(path, root)]
+
+
 def _files(root: Path) -> list[tuple[str, Path]]:
     folders = [(kind, root / FOLDERS.get(kind, kind)) for kind in sorted(KINDS)]
     return [
@@ -161,25 +200,57 @@ def _files(root: Path) -> list[tuple[str, Path]]:
     ]
 
 
-def _new_id(kind: str, path: Path, taken: Container[str]) -> str:
-    name = f"{kind}-{path.stem}".lower().replace(" ", "-")
+def _new_id(record: AssetRecord, taken: Container[str]) -> str:
+    path = PurePosixPath(record.path)
+    name = f"{record.kind}-{path.stem}".lower().replace(" ", "-")
     typed = f"{name}{path.suffix.lower().replace('.', '-')}"
     return next(option for option in chain((name, typed), (f"{typed}-{n}" for n in count(2))) if option not in taken)
 
 
-def scan(root: Path) -> list[AssetRecord]:
-    """Build records for files on disk, keeping the metadata and ids already in the manifest."""
-    known = {record.path: record for record in load_manifest(root)}
-    files = [(kind, path, path.relative_to(root).as_posix()) for kind, path in _files(root)]
-    owners: dict[str, str] = {}
-    for _, _, relative in files:
-        if relative in known:
-            owners.setdefault(known[relative].id, relative)
+def _with_unique_ids(records: Sequence[AssetRecord]) -> list[AssetRecord]:
+    owners = {record.id: record for record in reversed(records) if record.id}
+    result: list[AssetRecord] = []
+    for record in records:
+        if owners.get(record.id) is not record:
+            record = replace(record, id=_new_id(record, owners))
+            owners[record.id] = record
+        result.append(record)
+    return result
+
+
+def _pair(files: Mapping[str, str], entries: Sequence[AssetRecord]) -> dict[str, AssetRecord]:
+    """Give files their old entries. The content counts before the path, so a license stays with its own file."""
+    known = {record.path: record for record in entries}
+    pairs = {path: known[path] for path, sha in files.items() if path in known and known[path].sha256 == sha}
+    waiting: dict[str, list[AssetRecord]] = {}
+    for path, record in known.items():
+        if path not in pairs:
+            waiting.setdefault(record.sha256, []).append(record)
+    for path, sha in files.items():
+        if path not in pairs and (options := waiting.get(sha)):
+            name = PurePosixPath(path).name
+            pairs[path] = min(options, key=lambda record: PurePosixPath(record.path).name != name)
+            options.remove(pairs[path])
+    used = {record.path for record in pairs.values()}
+    return {path: known[path] for path in files if path in known and path not in used} | pairs
+
+
+def scan(root: Path) -> ScanResult:
+    """Build records for files on disk. An entry follows its file, and one filled in by hand outlives a missing file."""
+    entries = load_manifest(root)
+    kinds = {path.relative_to(root).as_posix(): kind for kind, path in _files(root)}
+    files = {path: sha256_file(root / path) for path in kinds}
+    pairs = _pair(files, entries)
     records: list[AssetRecord] = []
-    for kind, path, relative in files:
-        record = known.get(relative, AssetRecord("", kind, relative, ""))
-        if owners.get(record.id) != relative:
-            record = replace(record, id=_new_id(kind, path, owners))
-            owners[record.id] = relative
-        records.append(replace(record, sha256=sha256_file(path)))
-    return records
+    moved: list[tuple[str, str]] = []
+    for path, sha in files.items():
+        record = pairs.get(path, AssetRecord("", kinds[path], path, sha))
+        if record.path != path:
+            moved.append((record.path, path))
+            record = replace(record, kind=kinds[path], path=path)
+        records.append(replace(record, sha256=sha))
+    used = set(pairs.values())
+    lost = [record for record in entries if record not in used]
+    missing = [record for record in lost if record.notes and record.path not in files]
+    removed = [record for record in lost if record not in missing]
+    return ScanResult(_with_unique_ids([*records, *missing]), moved, missing, removed)
