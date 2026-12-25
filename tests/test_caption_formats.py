@@ -1,6 +1,7 @@
 import contextlib
 import io
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -241,9 +242,17 @@ class AssTests(FormatTestCase):
             (r"{\p2\c&HFFFFFF&}m 0 0{\blur2} l 9 9{\p0\b1} shown", "shown"),
             (r"{\k20}ka{\kf30}ra{\pos(1,2)}oke", "karaoke"),
             (r"open { bracket", "open { bracket"),
+            (r"{\i1}one{ two {\i0}three { four", "onethree { four"),
+            (r"{\p1}m 0 0 {\p0}shown{\p1}m 0 0 { l 9 9", "shown"),
         ):
             with self.subTest(text):
                 self.assert_text(ass(f"Dialogue: 0:00:01.00,0:00:02.00,{text}"), expected)
+
+    def test_thousands_of_open_brackets_are_read_at_once(self) -> None:
+        text = f"{'{' * 60_000}Hi"
+        start = time.process_time()
+        self.assert_text(ass(rf"Dialogue: 0:00:01.00,0:00:02.00,{{\b1}}{text}"), text)
+        self.assertLess(time.process_time() - start, 3)
 
     def test_problems_name_the_line(self) -> None:
         fields = "the Format line above must name Start and End, and Text as the last field"

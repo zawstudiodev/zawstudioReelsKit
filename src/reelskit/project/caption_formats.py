@@ -130,8 +130,12 @@ def _events(text: str) -> Iterator[_Event]:
 
 
 def _event_text(raw: str) -> tuple[str, bool]:
-    """Return the text of an event without override tags, and whether the event draws a shape."""
-    first, *tagged = _ASS_TAGS.split(raw)
+    """Return the text of an event without override tags, and whether the event draws a shape.
+
+    Only the part up to the last ``}`` can hold tags. The rest is not searched, many open braces make that very slow.
+    """
+    closed = raw.rfind("}") + 1
+    first, *tagged = _ASS_TAGS.split(raw[:closed])
     shown, drawing, draws = [first], False, False
     for tags, piece in batched(tagged, 2, strict=True):
         for scale in _ASS_DRAWING.findall(tags):
@@ -139,6 +143,8 @@ def _event_text(raw: str) -> tuple[str, bool]:
         draws |= drawing
         if not drawing:
             shown.append(piece)
+    if not drawing:
+        shown.append(raw[closed:])
     text = "".join(shown)
     for mark, space in _ASS_SPACES.items():
         text = text.replace(mark, space)
