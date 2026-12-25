@@ -686,9 +686,9 @@ class ClipTests(LiveTestCase):
 
     def test_render_never_replaces_a_recording_of_the_film(self) -> None:
         clip, sound = self.root / self.video("clip.mp4", self.NUMBERS), self.root / self.video("sound.mp4", "null")
-        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=2", "-f", "mp4", sound)
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=4", "-f", "mp4", sound)
         audio = {"file": "work/assets/video/sound.mp4"}
-        self.film({"start": 0, "end": 1, "clip": {"file": "work/assets/video/clip.mp4"}}, audio=audio)
+        self.film({"start": 0, "end": 3, "clip": {"file": "work/assets/video/clip.mp4"}}, audio=audio)
         for file in (clip, sound):
             content = file.read_bytes()
             output = self.reels("render", self.project, *self.DRAFT, "--out", file, code=2)
