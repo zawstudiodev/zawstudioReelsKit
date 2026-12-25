@@ -8,6 +8,7 @@ from pathlib import Path
 from reelskit.cli import checks, console
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import stills
+from reelskit.delivery.file_type import refuse_folder
 from reelskit.delivery.profiles import SIZES, Size
 from reelskit.delivery.settings import Choice, resolve
 from reelskit.delivery.timing import frame_at, require_moment
@@ -31,12 +32,21 @@ def _film_still(path: Path, second: float, picture: Path, size: Size, fps: int) 
     require_provider(spec.provider).still(spec, Path.cwd(), frame, picture, size)
 
 
+def _choice(path: Path, size: str | None) -> Choice:
+    """A picture of a page needs no frame rate, so an open one must not start the analysis of the footage."""
+    return Choice(motion.load_spec(path).fps if path.name == "motion.json" else None, size)
+
+
 def _cover(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
     out: Path = args.out or project / "out" / "cover.png"
+    if args.grid:
+        refuse_folder(stills.grid_file(out), stills.FORMATS)
     stills.require_format(out)
-    settings = resolve(project, Choice(size=args.size))
+    settings = resolve(project, _choice(path, args.size))
+    for problem in settings.footage_warnings:
+        console.warning(problem)
     with tempfile.TemporaryDirectory(prefix="reels-cover-") as temporary:
         picture = Path(temporary) / "cover.png"
         if path.name == "motion.json":
