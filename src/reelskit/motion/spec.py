@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from reelskit.motion import access
 from reelskit.motion.network import address_problems
-from reelskit.project import theme
+from reelskit.project import params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MAX_LUFS, MIN_DURATION_S, MIN_LUFS, TARGET_LUFS
 
@@ -16,7 +17,7 @@ class MotionSpec:
 
     ``width`` and ``height`` are the layout of the page, not the output size. ``shutter`` is the exposed fraction of
     each frame. ``allow_network`` lists the addresses outside the film and ``allow_folders`` the folders outside the
-    project that the page may use.
+    project that the page may use. ``params`` holds the finished values of the parameters.
     """
 
     page: str
@@ -30,6 +31,7 @@ class MotionSpec:
     audio_lufs: float = TARGET_LUFS
     allow_network: tuple[str, ...] = ()
     allow_folders: tuple[str, ...] = ()
+    params: Mapping[str, params.Value] = field(default_factory=dict)
 
     @property
     def frames(self) -> int:
@@ -40,8 +42,11 @@ class MotionSpec:
         return [(frame + index / self.samples * self.shutter) / self.fps for index in range(self.samples)]
 
 
-def load_spec(path: Path) -> MotionSpec:
-    spec = build(MotionSpec, read_object(path), path.name)
+def load_spec(path: Path, given: params.Given = params.NOTHING) -> MotionSpec:
+    """Read a film. ``given`` replaces the defaults of its parameters."""
+    data = read_object(path)
+    chosen = params.choose(data, path.name, given)
+    spec = build(MotionSpec, params.without_rules(data), path.name)
     rules = {
         "duration must be greater than 0": spec.duration > 0,
         "fps must be greater than 0": spec.fps > 0,
@@ -50,7 +55,7 @@ def load_spec(path: Path) -> MotionSpec:
     }
     if broken := [f"{path.name}: {rule}" for rule, met in rules.items() if not met]:
         raise SpecError(broken)
-    return spec
+    return replace(spec, params=chosen.values)
 
 
 def problems(spec: MotionSpec, root: Path) -> list[str]:

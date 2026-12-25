@@ -27,6 +27,7 @@ flowchart LR
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
+| `reels render <folder> --set price=49` | render | renders the film with [other values](#parameters) to a file of its own, `out/<name>.price-49.mp4`; `--params offer.json` reads the values from a file |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
@@ -267,11 +268,76 @@ The warning shows an example that you can copy. Its times may differ by 0.2 s fr
 | `audio_lufs` | no | from −70 to −5, default −14 |
 | `allow_network` | no | list of addresses outside the film that the page may use, such as `["https://example.com"]`, default none, see [network access](11-security-privacy.md#network-access-of-a-film-page) |
 | `allow_folders` | no | list of folders outside the project that the page may read, paths from the folder where you run `reels`, see [what a film page can read](11-security-privacy.md#what-a-film-page-can-read) |
+| `params` | no | values that a command can change, such as a name or a price, see [parameters](#parameters) |
 
 When a project has both files, `reels render` uses `motion.json`. `reels cover` and `reels frames` do the same.
 A new project has it, so delete `data/motion.json` to make a film from `film.json`.
 
 These three commands check the project before they draw: `reel.json`, the rules of the film file, and every file that it names.
+
+## Parameters
+
+One film can exist in many versions: another product, price, date or language. Describe what changes in `params` of `data/motion.json` or `data/film.json`, and give the values to the command.
+Nobody has to edit the page.
+
+```json
+{
+  "params": {
+    "name": { "type": "text", "default": "Winter jacket", "max_length": 24 },
+    "price": { "type": "number", "default": 39, "min": 0, "max": 9999 },
+    "is_new": { "type": "boolean", "default": false }
+  }
+}
+```
+
+| Field | Required | Rule |
+|---|---|---|
+| `type` | yes | `text`, `number`, `integer` or `boolean` |
+| `default` | yes | the value of a film without other values; it follows the same rules |
+| `min`, `max` | no | lowest and highest value, only for `number` and `integer` |
+| `max_length` | no | most characters, spaces and line breaks included, only for `text` |
+
+The name of a parameter starts with a letter and has only the letters A to Z, digits and `_`.
+
+**In a film page** read `film.params.price`. The [motion engine](03-providers.md#motion-ready-tested) sets it before the scripts of the page run.
+**In a text film** write the name in braces in the `text` or the `texts` of a scene: `"text": "{name}\nnow {price} EUR"`. Captions and other fields keep their braces, and so does a film without `params`.
+In both films a number has no zeros at its end, so 49.90 becomes 49.9. Use the type `text` for a price with cents.
+
+```bash
+reels render work/projects/offer --set price=49 --set name="Summer sale"
+reels render work/projects/offer --params offer.json --set price=45
+```
+
+`offer.json` holds only names and values: `{ "price": 49, "name": "Summer sale" }`. A value in `--set` wins over the file, and a missing one is the default.
+In the file a number and a boolean stand without quotes.
+
+`render`, `check`, `frames`, `cover` and `preview-image` take both options, and so does a render with `--from` and `--to`. They print the values that they use.
+A wrong type, a number outside its limits, a text that is too long and an unknown name stop the command before the browser or ffmpeg starts, and the message names all of them. `reels check` with the same options:
+
+```text
+[FAIL] --set price: must be a number such as 49 or 49.99, not 'cheap'
+[FAIL] offer.json: name: must have at most 24 characters, not 32
+[FAIL] --set prize: there is no parameter 'prize', did you mean price?
+```
+
+The rules know nothing about the size of the letters. Look at the longest value with `reels frames`, or let `reels check --deep` measure it. A text film checks its margins by itself.
+
+**Files.** Values that differ from the defaults make another film, so it never replaces the usual one:
+
+| Command | File |
+|---|---|
+| `reels render <folder>` | `out/offer.mp4` |
+| `reels render <folder> --set price=49` | `out/offer.price-49.mp4` |
+| `reels frames <folder> --set price=49` | `out/frames.price-49.png` |
+| `reels render <folder> --set name="Summer sale"` | `out/offer.name-summer-sale.0538fc45.mp4` |
+
+The code at the end keeps films apart whose values look the same in a file name, such as "Sale" and "SALE!". `--out` still sets the name by hand.
+
+- `reels list` shows the last render and check of the usual film only, and so do `reels review` and the other commands that take no values.
+- `score.py` gets no values, so the sound is the same in every version.
+- [`--keep`](#earlier-versions-of-a-film) saves the values with the version. The [event log](06-analytics-events.md) knows only that a film had other values, not which ones.
+- When a project has both film files, the values are for `motion.json`, which is the one that is rendered.
+- A file that only a value of the command names is not a part of the project for `reels credits` and `reels versions`. Keep it in the project folder or use it as the default.
 
 ## Review sheet
 
@@ -309,6 +375,7 @@ A composition is drawn by [HyperFrames](03-providers.md#hyperframes-optional-tes
 | `duck_db` | no | how much the music is lowered while the voice speaks, from 0 to 40 dB, default 12 |
 | `captions` | no | the lines of a `captions.json` shown over the film, see [captions of a text film](#captions-of-a-text-film) |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
+| `params` | no | as in `motion.json`, see [parameters](#parameters); not with a `composition` |
 
 Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand theme](09-store-assets.md#brand-theme), such as `"background": "brand.paper"`.
 
