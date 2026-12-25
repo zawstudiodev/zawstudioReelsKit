@@ -183,6 +183,16 @@ class FilmTests(unittest.TestCase):
                 save_preview(loop, out)
                 self.assertIn(f"{peak}M", run.call_args.args)
 
+    def test_preview_of_a_film_with_a_very_low_frame_rate_has_a_frame_on_each_side(self) -> None:
+        loop = Loop(self.film, 1080, 1920, 0.2, 5, SMOOTH, NO_SOUND)
+        start = mock.patch("reelskit.delivery.loop._picture_start", return_value=0.0)
+        with start, mock.patch("reelskit.delivery.loop._ffmpeg") as run:
+            run.side_effect = lambda *_: touch(Path(run.call_args.args[-1]))
+            save_preview(loop, self.film.parent / "loop.mp4")
+        graph = " ".join(run.call_args.args)
+        self.assertIn("trim=start_frame=4,", graph)
+        self.assertIn("trim=end_frame=1,", graph)
+
     def test_only_smooth_and_missing_sound_make_a_smooth_loop(self) -> None:
         for picture, sound, smooth in (
             (SMOOTH, SMOOTH, True),
