@@ -38,6 +38,7 @@ def schema_name(file: str) -> str:
 
 
 def address(file: str) -> str:
+    """Return the name of a schema for ``$id``. It is also its place on the project page, once that is published."""
     return ADDRESS + schema_name(file)
 
 
@@ -101,7 +102,9 @@ def build_schema(file: str) -> Schema:
     """Return the schema of one data file."""
     shared: dict[str, Schema] = {}
     content = _object(FILES[file], shared)
-    address_field = {SCHEMA_FIELD: {"type": "string", "description": "Address of this schema, only for your editor."}}
+    address_field = {
+        SCHEMA_FIELD: {"type": "string", "description": "Address or path of this schema, only for your editor."}
+    }
     return {
         "$schema": DIALECT,
         "$id": address(file),

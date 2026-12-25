@@ -9,8 +9,7 @@ from typing import Any
 
 from reelskit.delivery.profiles import AUTO
 from reelskit.project.config import default_config
-from reelskit.project.json_schema import address
-from reelskit.schema import SCHEMA_FIELD, read_object
+from reelskit.schema import read_object
 
 FOLDERS = ("assets", "data", "film", "out", "video")
 PACKED_SAMPLE = Path("project") / "sample"
@@ -48,9 +47,7 @@ def path_from_run_folder(project: Path) -> str:
 
 
 def _write_json(path: Path, content: dict[str, Any]) -> None:
-    """Write a data file with the address of its schema, so that an editor can complete and check its fields."""
-    known = {SCHEMA_FIELD: address(path.name)} | content
-    path.write_text(json.dumps(known, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str = "all") -> Path:
