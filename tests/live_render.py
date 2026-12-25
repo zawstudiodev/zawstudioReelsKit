@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from live_support import (
+    DASH_LIST,
     LiveTestCase,
     picture_distance,
     probe,
@@ -663,11 +664,15 @@ class ClipTests(LiveTestCase):
     def test_clips_that_cannot_fill_their_scene_are_explained(self) -> None:
         clip = self.video("short.mp4", self.NUMBERS)
         self.write("work/assets/video/note.mp4", "not a video")
+        self.write("work/assets/video/list.mp4", DASH_LIST.format("short.mp4"))
+        self.video("photo.png", "null", "-c:v", "png", "-frames:v", "1")
         self.film(
             {"start": 0, "end": 3.5, "clip": {"file": clip, "from_s": 1.5}},
             {"start": 3.5, "end": 5, "clip": {"file": clip, "volume": 1}},
             {"start": 5, "end": 6, "clip": {"file": "work/assets/video/note.mp4"}},
             {"start": 6, "end": 7, "clip": {"file": "work/assets/video/none.mp4"}},
+            {"start": 7, "end": 8, "clip": {"file": "work/assets/video/list.mp4"}},
+            {"start": 8, "end": 9, "clip": {"file": "work/assets/video/photo.png"}},
         )
         for command, options, code in (("check", (), 1), ("render", (), 2), ("cover", ("--at", "1"), 2)):
             with self.subTest(command):
@@ -676,6 +681,19 @@ class ClipTests(LiveTestCase):
                 self.assertIn("scene 2: the clip work/assets/video/short.mp4 has no sound", output)
                 self.assertIn("scene 3: cannot read note.mp4", output)
                 self.assertIn("scene 4: missing clip file: work/assets/video/none.mp4", output)
+                self.assertIn("scene 5: cannot read list.mp4", output)
+                self.assertRegex(output, "scene 6: cannot read photo.png, .* not a video")
+
+    def test_render_never_replaces_a_recording_of_the_film(self) -> None:
+        clip, sound = self.root / self.video("clip.mp4", self.NUMBERS), self.root / self.video("sound.mp4", "null")
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=2", "-f", "mp4", sound)
+        audio = {"file": "work/assets/video/sound.mp4"}
+        self.film({"start": 0, "end": 1, "clip": {"file": "work/assets/video/clip.mp4"}}, audio=audio)
+        for file in (clip, sound):
+            content = file.read_bytes()
+            output = self.reels("render", self.project, *self.DRAFT, "--out", file, code=2)
+            self.assertIn("and the render would replace it. Choose another --out", output)
+            self.assertEqual(file.read_bytes(), content)
 
 
 class MotionFilmTests(LiveTestCase):

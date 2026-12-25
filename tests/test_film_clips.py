@@ -7,6 +7,7 @@ from subprocess import CompletedProcess
 from typing import Any
 from unittest import mock
 
+from reelskit.delivery.video_input import video_input
 from reelskit.film import clips
 from reelskit.film.clips import Part, Source, chains, clip_notes, clip_problems, inputs, read_source, sound_tracks
 from reelskit.film.spec import Clip, FilmSpec
@@ -93,7 +94,7 @@ class PictureTests(unittest.TestCase):
     def test_reading_starts_a_moment_before_the_part(self) -> None:
         for from_s, options in ((0, []), (1.5, []), (3.25, ["-noaccurate_seek", "-ss", "2.250000"])):
             with self.subTest(from_s=from_s):
-                self.assertEqual(inputs([part(from_s=from_s)]), [*options, "-i", "clip.mp4"])
+                self.assertEqual(inputs([part(from_s=from_s)]), [*options, *video_input(Path("clip.mp4"))])
 
     def test_part_fills_the_frames_of_its_scene(self) -> None:
         for from_s, fps, shift in ((0, 30, "+0.006667"), (1.5, 50, "-1.496000"), (3.25, 25, "-0.992000")):
@@ -161,7 +162,8 @@ class SoundTests(unittest.TestCase):
         self.assertIn("loudnorm=I=-14:", filters)
         self.assertLess(filters.index("volume=0.2"), filters.index("adelay=72000S:all=1"))
         arguments = self.saved.call_args.args[0]
-        self.assertEqual(arguments[:6], ["-ss", "1.000000", "-t", "2.000000", "-i", "clip.mp4"])
+        cut = ["-ss", "1.000000", "-t", "2.000000", *video_input(Path("clip.mp4"))]
+        self.assertEqual(arguments[: len(cut)], cut)
 
     def test_sound_of_a_short_scene_is_long_enough_to_be_measured(self) -> None:
         self.tracks(-20, part(range(3), volume=1))

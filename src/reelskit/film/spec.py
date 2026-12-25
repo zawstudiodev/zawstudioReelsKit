@@ -136,6 +136,12 @@ class FilmSpec:
     composition: str | None = None
 
     @property
+    def recordings(self) -> list[str]:
+        """Own video and sound files that the film shows or plays."""
+        files = [scene.clip.file for scene in self.scenes if scene.clip]
+        return [*files, self.audio.file] if self.audio else files
+
+    @property
     def expected_lufs(self) -> float:
         """Loudness of the finished film, lowered by the volume of the loudest of its own sounds."""
         volumes = [scene.clip.volume for scene in self.scenes if scene.clip and scene.clip.volume]

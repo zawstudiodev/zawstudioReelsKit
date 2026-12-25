@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from reelskit.delivery.video_input import video_input
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
 from reelskit.standards import HD_MIN_WIDTH, HDR_PEAK_NITS, HDR_WHITE_NITS, SD_MAX_LINES
@@ -57,7 +58,7 @@ class Part:
 
 
 def _ask(file: Path, *arguments: str) -> str:
-    command = ["ffprobe", "-v", "error", *arguments, str(file)]
+    command = ["ffprobe", "-v", "error", *arguments, *video_input(file)]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
         raise ValueError(f"cannot read {file.name}, it is damaged, not fully copied or not a video")
@@ -122,7 +123,7 @@ def inputs(parts: Sequence[Part]) -> list[str]:
     for part in parts:
         if start := _opened_at(part.clip):
             arguments += ["-noaccurate_seek", "-ss", f"{start:.6f}"]
-        arguments += ["-i", str(part.source.file)]
+        arguments += video_input(part.source.file)
     return arguments
 
 
@@ -203,7 +204,7 @@ def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
     length = len(part.frames) / fps
     whole = max(length, MEASURABLE_S)
     filters = f"aresample={SAMPLE_RATE}:async=1:first_pts=0,aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
-    cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{length:.6f}", "-i", str(part.source.file)]
+    cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{length:.6f}", *video_input(part.source.file)]
     save_sound([*cut, "-map", "0:a:0", "-af", filters], out)
     try:
         track = prepare(Audio(out.name, volume=part.clip.volume), out.parent, whole, lufs)

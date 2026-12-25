@@ -40,6 +40,7 @@ In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, wh
 Another name or a folder stops the command before any work starts.
 
 `reels render` writes the new film to a hidden file next to the old one, for example `.my-film-1a2b3c4d.mp4`, and replaces the old film only when the new one is complete.
+A clip or the sound of the film cannot be replaced: when `--out` names a file that the film uses, the render stops before it starts.
 After an error or Ctrl+C the hidden file is removed and the old film stays as it was, also with `--out`. A program that is ended by force or a power cut can leave the hidden file behind, and you can delete it.
 A write-protected film is refused before the render starts. The same happens on Windows when another program has the film open, but some players allow the render to start, and then the command reports the open film at the end and keeps it.
 
@@ -176,7 +177,7 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 
 | Field | Rule |
 |---|---|
-| `file` | MP4, MOV, WebM or another video that ffmpeg reads, path from the repository root |
+| `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
 | `from_s` | the second of the video at which the scene starts, default 0 |
 | `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
