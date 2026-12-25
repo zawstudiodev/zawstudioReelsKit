@@ -222,4 +222,5 @@ def check_project(project_dir: Path, given: params.Given = params.NOTHING) -> li
     except SpecError as error:
         return error.problems
     problems = validate_config(config) or margin_problems(config)
-    return problems + _engine_problems(path.parent, given)
+    unused = [] if settings.engine_file(project_dir) else params.without_film(given)
+    return problems + _engine_problems(path.parent, given) + unused

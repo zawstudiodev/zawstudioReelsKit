@@ -98,7 +98,8 @@ CATALOGUE = (
         (
             rf"^{_JSON}params: (the name '.*' must start with a letter and have only .+|\w+: (type must be one of: .+"
             r"|(min and max work|max_length works) only with .+|max_length must be 1 or more"
-            r"|min must not be above max|default must (be|have) .+, not .+))$"
+            r"|min must not be above max|default must (be|have) .+, not .+)"
+            r"|\w+ and \w+ differ only in the case of their letters, .+)$"
         ),
     ),
     (
@@ -108,6 +109,7 @@ CATALOGUE = (
             r"|\S+ has no parameters, describe .+ in its params first)$"
         ),
     ),
+    ("param.repeated", r"^--set[\w ]*: given more than once, keep one$"),
     ("project.created", r"^project created: (?P<file>[^\n]+)"),
     ("project.next_steps", r"^It already has a short sample film\. Next steps:"),
     ("project.exists", r"^project already exists: "),

@@ -215,6 +215,7 @@ A new command needs no code for this, because every message that it prints with 
 | `param.value` | `--set price: must be from 0 to 9999, not -5` |
 | `param.definition` | `film.json: params: price: default must be a number such as 49 or 49.99, not 'cheap'` |
 | `param.unknown` | `--set prise: there is no parameter 'prise', did you mean price?` |
+| `param.repeated` | `--set price: given more than once, keep one` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
 | `project.exists` | `project already exists: work/projects/my-film` |

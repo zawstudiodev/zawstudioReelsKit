@@ -297,10 +297,11 @@ Nobody has to edit the page.
 | `min`, `max` | no | lowest and highest value, only for `number` and `integer` |
 | `max_length` | no | most characters, spaces and line breaks included, only for `text` |
 
-The name of a parameter starts with a letter and has only the letters A to Z, digits and `_`.
+The name of a parameter starts with a letter and has only the letters A to Z, digits and `_`. Two names must not differ only in the case of their letters, because they would give one file on Windows and macOS.
 
 **In a film page** read `film.params.price`. The [motion engine](03-providers.md#motion-ready-tested) sets it before the scripts of the page run.
 **In a text film** write the name in braces in the `text` or the `texts` of a scene: `"text": "{name}\nnow {price} EUR"`. Captions and other fields keep their braces, and so does a film without `params`.
+In a film with `params` a word in braces is always a parameter. To show `{word}` itself, make a parameter of the type `text` with the default `{word}`.
 In both films a number has no zeros at its end, so 49.90 becomes 49.9. Use the type `text` for a price with cents.
 
 ```bash
@@ -308,7 +309,7 @@ reels render work/projects/offer --set price=49 --set name="Summer sale"
 reels render work/projects/offer --params offer.json --set price=45
 ```
 
-`offer.json` holds only names and values: `{ "price": 49, "name": "Summer sale" }`. A value in `--set` wins over the file, and a missing one is the default.
+`offer.json` holds only names and values: `{ "price": 49, "name": "Summer sale" }`. A value in `--set` wins over the file, and a missing one is the default. The same name in two `--set` options is an error.
 In the file a number and a boolean stand without quotes.
 
 `render`, `check`, `frames`, `cover` and `preview-image` take both options, and so does a render with `--from` and `--to`. They print the values that they use.
@@ -331,7 +332,7 @@ The rules know nothing about the size of the letters. Look at the longest value 
 | `reels frames <folder> --set price=49` | `out/frames.price-49.png` |
 | `reels render <folder> --set name="Summer sale"` | `out/offer.name-summer-sale.0538fc45.mp4` |
 
-The code at the end keeps films apart whose values look the same in a file name, such as "Sale" and "SALE!". `--out` still sets the name by hand.
+The code at the end keeps films apart whose values look the same in a file name, such as "Sale" and "SALE!". A text with a dot, such as "49.99", always gets it. `--out` still sets the name by hand.
 
 - `reels list` shows the last render and check of the usual film only, and so do `reels review` and the other commands that take no values.
 - `score.py` gets no values, so the sound is the same in every version.

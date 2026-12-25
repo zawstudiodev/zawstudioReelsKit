@@ -73,6 +73,8 @@ QUOTED = (
     ("param.definition", "film.json: params: price: default must be a number such as 49 or 49.99, not '{}'"),
     ("param.unknown", "--set price: there is no parameter '{}', did you mean price?"),
     ("param.unknown", "film.json: scenes item 1: texts item 2: there is no parameter '{}', use one of: price"),
+    ("param.unknown", "--set x: there is no parameter '{}', because the project has no motion.json or film.json yet"),
+    ("param.repeated", "--set price: given more than once, keep one"),
     ("param.value", "--set price: must be a number such as 49 or 49.99, not '{}'"),
     ("param.value", "offer.json: price: must be true or false, not '{}'"),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
@@ -383,6 +385,7 @@ class RealMessagesTests(unittest.TestCase):
         self.assert_check(
             (
                 ({"motion": MOTION | {"params": {"the price": price}}}, ["param.definition"]),
+                ({"motion": MOTION | {"params": {"price": price, "Price": price}}}, ["param.definition"]),
                 ({"motion": MOTION | {"params": {"price": {"type": "number"}}}}, ["json.missing_field"]),
                 ({"film": FILM | {"params": {"price": price}}}, ["project.valid"]),
                 (
@@ -400,6 +403,7 @@ class RealMessagesTests(unittest.TestCase):
         wrong = ["param.value", "param.unknown"]
         self.assertEqual(self.codes("check", PROJECT, "--params", "offer.json"), [*wrong, "param.unknown"])
         self.assertEqual(self.codes("render", PROJECT, "--set", "price=-1", "--set", "prise=1"), wrong)
+        self.assertEqual(self.codes("render", PROJECT, "--set", "price=1", "--set", "price=2"), ["param.repeated"])
         self.write(motion=MOTION)
         self.assertEqual(self.codes("render", PROJECT, "--set", "price=49"), ["param.unknown"])
 

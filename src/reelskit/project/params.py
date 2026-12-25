@@ -160,11 +160,13 @@ class Chosen:
         """Return the part of a file name for this film, for example ``price-49``. It is empty for the defaults.
 
         A code at its end keeps films apart whose values look the same in a file name, such as "Sale" and "SALE!".
+        A dot in a text needs it too, because dots also stand between the parameters.
         """
         exact = [(name, as_text(value)) for name, value in self.changed.items()]
         parts = [(name, file_part(text) if isinstance(self.changed[name], str) else text) for name, text in exact]
         readable = ".".join(f"{name}-{text}" for name, text in parts)
-        if parts == exact and len(readable) <= MAX_NAME_LENGTH:
+        has_dot = any(isinstance(value, str) and "." in value for value in self.changed.values())
+        if parts == exact and not has_dot and len(readable) <= MAX_NAME_LENGTH:
             return readable
         code = hashlib.sha256(json.dumps(self.changed).encode()).hexdigest()[:CODE_LENGTH]
         return f"{readable[:MAX_NAME_LENGTH].rstrip('.-')}.{code}"
@@ -178,12 +180,23 @@ def _unknown(name: str, known: Iterable[str]) -> str:
     return f"there is no parameter {_quoted(name)}, {advice}"
 
 
+def _alike(names: Iterable[str], place: str) -> list[str]:
+    """Report names that differ only in the case of letters, because they give one file on Windows and macOS."""
+    first: dict[str, str] = {}
+    pairs = [(first.setdefault(name.lower(), name), name) for name in names if _NAME.fullmatch(name)]
+    return [
+        f"{place}: {FIELD}: {one} and {other} differ only in the case of their letters, rename one of them"
+        for one, other in pairs
+        if one != other
+    ]
+
+
 def describe(film: Mapping[str, Any], place: str) -> dict[str, Param]:
     """Read the rules of every parameter from the data of a film file, and report every wrong one."""
     raw = film.get(FIELD, {})
     if not isinstance(raw, dict):
         raise SpecError([f"{place}: {FIELD} must be an object"])
-    problems: list[str] = []
+    problems = _alike(raw, place)
     found: dict[str, Param] = {}
     for name, rules in raw.items():
         if not _NAME.fullmatch(name):
@@ -226,6 +239,12 @@ def choose(film: Mapping[str, Any], place: str, given: Given) -> Chosen:
     if problems:
         raise SpecError(problems)
     return Chosen(values | changed, {name: changed[name] for name in params if name in changed})
+
+
+def without_film(given: Given) -> list[str]:
+    """Report the values of a project that has no film to use them."""
+    reason = "because the project has no motion.json or film.json yet"
+    return [f"{entry.where}: there is no parameter {_quoted(name)}, {reason}" for name, entry in given.items()]
 
 
 def without_rules(film: Mapping[str, Any]) -> dict[str, Any]:
