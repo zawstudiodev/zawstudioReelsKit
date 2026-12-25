@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import codecs
+import html
 import json
 import re
 from collections.abc import Iterator
@@ -58,12 +59,17 @@ def _seconds(hours: str, minutes: str, seconds: str, fraction: str) -> float:
     return int(hours) * 3600 + int(minutes) * 60 + int(seconds) + int(fraction.ljust(3, "0")) / 1000
 
 
-def parse_srt(text: str) -> tuple[list[Caption], list[str]]:
-    """Read SRT blocks and list the ones that cannot be used. Styling tags are removed."""
+def parse_srt(text: str, *, webvtt: bool = False) -> tuple[list[Caption], list[str]]:
+    """Read SRT blocks without styling or the plain WebVTT cues that export writes."""
     captions: list[Caption] = []
     problems: list[str] = []
     last = "at the start of the file"
-    blocks = [block.strip().splitlines() for block in re.split(r"\n[ \t]*\n", "\n".join(text.splitlines()))]
+    text = "\n".join(text.splitlines())
+    if webvtt:
+        if not text.startswith("WEBVTT\n\n"):
+            return [], ["expected WEBVTT and an empty line before the captions"]
+        text = text.removeprefix("WEBVTT\n\n")
+    blocks = [block.strip().splitlines() for block in re.split(r"\n[ \t]*\n", text)]
     for number, lines in enumerate(filter(None, blocks), start=1):
         body = lines[1:] if lines[0].strip().isdigit() and len(lines) > 1 else lines
         times = _TIMES.fullmatch(body[0])
@@ -71,8 +77,12 @@ def parse_srt(text: str) -> tuple[list[Caption], list[str]]:
             reason = "cannot read the time" if _ARROW in body[0] else "text without a time"
             problems.append(f"caption {number}, {last}: {reason}: '{body[0].strip()[:40]}'")
             continue
-        words = _STYLE.sub("", "\n".join(line.strip() for line in body[1:])).strip()
-        caption = Caption(_seconds(*times.groups()[:4]), _seconds(*times.groups()[4:8]), words)
+        words = "\n".join(line.strip() for line in body[1:]).strip()
+        if not webvtt:
+            words = _STYLE.sub("", words).strip()
+        caption = Caption(
+            _seconds(*times.groups()[:4]), _seconds(*times.groups()[4:8]), html.unescape(words) if webvtt else words
+        )
         last = f"after {clock(caption.end)}"
         if _ARROW in words:
             problems.append(f"{_label(number, caption)}: an empty line is missing before the next caption")
@@ -82,6 +92,33 @@ def parse_srt(text: str) -> tuple[list[Caption], list[str]]:
     if not captions and not problems:
         problems.append("the file has no captions")
     return captions, problems
+
+
+def _timestamp(milliseconds: int, separator: str) -> str:
+    seconds, fraction = divmod(milliseconds, 1000)
+    minutes, seconds = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}{separator}{fraction:03d}"
+
+
+def export(captions: list[Caption], *, webvtt: bool) -> str:
+    if not captions:
+        raise ValueError("the file has no captions")
+    blocks = ["WEBVTT"] if webvtt else []
+    separator = "." if webvtt else ","
+    for number, caption in enumerate(captions, 1):
+        start, end = round(caption.start * 1000), round(caption.end * 1000)
+        if end <= start:
+            raise ValueError(f"{_label(number, caption)}: too short after rounding to milliseconds")
+        if any(not line.strip() for line in caption.text.splitlines()):
+            raise ValueError(f"{_label(number, caption)}: an empty line would split the caption")
+        if not webvtt and (_ARROW in caption.text or _STYLE.search(caption.text)):
+            raise ValueError(f"{_label(number, caption)}: use WebVTT for literal tags or arrows")
+        index = "" if webvtt else f"{number}\n"
+        times = f"{_timestamp(start, separator)} {_ARROW} {_timestamp(end, separator)}"
+        words = html.escape(caption.text, quote=False) if webvtt else caption.text
+        blocks.append(f"{index}{times}\n{words}")
+    return "\n\n".join(blocks) + "\n"
 
 
 def text_problems(captions: list[Caption]) -> list[str]:

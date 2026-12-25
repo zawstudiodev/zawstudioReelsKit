@@ -19,6 +19,7 @@ flowchart LR
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels captions <folder> file.srt` | captions | imports an SRT file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
+| `reels captions <folder> --export srt` | captions | saves the checked captions as a separate SRT or WebVTT file in `out/` |
 | `reels frames <folder> --at 1 2 3` | review | saves a sheet of frames of a film with `motion.json` to `out/frames.png`; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, checks its size and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
@@ -186,6 +187,19 @@ A difference above one frame gives a `[WARN]` with every place and its value. Th
 ```json
 { "captions": [{ "start": 0.5, "end": 2, "text": "First words" }] }
 ```
+
+To offer captions that viewers can turn on and off, export a separate UTF-8 file from the saved captions.
+
+```sh
+reels captions work/projects/launch --export srt --language pl
+reels captions work/projects/launch --export vtt
+```
+
+These commands write `out/launch.pl.srt` and `out/launch.vtt` inside the project. The optional language code
+changes only the file name. Times are rounded to milliseconds. Export stops if a check fails, a caption becomes
+too short to display or a blank line would split it. Use `--replace` to overwrite a file with different captions.
+Both exports can be imported again with `reels captions <folder> <file>`. WebVTT import covers the plain cues
+written here. Use WebVTT for literal tags or arrows that would be read as SRT formatting.
 
 | Problem | Result |
 |---|---|
