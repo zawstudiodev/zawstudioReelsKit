@@ -13,6 +13,7 @@ import re
 GENERAL = "other"
 _JSON = r'[^:"\n]+\.json: '
 _FILE = rf"({_JSON})?"
+_TOML = r"(~/)?reels\.toml: "
 _FIELD = rf"{_JSON}(\w+( (item )?\d+)*: )*"
 _KIND = r"(text|a (whole )?number|true or false|an object|a list( of [\w ]+)?)"
 _CAPTION = rf"{_FILE}captions? \d+( to \d+)? \([^()]+\): "
@@ -64,7 +65,7 @@ CATALOGUE = (
     (
         "name.unknown",
         (
-            rf"^({_FIELD})?unknown (content|platform|quality|resolution|size|provider|agent|align"
+            rf"^({_FIELD}|{_TOML})?unknown (content|platform|quality|resolution|size|provider|agent|align"
             r"|place) '.*'(\. Available: |, use one of: ).+$"
         ),
     ),
@@ -92,6 +93,17 @@ CATALOGUE = (
             r"|describes version \d+|beats is empty|the times of beats and bars must grow)$"
         ),
     ),
+    ("config.syntax", rf"^{_TOML}(invalid TOML: .+|is not saved as UTF-8, .+)$"),
+    ("config.unknown_name", rf"^{_TOML}unknown name .+, (did you mean \w+\?|it can be [\w, ]+)$"),
+    ("config.secret", rf"^{_TOML}a secret does not belong here, move .+ to an environment variable, such as \w+$"),
+    (
+        "config.wrong_value",
+        (
+            rf"^{_TOML}(\w+ must be a name in quotes|workers must be a whole number, 1 or more"
+            r"|language must be a language code, .+|output (must be a folder, |cannot start with ).+)$"
+        ),
+    ),
+    ("config.output_folder", rf"^{_TOML}output puts the results of .+ between its own files, choose another folder$"),
     ("project.created", r"^project created: (?P<file>[^\n]+)"),
     ("project.next_steps", r"^It already has a short sample film\. Next steps:"),
     ("project.exists", r"^project already exists: "),
@@ -138,8 +150,8 @@ CATALOGUE = (
     (
         "film.not_rendered",
         (
-            r"^(there is no .+, (render the project first or give the path of a film"
-            r"|run `reels render .+` first or name another film)|there is no film to review at .+: .+)$"
+            r"^(there is no .+, run `reels render .+` first or name another film"
+            r"|there is no film to review at .+: .+)$"
         ),
     ),
     ("film.two_files", r"(^|, so )motion\.json is rendered( and film\.json is not: |\.$)"),

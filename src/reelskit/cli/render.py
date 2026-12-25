@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import time
 from collections.abc import Callable
 from dataclasses import asdict, replace
@@ -14,6 +13,7 @@ from reelskit.cli import checks, console, json_data, safe_area, versions
 from reelskit.cli.arguments import Commands, positive
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import measure_or_explain, print_loudness, print_report, warn_about_peak
+from reelskit.defaults import SETTINGS, choose
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
@@ -30,11 +30,11 @@ from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
 from reelskit.project.config import length_notes
+from reelskit.project.results import finished_film, project_name, results_folder
 from reelskit.project.scaffold import path_from_run_folder
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
 REVIEW_FRAMES = 24
-DEFAULT_WORKERS = 6
 FAILURE_REASONS: tuple[tuple[type[BaseException], str], ...] = (
     (KeyboardInterrupt, "stopped by the user"),
     (FileNotFoundError, "missing file"),
@@ -98,7 +98,7 @@ def _logged(
     args: argparse.Namespace, provider: str, settings: Settings, span: Span | None, job: Callable[[], Path]
 ) -> Path:
     """Run a render and record how it started and ended."""
-    project = _project_name(args)
+    project = project_name(args.project_dir)
     details: dict[str, str | int | float | bool] = {
         "folder": path_from_run_folder(args.project_dir),
         "provider": provider,
@@ -123,12 +123,6 @@ def _logged(
     return result
 
 
-def _project_name(args: argparse.Namespace) -> str:
-    """Name the project after its folder, also when the path is ``.`` or ends with ``..``."""
-    project: Path = args.project_dir
-    return os.path.basename(os.path.abspath(project))
-
-
 def _is_preview(args: argparse.Namespace) -> bool:
     return args.start is not None or args.end is not None
 
@@ -149,7 +143,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
         spec = replace(spec, samples=settings.quality.samples(spec.fps, spec.shutter))
     checks.require_renderable(spec)
     span = choose_span(args.start, args.end, spec.duration, spec.fps) if _is_preview(args) else None
-    size, quality, workers = settings.size, settings.quality, args.workers or DEFAULT_WORKERS
+    size, quality, workers = settings.size, settings.quality, args.workers or choose("workers").value
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
     inspect = None if span else partial(safe_area.warn, spec, settings.platform)
 
@@ -197,11 +191,10 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
 
 def _output(args: argparse.Namespace) -> Path:
     """Choose the MP4 file. A preview never replaces the full render."""
-    folder, name = args.project_dir / "out", _project_name(args)
-    full: Path = folder / f"{name}.mp4"
+    full = finished_film(args.project_dir)
     if not _is_preview(args):
         return args.out or full
-    out: Path = args.out or folder / f"{name}.preview.mp4"
+    out: Path = args.out or full.with_name(f"{full.stem}.preview.mp4")
     if out.resolve() == full.resolve():
         raise ValueError(f"a preview cannot replace the full render {full}, choose another --out")
     return out
@@ -231,7 +224,7 @@ def _render(args: argparse.Namespace) -> int:
     for conflict in settings.platform.conflicts(settings.size):
         print(f"Note: {conflict}.")
     engine = _render_motion if path.name == "motion.json" else _render_film
-    loudness = versions.run_engine(engine, _project_name(args), args, path, out, settings)
+    loudness = versions.run_engine(engine, project_name(project), args, path, out, settings)
     if _is_preview(args):
         print("Note: file size, picture and loudness are checked only for the whole film.")
         return 0
@@ -272,7 +265,7 @@ def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
 def _frames(args: argparse.Namespace) -> int:
     """Save the review sheet of the film that a render would make."""
     path = checks.require_engine_file(args.project_dir)
-    out: Path = args.out or args.project_dir / "out" / "frames.png"
+    out: Path = args.out or results_folder(args.project_dir) / "frames.png"
     require_type(out, ".png")
     draw = _motion_sheet if path.name == "motion.json" else _film_sheet
     times = draw(args, path, out)
@@ -299,7 +292,8 @@ def register(commands: Commands) -> None:
     render.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     render.add_argument("--from", dest="start", type=float, metavar="SECOND", help="render a preview from this moment")
     render.add_argument("--to", dest="end", type=float, metavar="SECOND", help="render a preview up to this moment")
-    render.add_argument("--workers", type=positive, help=f"browsers for motion.json only (default: {DEFAULT_WORKERS})")
+    workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
+    render.add_argument("--workers", type=positive, help=workers)
     render.add_argument("--keep", action="store_true", help="also save the film as a version, see reels versions")
     render.set_defaults(handler=_render)
 
