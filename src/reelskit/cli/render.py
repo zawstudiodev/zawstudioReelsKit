@@ -13,7 +13,7 @@ from reelskit import progress
 from reelskit.cli import checks, console, json_data, safe_area, versions
 from reelskit.cli.arguments import Commands, positive
 from reelskit.cli.loop import check_after_render
-from reelskit.cli.loudness import measure_or_explain, print_loudness, print_report, warn_about_peak
+from reelskit.cli.loudness import explain_quiet, measure_or_explain, print_loudness, print_report, warn_about_peak
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
@@ -22,9 +22,9 @@ from reelskit.delivery.settings import Choice, Settings, read_json, resolve
 from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
-from reelskit.film.ducking import voice_over_music
 from reelskit.film.providers import require_provider
 from reelskit.film.soundtrack import has_sound
+from reelskit.film.tracks import voice_over_music
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
@@ -51,6 +51,7 @@ def _report_loudness(file: Path, target: float) -> int:
         return 1
     code = print_loudness(sound.integrated, target)
     warn_about_peak(sound, target)
+    explain_quiet(sound, target)
     return code
 
 

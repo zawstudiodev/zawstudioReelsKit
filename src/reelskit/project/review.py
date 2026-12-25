@@ -106,7 +106,7 @@ def _planned_sound(project: Path) -> tuple[float, bool]:
         animation = motion.load_spec(path)
         return animation.audio_lufs, animation.score is not None
     text = film.load_spec(path)
-    return text.expected_lufs, text.audio is not None
+    return text.expected_lufs, bool(text.sounds or text.tracks)
 
 
 def _sound(project: Path, path: Path) -> Check:
