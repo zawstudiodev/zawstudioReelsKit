@@ -9,6 +9,7 @@ from typing import Any
 from unittest import mock
 
 from reelskit.cli.app import main
+from reelskit.delivery.footage import UnusableClipError
 from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import EventLog
 from reelskit.project import workspace
@@ -109,6 +110,13 @@ class AnimatedFilmTests(ParamsTestCase):
     def test_preview_of_other_values_has_its_own_name(self) -> None:
         self.draw("--set", "price=49", "--from", "0", "--to", "1")
         self.assertEqual(self.render.call_args.args[2], OUT / "reel.price-49.preview.mp4")
+
+    def test_preview_image_uses_the_finished_film_with_the_same_values(self) -> None:
+        self.draw("--set", "price=49")
+        image = "reelskit.cli.preview_image"
+        with mock.patch(f"{image}.find_encoder"), mock.patch(f"{image}.probe", side_effect=UnusableClipError("empty")):
+            output = self.run_film("preview-image", "--set", "price=49", code=2)
+        self.assertIn(f"cannot read {OUT / 'reel.price-49.mp4'}: empty", output)
 
     def test_chosen_file_wins(self) -> None:
         output = self.run_film("cover", "--at", "1", "--set", "price=49", "--out", "none.txt", code=2)
