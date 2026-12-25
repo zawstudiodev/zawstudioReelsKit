@@ -16,7 +16,8 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import BinaryIO, cast
 
-from reelskit.delivery.encoding import video_arguments
+from reelskit.delivery.encoding import video_arguments, video_filter
+from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.timing import Span
 from reelskit.motion.camera import Camera, MotionError
@@ -181,6 +182,16 @@ def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path,
         raise MotionError(errors)
 
 
+def _segment_list(folder: Path, segments: list[Path]) -> Path:
+    """List the segments for the concat demuxer by name, so quotes and letters in the folder path don't matter.
+
+    ffmpeg reads the names relative to the list, and the segments are in the same folder.
+    """
+    listing = folder / "segments.txt"
+    listing.write_text("".join(f"file '{segment.name}'\n" for segment in segments), encoding="utf-8")
+    return listing
+
+
 def _capture(spec: MotionSpec, frames: range, root: Path, folder: Path, workers: int, scale: float) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue."""
     from playwright.sync_api import sync_playwright
@@ -260,20 +271,15 @@ def render(
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
     span = span or Span(0, spec.frames, spec.fps)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with _render_folder() as temporary:
+    with replacing(out) as target, _render_folder() as temporary:
         folder = Path(temporary)
         audio = _compose_score(spec, root, folder / "score.wav")
         segments = _capture(spec, span.frames, root, folder, workers, size.scale)
-        listing = folder / "segments.txt"
-        listing.write_text("".join(f"file '{segment.as_posix()}'\n" for segment in segments), encoding="utf-8")
-        command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(listing)]
+        command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:
             command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
-        picture = f"scale={size.width}:{size.height}:out_color_matrix=bt709:out_range=tv,format=yuv420p"
-        command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
-        command += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
-        command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(out)]
+        command += ["-vf", video_filter(size.width, size.height), *video_arguments(spec.fps, size, quality)]
+        command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(target)]
         _run(command)
     return out
 

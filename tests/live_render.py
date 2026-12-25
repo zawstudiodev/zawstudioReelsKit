@@ -2,14 +2,32 @@ import itertools
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-from live_support import LiveTestCase, picture_distance, probe, raw_picture, run, sound_start
+from live_support import (
+    LiveTestCase,
+    picture_distance,
+    probe,
+    raw_picture,
+    raw_pictures,
+    run,
+    shown_colors,
+    sound_start,
+)
+from reelskit.delivery.profiles import QUALITIES, SIZES
+from reelskit.delivery.timing import Span
+from reelskit.film import ffmpeg
+from reelskit.film.spec import load_spec
+from reelskit.motion import render as motion
+from reelskit.motion.camera import MotionError
+from reelskit.motion.spec import MotionSpec
 from support import ROOT
 
 SCORE = """
@@ -36,6 +54,18 @@ def compose():
 """
 
 
+MISSING_FILES = """<!doctype html>
+<html><head><meta charset="utf-8"><link rel="icon" href="favicon.ico"><link rel="stylesheet" href="none.css">
+<style>@font-face { font-family: None; src: url(none.woff2); }</style><script src="none.js"></script></head>
+<body><img src="missing.png"><script type="module">
+document.fonts.load('1em None').catch(() => {});
+fetch('favicon.ico');
+window.film = { ready: fetch('../data/none.json'), seek() {} };
+</script></body></html>
+"""
+LATE_FILE = """
+window.film = { seek(t) { document.body.style.background = t >= 1 ? 'url(late.png)' : ''; } };
+"""
 COMPOSITION = """<!doctype html>
 <html><head><meta charset="utf-8"><style>
 body { margin: 0; background: #000; }
@@ -48,6 +78,39 @@ body { margin: 0; background: #000; }
   <div id="bottom" class="clip" style="top: 960px" data-start="1.5" data-duration="1.5"></div>
   SOUND
 </div></body></html>
+"""
+PALETTE = {
+    "background": ("#1E7F4F", (60, 60)),
+    "box": ("#2563EB", (280, 300)),
+    "logo": ("#00C853", (680, 300)),
+    "transparent logo": ("#0FA451", (900, 300)),
+    "text": ("#FF0055", (540, 1300)),
+    "red box": ("#FF0000", (280, 1700)),
+}
+PALETTE_PAGE = """<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body { margin: 0; background: #1E7F4F; }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #1E7F4F; }
+.clip { position: absolute; }
+</style></head><body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1080" data-height="1920"
+  data-no-timeline>
+  <div class="clip" style="left: 130px; top: 200px; width: 300px; height: 200px; background: #2563EB"></div>
+  <div class="clip" style="left: 600px; top: 200px; width: 200px; height: 200px; background: #00C853"></div>
+  <div class="clip" style="left: 800px; top: 200px; width: 200px; height: 200px; background: #00C85380"></div>
+  <div class="clip" style="left: 490px; top: 1200px; width: 100px; height: 200px; background: #FF0055"></div>
+  <div class="clip" style="left: 130px; top: 1600px; width: 300px; height: 200px; background: #FF0000"></div>
+  CLIP
+</div>
+<script>window.film = { duration: 3, ready: Promise.resolve(), seek() {} };</script>
+</body></html>
+"""
+SHORT_WAIT = """
+from reelskit.cli.app import main
+from reelskit.motion import camera
+
+camera.READY_TIMEOUT_MS = 1000
+raise SystemExit(main())
 """
 LATE_FAILURE = """
 window.film = { ready: true, seek(t) { if (t >= 1) throw new Error('late scene'); } };
@@ -115,8 +178,33 @@ class ExampleTests(LiveTestCase):
                 self.assertEqual(streams["audio"]["sample_rate"], "48000")
 
 
+class PaletteTestCase(LiveTestCase):
+    """Compares films with the hex values of the palette.
+
+    One step of 8-bit limited range YUV is up to two RGB levels, and the motion engine rounds three times on its way
+    to the MP4, so a color may be four levels off. A film in BT.601 without tags is 8 to 30 levels off.
+    """
+
+    TOLERANCE = 4
+    SHORT = ("--quality", "draft", "--size", "720p", "--fps", "30", "--from", "0", "--to", "0.5")
+
+    def assert_palette(self, file: Path, tolerance: int) -> list[tuple[int, ...]]:
+        colors = shown_colors(file, 0.2, (point for _, point in PALETTE.values()))
+        for (name, (value, _)), color in zip(PALETTE.items(), colors, strict=True):
+            with self.subTest(file=file.name, part=name, expected=value, shown=color):
+                distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(value[1:]), strict=True))
+                self.assertLessEqual(distance, tolerance)
+        return colors
+
+    def assert_tags(self, file: Path) -> None:
+        video = probe(file)["video"]
+        names = ("color_range", "color_space", "color_primaries", "color_transfer", "pix_fmt")
+        with self.subTest(file=file.name, part="tags"):
+            self.assertEqual([video.get(name) for name in names], ["tv", "bt709", "bt709", "bt709", "yuv420p"])
+
+
 @unittest.skipIf(shutil.which("hyperframes") is None and "CI" not in os.environ, "HyperFrames is not installed")
-class HyperframesTests(LiveTestCase):
+class HyperframesTests(PaletteTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.reels("init", "page")
@@ -154,6 +242,19 @@ class HyperframesTests(LiveTestCase):
         self.assertEqual((probe(cover)["video"]["width"], probe(cover)["video"]["height"]), (2160, 3840))
         self.assertEqual(self.halves(cover, 0), (0, 255))
 
+    def test_hdr_clip_does_not_change_the_colors_of_the_film(self) -> None:
+        clip = '<video id="hdr" class="clip" src="hdr.mp4" muted style="left: 600px; top: 1600px" data-start="0"'
+        clip += ' data-duration="3" data-track-index="1"></video>'
+        self.page.write_text(PALETTE_PAGE.replace("CLIP", clip), encoding="utf-8")
+        tags = "setparams=range=tv:colorspace=bt2020nc:color_primaries=bt2020:color_trc=smpte2084"
+        source, hdr = f"color=gray:s=400x200:r=30:d=3,format=yuv420p,{tags}", self.page.parent / "hdr.mp4"
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-c:v", "libx264", hdr)
+        self.assertEqual(probe(hdr)["video"]["color_transfer"], "smpte2084")
+        out = self.root / "page.mp4"
+        self.reels("render", self.project, *self.SHORT, "--out", out)
+        self.assert_tags(out)
+        self.assert_palette(out, self.TOLERANCE)
+
     def test_silent_film_passes_and_a_short_one_is_explained(self) -> None:
         self.assertNotIn("loudness", self.reels("render", self.project, "--quality", "draft", "--fps", "30"))
         self.assertNotIn("audio", probe(self.project / "out/page.mp4"))
@@ -161,8 +262,11 @@ class HyperframesTests(LiveTestCase):
         output = self.reels("render", self.project, "--quality", "draft", "--fps", "30", code=2)
         self.assertIn("the composition ends at 3 s, but duration_s in film.json is 5", output)
 
+    def test_old_film_survives_a_stop(self) -> None:
+        self.assert_survives_a_stop(self.old_film(self.project), "--size", "1080p", "--fps", "30")
 
-class TextFilmTests(LiveTestCase):
+
+class TextFilmTests(PaletteTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.reels("init", "text")
@@ -209,6 +313,57 @@ class TextFilmTests(LiveTestCase):
             distance = picture_distance((preview, moment), (full, moment + 1.5))
             self.assertLess(distance, 2, f"other picture at {moment} s")
 
+    def test_scenes_that_touch_never_share_a_frame(self) -> None:
+        logo = self.write("logo.png", "")
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=white:s=80x80", "-frames:v", "1", logo)
+        scenes = [
+            {
+                "start": start,
+                "end": start + 1.5,
+                "text": text,
+                "size": 160,
+                "y": y,
+                "fade_s": 0,
+                "boxes": [{"x": 0, "y": y, "w": 80, "h": 160, "color": "#FFFFFF"}],
+                "logo": {"x": 1000, "y": y, "w": 80},
+            }
+            for start, text, y in ((0, "First", 600), (1.5, "Second", 1200))
+        ]
+        film = {"duration_s": 3, "scenes": scenes, "logo": "logo.png"}
+        self.write("work/projects/text/data/film.json", self.film | film)
+        first, second = ([f"{part} {top}" for part in ("box", "text", "logo")] for top in (600, 1200))
+
+        def visible(pixels: bytes) -> list[str]:
+            """Name the bright parts of a picture that is 20 times smaller than the layout."""
+            places = {"box": (0, 4), "text": (10, 44), "logo": (50, 54)}
+            return [
+                f"{part} {top}"
+                for top in (600, 1200)
+                for part, (left, right) in places.items()
+                if any(
+                    max(pixels[54 * row + left : 54 * row + right]) > 128 for row in range(top // 20, top // 20 + 10)
+                )
+            ]
+
+        for moment, expected in (("0", first), ("1.5", second)):
+            self.reels("cover", self.project, "--at", moment, "--size", "720p")
+            self.assertEqual(visible(raw_picture(self.project / "out/cover.png", 0, (54, 96))), expected)
+        options = ("--quality", "draft", "--size", "720p")
+        self.reels("render", self.project, *options)
+        shown = list(map(visible, raw_pictures(self.project / "out/text.mp4", (54, 96))))
+        self.assertEqual(shown, [first] * 45 + [second] * 45)
+        self.reels("render", self.project, *options, "--from", "1.4", "--to", "1.6")
+        shown = list(map(visible, raw_pictures(self.project / "out/text.preview.mp4", (54, 96))))
+        self.assertEqual(shown, [first] * 3 + [second] * 3)
+
+    def test_old_film_survives_an_empty_render_and_a_stop(self) -> None:
+        spec = load_spec(self.write("work/projects/text/data/film.json", self.film))
+        old, after_the_end = self.old_film(self.project), Span(300, 330, 30)
+        with self.assertRaisesRegex(RuntimeError, "nothing was encoded"):
+            ffmpeg.render(spec, self.root, old, SIZES["720p"], QUALITIES["draft"], after_the_end)
+        self.assert_old_film(old)
+        self.assert_survives_a_stop(old, "--size", "1080p", "--fps", "60")
+
     def test_cover_has_exact_colors_and_a_grid_crop(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
         self.reels("cover", self.project, "--at", "1", "--size", "1080p", "--grid")
@@ -226,6 +381,42 @@ class TextFilmTests(LiveTestCase):
                 for value, expected in zip(corner, bytes.fromhex("101018"), strict=True):
                     self.assertAlmostEqual(value, expected, delta=2)
         self.assertGreater(max(raw_picture(folder / "cover.png", 0, (180, 40), "iw:200:0:800")), 200, "no text")
+
+    def write_palette_film(self) -> None:
+        source = "color=c=0x00C853:s=200x100,format=rgba,geq=r=0:g=200:b=83:a='if(lt(X,100),255,128)'"
+        logo = self.write("work/assets/logo.png", "")
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-frames:v", "1", logo)
+        boxes = [
+            {"x": 130, "y": 200, "w": 300, "h": 200, "color": "#2563EB"},
+            {"x": 130, "y": 1600, "w": 300, "h": 200, "color": "#FF0000"},
+        ]
+        scene = {"start": 0, "end": 4, "text": "I", "size": 1000, "y": 700, "color": "#FF0055", "fade_s": 0.1}
+        scene |= {"boxes": boxes, "logo": {"x": 600, "y": 200, "w": 400}}
+        palette = {"background": "#1E7F4F", "logo": "work/assets/logo.png", "scenes": [scene]}
+        self.write("work/projects/text/data/film.json", self.film | palette)
+
+    def test_colors_are_the_same_as_in_the_motion_engine(self) -> None:
+        self.write_palette_film()
+        self.reels("init", "motion")
+        page = "work/projects/motion/film/index.html"
+        self.write(page, PALETTE_PAGE.replace("CLIP", ""))
+        self.write("work/projects/motion/data/motion.json", {"page": page, "duration": 3})
+        shown = []
+        for project, options in ((self.project, ()), (self.root / "work/projects/motion", ("--workers", "1"))):
+            out = self.root / f"{project.name}.mp4"
+            self.reels("render", project, *self.SHORT, *options, "--out", out)
+            self.assert_tags(out)
+            shown.append(self.assert_palette(out, self.TOLERANCE))
+        for name, first, second in zip(PALETTE, *shown, strict=True):
+            with self.subTest(part=name, text=first, motion=second):
+                self.assertLessEqual(max(abs(a - b) for a, b in zip(first, second, strict=True)), self.TOLERANCE)
+
+    def test_cover_has_the_exact_hex_values(self) -> None:
+        self.write_palette_film()
+        self.reels("cover", self.project, "--at", "1", "--size", "1080p", "--out", self.root / "cover.png")
+        colors = dict(zip(PALETTE, self.assert_palette(self.root / "cover.png", 1), strict=True))
+        for name in PALETTE.keys() - {"transparent logo"}:
+            self.assertEqual(bytes(colors[name]).hex(), PALETTE[name][0][1:].lower(), name)
 
     def test_own_track_is_cut_faded_and_brought_to_the_target(self) -> None:
         self.track("work/assets/music/song.wav", "volume=0.05:enable=lt(t\\,9),volume=0:enable=lt(t\\,2)")
@@ -282,6 +473,24 @@ class TextFilmTests(LiveTestCase):
         self.write("work/projects/text/data/film.json", self.film | {"font": "work/assets/fonts/None.ttf"})
         self.assertIn("missing font file", self.reels("render", self.project, code=2))
 
+    def test_characters_missing_in_the_font_stop_every_command(self) -> None:
+        scene = {"start": 0, "end": 2, "text": "Hi 你", "y": 800}
+        self.write("work/projects/text/data/film.json", self.film | {"scenes": [scene]})
+        message = f"characters missing in {self.film['font']}, use another font or change the text: 你 (U+4F60)"
+        for command, options, code in (("check", (), 1), ("render", (), 2), ("cover", ("--at", "1"), 2)):
+            with self.subTest(command=command):
+                self.assertIn(f"scene 1: {message}", self.reels(command, self.project, *options, code=code))
+
+    def test_characters_that_are_not_reported_draw_nothing(self) -> None:
+        pictures = []
+        for name, text in (("plain", "Hi there"), ("hidden", "Hi\u200b\u2060\ufe0f\u00a0th\u00ad\ufeffere")):
+            scene = {"start": 0, "end": 2, "text": text, "y": 800}
+            self.write("work/projects/text/data/film.json", self.film | {"scenes": [scene]})
+            self.reels("cover", self.project, "--at", "1", "--out", self.root / f"{name}.png")
+            pictures.append(raw_picture(self.root / f"{name}.png", 0, (1080, 1920)))
+        self.assertGreater(max(pictures[0]), 200, "no text")
+        self.assertTrue(pictures[0] == pictures[1], "a character without a warning draws something")
+
 
 class MotionFilmTests(LiveTestCase):
     def setUp(self) -> None:
@@ -317,6 +526,14 @@ class MotionFilmTests(LiveTestCase):
             self.assertLess(shift, 1.5, f"other picture at {moment} s")
         self.assertAlmostEqual(sound_start(full), 1.2, delta=0.02)
         self.assertAlmostEqual(sound_start(preview), 0.8, delta=0.02)
+
+    def test_old_film_survives_an_encoder_error_and_a_stop(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
+        old, broken = self.old_film(self.project), replace(QUALITIES["draft"], preset="unknown")
+        with self.assertRaisesRegex(MotionError, "unknown"):
+            motion.render(MotionSpec(self.page, 0.2, samples=1), self.root, old, quality=broken, workers=1)
+        self.assert_old_film(old)
+        self.assert_survives_a_stop(old, "--quality", "draft", "--size", "1080p", "--workers", "2")
 
     def test_4k_film_is_sharper_than_an_enlarged_one(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
@@ -395,6 +612,24 @@ class MotionFilmTests(LiveTestCase):
         self.write("work/projects/motion/film/film.js", SPLIT_FILM)
         self.reels("frames", self.project, "--at", "0.5")
 
+    def test_missing_files_stop_every_command_before_the_first_frame(self) -> None:
+        self.write(self.page, MISSING_FILES)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        for command in (("render", "--quality", "draft", "--workers", "2"), ("frames",), ("cover", "--at", "1")):
+            with self.subTest(command=command[0]):
+                output = self.reels(command[0], self.project, *command[1:], code=2)
+                self.assertIn("[FAIL] the film page did not start: cannot load ", output)
+                for name in ("none.css", "none.woff2", "none.js", "missing.png", "../data/none.json"):
+                    self.assertEqual(output.count(f"cannot load {name} (status 404)"), 1, output)
+                self.assertNotIn("favicon", output)
+        self.assertEqual(list((self.project / "out").glob("*.*")), [])
+
+    def test_missing_file_of_a_later_scene_stops_the_film(self) -> None:
+        self.write("work/projects/motion/film/film.js", LATE_FILE)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        output = self.reels("cover", self.project, "--at", "1.5", code=2)
+        self.assertIn("the film page failed at 1.5 s: cannot load late.png (status 404)", output)
+
     def test_page_that_breaks_during_the_film_is_explained(self) -> None:
         self.write("work/projects/motion/film/film.js", LATE_FAILURE)
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 2})
@@ -426,6 +661,31 @@ class MotionFilmTests(LiveTestCase):
         event = json.loads(self.reels("events", "--last", "1"))
         self.assertEqual((event["event"], event["properties"]["reason"]), ("render_failed", "engine error"))
 
+    def test_page_that_never_gets_ready_is_explained(self) -> None:
+        silent = self.enterContext(socket.create_server(("127.0.0.1", 0)))
+        address = f"http://127.0.0.1:{silent.getsockname()[1]}/slow.json"
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        late = "[FAIL] the film page did not start: window.film.ready did not finish within 1 s."
+        for command, ready, code, expected in (
+            ("render", "ready: new Promise(() => {}),", 2, f"{late} No request is open, so check the promises"),
+            ("frames", f"ready: fetch('{address}'),", 2, f"{late} Check the requests that are still open: {address}"),
+            ("cover", "ready: Promise.reject(new Error('no data')),", 2, "[FAIL] the film page did not start: no data"),
+            ("cover", "", 0, "[OK] saved the cover"),
+        ):
+            with self.subTest(command=command, ready=ready):
+                self.write("work/projects/motion/film/film.js", f"window.film = {{ {ready} seek() {{}} }};")
+                options = ("--quality", "draft", "--workers", "2") if command == "render" else ("--at", "1")
+                result = run(sys.executable, "-c", SHORT_WAIT, command, self.project, *options, cwd=self.root)
+                output = result.stdout + result.stderr
+                self.assertEqual(result.returncode, code, output)
+                self.assertIn(expected, output)
+                self.assertNotIn("Traceback", output)
+        self.write("work/projects/motion/film/index.html", f"<script src='{address}'></script>")
+        start_wait = SHORT_WAIT.replace("READY", "START")
+        result = run(sys.executable, "-c", start_wait, "frames", self.project, "--at", "1", cwd=self.root)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn(f"exceeded. Check the requests that are still open: {address}", result.stdout + result.stderr)
+
 
 class FootageTests(LiveTestCase):
     def test_repeated_frames_lower_the_recommended_fps(self) -> None:
@@ -439,6 +699,21 @@ class FootageTests(LiveTestCase):
         output = self.reels("recommend", project)
         self.assertIn("doubled.mp4", output)
         self.assertIn("30 fps", output)
+
+    def test_damaged_clip_is_skipped_and_the_good_one_sets_the_fps(self) -> None:
+        self.reels("init", "clip")
+        project = self.root / "work/projects/clip"
+        shutil.copytree(ROOT / "templates/project/film", project / "film", dirs_exist_ok=True)
+        self.write("work/projects/clip/data/motion.json", {"page": "work/projects/clip/film/index.html", "duration": 2})
+        self.write("work/projects/clip/video/broken.mp4", "not a film")
+        good = project / "video/good.mp4"
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=2", good)
+        output = self.reels("render", project, "--quality", "draft", "--workers", "1", "--to", "0.5")
+        self.assertEqual(output.count("[WARN]"), 1, output)
+        self.assertIn("[WARN] video/broken.mp4", output)
+        self.assertIn("Settings: 24 fps (recommended)", output)
+        self.assertEqual(probe(project / "out/clip.preview.mp4")["video"]["nb_frames"], "12")
+        self.assertNotIn("[WARN]", self.reels("cover", project, "--at", "1", "--size", "720p"))
 
 
 if __name__ == "__main__":
