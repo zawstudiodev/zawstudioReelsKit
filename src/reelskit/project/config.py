@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -7,15 +8,34 @@ from reelskit.delivery import settings
 from reelskit.delivery.profiles import AUTO
 from reelskit.film import spec as film
 from reelskit.film.providers import get_provider
-from reelskit.film.validation import validate_film
+from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
+from reelskit.motion.page import font_files
 from reelskit.project import captions
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
-from reelskit.schema import SpecError, read_object
+from reelskit.schema import OBSOLETE, SpecError, build, read_object
 from reelskit.standards import MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
 
-REQUIRED_KEYS = ("slug", "format", "resolution", "fps", "duration_s", "loudness_lufs", "elements")
+
+@dataclass(frozen=True, slots=True)
+class ReelConfig:
+    """Every field of ``reel.json``. ``validate_config`` checks the values of the fields typed ``object``.
+
+    No command reads ``lines``, a note with the texts of the film, or ``loudness_lufs``, which older versions wrote.
+    """
+
+    slug: str
+    format: object
+    resolution: object
+    fps: object
+    duration_s: object
+    elements: tuple[Element, ...]
+    content: object = AUTO
+    platform: object = "all"
+    quality: object = "standard"
+    lines: tuple[str, ...] = ()
+    loudness_lufs: float = field(default=TARGET_LUFS, metadata={OBSOLETE: True})
 
 
 def default_config(slug: str, content: str = AUTO, platform: str = "all") -> dict[str, Any]:
@@ -28,35 +48,30 @@ def default_config(slug: str, content: str = AUTO, platform: str = "all") -> dic
         "fps": AUTO,
         "quality": "standard",
         "duration_s": 30,
-        "loudness_lufs": int(TARGET_LUFS),
         "elements": [],
         "lines": [],
     }
 
 
 def validate_config(config: dict[str, Any]) -> list[str]:
-    if missing := [f"missing field: {key}" for key in REQUIRED_KEYS if key not in config]:
-        return missing
+    """Return every wrong field at once: unknown and missing names, wrong types and wrong values."""
     errors: list[str] = []
-    if config["format"] != "9:16":
+    if config.get("format", "9:16") != "9:16":
         errors.append("format must be 9:16")
     errors += settings.problems(config)
-    duration = config["duration_s"]
+    duration = config.get("duration_s", MIN_DURATION_S)
     if not isinstance(duration, (int, float)) or not MIN_DURATION_S <= duration <= MAX_DURATION_S:
         errors.append(f"duration_s must be a number from {MIN_DURATION_S} to {MAX_DURATION_S}")
-    if not isinstance(config["elements"], list):
-        errors.append("elements must be a list")
+    errors = [f"reel.json: {error}" for error in errors]
+    try:
+        build(ReelConfig, config, "reel.json")
+    except SpecError as error:
+        return error.problems + errors
     return errors
 
 
 def margin_problems(config: dict[str, Any]) -> list[str]:
-    elements: list[Element] = []
-    for raw in config["elements"]:
-        try:
-            vertical = {key: float(raw[key]) for key in ("y", "height") if key in raw}
-            elements.append(Element(str(raw["name"]), float(raw["x"]), float(raw["width"]), **vertical))
-        except (KeyError, TypeError, ValueError) as error:
-            return [f"invalid element {raw!r}: {error}"]
+    elements = build(ReelConfig, config, "reel.json").elements
     return violations(elements) + covered(elements, settings.target_platform(config))
 
 
@@ -100,12 +115,23 @@ def _engine_problems(data: Path) -> list[str]:
     return problems
 
 
+def caption_notes(project_dir: Path, items: list[captions.Caption]) -> list[str]:
+    """Return captions that are too short to read, and characters that the fonts of the film do not have."""
+    root, path = Path.cwd(), settings.engine_file(project_dir)
+    spec = settings.read_json(path) if path else {}
+    page, font = (str(spec.get(key, "")) for key in ("page", "font"))
+    files = font_files(page, root) if page else [font] if (root / font).is_file() else []
+    return captions.reading_problems(items) + captions.font_problems(items, root, files)
+
+
 def warnings(project_dir: Path) -> list[str]:
     """Return what a person should look at in a project without problems. It does not stop a render."""
     texts, path = (project_dir / "data" / name for name in (captions.FILE_NAME, "film.json"))
     items = captions.load(texts) if texts.is_file() else []
-    notes = [f"{texts.name}: {note}" for note in captions.reading_problems(items)]
-    audio = film.load_spec(path).audio if path.is_file() else None
+    notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
+    spec = film.load_spec(path) if path.is_file() else None
+    notes += [f"film.json: {note}" for note in font_notes(spec, Path.cwd()) + overlapping_texts(spec)] if spec else []
+    audio = spec.audio if spec else None
     if audio is not None and not has_license(Path.cwd(), Path(audio.file)):
         advice = "run `reels assets scan` and fill in its license"
         notes.append(f"film.json: {audio.file} has no license in an asset manifest, {advice}")

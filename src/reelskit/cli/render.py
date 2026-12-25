@@ -158,6 +158,8 @@ def _render(args: argparse.Namespace) -> int:
     out = _output(args)
     require_type(out, ".mp4")
     settings = resolve(project, Choice(args.fps, args.size, args.quality))
+    for problem in settings.footage_warnings:
+        console.warning(problem)
     print(f"Settings: {settings}")
     for conflict in settings.platform.conflicts(settings.size):
         print(f"Note: {conflict}.")
