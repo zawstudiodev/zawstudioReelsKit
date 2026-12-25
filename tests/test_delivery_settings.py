@@ -1,3 +1,4 @@
+import contextlib
 import json
 import tempfile
 import unittest
@@ -40,6 +41,32 @@ class ResolveTests(ProjectCase):
         self.write("motion.json", fps=30)
         self.assertEqual((self.resolve().fps, self.resolve().fps_source), (30, "set in motion.json"))
         self.assertEqual((self.resolve(fps=60).fps, self.resolve(fps=60).fps_source), (60, "your choice"))
+
+    def test_quality_comes_from_the_option_the_project_or_the_defaults(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        cases: tuple[tuple[str, dict[str, str], dict[str, str], str, str], ...] = (
+            ("", {}, {}, "standard", "built-in value"),
+            ('quality = "draft"', {}, {}, "draft", "set in reels.toml"),
+            ('quality = "draft"', {"quality": "standard"}, {}, "standard", "set in reel.json"),
+            ('quality = "draft"', {"quality": "standard"}, {"quality": "master"}, "master", "your choice"),
+        )
+        for defaults, reel, choice, quality, source in cases:
+            with self.subTest(source):
+                touch(Path("reels.toml"), defaults.encode())
+                self.write("reel.json", **reel)
+                settings = self.resolve(**choice)
+                self.assertEqual((settings.quality.name, settings.quality_source), (quality, source))
+                self.assertIn(f"{quality} quality ({source})", str(settings))
+
+    def test_platform_of_the_defaults_counts_when_the_project_names_none(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        touch(Path("reels.toml"), b'platform = "youtube"')
+        self.assertEqual(self.resolve().platform.name, "all")
+        path = self.project / "data" / "reel.json"
+        reel = json.loads(path.read_text(encoding="utf-8"))
+        del reel["platform"]
+        path.write_text(json.dumps(reel), encoding="utf-8")
+        self.assertEqual(self.resolve().platform.name, "youtube")
 
     def test_draft_is_small_unless_a_size_is_chosen(self) -> None:
         self.write("reel.json", resolution="4k")

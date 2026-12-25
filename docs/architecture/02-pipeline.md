@@ -18,6 +18,7 @@ flowchart LR
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
+| `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
@@ -197,10 +198,10 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 |---|---|---|
 | `slug`, `format` | yes | folder name and `9:16` |
 | `content` | no | a name from `reels profiles`, default `auto` |
-| `platform` | no | `all`, `instagram`, `tiktok` or `youtube`, default `all` |
+| `platform` | no | `all`, `instagram`, `tiktok` or `youtube`, default from [`reels.toml`](13-render-settings.md#your-own-defaults) or `all` |
 | `fps` | yes | `auto`, 24, 25, 30, 50 or 60 |
 | `resolution` | yes | `auto`, `720p`, `1080p`, `4k` or a matching `[width, height]` |
-| `quality` | no | `draft`, `standard` or `master`, default `standard` |
+| `quality` | no | `draft`, `standard` or `master`, default from [`reels.toml`](13-render-settings.md#your-own-defaults) or `standard` |
 | `keep_versions` | no | `true` saves every whole film in `standard` or `master` quality as a [version](#earlier-versions-of-a-film), default `false` |
 | `loop` | no | `true` checks after each full render if the film [loops smoothly](#a-film-that-loops), default `false` |
 | `duration_s` | yes | from 3 to 180 s |
