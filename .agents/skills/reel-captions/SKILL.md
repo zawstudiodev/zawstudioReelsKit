@@ -19,6 +19,8 @@ Text first, timing second. Captions are only as good as the text behind them.
 6. **Import and check.** Save the blocks as an SRT file and run `reels captions work/projects/<slug> captions.srt`. Fix every
    `[FAIL]` in the SRT file. For a `[WARN]` about the reading time, give the caption more time or shorten the text. For
    missing characters, use a font that has them. Import again with `--replace`.
+   When the recording was cut again, move the saved captions instead: `--shift -0.4 --from 12`, `--scale 0.96` or
+   `--merge 0.8`. Show the user the table from `--dry-run` first.
 7. **Show.** In an animated film use `captions()` from `motion.js`, described in `docs/architecture/02-pipeline.md`. Style
    `.caption`, `.word` and `.word.spoken`.
 8. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.

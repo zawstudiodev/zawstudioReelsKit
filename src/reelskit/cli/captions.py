@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from reelskit.cli import console
+from reelskit.cli import caption_edit, console
 from reelskit.cli.arguments import Commands
 from reelskit.project import captions
 from reelskit.project.config import caption_notes, film_length
@@ -17,6 +17,8 @@ def _captions(args: argparse.Namespace) -> int:
     source: Path | None = args.file
     if source is None and not target.is_file():
         raise FileNotFoundError(f"no {target}, import an SRT file first: reels captions {args.project_dir} <file.srt>")
+    if caption_edit.requested(args):
+        return caption_edit.run(args, target)
     problems: list[str] = []
     if source is None:
         items = captions.load(target)
@@ -42,4 +44,5 @@ def register(commands: Commands) -> None:
     command.add_argument("project_dir", type=Path)
     command.add_argument("file", type=Path, nargs="?", help="SRT file (default: check data/captions.json)")
     command.add_argument("--replace", action="store_true", help="overwrite other captions in data/captions.json")
+    caption_edit.add_options(command)
     command.set_defaults(handler=_captions)
