@@ -332,6 +332,14 @@ class DataTests(JsonTestCase):
         settings = content["data"]["settings"]
         self.assertEqual((settings["fps"], settings["width"], settings["height"]), (25, 720, 1280))
 
+    def test_every_mistake_in_the_settings_is_a_message_of_its_own(self) -> None:
+        self.write("reel", REEL | {"platform": "vimeo", "fps": 31})
+        for command, code in ((("check", "reel"), 1), (("render", "reel"), 2), (("cover", "reel", "--at", "1"), 2)):
+            with self.subTest(command=command):
+                messages = self.run_json(*command, code=code)["messages"]
+                self.assertEqual({message["code"] for message in messages}, {"setting.fps", "name.unknown"})
+                self.assertEqual(len(messages), 2)
+
     def test_other_commands_give_what_they_know(self) -> None:
         EventLog(workspace.EVENTS).append(Event("render_started", "żółw"))
         self.assertEqual(self.run_json("events")["data"]["events"][0]["project"], "żółw")
