@@ -1,6 +1,7 @@
 import itertools
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -28,6 +29,8 @@ from reelskit.film.spec import load_spec
 from reelskit.motion import render as motion
 from reelskit.motion.camera import MotionError
 from reelskit.motion.spec import MotionSpec
+from reelskit.project.sound_picture import ALERT, WIDTH
+from reelskit.sound.levels import loud_places, measure
 from support import ROOT
 
 SCORE = """
@@ -113,6 +116,9 @@ camera.READY_TIMEOUT_MS = 1000
 raise SystemExit(main())
 """
 LOGO = {"x": 340, "y": 400, "w": 400}
+CUT_AT_1_S = """
+window.film = { ready: true, seek(t) { document.body.style.background = t >= 1 ? '#FFFFFF' : '#101018'; } };
+"""
 LATE_FAILURE = """
 window.film = { ready: true, seek(t) { if (t >= 1) throw new Error('late scene'); } };
 """
@@ -741,6 +747,70 @@ class MotionFilmTests(LiveTestCase):
         result = run(sys.executable, "-c", start_wait, "frames", self.project, "--at", "1", cwd=self.root)
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn(f"exceeded. Check the requests that are still open: {address}", result.stdout + result.stderr)
+
+
+class SoundPictureTests(LiveTestCase):
+    def assert_picture(self, project: Path, color: str) -> None:
+        """Check the size of the picture and look for a color in it."""
+        out = project / "out/wave.png"
+        video = probe(out)["video"]
+        self.assertEqual((video["codec_name"], video["width"]), ("png", WIDTH))
+        pixels = raw_picture(out, 0, (WIDTH, video["height"]), pixels="rgb24")
+        self.assertGreater(pixels.count(bytes.fromhex(color.removeprefix("#"))), 100)
+
+    def test_moved_hit_of_an_animated_film_is_marked(self) -> None:
+        self.reels("init", "motion")
+        project = self.root / "work/projects/motion"
+        page, score = (f"work/projects/motion/film/{name}" for name in ("index.html", "score.py"))
+        self.write(score, CLICK)
+        self.write("work/projects/motion/film/film.js", CUT_AT_1_S)
+        self.write("work/projects/motion/data/motion.json", {"page": page, "duration": 3, "score": score})
+        moved = "hit 0.20 s (6 frames) after the scene change"
+        output = self.reels("wave", project)
+        self.assertIn("Sound: made from the project, because motion.mp4 is missing", output)
+        self.assertIn("[WARN] scene changes are unknown, because motion.mp4 is missing", output)
+        self.assertNotIn(moved, output)
+        self.reels("render", project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        output = self.reels("wave", project)
+        self.assertIn("Sound: read from the finished film motion.mp4", output)
+        self.assertIn("Scene changes: 1, found in the finished film motion.mp4", output)
+        self.assertRegex(output, rf"0:01\.000 to 0:01\.\d+: {re.escape(moved)}")
+        self.assert_picture(project, ALERT)
+
+    def test_moved_hit_of_a_text_film_is_marked_without_a_render(self) -> None:
+        self.reels("init", "text")
+        project = self.root / "work/projects/text"
+        (project / "data/motion.json").unlink()
+        bursts = "0.5*sin(2*PI*220*t)*(between(t,1,1.1)+between(t,2.2,2.3)+between(t,3,3.1))"
+        music = self.root / "work/assets/music/hits.wav"
+        music.parent.mkdir(parents=True, exist_ok=True)
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"aevalsrc='0.02*sin(2*PI*220*t)+{bursts}':d=4", music)
+        film = {
+            "duration_s": 4,
+            "size": [1080, 1920],
+            "background": "#101018",
+            "font": self.font(),
+            "audio": {"file": "work/assets/music/hits.wav"},
+            "scenes": [{"start": start, "end": start + 1, "text": f"Zażółć {start}: 100%"} for start in range(4)],
+        }
+        self.write("work/projects/text/data/film.json", film)
+        output = self.reels("wave", project)
+        self.assertIn("Scene changes: 3, written in film.json", output)
+        self.assertEqual(output.count("[WARN]"), 1, output)
+        self.assertRegex(output, r"0:02\.000 to 0:02\.\d+: hit 0\.(19|20|21) s \(6 frames\) after the scene change")
+        self.assert_picture(project, ALERT)
+
+    def test_peaks_above_full_scale_and_between_samples_are_measured(self) -> None:
+        for name, samples, wave in (
+            ("over.wav", "pcm_f32le", "1.5*sin(2*PI*997*t)"),
+            ("between.wav", "pcm_s16le", "0.999*sqrt(2)*sin(2*PI*12000*t+PI/4)"),
+        ):
+            file = self.root / name
+            source = ("-f", "lavfi", "-i", f"aevalsrc='{wave}':s=48000:d=1", "-c:a", samples, file)
+            self.assertEqual(run("ffmpeg", "-v", "error", *source).stderr, "")
+            with self.subTest(name):
+                (place,) = loud_places(measure(file, 1))
+                self.assertAlmostEqual(place.peak, 3.3, delta=0.5)
 
 
 class FootageTests(LiveTestCase):
