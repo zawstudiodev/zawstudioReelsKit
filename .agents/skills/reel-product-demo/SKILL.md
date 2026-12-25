@@ -98,7 +98,11 @@ An agent sends a picture that it opens to its AI service. Ask the user before yo
 
 ## Building a screen
 
-The kit has no ready device frame, pointer or zoom to the cursor. Build a `div` with `overflow: hidden` as the window, the screen inside it
+**A recording in a text film** gets all of this from the kit: `"fit": "zoom"` in `film.json` moves a camera over it, draws a ring at every click and a larger cursor,
+and the layout `window` adds round corners and a shadow. `reels zoom work/projects/<slug>` makes the points from the click log of the recorder.
+Without a log write them by hand, as `docs/architecture/02-pipeline.md` shows. There `zoom` 1 is the widest view, not one pixel of the screen for one of the film.
+
+**An animated film** has no ready device frame or pointer. Build a `div` with `overflow: hidden` as the window, the screen inside it
 with `position: absolute` and `transform-origin: 0 0`, and the pointer above the screen:
 
 ```js
@@ -120,8 +124,7 @@ export function look(screen, t, keys) {
 - `keys` holds `{ t, x, y, s }`: the time, the point of the screen in the middle of the window, and the zoom. Start with `s: WINDOW.w / 390` for a whole phone.
 - The returned function turns a point of the screen into a place in the window. Give it to `pose` for the pointer. Then the pointer follows the screen and keeps its size.
 - Do not guess the point of a button drawn in HTML. Read it from `offsetLeft`, `offsetTop`, `offsetWidth` and `offsetHeight`.
-- A `<video>` element does not follow the time of the film and stays on one picture. Cut the recording into numbered pictures at the fps of the film,
-  load all of them before `createFilm`, and draw number `Math.floor(local * fps + 0.01)` on a canvas.
+- A `<video>` element does not follow the time of the film and stays on one picture. Put a recording into the screen with `clip()` (`reel-motion-design`).
 
 ## Example storyboard
 

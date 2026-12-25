@@ -5,17 +5,22 @@ import json
 import struct
 import sys
 import unittest
+import zlib
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from reelskit.film.screen_zoom import ZoomFile
 from reelskit.film.spec import FilmSpec
 from reelskit.project.design_tokens import EXTENSION
 from reelskit.project.workspace import THEME
+from reelskit.schema import build
 
 ROOT = Path(__file__).resolve().parents[1]
 FONT = "fonts/Main.ttf"
+SCREEN = "screen.mp4"
 
 
 def film_spec(**changes: Any) -> FilmSpec:
@@ -35,6 +40,17 @@ def film_spec(**changes: Any) -> FilmSpec:
 
 def scene(**changes: Any) -> dict[str, Any]:
     return {"start": 0, "end": 2, "text": "A"} | changes
+
+
+def zoomed_film(*scenes: dict[str, Any], file: str = SCREEN, **marks: Sequence[Mapping[str, float]]) -> FilmSpec:
+    """Return a film with the marks of one recording in its ``zoom.json``."""
+    entry = {"file": file} | {name: list(places) for name, places in marks.items()}
+    spec, zoom = film_spec(scenes=list(scenes)), build(ZoomFile, {"clips": [entry]}, "zoom.json")
+    return replace(spec, scenes=tuple(scene.guided(zoom) for scene in spec.scenes))
+
+
+def zoom_point(time: float, **changes: float) -> dict[str, float]:
+    return {"time": time, "x": 0.5, "y": 0.5, "zoom": 2} | changes
 
 
 def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
@@ -110,6 +126,18 @@ def tiny_font(tables: str | Mapping[tuple[int, int], bytes], widths: Sequence[in
         parts |= {b"head": bytes(18) + struct.pack(">H", 1000), b"hhea": bytes(34) + struct.pack(">H", len(widths))}
         parts[b"hmtx"] = b"".join(struct.pack(">HH", width, 0) for width in widths)
     return _font_file(parts)
+
+
+def pictures(stream: bytes, channels: int = 1) -> list[list[bytes]]:
+    """Return the pixel rows of every PNG picture in a file, with one byte for each channel."""
+    found: list[list[bytes]] = []
+    for picture in stream.split(b"\x89PNG\r\n\x1a\n")[1:]:
+        width, height = struct.unpack(">II", picture[8:16])
+        start, line = picture.index(b"IDAT"), width * channels + 1
+        length = struct.unpack(">I", picture[start - 4 : start])[0]
+        pixels = zlib.decompress(picture[start + 4 : start + 4 + length])
+        found.append([pixels[row * line + 1 : (row + 1) * line] for row in range(height)])
+    return found
 
 
 def _font_file(parts: Mapping[bytes, bytes]) -> bytes:

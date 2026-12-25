@@ -23,7 +23,13 @@ CATALOGUE = (
     ("command.help", r"^usage: reels[^\n:]* \[-h\]"),
     ("argument.missing", r"^the following arguments are required: \S+(, \S+)*$"),
     ("argument.unknown", r"^unrecognized arguments: .+$"),
-    ("argument.invalid", r"^((argument \S+|ambiguous option): .+|--limit must be above 0 seconds, not \S+)$"),
+    (
+        "argument.invalid",
+        (
+            r"^((argument \S+|ambiguous option): .+|--limit must be above 0 seconds, not \S+"
+            r"|--zoom must be from \d+ to \d+, not \S+)$"
+        ),
+    ),
     (
         "argument.no_effect",
         (
@@ -284,7 +290,8 @@ CATALOGUE = (
             r"|focus must be two shares of the picture from 0 to 1, .+"
             r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
             r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
-            r"|the fill \w+ needs fill_.+)$"
+            r"|the fill \w+ needs fill_.+|focus: not used with the fit zoom, .+"
+            r"|cursor_scale must be from 1 to \S+|\w+(, \w+)*: only for a clip with the fit zoom, not \w+)$"
         ),
     ),
     ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),
@@ -294,7 +301,7 @@ CATALOGUE = (
         (
             rf"^({_FIELD})?(a layout needs either places or a name, .+|unknown (layout|corner|area) '.*', use one of: "
             r".+|(corner|area): not used with [\w-]+|move_s cannot be negative|the number of slots is \d+, .+"
-            r"|gap, margin, radius and border cannot be negative|y: not used in a layout, .+"
+            r"|gap, margin, radius, border and shadow cannot be negative|y: not used in a layout, .+"
             r"|slot \d+: [\w, ]+: not used in a slot|clip: not used with a layout, .+)$"
         ),
     ),
@@ -307,6 +314,46 @@ CATALOGUE = (
         ),
     ),
     ("layout.focus", rf"^{_FILE}scene \d+, slot \d+: from \S+ s on the focus point is at y -?\d+, under .+$"),
+    ("zoom.saved", r"^\d+ points? for the zoom saved in (?P<file>.+)$"),
+    ("zoom.no_clicks", r"^no clicks for .+, only the way of the cursor: write its points by hand$"),
+    ("zoom.no_log", r"^no such click log: "),
+    (
+        "zoom.unknown_log",
+        r"^no clicks in .+, it must be a log of OpenScreen or Cap, or hold clicks with time, x and y$",
+    ),
+    (
+        "zoom.other_saved",
+        r" already has points for .+\. Add --replace to make new ones, or name another clip with --clip$",
+    ),
+    (
+        "zoom.no_clip",
+        (
+            r'^(no clip (in .+ has the fit zoom, write "fit": "zoom" next to .+|.+ with the fit zoom, use one of: .+)'
+            r"|--log belongs to one recording, name it with --clip: .+"
+            r"|motion\.json has no clips with the fit zoom, only a scene of film\.json can have one)$"
+        ),
+    ),
+    (
+        "zoom.no_points",
+        rf"^{_CLIP}no points for .+ in data/zoom\.json, write them by hand or take them from a click log: ",
+    ),
+    (
+        "zoom.file",
+        (
+            r"^zoom\.json: (clips item \d+: )?(\w+ item \d+: )?(time cannot be negative|x and y must be from 0 to 1, .+"
+            r"|zoom must be from 1 \(the widest view\) to \S+|move_s must be 0 \(a cut\) or more"
+            r"|the times of \w+ must grow|needs points, clicks or cursor|.+ has two entries, join them)$"
+        ),
+    ),
+    (
+        "zoom.setting",
+        (
+            rf"^{_CLIP}(ring_color: .+ has no clicks in data/zoom\.json"
+            r"|cursor_scale: .+ has no cursor in data/zoom\.json"
+            r"|point \d+ of .+ in data/zoom\.json is at \S+ s, after the end of the video at \S+ s)$"
+        ),
+    ),
+    ("zoom.covered", rf"^{_CLIP}at \S+ s the zoom shows its point at y -?\d+, under .+$"),
     ("recommend.reason", r"^\d+ fps: "),
     ("recommend.choose", r"^To choose yourself: "),
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),

@@ -5,8 +5,9 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from reelskit.film.clip_guide import covered_points
 from reelskit.film.clips import read_source
-from reelskit.film.spec import FilmSpec, PlacedLayout
+from reelskit.film.spec import FilmSpec, PlacedLayout, Scene
 
 
 def _covered_points(layout: PlacedLayout, slot: int, root: Path, height: int) -> list[tuple[float, int]]:
@@ -22,18 +23,35 @@ def _covered_points(layout: PlacedLayout, slot: int, root: Path, height: int) ->
     return [(start, y) for start, y in points if y not in free]
 
 
+def _focus_notes(layout: PlacedLayout, slot: int, root: Path, height: int) -> list[str]:
+    return [
+        f"from {start:g} s on the focus point is at y {y}, under the interface of the app. Correct the focus, or "
+        "choose another layout, area or place"
+        for start, y in _covered_points(layout, slot, root, height)[:1]
+    ]
+
+
+def _camera_notes(scene: Scene, slot: int, root: Path, fps: int, height: int) -> list[str]:
+    clip = scene.clips[slot]
+    if clip.fit != "zoom":
+        return []
+    return [
+        f"at {second:g} s the zoom shows its point at y {y}, under the interface of the app. Zoom in more, or show the "
+        "clip in a layout, for example window"
+        for second, y in covered_points(scene, slot, fps, read_source(root / clip.file).shape, height)[:1]
+    ]
+
+
 def covered_focus(spec: FilmSpec, root: Path) -> list[str]:
-    """Name every slot with a ``focus`` that the layout cannot bring out of the covered zones."""
-    layouts = {index: scene.layout for index, scene in enumerate(spec.scenes, start=1)}
+    """Name every slot with a ``focus`` or a camera that cannot bring its point out of the covered zones."""
     notes: list[str] = []
-    for index, layout in layouts.items():
+    for index, scene in enumerate(spec.scenes, start=1):
+        layout = scene.layout
         if not isinstance(layout, PlacedLayout) or shutil.which("ffprobe") is None:
             continue
         for slot in range(len(layout.slots)):
-            if points := _covered_points(layout, slot, root, spec.size[1]):
-                start, y = points[0]
-                notes.append(
-                    f"scene {index}, slot {slot + 1}: from {start:g} s on the focus point is at y {y}, under the "
-                    "interface of the app. Correct the focus, or choose another layout, area or place"
-                )
+            owner = f"scene {index}" + (f", slot {slot + 1}" if len(layout.slots) > 1 else "")
+            found = _focus_notes(layout, slot, root, spec.size[1])
+            found += _camera_notes(scene, slot, root, spec.fps, spec.size[1])
+            notes += [f"{owner}: {note}" for note in found]
     return notes

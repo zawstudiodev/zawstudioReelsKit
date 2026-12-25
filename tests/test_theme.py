@@ -292,12 +292,13 @@ class FilmNameTests(ThemeTestCase):
         self.write_brand()
         words = scene(size="brand.title", color="brand.color.accent", fade_s="brand.enter", font="brand.font.title")
         words["boxes"] = [{"x": 0, "y": 0, "w": 9, "h": 9, "color": "brand.paper"}]
+        words["clip"] = {"file": "screen.mp4", "fit": "zoom", "ring_color": "brand.accent"}
         film = self.film(background="brand.paper", font="brand.title", logo="brand.logo", scenes=[words])
         spec = load_spec(self.write("film.json", film))
         self.assertEqual((spec.background, spec.font, spec.logo), ("#F3EAD7", FONT_FILE, LOGO_FILE))
         first = spec.scenes[0]
         self.assertEqual((first.size, first.color, first.fade_s, first.font), (120, "#FF3B30", 0.3, FONT_FILE))
-        self.assertEqual(first.boxes[0].color, "#F3EAD7")
+        self.assertEqual((first.boxes[0].color, first.clips[0].ring_color), ("#F3EAD7", "#FF3B30"))
 
     def test_size_becomes_a_whole_number_and_stays_exact_in_a_page(self) -> None:
         for kind, written, size, page in (

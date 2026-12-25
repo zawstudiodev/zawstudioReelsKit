@@ -1,6 +1,6 @@
 import { clamp, el, lerp } from './motion.js';
 
-const PARTS = { 'top-bottom': 2, 'side-by-side': 2, 'three-rows': 3, 'picture-in-picture': 2 };
+const PARTS = { 'top-bottom': 2, 'side-by-side': 2, 'three-rows': 3, 'picture-in-picture': 2, window: 1 };
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const AREAS = ['visible', 'frame'];
 const COVERED = { top: 288, bottom: 672 };
@@ -57,11 +57,11 @@ function arrange({ name, places, corner, area }, frame, { zones, gap, margin }) 
   );
 }
 
-function withHidden(rows, count, height) {
+function withHidden(rows, count, below) {
   return rows.map((row, i) =>
     Array.from({ length: count }, (_, slot) => {
       const nearest = [...rows.slice(0, i).reverse(), ...rows.slice(i + 1)];
-      return row[slot] ?? { ...nearest.find((other) => other[slot])[slot], y: height };
+      return row[slot] ?? { ...nearest.find((other) => other[slot])[slot], y: below };
     }),
   );
 }
@@ -71,23 +71,24 @@ function progress(t, { at, duration }) {
   return p * p * (3 - 2 * p);
 }
 
-function show(node, { x, y, w, h, radius, border }, height) {
+function show(node, { x, y, w, h, radius, border }, below) {
   const style = { left: x, top: y, width: w, height: h, borderRadius: radius, borderWidth: border };
   for (const [name, value] of Object.entries(style)) node.style[name] = `${value}px`;
-  node.style.display = y < height ? '' : 'none';
+  node.style.display = y < below ? '' : 'none';
 }
 
 function between(from, to, p) {
   return Object.fromEntries(Object.entries(from).map(([side, value]) => [side, lerp(value, to[side], p)]));
 }
 
-export function layout(parent, { gap = 16, margin = 0, radius = 0, border = 0, borderColor = '#fff', ...options }) {
+export function layout(parent, options) {
+  const { gap = 16, margin = 0, radius = 0, border = 0, borderColor = '#fff', shadow = 0, ...arrangement } = options;
   const frame = { ...PHONE, ...window.film };
-  const { zones = freeZones(frame), changes = [], ...first } = options;
+  const { zones = freeZones(frame), changes = [], ...first } = arrangement;
   const steps = [{ ...first, at: 0 }, ...changes].map(readStep);
   const rows = steps.map((step) => arrange(step, frame, { zones, gap, margin }));
   const count = Math.max(...rows.map((row) => row.length));
-  const windows = withHidden(rows, count, frame.height).map((row) =>
+  const windows = withHidden(rows, count, frame.height + shadow).map((row) =>
     row.map((place) => {
       const isWhole = place.w === frame.width && place.h === frame.height;
       return { ...place, radius: isWhole ? 0 : radius, border: isWhole ? 0 : border };
@@ -96,6 +97,7 @@ export function layout(parent, { gap = 16, margin = 0, radius = 0, border = 0, b
   const slots = Array.from({ length: count }, () => {
     const node = el(parent, 'div.slot');
     node.style.cssText = `position: absolute; overflow: hidden; box-sizing: border-box; border: 0 solid ${borderColor}`;
+    if (shadow) node.style.boxShadow = `0 0 ${shadow}px rgba(0, 0, 0, 0.5)`;
     return node;
   });
   const update = (t) => {
@@ -104,7 +106,7 @@ export function layout(parent, { gap = 16, margin = 0, radius = 0, border = 0, b
         (from, step, i) => between(from, windows[i + 1][slot], progress(t, step)),
         windows[0][slot],
       );
-      show(node, now, frame.height);
+      show(node, now, frame.height + shadow);
     });
   };
   update(0);

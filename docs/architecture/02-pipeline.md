@@ -23,6 +23,7 @@ flowchart LR
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
+| `reels zoom <folder>` | camera | reads the clicks of a [screen recording](#zoom-in-a-screen-recording) from the log of the recorder and saves points for the camera to `data/zoom.json` |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
@@ -281,7 +282,7 @@ It works the same for both kinds of films: six frames in a row, each 360 px wide
 | Film | Moments without `--at` |
 |---|---|
 | `motion.json` | 24 at even distances |
-| `film.json` with scenes | three of every scene: the first frame that shows every text after its fade, the middle and the last frame. A [layout](#several-clips-at-once) also gives the frame after each of its changes |
+| `film.json` with scenes | three of every scene: the first frame that shows every text after its fade, the middle and the last frame. A [layout](#several-clips-at-once) also gives the frame after each of its changes, and a [zoom](#zoom-in-a-screen-recording) the frame at each of its points |
 | `film.json` with a `composition` | 24 at even distances, because the scenes are inside the page |
 
 Without `--at` a sheet has at most 24 frames. A text film with too many scenes for three frames each shows two of every scene, after the fades and at the end.
@@ -453,8 +454,9 @@ A scene can show a video that you recorded, or a picture, behind its text, boxes
 |---|---|
 | `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, or a PNG, JPEG or WebP picture, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
 | `from_s` | the second of the video at which the scene starts, default 0. A picture has none |
-| `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
+| `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film; `zoom` moves a camera [over a screen recording](#zoom-in-a-screen-recording) |
 | `focus` | the point that `cover` keeps, as shares of the width and the height of the picture, for example `[0.7, 0.5]`; without it the middle stays |
+| `ring_color`, `cursor_scale` | only with `zoom`: `#RRGGBB` of a ring at every click, and the size of a cursor that the kit draws, from 1 to 8 |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
 | `y` | only with `contain`: the top of the video in the frame, from 0 to 1720; without it the video stands in the middle |
 | `fill` | only with `contain`: what fills the [space around the video](#space-around-a-wide-clip): `blur`, `color`, `gradient` or `image` |
@@ -479,8 +481,9 @@ A quiet recording is raised together with its noise. The render stops when the u
 | a `volume` above 0 for a video without sound | `[FAIL]` |
 | HDR or wide colors, and an ffmpeg without the filters that convert them | `[FAIL]` |
 | a `y` outside the frame, a missing `fill_image`, or a field that the chosen `fill` does not use | `[FAIL]` |
+| a clip with the fit `zoom` without an entry in `zoom.json`, a point after the end of its video, or a ring or cursor without its marks | `[FAIL]` |
 | a slot of a [layout](#several-clips-at-once) that leaves the frame or is too small, or a change outside its scene | `[FAIL]` |
-| a `focus` in a slot that an app would cover | `[WARN]` |
+| a `focus` in a slot, or a point of a zoom, that an app would cover | `[WARN]` |
 | no license in the nearest `manifest.json` | `[WARN]` |
 | no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
 
@@ -522,6 +525,73 @@ and all of them stay outside the [covered zones](13-render-settings.md#covered-z
 - **Text on the blur:** the color values of the blurred copy are lowered to 58%. White on its brightest place has a contrast of 3.03:1, above the 3:1 that WCAG 2.2 asks for large text
   ([success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), checked on 2026-12-25). Small text needs a box. The other fills are not made darker.
 
+#### Zoom in a screen recording
+
+A whole computer screen is too small to read on a phone. With `"fit": "zoom"` a camera shows one part of the recording, stays there while something happens, and moves on to the next one:
+
+```json
+{
+  "scenes": [
+    {
+      "start": 0, "end": 8,
+      "clip": { "file": "work/assets/video/editor.mp4", "from_s": 1, "fit": "zoom", "ring_color": "#FFD23F", "cursor_scale": 2 }
+    }
+  ]
+}
+```
+
+The places are in `data/zoom.json`, one entry for every recording:
+
+```json
+{
+  "clips": [
+    {
+      "file": "work/assets/video/editor.mp4",
+      "points": [
+        { "time": 1.7, "x": 0.235, "y": 0.27, "zoom": 1.2 },
+        { "time": 5.9, "x": 0.965, "y": 0.058, "zoom": 1.8, "move_s": 0.6 }
+      ],
+      "clicks": [{ "time": 2, "x": 0.235, "y": 0.27 }, { "time": 6.2, "x": 0.965, "y": 0.058 }],
+      "cursor": [{ "time": 1, "x": 0.5, "y": 0.5 }, { "time": 1.8, "x": 0.235, "y": 0.27 }]
+    }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `time` | second of the recording, not of the film. The marks stay right when `from_s` or the scene changes |
+| `x`, `y` | place on the screen as shares of its width and its height, from 0 to 1 |
+| `points` | where the camera stands from `time` on. `zoom` goes from 1, where the recording just fills its place, to 10. The move there ends at `time` and lasts `move_s`, default 0.8; 0 is a cut |
+| `clicks` | for the rings of `ring_color`. A ring grows and fades in half a second |
+| `cursor` | for `cursor_scale`: the way of the cursor, straight from one mark to the next |
+
+- **Between two points the camera stands still.** Before the first one it shows the widest view.
+- **Never an empty area.** The camera brings its point to the middle of the part that no app covers, but it stops at the edges of the recording. So a click in a corner is near the edge of the picture.
+- **Cursor:** size 1 is about 23 px high on a screen with 1080 lines, and the zoom enlarges it. The kit does not remove the cursor that is in the recording, so turn that one off in the recorder.
+- **Window:** `"layout": { "name": "window", "margin": 60, "radius": 28, "shadow": 70, "slots": […] }` shows the recording as a window with a shadow, see [below](#several-clips-at-once).
+
+`reels zoom` writes the file from the click log of a screen recorder:
+
+```sh
+reels zoom work/projects/my-film
+reels zoom work/projects/my-film --clip work/assets/video/editor.mp4 --log cursor.json --zoom 2 --replace
+```
+
+| Log | What is read |
+|---|---|
+| OpenScreen | `samples` with `timeMs`, `cx`, `cy` and `interactionType`. The recorder saves them as `<video file>.cursor.json` next to the video, where the command finds them without `--log` |
+| Cap | `moves` and `clicks` with `time_ms`. A click has no place there, so it gets the last place of the cursor before it |
+| your own | `{ "clicks": [{ "time": 2, "x": 0.2, "y": 0.3 }], "cursor": [] }` with times in seconds and places as in `zoom.json` |
+
+The two formats come from the source code of [OpenScreen](https://github.com/siddharthvaddem/openscreen/blob/main/src/native/contracts.ts)
+and [Cap](https://github.com/CapSoftware/Cap/blob/main/crates/project/src/cursor.rs), read on 2026-12-25. They can change with a new version of the recorder.
+
+- The camera arrives 0.3 s before a click. A click that is already well inside the view gets no point, so the camera does not move while somebody clicks and types in one place.
+- Without `--zoom` the camera goes so close that text of 16 px on a screen with 1080 lines is 34 px high in the film: 1.2 in the whole frame, 2.8 in the `window` above.
+- Correct the points by hand and look at them with `reels frames`. The command replaces the entry of a recording only with `--replace` and never touches the others.
+- **Without a log** write the points by hand. The kit does not look for the cursor in the picture.
+
 ### Several clips at once
 
 A reaction, a comparison or a talk needs two or three pictures on the screen. A scene then has a `layout` instead of a `clip`:
@@ -552,13 +622,15 @@ A reaction, a comparison or a talk needs two or three pictures on the screen. A 
 | `side-by-side` | two, next to each other |
 | `three-rows` | three, one above the other |
 | `picture-in-picture` | the first fills the frame, the second is a window of 390 × 520 px in a `corner` of the safe area: `top-left`, `top-right` (default), `bottom-left` or `bottom-right` |
+| `window` | one, for example a [screen recording](#zoom-in-a-screen-recording) with a `margin` and a `shadow` |
 
 | Field | Rule |
 |---|---|
-| `slots` | the clips in this order, a later one lies over an earlier one. Each has `file`, `from_s`, `fit`, `volume` and `focus` like [a single clip](#your-own-video-clips) |
+| `slots` | the clips in this order, a later one lies over an earlier one. Each has `file`, `from_s`, `fit`, `volume`, `focus`, `ring_color` and `cursor_scale` like [a single clip](#your-own-video-clips) |
 | `area` | `visible` (default) keeps the slots between the [covered zones](13-render-settings.md#covered-zones) of the platform. With `frame` the outer slots reach the edges of the frame, and the cuts between them stay in the uncovered part |
 | `gap`, `margin` | px between the slots, default 16, and around them, default 0 |
 | `radius`, `border`, `border_color` | round corners and a line inside the edge of every slot, default 0, 0 and `#FFFFFF`. A slot as large as the frame has neither |
+| `shadow` | px of a soft shadow around every slot, default 0 |
 | `places` | instead of `name`: your own positions, one `{ "x": 90, "y": 300, "w": 900, "h": 500 }` for every slot, at least 100 px on each side and inside the frame |
 | `changes` | the next layouts of the same scene: `start` in seconds of the film, `name` or `places` with `corner` or `area`, and `move_s`, the length of the movement, default 0.5; 0 is a cut |
 | `fill`, `fill_color`, `fill_end_color`, `fill_image` | what stands [behind the slots](#space-around-a-wide-clip), by default the background of the film. `blur` uses the first slot |

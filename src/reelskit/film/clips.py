@@ -10,13 +10,17 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.video_input import picture_input, video_input
+from reelskit.film.clip_camera import Camera
 from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
 from reelskit.film.clip_fill import Fill, background, blur_size, on_background
+from reelskit.film.clip_guide import guide_problems
 from reelskit.film.clip_layout import place_problems
+from reelskit.film.clip_pointer import Pointer
 from reelskit.film.clip_window import MIDDLE, SlotView, slot_views
 from reelskit.film.picture import picture_size
+from reelskit.film.screen_zoom import Clock
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
-from reelskit.film.spec import PICTURE_TYPES, Audio, Clip, FilmSpec, PlacedLayout, Scene
+from reelskit.film.spec import PICTURE_TYPES, Audio, Clip, FilmSpec, GuidedClip, PlacedLayout, Scene
 from reelskit.sound.in_place import IN_PLACE
 from reelskit.standards import HD_MIN_WIDTH, SD_MAX_LINES
 
@@ -62,7 +66,8 @@ class Source:
 class Part:
     """The part of a video that one scene shows, with the frames of the film that it fills.
 
-    A clip in a layout has its ``view``, and the first of them also brings the ``fill`` behind the slots.
+    A clip in a layout has its ``view``, and the first of them also brings the ``fill`` behind the slots. The ``camera``
+    and the ``pointer`` belong to a clip with the fit ``zoom``.
     """
 
     clip: Clip
@@ -70,6 +75,8 @@ class Part:
     frames: range
     view: SlotView | None = None
     fill: Fill | None = None
+    camera: Camera | None = None
+    pointer: Pointer | None = None
 
 
 def _is_picture(file: Path) -> bool:
@@ -160,8 +167,21 @@ def _parts(spec: FilmSpec, sources: Sequence[Source]) -> list[Part]:
     parts: list[Part] = []
     for (frames, clip, view, fill), source in zip(shots, sources, strict=True):
         shown = view.fitted(source.shape) if view and clip.fit == "contain" else view
-        parts.append(Part(clip, source, frames, shown, fill if view and fill.fill else None))
+        guide = _guide(clip, source, len(frames), spec.fps) if isinstance(clip, GuidedClip) else (None, None)
+        parts.append(Part(clip, source, frames, shown, fill if view and fill.fill else None, *guide))
     return parts
+
+
+def _guide(clip: GuidedClip, source: Source, count: int, fps: int) -> tuple[Camera, Pointer]:
+    clock, size = Clock(clip.from_s, fps), _upright(source)
+    pointer = clip.recording.pointer(size, clock, count, clip.ring_color, clip.cursor_scale)
+    return clip.recording.camera(clock, count), pointer
+
+
+def _upright(source: Source) -> tuple[int, int]:
+    """Return the size of the picture as the filters get it. ffmpeg turns the video of a phone before them."""
+    width, height = source.size
+    return (height, width) if (width > height) != (source.shape > 1) else (width, height)
 
 
 def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
@@ -178,8 +198,9 @@ def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
 
 
 def masks(parts: Sequence[Part]) -> dict[str, bytes]:
-    """Return the pictures by file name that cut the clips of a layout to their slots."""
-    files = (part.view.masks(number) for number, part in enumerate(parts) if part.view)
+    """Return the pictures by file name that cut the clips of a layout to their slots, and those of the pointers."""
+    files = [part.view.masks(number) for number, part in enumerate(parts) if part.view]
+    files += [part.pointer.files(number) for number, part in enumerate(parts) if part.pointer]
     return dict(item for found in files for item in found.items())
 
 
@@ -257,8 +278,13 @@ def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[st
 
 
 def _slotted(part: Part, view: SlotView, size: tuple[int, int], fps: int, number: int) -> list[str]:
-    """Cut the clip to its slot. The first clip of a layout can also bring the background of all slots."""
-    picture = [view.filters(part.clip.focus or MIDDLE, fps, number)]
+    """Cut the clip to its slot. The first clip of a layout can also bring the background of all slots.
+
+    A camera has already brought its view to the top left corner of the picture.
+    """
+    drawn = part.pointer.filters(number) if part.pointer else []
+    drawn += part.camera.filters(view, part.source.shape) if part.camera else []
+    picture = [*drawn, view.filters((0, 0) if part.camera else part.clip.focus or MIDDLE, fps, number)]
     if part.fill is None:
         return [*_held(part.frames), *picture]
     cover = _fit("cover", blur_size(size) if part.fill.fill == "blur" else size)
@@ -356,7 +382,10 @@ def _file_problems(scene: Scene, clip: Clip, root: Path, fps: int, *, can_read: 
         folder = "photos" if clip.is_picture else "video"
         return [f"missing clip file: {clip.file} (put it in work/assets/{folder})"]
     try:
-        return _source_problems(scene, clip, read_source(file), fps) if can_read else []
+        if not can_read:
+            return guide_problems(clip, inf)
+        source = read_source(file)
+        return [*_source_problems(scene, clip, source, fps), *guide_problems(clip, source.duration)]
     except ValueError as error:
         return [str(error)]
 
@@ -368,13 +397,14 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
     for index, scene in enumerate(spec.scenes, start=1):
         name = f"scene {index}"
         for number, clip in enumerate(scene.clips, start=1):
-            owner = f"{name}, slot {number}" if scene.layout else name
+            owner = f"{name}, slot {number}" if len(scene.clips) > 1 else name
             found = _file_problems(scene, clip, root, spec.fps, can_read=can_read)
             problems += [f"{owner}: {problem}" for problem in found]
         if fill := scene.layout or scene.clip:
             problems += [f"{name}: {problem}" for problem in fill.problems(root, spec.size[1])]
         if isinstance(scene.layout, PlacedLayout):
-            problems += [f"{name}: {problem}" for problem in place_problems(scene.layout.stages, spec.size)]
+            found = place_problems(scene.layout.stages, spec.size, scene.layout.shadow)
+            problems += [f"{name}: {problem}" for problem in found]
     return problems
 
 

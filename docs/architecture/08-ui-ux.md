@@ -151,6 +151,7 @@ reels check work/projects/my-film --json
 | `loudness` | `file`, `loudness_lufs`, `target_lufs`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
 | `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
+| `zoom` | `zoom` with `file`, `points`, `clicks` and `cursor` of every recording, as in `data/zoom.json` |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
@@ -301,6 +302,16 @@ A new command needs no code for this, because every message that it prints with 
 | `layout.time` | `film.json: scenes item 1: change 1 of the layout lasts from 3.8 to 4.3 s, it must be from 0 to 4 s, in the time of the scene and after the change before it` |
 | `layout.place` | `film.json: scene 1: slot 2 is 90 x 600 px at x 0 and y 700, each side must be at least 100 px` |
 | `layout.focus` | `film.json: scene 1, slot 2: from 0 s on the focus point is at y 1330, under the interface of the app. Correct the focus, or choose another layout, area or place` |
+| `zoom.saved` | `3 points for the zoom saved in work/projects/my-film/data/zoom.json` |
+| `zoom.no_clicks` | `no clicks for work/assets/video/screen.mp4, only the way of the cursor: write its points by hand` |
+| `zoom.no_log` | `no such click log: work/assets/video/screen.mp4.cursor.json, name it with --log <file>, or write the points by hand` |
+| `zoom.unknown_log` | `no clicks in log.json, it must be a log of OpenScreen or Cap, or hold clicks with time, x and y` |
+| `zoom.other_saved` | `work/projects/my-film/data/zoom.json already has points for work/assets/video/screen.mp4. Add --replace to make new ones, or name another clip with --clip` |
+| `zoom.no_clip` | `no clip in work/projects/my-film/data/film.json has the fit zoom, write "fit": "zoom" next to the file of the recording` |
+| `zoom.no_points` | `film.json: scene 1: no points for work/assets/video/screen.mp4 in data/zoom.json, write them by hand or take them from a click log: reels zoom <project>` |
+| `zoom.file` | `zoom.json: clips item 1: points item 2: x and y must be from 0 to 1, so divide pixels by the width and the height of the screen` |
+| `zoom.setting` | `film.json: scene 1: ring_color: work/assets/video/screen.mp4 has no clicks in data/zoom.json` |
+| `zoom.covered` | `film.json: scene 1: at 1.7 s the zoom shows its point at y 180, under the interface of the app. Zoom in more, or show the clip in a layout, for example window` |
 | `recommend.reason` | `30 fps: it is the safe choice for most reels.\n1080p: it is sharp on a phone and every platform accepts it.` |
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |

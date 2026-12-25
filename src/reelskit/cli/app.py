@@ -25,6 +25,7 @@ from reelskit.cli import (
     theme,
     versions,
     wave,
+    zoom,
 )
 from reelskit.cli import credits as film_credits
 from reelskit.cli.json_output import Parser, print_json, take_option
@@ -35,6 +36,7 @@ COMMAND_GROUPS = (
     delivery,
     captions,
     beats,
+    zoom,
     render,
     versions,
     loop,

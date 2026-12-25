@@ -1,15 +1,13 @@
-import struct
 import unittest
-import zlib
 from typing import Any
 
 from reelskit.delivery.profiles import Zones
 from reelskit.film.clip_layout import Change, Place, SlotLayout
 from reelskit.film.clip_window import SlotView, slot_views
+from support import pictures
 
 FRAME = (1080, 1920)
 ZONES = Zones(top=288, bottom=672)
-SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def views(*places: Place, first: int = 0, fps: int = 30, **fields: Any) -> list[SlotView]:
@@ -20,18 +18,6 @@ def views(*places: Place, first: int = 0, fps: int = 30, **fields: Any) -> list[
 
 def moved(place: Place, *, start: float = 0.5, move_s: float = 0.5, **fields: Any) -> dict[str, Any]:
     return {"changes": (Change(places=(place,), start=start, move_s=move_s),)} | fields
-
-
-def pictures(stream: bytes) -> list[list[bytes]]:
-    """Return the pixel rows of every gray PNG picture in a file."""
-    found: list[list[bytes]] = []
-    for picture in stream.split(SIGNATURE)[1:]:
-        width, height = struct.unpack(">II", picture[8:16])
-        start = picture.index(b"IDAT")
-        length = struct.unpack(">I", picture[start - 4 : start])[0]
-        pixels = zlib.decompress(picture[start + 4 : start + 4 + length])
-        found.append([pixels[row * (width + 1) + 1 : (row + 1) * (width + 1)] for row in range(height)])
-    return found
 
 
 def white(rows: list[bytes]) -> tuple[int, int, int, int]:
@@ -92,6 +78,25 @@ class MaskTests(unittest.TestCase):
         self.assertEqual((first[0][0], last[308][108]), (255, 0))
 
 
+class ShadowTests(unittest.TestCase):
+    def test_shadow_gets_room_around_the_slot(self) -> None:
+        view = views(Place(100, 300, 400, 300), shadow=40)[0]
+        self.assertEqual(view.outline, (40, 240, 520, 420))
+        self.assertEqual(white(pictures(view.masks(0)["slot0.png"])[0]), (60, 60, 400, 300))
+        self.assertEqual(views(Place(0, 300, 1080, 300), shadow=40)[0].outline, (0, 240, 1080, 420))
+
+    def test_shadow_is_the_blurred_mask_below_the_slot(self) -> None:
+        filters = views(Place(100, 300, 400, 300), shadow=40)[0].filters((0.5, 0.5), 30, 3)
+        self.assertEqual(filters.count("movie=slot3.png"), 2)
+        self.assertIn("gblur=sigma=20,lut=c0=val*0.5", filters)
+        self.assertTrue(filters.endswith("[under3];[under3][cut3]overlay=shortest=1:format=rgb"))
+
+    def test_slot_as_large_as_the_frame_has_no_shadow(self) -> None:
+        view = views(Place(0, 0, *FRAME), shadow=40)[0]
+        self.assertEqual((view.has_shadow, view.masks(0)), (False, {}))
+        self.assertTrue(views(Place(0, 0, *FRAME), **moved(Place(100, 300, 400, 300), shadow=40))[0].has_shadow)
+
+
 class TimeTests(unittest.TestCase):
     def frames(self, view: SlotView) -> list[tuple[int, int]]:
         return [white(rows)[:2] for rows in pictures(view.masks(0)["slot0.png"])]
@@ -118,9 +123,9 @@ class TimeTests(unittest.TestCase):
 class PictureTests(unittest.TestCase):
     def test_moving_picture_is_a_pixel_larger_than_its_mask(self) -> None:
         still = views(Place(0, 300, 200, 100))[0].filters((0.5, 0.5), 30, 0)
-        self.assertIn("scale=w='max(round((200.0000))+0,", still)
+        self.assertIn("scale=w='max(round((200.000000))+0,", still)
         moving = views(Place(0, 300, 200, 100), **moved(Place(500, 300, 200, 100)))[0].filters((0.5, 0.5), 30, 0)
-        self.assertIn("scale=w='max(round((200.0000))+2,", moving)
+        self.assertIn("scale=w='max(round((200.000000))+2,", moving)
 
     def test_border_is_painted_below_the_picture(self) -> None:
         view = views(Place(0, 300, 200, 100), border=6, border_color="#FF3B30", radius=12)[0]

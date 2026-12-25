@@ -7,9 +7,10 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.profiles import PLATFORMS
-from reelskit.film.spec import FilmSpec, PlacedLayout, Scene, load_spec
+from reelskit.film.spec import Clip, FilmSpec, GuidedClip, PlacedLayout, Scene, load_spec
 from reelskit.schema import SpecError
-from support import FONT, film_spec, scene, touch
+from reelskit.standards import MAX_CURSOR_SCALE
+from support import FONT, SCREEN, film_spec, scene, touch, zoom_point
 
 BLURRED = {"file": "b.mp4", "fit": "contain", "fill": "blur"}
 
@@ -50,7 +51,7 @@ class FilmSpecTests(unittest.TestCase):
     def test_wrong_clip_values_are_named(self) -> None:
         for field, value, message in (
             ("from_s", -1, "from_s cannot be negative"),
-            ("fit", "fill", "fit must be cover or contain, not 'fill'"),
+            ("fit", "fill", "fit must be cover, contain or zoom, not 'fill'"),
             ("volume", 1.1, "volume must be from 0"),
             ("volume", -0.1, "volume must be from 0"),
             ("speed", 2, "unknown fields: speed"),
@@ -244,6 +245,54 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual(spec.recordings, ["a.mp4", "wall.jpg", "b.jpg"])
         self.assertAlmostEqual(spec.expected_lufs, -14 + 20 * log10(0.5))
         self.assertEqual([clip.is_picture for clip in spec.scenes[0].clips], [False, True])
+
+
+class CameraTests(unittest.TestCase):
+    def test_single_clip_gets_one_slot_as_large_as_the_frame(self) -> None:
+        spec = film_spec(scenes=[scene(y=300, clip={"file": SCREEN, "fit": "zoom", "volume": 0.5})])
+        shown = spec.scaled(2 / 3).scenes[0]
+        assert isinstance(shown.layout, PlacedLayout)
+        window = shown.layout.stages[0].windows[0]
+        self.assertEqual((window.x, window.y, window.w, window.h, window.aim), (0, 0, 720, 1280, 512))
+        self.assertEqual((shown.clip, [clip.volume for clip in shown.clips], shown.text), (None, [0.5], "A"))
+        self.assertEqual(spec.recordings, [SCREEN])
+
+    def test_wrong_values_of_a_camera_are_explained(self) -> None:
+        for message, fields in (
+            ("focus: not used with the fit zoom, its points are in zoom.json", {"focus": [0.5, 0.5]}),
+            ("cursor_scale must be from 1 to 8", {"cursor_scale": 0.5}),
+            ("cursor_scale must be from 1 to 8", {"cursor_scale": MAX_CURSOR_SCALE + 1}),
+            ("invalid ring_color: yellow", {"ring_color": "yellow"}),
+            (
+                "ring_color, cursor_scale: only for a clip with the fit zoom, not cover",
+                {"fit": "cover", "ring_color": "#FFFFFF", "cursor_scale": 2},
+            ),
+            ("y: only for a clip with the fit contain, not zoom", {"y": 300}),
+        ):
+            with self.subTest(message), self.assertRaisesRegex(ValueError, f"scenes item 1: clip: {message}"):
+                film_spec(scenes=[scene(clip={"file": SCREEN, "fit": "zoom"} | fields)])
+
+    def test_points_are_read_only_for_a_camera(self) -> None:
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        film = folder / "film.json"
+        zoom = {"clips": [{"file": SCREEN, "points": [zoom_point(1)]}]}
+        touch(folder / "zoom.json", json.dumps(zoom).encode())
+
+        def clips(*fits: str) -> list[Clip]:
+            scenes = [
+                scene(clip={"file": file, "fit": fit}) for file, fit in zip((SCREEN, "other.mp4"), fits, strict=True)
+            ]
+            data = {"duration_s": 4, "size": [1080, 1920], "background": "#000000", "font": FONT, "scenes": scenes}
+            touch(film, json.dumps(data).encode())
+            return [clip for shown in load_spec(film).scenes for clip in shown.clips]
+
+        first, second = clips("zoom", "zoom")
+        self.assertEqual((type(first), type(second)), (GuidedClip, Clip))
+        self.assertEqual(isinstance(first, GuidedClip) and first.recording.points[0].time, 1)
+        touch(folder / "zoom.json", b"{")
+        with self.assertRaisesRegex(ValueError, r"zoom\.json"):
+            clips("zoom", "cover")
+        self.assertEqual([clip.fit for clip in clips("cover", "contain")], ["cover", "contain"])
 
 
 if __name__ == "__main__":

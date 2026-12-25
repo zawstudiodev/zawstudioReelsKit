@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-import zlib
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
-from itertools import pairwise
-from math import floor, hypot
-from struct import pack
+from math import ceil, floor, hypot
 from typing import NamedTuple, Self
 
 from reelskit.delivery.timing import first_frame
 from reelskit.film.clip_layout import SlotLayout, Stage, Window
-from reelskit.film.moves import Move, Track
+from reelskit.film.moves import Step, Track, track
+from reelskit.film.picture_stream import opened, png
 
 MIDDLE = (0.5, 0.5)
 SCALE_FLAGS = "bicubic+accurate_rnd+full_chroma_int"
+SHADOW_OPACITY = 0.5
 
 
 class Rectangle(NamedTuple):
@@ -56,17 +55,6 @@ def _mask_rows(size: tuple[int, int], shape: Rectangle) -> Iterator[bytes]:
             yield (bytes(left) + line[hidden:])[:width].ljust(width, b"\0")
 
 
-def _chunk(kind: bytes, data: bytes) -> bytes:
-    return pack(">I", len(data)) + kind + data + pack(">I", zlib.crc32(kind + data))
-
-
-def _mask(size: tuple[int, int], shape: Rectangle) -> bytes:
-    """Return a gray PNG picture."""
-    header = pack(">IIBBBBB", *size, 8, 0, 0, 0, 0)
-    pixels = zlib.compress(b"".join(b"\0" + row for row in _mask_rows(size, shape)), level=1)
-    return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", header) + _chunk(b"IDAT", pixels) + _chunk(b"IEND", b"")
-
-
 @dataclass(frozen=True, slots=True)
 class SlotView:
     """Way of one slot through its scene. ``moves`` holds the first frame and the length of each move."""
@@ -77,40 +65,51 @@ class SlotView:
     radius: int
     border: int
     border_color: str
+    shadow: int = 0
 
     def fitted(self, ratio: float) -> Self:
         """Give every window the shape of the picture, so that the whole picture is visible."""
         return replace(self, windows=tuple(window.fitted(ratio) for window in self.windows))
 
-    def _track(self, values: Sequence[float]) -> Track:
-        steps = zip(self.moves, pairwise(values), strict=True)
-        moves = (Move(start, frames, after - before) for (start, frames), (before, after) in steps if after != before)
-        return Track(values[0], tuple(moves))
+    @property
+    def steps(self) -> list[Step[Window]]:
+        return [Step(*move, window) for move, window in zip(self.moves, self.windows[1:], strict=True)]
 
-    def _side(self, name: str) -> Track:
+    def _track(self, values: Sequence[float]) -> Track:
+        return track(values, self.steps)
+
+    def side(self, name: str) -> Track:
+        """Return x, y, w, h or aim of the window in every frame."""
         return self._track([getattr(window, name) for window in self.windows])
 
     def _edge(self, size: int) -> Track:
         """Return the radius or the border. A slot as large as the frame has none."""
-        whole = (0, 0, *self.frame)
-        return self._track([0 if (item.x, item.y, item.w, item.h) == whole else size for item in self.windows])
+        return self._track([0 if self._is_whole(window) else size for window in self.windows])
+
+    def _is_whole(self, window: Window) -> bool:
+        return (window.x, window.y, window.w, window.h) == (0, 0, *self.frame)
 
     @property
     def is_moving(self) -> bool:
         return len(set(self.windows)) > 1
 
     @property
+    def has_shadow(self) -> bool:
+        return self.shadow > 0 and not all(map(self._is_whole, self.windows))
+
+    @property
     def is_masked(self) -> bool:
-        return self.is_moving or bool(self.radius)
+        return self.is_moving or bool(self.radius) or self.has_shadow
 
     @property
     def outline(self) -> tuple[int, int, int, int]:
-        """Return x, y, width and height of the part of the frame in which the slot ever is."""
+        """Return x, y, width and height of the part of the frame in which the slot ever is, with its shadow."""
         width, height = self.frame
-        x = max(min(window.x for window in self.windows), 0)
-        y = max(min(window.y for window in self.windows), 0)
-        right = min(max(window.x + window.w for window in self.windows), width)
-        bottom = min(max(window.y + window.h for window in self.windows), height)
+        reach = ceil(self.shadow * 1.5) if self.has_shadow else 0
+        x = max(min(window.x for window in self.windows) - reach, 0)
+        y = max(min(window.y for window in self.windows) - reach, 0)
+        right = min(max(window.x + window.w for window in self.windows) + reach, width)
+        bottom = min(max(window.y + window.h for window in self.windows) + reach, height)
         return x, y, right - x, bottom - y
 
     @property
@@ -121,7 +120,7 @@ class SlotView:
 
     def shape_at(self, frame: int, *, inside: bool = False) -> Rectangle:
         """Return the window at one frame, or only what its border leaves free."""
-        x, y, w, h = (_rounded(self._side(name).at(frame)) for name in "xywh")
+        x, y, w, h = (_rounded(self.side(name).at(frame)) for name in "xywh")
         border = _rounded(self._edge(self.border).at(frame)) if inside else 0
         radius = min(_rounded(self._edge(self.radius).at(frame)), min(w, h) // 2)
         return Rectangle(x + border, y + border, w - 2 * border, h - 2 * border, max(radius - border, 0))
@@ -131,7 +130,8 @@ class SlotView:
         left, top, *size = self.outline
         shapes = [self.shape_at(frame, inside=inside) for frame in self._drawn_frames]
         return b"".join(
-            _mask((size[0], size[1]), shape._replace(x=shape.x - left, y=shape.y - top)) for shape in shapes
+            png((size[0], size[1]), _mask_rows((size[0], size[1]), shape._replace(x=shape.x - left, y=shape.y - top)))
+            for shape in shapes
         )
 
     def masks(self, number: int) -> dict[str, bytes]:
@@ -142,27 +142,35 @@ class SlotView:
 
     def _cut(self, name: str, fps: int) -> str:
         """Return the filters that cut the picture before them with a mask file."""
-        frames = self._drawn_frames
-        pauses = [(index, frames[index] - frames[index - 1] - 1) for index in range(1, len(frames))]
-        late = "".join(f"+{pause}*gte(N,{index})" for index, pause in pauses if pause)
-        times = f"settb=1/{fps},setpts='N{late}'"
+        mask = opened(f"{name}.png", "gray", self._drawn_frames, fps)
+        return f"[{name}raw];{mask}[{name}mask];[{name}raw][{name}mask]alphamerge"
+
+    def _shaded(self, number: int, fps: int) -> str:
+        """Return the filters that put the cut slot on its shadow, the blurred copy of its mask in black."""
+        cut, shape, shade, under = (f"[{name}{number}]" for name in ("cut", "shape", "shade", "under"))
+        mask = opened(f"slot{number}.png", "gray", self._drawn_frames, fps)
+        blur = f"gblur=sigma={self.shadow / 2:g},lut=c0=val*{SHADOW_OPACITY}"
         return (
-            f"[{name}raw];movie={name}.png:f=png_pipe,format=gray,{times}[{name}mask];[{name}raw][{name}mask]alphamerge"
+            f"{cut};{mask},{blur}{shade};{self._plain('black', fps)}{shape};{shape}{shade}alphamerge{under};"
+            f"{under}{cut}overlay=shortest=1:format=rgb"
         )
+
+    def _plain(self, color: str, fps: int) -> str:
+        width, height = self.outline[2:]
+        return f"color=c={color}:s={width}x{height}:r={fps},format=rgb24"
 
     def _canvas(self, color: str, name: str, picture: str, place: str, fps: int) -> str:
         """Return the filters that put a stream on a plain picture as large as the outline."""
-        width, height = self.outline[2:]
-        plain = f"color=c={color}:s={width}x{height}:r={fps},format=rgb24[{name}]"
-        return f"[{picture}];{plain};[{name}][{picture}]overlay={place}shortest=1:format=rgb"
+        return f"[{picture}];{self._plain(color, fps)}[{name}];[{name}][{picture}]overlay={place}shortest=1:format=rgb"
 
     def filters(self, focus: tuple[float, float], fps: int, number: int) -> str:
         """Scale a clip over its window, bring its focus point as near to the aim as it can go, and cut the clip out.
 
         The clip of a moving slot is a pixel larger on each side, because ffmpeg rounds its place in its own way.
+        The frames are counted with the time ``t``, because ``n`` starts at 0 or 1 in other versions of ffmpeg.
         """
         spare = int(self.is_moving)
-        x, y, w, h, aim = (self._side(name).expression(fps) for name in ("x", "y", "w", "h", "aim"))
+        x, y, w, h, aim = (self.side(name).expression(f"t*{fps}") for name in ("x", "y", "w", "h", "aim"))
         wide, high = f"round({w})+{2 * spare}", f"round({h})+{2 * spare}"
         size = f"w='max({wide},round(({high})*dar))':h='max({high},round(({wide})/dar))'"
         left, top, *_ = self.outline
@@ -175,7 +183,9 @@ class SlotView:
         if self.border:
             graph += self._cut(f"inside{number}", fps)
             graph += self._canvas(f"0x{self.border_color[1:]}", f"edge{number}", f"inner{number}", "", fps)
-        return graph + self._cut(f"slot{number}", fps) if self.is_masked else graph
+        if self.is_masked:
+            graph += self._cut(f"slot{number}", fps)
+        return graph + self._shaded(number, fps) if self.has_shadow else graph
 
 
 def slot_views(
@@ -185,6 +195,6 @@ def slot_views(
     starts = [(first_frame(stage.start, fps) - first, round(stage.move_s * fps)) for stage in stages[1:]]
     moves = tuple((start, frames) if frames else (start - 1, 1) for start, frames in starts)
     return [
-        SlotView(windows, moves, frame, layout.radius, layout.border, layout.border_color)
+        SlotView(windows, moves, frame, layout.radius, layout.border, layout.border_color, layout.shadow)
         for windows in zip(*(stage.windows for stage in stages), strict=True)
     ]

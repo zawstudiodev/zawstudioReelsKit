@@ -31,6 +31,7 @@ class NamedLayoutTests(unittest.TestCase):
             ("side-by-side", [(0, 288, 532, 960), (548, 288, 532, 960)]),
             ("three-rows", [(0, 288, 1080, 309), (0, 613, 1080, 310), (0, 939, 1080, 309)]),
             ("picture-in-picture", [(0, 0, 1080, 1920), (560, 288, 390, 520)]),
+            ("window", [(0, 288, 1080, 960)]),
         ):
             with self.subTest(name):
                 self.assertEqual(boxes(LAYOUTS[name], name=name), expected)
@@ -108,6 +109,10 @@ class ChangeTests(unittest.TestCase):
         before, after = (stage.windows[2] for stage in stages(3, name="top-bottom", changes=(later,)))
         self.assertEqual((before.y, box(after)), (1920, (0, 939, 1080, 309)))
 
+    def test_waiting_slot_hides_its_shadow_too(self) -> None:
+        change = Change(start=2, name="top-bottom")
+        self.assertEqual(stages(3, name="three-rows", changes=(change,), shadow=40)[1].windows[2].y, 1960)
+
     def test_changes_follow_each_other_in_the_scene(self) -> None:
         def check(*times: tuple[float, float]) -> None:
             changes = tuple(Change(start=start, move_s=move_s, name="top-bottom") for start, move_s in times)
@@ -153,7 +158,8 @@ class ProblemTests(unittest.TestCase):
             ),
             ("unknown area 'all', use one of: visible, frame", {"name": "top-bottom", "area": "all"}),
             ("the number of slots is 2, the layout needs 3", {"name": "three-rows"}),
-            ("gap, margin, radius and border cannot be negative", {"name": "top-bottom", "gap": -1}),
+            ("gap, margin, radius, border and shadow cannot be negative", {"name": "top-bottom", "gap": -1}),
+            ("gap, margin, radius, border and shadow cannot be negative", {"name": "top-bottom", "shadow": -1}),
             ("y: not used in a layout, use places for free positions", {"name": "top-bottom", "y": 640}),
         ):
             with self.subTest(message), self.assertRaisesRegex(ValueError, f"^{re.escape(message)}$"):
@@ -183,7 +189,9 @@ class ProblemTests(unittest.TestCase):
                 self.assertEqual(found, [named] if problem else [])
 
     def test_waiting_slot_is_no_problem_and_a_repeated_one_is_named_once(self) -> None:
-        waiting = stages(3, name="three-rows", changes=(Change(start=1, name="top-bottom"),))
-        self.assertEqual(place_problems(waiting, LAYOUT_SIZE), [])
+        for shadow in (0, 20):
+            waiting = stages(3, name="three-rows", shadow=shadow, changes=(Change(start=1, name="top-bottom"),))
+            self.assertEqual(waiting[1].windows[2].y, 1920 + shadow)
+            self.assertEqual(place_problems(waiting, LAYOUT_SIZE, shadow), [])
         changes = (Change(start=1, name="top-bottom", area="frame"),)
         self.assertEqual(len(place_problems(stages(name="top-bottom", gap=900, changes=changes), LAYOUT_SIZE)), 2)

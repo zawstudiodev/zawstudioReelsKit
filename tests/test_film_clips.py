@@ -25,7 +25,7 @@ from reelskit.film.clips import (
 from reelskit.film.spec import Clip, FilmSpec
 from reelskit.film.validation import validate_film
 from reelskit.sound.loudness import Loudness
-from support import FONT, film_spec, scene, touch
+from support import FONT, SCREEN, film_spec, scene, touch, zoom_point, zoomed_film
 
 CLIP = "work/assets/video/clip.mp4"
 PICTURE = {"codec_type": "video", "width": 1920, "height": 1080, "disposition": {"attached_pic": 0}}
@@ -124,6 +124,9 @@ class SourceTests(ToolTestCase):
 
 
 class PictureTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(mock.patch("shutil.which", return_value="ffprobe"))
+
     def chain(self, item: Part, fps: int = 30) -> str:
         return chains([item], 0, (1080, 1920), fps)[0]
 
@@ -224,6 +227,28 @@ class PictureTests(unittest.TestCase):
         views = [item.view for item in scaled([part(), part()], layout_film({"fit": "contain"}))]
         self.assertEqual([view and view.outline for view in views], [(0, 288, 1080, 472), (120, 776, 839, 472)])
 
+    def test_camera_moves_over_the_picture_before_the_slot_is_cut(self) -> None:
+        clip = {"file": SCREEN, "fit": "zoom", "ring_color": "#FF0000", "cursor_scale": 2, "from_s": 1}
+        marks = [{"time": 2, "x": 0.5, "y": 0.5}]
+        film = zoomed_film({"start": 0, "end": 4, "clip": clip}, points=[zoom_point(2)], clicks=marks, cursor=marks)
+        with mock.patch("reelskit.film.clips.read_source", return_value=source()):
+            parts = clips.read_parts(film, Path())
+        graph = chains(parts, 0, film.size, film.fps)[0]
+        order = ["movie=ring0.png", "movie=cursor0.png", "perspective=", "[canvas0][picture0]"]
+        self.assertEqual(sorted(order, key=graph.index), order)
+        self.assertIn("(1080.000000)/2-0*w", graph)
+        self.assertEqual(list(clips.masks(parts)), ["ring0.png", "cursor0.png"])
+
+    def test_marks_fit_a_video_that_the_player_turns(self) -> None:
+        film = zoomed_film({"start": 0, "end": 4, "clip": {"file": SCREEN, "fit": "zoom"}}, points=[zoom_point(2)])
+        for shape, size in ((9 / 16, (1080, 1920)), (16 / 9, (1920, 1080))):
+            with (
+                self.subTest(shape=shape),
+                mock.patch("reelskit.film.clips.read_source", return_value=source(shape=shape)),
+            ):
+                pointer = clips.read_parts(film, Path())[0].pointer
+                self.assertEqual(pointer and pointer.size, size)
+
     def test_masks_are_named_after_their_clips(self) -> None:
         self.assertEqual(clips.masks(scaled([part(), part()], layout_film())), {})
         rounded = clips.masks(scaled([part(), part()], layout_film(radius=20, border=4)))
@@ -316,6 +341,24 @@ class ProblemTests(ToolTestCase):
                 "scene 1: slot 1 is 90 x 600 px at x 0 and y 0, each side must be at least 100 px",
             ],
         )
+
+    def test_slot_with_a_shadow_can_wait_below_the_frame(self) -> None:
+        self.answers = [answer(PICTURE | {"duration": "10"})] * 2
+        spec = layout_film(shadow=20, changes=[{"start": 1, "name": "window"}])
+        self.assertEqual(self.problems(spec), [])
+
+    def test_problems_of_a_camera_are_named(self) -> None:
+        missing = "no points for {} in data/zoom.json, write them by hand or take them from a click log: reels zoom"
+        spec = clip_film(fit="zoom")
+        self.assertEqual(self.problems(spec), [f"scene 1: {missing.format(CLIP)} <project>"])
+        late = zoomed_film(
+            {"start": 0, "end": 4, "clip": {"file": CLIP, "fit": "zoom"}}, file=CLIP, points=[zoom_point(99)]
+        )
+        self.answers = [answer(PICTURE | {"duration": "10"})]
+        self.assertRegex("".join(self.problems(late)), "^scene 1: point 1 of .+ is at 99 s, after the end of the video")
+        self.which.return_value = None
+        self.assertEqual(self.problems(late), [])
+        self.assertEqual(self.problems(spec), [f"scene 1: {missing.format(CLIP)} <project>"])
 
     def test_volume_needs_a_clip_with_sound(self) -> None:
         self.assertEqual(

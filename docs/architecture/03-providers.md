@@ -207,7 +207,7 @@ createFilm({ duration: 6, scenes: [], always: (t) => { split.update(t); play(t);
 
 - `split.slots` are empty `div.slot` elements that cut off what does not fit. Fill them with a clip, a picture or any animated element.
 - Call `split.update(t)` in `update` or `always`. It sets the place of every slot at this moment and depends on nothing else.
-- The options are `name` or `places`, `corner`, `area`, `gap`, `margin`, `radius`, `border`, `borderColor` and `changes`. A change has `at` and `duration` in seconds instead of `start` and `move_s`.
+- The options are `name` or `places`, `corner`, `area`, `gap`, `margin`, `radius`, `border`, `borderColor`, `shadow` and `changes`. A change has `at` and `duration` in seconds instead of `start` and `move_s`.
 - The page does not know the platform, so it keeps the zones free that the platform `all` covers. Other values: `zones: { top: 240, bottom: 660 }`.
 - A live test compares every named layout and its movement with the text film. They must agree within a pixel.
 

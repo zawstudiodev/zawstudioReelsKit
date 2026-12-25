@@ -9,7 +9,7 @@ from unittest import mock
 from reelskit.delivery.profiles import Zones
 from reelskit.film.sheet import contact_sheet, review_frames
 from reelskit.film.spec import FilmSpec
-from support import film_spec, scene
+from support import SCREEN, film_spec, scene, zoom_point, zoomed_film
 
 LIMIT = 24
 
@@ -60,6 +60,13 @@ class ReviewFramesTests(unittest.TestCase):
         }
         film = film_spec(scenes=[{"start": 0, "end": 4, "layout": layout}])
         self.assertEqual(review_frames(film, LIMIT), [0, 42, 59, 119])
+
+    def test_camera_is_shown_where_it_arrives(self) -> None:
+        clip = {"file": SCREEN, "fit": "zoom", "from_s": 1}
+        film = zoomed_film(
+            {"start": 1, "end": 5, "clip": clip}, points=[zoom_point(time) for time in (0.5, 2, 4.99, 9)]
+        )
+        self.assertEqual(review_frames(film, LIMIT), [30, 60, 89, 149])
 
     def test_overlapping_scenes_give_sorted_frames_without_duplicates(self) -> None:
         scenes = [scene(start=2, end=4), scene(end=4, fade_s=0), scene(end=4, fade_s=0)]

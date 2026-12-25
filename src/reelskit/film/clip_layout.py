@@ -11,7 +11,7 @@ from reelskit.delivery.profiles import Zones
 from reelskit.film.clip_fill import Fill
 from reelskit.standards import MIN_SLOT_SIDE, SAFE_MARGIN
 
-LAYOUTS = {"top-bottom": 2, "side-by-side": 2, "three-rows": 3, "picture-in-picture": 2}
+LAYOUTS = {"top-bottom": 2, "side-by-side": 2, "three-rows": 3, "picture-in-picture": 2, "window": 1}
 CORNERS = ("top-left", "top-right", "bottom-left", "bottom-right")
 AREAS = ("visible", "frame")
 DEFAULT_CORNER = "top-right"
@@ -152,7 +152,7 @@ def _aimed(place: Place, height: int, zones: Zones) -> Window:
     return Window(place.x, place.y, place.w, place.h, aim)
 
 
-def _with_hidden(rows: Sequence[Sequence[Window]], count: int, height: int) -> list[tuple[Window, ...]]:
+def _with_hidden(rows: Sequence[Sequence[Window]], count: int, below: int) -> list[tuple[Window, ...]]:
     """Give every layout a window for every slot. A slot that it does not show waits below the frame."""
     complete: list[tuple[Window, ...]] = []
     for index, row in enumerate(rows):
@@ -160,7 +160,7 @@ def _with_hidden(rows: Sequence[Sequence[Window]], count: int, height: int) -> l
         for slot in range(len(row), count):
             nearest = [*reversed(rows[:index]), *rows[index + 1 :]]
             known = next(other[slot] for other in nearest if slot < len(other))
-            windows.append(replace(known, y=height, aim=height + known.aim - known.y))
+            windows.append(replace(known, y=below, aim=below + known.aim - known.y))
         complete.append(tuple(windows))
     return complete
 
@@ -178,6 +178,7 @@ class SlotLayout(Fill):
     radius: int = 0
     border: int = 0
     border_color: str = "#FFFFFF"
+    shadow: int = 0
     changes: tuple[Change, ...] = ()
 
     @property
@@ -190,8 +191,8 @@ class SlotLayout(Fill):
         needed = max(arrangement.count for arrangement in self.arrangements)
         if slots != needed:
             raise ValueError(f"the number of slots is {slots}, the layout needs {needed}")
-        if min(self.gap, self.margin, self.radius, self.border) < 0:
-            raise ValueError("gap, margin, radius and border cannot be negative")
+        if min(self.gap, self.margin, self.radius, self.border, self.shadow) < 0:
+            raise ValueError("gap, margin, radius, border and shadow cannot be negative")
         if self.y is not None:
             raise ValueError("y: not used in a layout, use places for free positions")
         self.check_fill("contain")
@@ -217,12 +218,12 @@ class SlotLayout(Fill):
             for arrangement in self.arrangements
         ]
         times = [(start, 0.0), *((change.start, change.move_s) for change in self.changes)]
-        complete = _with_hidden(rows, count, size[1])
+        complete = _with_hidden(rows, count, size[1] + self.shadow)
         return tuple(Stage(*time, windows) for time, windows in zip(times, complete, strict=True))
 
 
-def place_problems(stages: Sequence[Stage], size: tuple[int, int]) -> list[str]:
-    """Name the slots that are too small or leave the frame. A waiting slot starts at its lower edge on purpose."""
+def place_problems(stages: Sequence[Stage], size: tuple[int, int], shadow: int = 0) -> list[str]:
+    """Name the slots that are too small or leave the frame. A waiting slot is below it, with its shadow, on purpose."""
     width, height = size
     problems: list[str] = []
     for stage in stages:
@@ -230,7 +231,7 @@ def place_problems(stages: Sequence[Stage], size: tuple[int, int]) -> list[str]:
             place = f"slot {number} is {window.w} x {window.h} px at x {window.x} and y {window.y}"
             if min(window.w, window.h) < MIN_SLOT_SIDE:
                 problems.append(f"{place}, each side must be at least {MIN_SLOT_SIDE} px")
-            elif window.y != height and (
+            elif window.y != height + shadow and (
                 min(window.x, window.y) < 0 or window.x + window.w > width or window.y + window.h > height
             ):
                 problems.append(f"{place}, it leaves the frame of {width} x {height} px")

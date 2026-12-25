@@ -151,6 +151,10 @@ NAMED = (
     ("clip.missing", "film.json: scene 1: missing fill image: {} (put it in work/assets/photos)"),
     ("clip.fill_image", "cannot read the fill image {}, save it as PNG"),
     ("beats.none", "{}: no clear beat, the sound has no hits that stand out"),
+    (
+        "zoom.other_saved",
+        "{} already has points for b.mp4. Add --replace to make new ones, or name another clip with --clip",
+    ),
     ("versions.film_missing", "{} is missing, --remove 3 deletes its description"),
     ("versions.film_changed", "{} is not the saved film any more, another program changed it"),
     ("versions.film_changed", "{} stays, because another program changed it. Delete it yourself"),
@@ -231,6 +235,8 @@ class CatalogueTests(unittest.TestCase):
             ("new times saved in data/film.json, the old file is film.json.bak1", "data/film.json"),
             ("saved as version 2, the same film is in out/reel.mp4", "out/reel.mp4"),
             ("9 values imported to work/assets/brand/theme.json", "work/assets/brand/theme.json"),
+            ("3 points for the zoom saved in data/zoom.json", "data/zoom.json"),
+            ("1 point for the zoom saved in data/zoom.json", "data/zoom.json"),
             ("cannot replace out/film.mp4: close the program that has it open", None),
         ):
             with self.subTest(text):
@@ -467,6 +473,34 @@ class RealMessagesTests(unittest.TestCase):
             self.assert_check([({"film": film}, codes)])
         both = FILM | {"scenes": [scene(size=90, y=900, layout=layout, clip=slot)]}
         self.assert_check([({"film": both}, ["layout.setting"])])
+
+    def test_zoom_in_a_recording(self) -> None:
+        def film(**clip: object) -> dict[str, object]:
+            return FILM | {"scenes": [scene(size=90, y=900, clip={"file": "none.mp4", "fit": "zoom"} | clip)]}
+
+        for clip, codes in (
+            ({}, ["clip.missing"]),
+            ({"focus": [0.5, 0.5]}, ["clip.setting"]),
+            ({"cursor_scale": 0}, ["clip.setting"]),
+            ({"cursor_scale": 2, "fit": "cover"}, ["clip.setting"]),
+            ({"ring_color": "red"}, ["film.color"]),
+        ):
+            self.assert_check([({"film": film(**clip)}, codes)])
+        point = {"time": 1, "x": 0.5, "y": 0.5, "zoom": 2}
+        wrong = [{"time": -1}, {"x": 960}, {"zoom": 0}, {"move_s": -1}]
+        for points in ([], [point, point], *([point | change] for change in wrong)):
+            zoom = {"clips": [{"file": "none.mp4", "points": points}]}
+            self.assert_check([({"film": film(), "zoom": zoom}, ["zoom.file"])])
+        self.assert_check(
+            [({"film": film(), "zoom": {"clips": [{"file": "a", "clicks": [point]}]}}, ["json.unknown_field"])]
+        )
+        entry = {"file": "none.mp4", "points": [point]}
+        self.assert_check([({"film": film(), "zoom": {"clips": [entry, entry]}}, ["zoom.file"])])
+        self.write(film=film(), zoom=None)
+        for options in (["--log", "none.json"], ["--clip", "other.mp4"], ["--zoom", "99"]):
+            with self.subTest(options), mock.patch("shutil.which", return_value="ffprobe"):
+                expected = {"--log": "zoom.no_log", "--clip": "zoom.no_clip", "--zoom": "argument.invalid"}[options[0]]
+                self.assertEqual(self.codes("zoom", PROJECT, *options), [expected])
 
     def test_captions(self) -> None:
         self.assertEqual(self.codes("captions", "none"), ["project.missing"])

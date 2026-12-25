@@ -47,7 +47,8 @@ from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, pl
 from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
-from reelskit.film.clip_layout import CORNERS
+from reelskit.film.clip_camera import Aim, filling, visible
+from reelskit.film.clip_layout import CORNERS, Window
 from reelskit.film.clip_window import slot_views
 from reelskit.film.font import load_font
 from reelskit.film.spec import PlacedLayout, load_spec
@@ -1725,6 +1726,86 @@ class ClipTests(LiveTestCase):
         self.assertEqual(heard, [False, True])
         self.assertAlmostEqual(sound_start(film), 1, delta=0.05)
 
+    def zoom(self, file: str, **marks: list[dict[str, float]]) -> None:
+        self.write("work/projects/clips/data/zoom.json", {"clips": [{"file": file, **marks}]})
+
+    def assert_aimed(self, film: Path, moment: float, aim: Aim, window: Window) -> None:
+        """Compare four places of a 16:9 recording whose red grows to the right and whose green grows downwards."""
+        left, top, size = visible(aim, window, 16 / 9)
+        wide, high = filling(window, 16 / 9)
+        corners = list(itertools.product((0.1, 0.9), repeat=2))
+        places = [(round(window.x + x * window.w), round(window.y + y * window.h)) for x, y in corners]
+        for (x, y), (red, green, _) in zip(corners, shown_colors(film, moment, places), strict=True):
+            with self.subTest(moment=moment, corner=(x, y)):
+                self.assertAlmostEqual(red / 255, left + x * wide * size, delta=0.02)
+                self.assertAlmostEqual(green / 255, top + y * high * size, delta=0.02)
+
+    def test_camera_goes_from_point_to_point_and_never_leaves_the_recording(self) -> None:
+        colors = "geq=r='255*X/W':g='255*Y/H':b=128"
+        file = self.video("screen.mp4", colors, "-pix_fmt", "yuv444p", source="color=black:s=640x360:r=30:d=5")
+        aims = {1.0: Aim(0.2, 0.3, 2), 2.0: Aim(1, 1, 4), 3.0: Aim(0.5, 0.1, 1), 3.5: Aim(0.6, 0.6, 1.5)}
+        points = [{"time": time + 1, "x": aim.x, "y": aim.y, "zoom": aim.zoom} for time, aim in aims.items()]
+        self.zoom(file, points=[point | {"move_s": 0.5 if point["time"] < 4.5 else 0} for point in points])
+        clip = {"file": file, "fit": "zoom", "from_s": 1}
+        places = [{"x": 0, "y": 0, "w": 1080, "h": 1920}]
+        change = {"start": 2.4, "move_s": 0.8, "places": [{"x": 80, "y": 500, "w": 920, "h": 500}]}
+        self.film(
+            {"start": 0, "end": 4, "layout": {"slots": [clip], "places": places, "changes": [change]}},
+            background="#0000FF",
+        )
+        film = self.render()[1]
+        whole, small = Window(0, 0, 1080, 1920, 768), Window(80, 500, 920, 500, 750)
+        for moment, aim, window in (
+            (0.4, aims[1.0]._replace(zoom=1), whole),
+            (1.0, aims[1.0], whole),
+            (1.4, aims[1.0], whole),
+            (2.0, aims[2.0], whole),
+            (3.3, aims[3.0], small),
+            (3.5, aims[3.5], small),
+        ):
+            self.assert_aimed(film, moment, aim, window)
+        pictures = raw_pictures(film, (54, 96), "rgb24")
+        for number, picture in enumerate(pictures[:72]):
+            with self.subTest(frame=number):
+                self.assertLess(max(picture[2::3]), 160, "the background is visible")
+        for first, last in ((30, 45), (60, 71)):
+            changes = (abs(a - b) for a, b in zip(pictures[first], pictures[last], strict=True))
+            self.assertLessEqual(max(changes), 3, "the camera moves while it should wait")
+
+    def test_camera_stays_inside_of_the_recording_while_its_window_changes_the_shape(self) -> None:
+        file = self.video("screen.mp4", "geq=lum='16+219*Y/H':cb=128:cr=128", source="color=black:s=640x360:r=30:d=4")
+        self.zoom(file, points=[{"time": 2, "x": 0.5, "y": 1, "zoom": 4, "move_s": 1}])
+        change = {"start": 1, "move_s": 1, "places": [{"x": 0, "y": 0, "w": 1080, "h": 1920}]}
+        places = [{"x": 40, "y": 500, "w": 1000, "h": 200}]
+        clip = {"file": file, "fit": "zoom"}
+        self.film({"start": 0, "end": 3, "layout": {"slots": [clip], "places": places, "changes": [change]}})
+        (above, *_), (below, *_) = shown_colors(self.render()[1], 1.5, [(540, 1100), (540, 1290)])
+        self.assertGreater(below - above, 20, "the last line of the recording is repeated below it")
+
+    def test_ring_cursor_and_shadow_make_a_recording_clear(self) -> None:
+        file = self.paint("blue", "1920x1080")
+        self.zoom(
+            file,
+            points=[{"time": 0.2, "x": 0.5, "y": 0.5, "zoom": 4}],
+            clicks=[{"time": 1, "x": 0.5, "y": 0.5}],
+            cursor=[{"time": 2, "x": 0.5, "y": 0.5}, {"time": 3, "x": 0.6, "y": 0.5}],
+        )
+        clip = {"file": file, "fit": "zoom", "ring_color": PAINTS["red"], "cursor_scale": 3}
+        layout = {"slots": [clip], "places": [{"x": 60, "y": 500, "w": 960, "h": 540}], "shadow": 40}
+        self.film({"start": 0, "end": 3.5, "layout": layout}, background=PAINTS["yellow"])
+        film = self.render()[1]
+        ring, arrow, moved_arrow, shadow, far = (496, 770), (558, 818), (942, 818), (540, 1046), (540, 1300)
+        for moment, colors in {
+            0.9: {ring: "#2848C0", arrow: "#14161C", moved_arrow: "#2848C0"},
+            1.1: {ring: "#A03345", arrow: "#14161C", shadow: "#BFA231"},
+            1.6: {ring: "#2848C0", far: PAINTS["yellow"]},
+            3.1: {arrow: "#2848C0", moved_arrow: "#14161C"},
+        }.items():
+            for (place, color), shown in zip(colors.items(), shown_colors(film, moment, list(colors)), strict=True):
+                with self.subTest(moment=moment, place=place, shown=shown):
+                    distance = max(abs(a - b) for a, b in zip(shown, bytes.fromhex(color[1:]), strict=True))
+                    self.assertLessEqual(distance, 20)
+
     def test_render_never_replaces_a_recording_of_the_film(self) -> None:
         clip = self.video("clip.mp4", self.NUMBERS)
         voice, music = "work/assets/video/voice.mp4", "work/assets/video/music.mp4"
@@ -2198,11 +2279,12 @@ class MotionFilmTests(LiveTestCase):
             {"name": "side-by-side", "area": "frame"},
             {"name": "three-rows"},
             {"name": "three-rows", "area": "frame"},
+            {"name": "window"},
             *({"name": "picture-in-picture", "corner": corner} for corner in CORNERS),
             {"places": places},
         )
         for first, second in itertools.pairwise(layouts):
-            look = {"gap": 24, "margin": 10, "radius": 30}
+            look = {"gap": 24, "margin": 10, "radius": 30, "shadow": 40}
             changes = {"changes": [second | {"start": 1, "move_s": 0.4}]}
             slots = [{"file": f"{number}.png"} for number in range(3 if "three-rows" in str((first, second)) else 2)]
             data = {"start": 0, "end": 4, "layout": first | look | changes | {"slots": slots}}

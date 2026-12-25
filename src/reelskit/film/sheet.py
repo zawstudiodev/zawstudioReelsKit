@@ -8,14 +8,15 @@ from pathlib import Path
 from reelskit.delivery.profiles import Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import first_frame
+from reelskit.film.clip_guide import arrivals
 from reelskit.film.providers import require_provider
 from reelskit.film.spec import FilmSpec, Scene
 
 
 def _scene_frames(scene: Scene, fps: int, total: int) -> tuple[int, ...]:
-    """Return the first frame with every text, the middle, the last frame and the end of every change of a layout.
+    """Return the first frame with every text, the middle, the last frame and the end of every move.
 
-    A scene without a frame gets none.
+    A layout moves its slots, and a zoom moves its camera. A scene without a frame gets none.
     """
     frames = scene.frames(fps)
     first, last = frames.start, min(frames.stop, total) - 1
@@ -24,7 +25,8 @@ def _scene_frames(scene: Scene, fps: int, total: int) -> tuple[int, ...]:
     shown = max((block.start + block.fade_s for block in scene.blocks), default=scene.start)
     whole = min(first_frame(shown, fps), last)
     changes = scene.layout.changes if scene.layout is not None else ()
-    complete = (min(first_frame(change.start + change.move_s, fps), last) for change in changes)
+    complete = [min(first_frame(change.start + change.move_s, fps), last) for change in changes]
+    complete += [min(frame, last) for slot in range(len(scene.clips)) for frame, _ in arrivals(scene, slot, fps)]
     return whole, max(whole, (first + last) // 2), last, *complete
 
 
