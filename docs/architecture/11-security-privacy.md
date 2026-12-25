@@ -43,6 +43,7 @@ Every other address gets the status 403, whether a file is there or not. The ren
 - **Paths** with `..` are refused, and on Windows also a backslash, a drive, `file::$DATA`, a dot or a space at the end of a name and names such as `NUL`.
 - **Folders** are never listed. The address of a folder gets 404, so a page asks for `intro/index.html` and not for `intro/`.
 - **`allow_folders`** cannot open the main folder, `work` or `work/projects` as a whole, or a folder that is reached through a link to the outside. `reels check` reports such an entry.
+  Every render, review sheet and cover names the allowed folders in a `[WARN]` line.
 
 Read `allow_folders` before you render a project from somebody else, because its author wrote that list too.
 HyperFrames compositions are served by HyperFrames, so these rules do not apply to them.
