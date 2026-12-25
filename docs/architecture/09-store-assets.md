@@ -120,10 +120,13 @@ The command knows the licenses below in their common spellings, for example `CC 
   [says](https://creativecommons.org/faq/) that music in timed relation with a moving image is always an adaptation, so a changed version (checked 2026-12-25).
 - **No license or a missing author** stops the command with exit code 1. The message names the file and the field to fill in. `unknown` counts as no license.
 - **Files without an entry**, such as pictures in the project folder, stop the command too. When you made them all, add `--own`. Move the files of other people to `work/assets` and scan them.
+- **A file replaced under the same name**, for example new music, gives a `[WARN]`: the manifest still describes the old file, so the credit may belong to another one. Correct the entry first and then scan, because a scan saves the new SHA-256 and keeps the license and the author.
 - `brand` and `copy` files need no license and count as your own work.
 
 The command reads `motion.json` or `film.json` and, for an animated film, the page with its styles, scripts, data files and `score.py`.
+It looks for the names in a data file from the folder of the repository, of the data file and of the page. Names in comments do not count.
 It cannot see a name that the code builds while it runs, and it does not open addresses on the internet. It prints a `[WARN]` when it notices such a name, and you add that credit by hand.
+When it cannot decide, it names a file too many and never leaves one out silently. A comment that holds an odd quote, as in `27"`, or a tag such as `<img>` can therefore count, and a text on the screen that ends with `.mp4` gives a `[WARN]`.
 Run it in the folder that holds `work/`, like `reels render`: when it finds none of the files that the film names, it stops with exit code 2.
 Creative Commons also asks you to say when you changed the work, for example `cropped from the original`. The command cannot know this, so add it yourself.
 

@@ -22,17 +22,30 @@ PAGES = frozenset({".htm", ".html"})
 WEB_TYPES = PAGES | {".css", ".js", ".mjs"}
 SPEC_TYPES = frozenset({".json", ".py"})
 CODE_FIELDS = ("page", "score", "composition")
-_COMMENT = re.compile(r"<!--.*?-->|(?:^|(?<=[\s;{},]))/\*.*?\*/|^\s*//[^\n]*", re.DOTALL | re.MULTILINE)
+LONGEST_NAME = 1000
+_COMMENT = re.compile(
+    r"<!--.*?-->|(?:^|(?<=[\s;{},]))/\*.*?\*/|^\s*//(?![^\n]*<[a-zA-Z/])[^\n]*", re.DOTALL | re.MULTILINE
+)
+_LINE_END = re.compile(
+    r"""(?P<text>(?<!\\)(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`))|(?<=[\s;,){}])//[^\n]*""",
+    re.DOTALL,
+)
 _NAME_PATTERNS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        r'"((?:\\.|[^"\\\n])*)"',
+        r'(?<!\\)"((?:\\.|[^"\\\n])*)"',
         r"(?<!\w)'((?:\\.|[^'\\\n])*)'",
         r"`([^`]*)`",
         r"""\burl\(\s*([^"'\s)]+)""",
         r"""\b(?:href|poster|src)=([^"'\s>]+)""",
-        r"""(?<![^"'\s,])([^"'\s,]++)\s+[\d.]+[wx]\b""",
+        r"""(?<![^"'\s,])([^"'\s,]++)(?=\s+[\d.]+[wx]\b|,\s+[^"'\s,]++\s+[\d.]+[wx]\b)""",
     )
+)
+_BEFORE_A_NAME = ('"', "'", "`", "\n", "&quot;")
+_ENDING = re.compile(
+    rf"""\.(?:{"|".join(sorted(kind[1:] for kind in MEDIA_TYPES | WEB_TYPES | SPEC_TYPES))})"""
+    r"""(?:[?#][^"'`&\\\n]*)?(?=\\?["'`]|&quot;)""",
+    re.IGNORECASE,
 )
 _REMOTE = re.compile(r"(?:\w{2,}:)?[/\\]{2}")
 
@@ -55,13 +68,37 @@ def _strings(value: object) -> Iterator[str]:
             yield from _strings(item)
 
 
+def _without_comment(found: re.Match[str]) -> str:
+    """Drop a comment after code. With an odd quote or a tag it can also be a text on the screen, so it stays."""
+    part = found[0]
+    is_comment = not (found["text"] or "<" in part or any(part.count(quote) % 2 for quote in "\"'`"))
+    return " " if is_comment else part
+
+
+def _names(code: str) -> Iterator[str]:
+    """Yield every text in quotes, and also what stands before a file ending with a quote after it.
+
+    One odd quote, as in ``27"``, shifts all pairs after it, and a name between two pairs would be lost.
+    """
+    found = [match for pattern in _NAME_PATTERNS for match in pattern.finditer(code)]
+    yield from (match[1] for match in found)
+    ends = {match.end(1) for match in found}
+    for ending in _ENDING.finditer(code):
+        if ending.end() not in ends:
+            name = code[max(0, ending.start() - LONGEST_NAME) : ending.end()]
+            for quote in _BEFORE_A_NAME:
+                name = name.rpartition(quote)[2]
+            yield name
+
+
 def _texts(source: Path) -> list[str]:
     """Return every text in a file that can name another file."""
     content = source.read_text(encoding="utf-8-sig", errors="replace")
     if source.suffix.lower() in WEB_TYPES:
         code = _COMMENT.sub(" ", content)
-        names = [name for pattern in _NAME_PATTERNS for name in pattern.findall(code)]
-        return [unquote(re.split("[?#]", unescape(name))[0]) for name in names]
+        if source.suffix.lower() != ".css":
+            code = _LINE_END.sub(_without_comment, code)
+        return [unquote(re.split("[?#]", unescape(name))[0]) for name in _names(code)]
     try:
         if source.suffix.lower() == ".json":
             return list(_strings(json.loads(content)))
@@ -72,10 +109,14 @@ def _texts(source: Path) -> list[str]:
 
 
 def _find(name: str, source: Path, page: Path, root: Path) -> Path | None:
-    """Look for a file like the engine does. A name in the local network is not opened, because that would connect."""
+    """Look for a file like the engine or the browser does, which reads the names in a data file from the page.
+
+    A name in the local network is not opened, because that would connect.
+    """
     if _REMOTE.match(name):
         return None
-    folders = [root, source.parent] if source.suffix.lower() in SPEC_TYPES else [source.parent, page.parent, root]
+    folders = [source.parent, page.parent]
+    folders.insert(0 if source.suffix.lower() in SPEC_TYPES else 2, root)
     places = [folder / name for folder in folders]
     if name.startswith("/"):
         places.insert(0, root / name.lstrip("/\\"))

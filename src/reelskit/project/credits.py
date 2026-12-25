@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from reelskit.project.assets import MANIFEST_NAME, AssetRecord, find_record
+from reelskit.project.assets import MANIFEST_NAME, AssetRecord, find_record, sha256_file
 from reelskit.project.licenses import LICENSES, OWN_WORK, License, read_license
 from reelskit.project.workspace import ASSETS
 
@@ -107,11 +107,31 @@ def _warnings(credit: Credit) -> list[str]:
     return [f"{credit.file.as_posix()}: {warning}" for warning in found]
 
 
+def _doubts(file: Path, root: Path, record: AssetRecord, manifest: Path) -> list[str]:
+    """Compare a file with the one that its entry describes. Music can be replaced under the same name."""
+    if not record.sha256.strip():
+        return []
+    name, entry = file.as_posix(), manifest.as_posix()
+    try:
+        same = sha256_file(root / file) == record.sha256.strip().lower()
+    except OSError:
+        advice = "Close the program that uses it"
+        return [f"{name}: cannot be read, so nobody knows whether its entry in {entry} describes this file. {advice}"]
+    if same:
+        return []
+    advice = "Check the title, author, source and license there, then run `reels assets scan`"
+    return [
+        f"{name}: the file changed after the last scan, so its entry in {entry} and this credit may belong to "
+        f"another file. {advice}"
+    ]
+
+
 def review(files: Sequence[Path], root: Path, own: bool = False) -> Review:
     """Make a credit for every file. ``own`` says that the user made the files that no manifest knows."""
     entries = {file: find_record(root, file) for file in files}
     problems = _missing_entries([file for file, entry in entries.items() if entry is None], own)
     items: list[Credit] = []
+    warnings: list[str] = []
     for file, entry in entries.items():
         if entry is None:
             items.append(Credit(file, LICENSES[OWN_WORK], file.stem))
@@ -119,7 +139,9 @@ def review(files: Sequence[Path], root: Path, own: bool = False) -> Review:
             manifest, record = entry
             items.append(_credit(file, record))
             problems += _entry_problems(items[-1], record, manifest)
-    return Review(items, problems, [warning for item in items for warning in _warnings(item)])
+            warnings += _doubts(file, root, record, manifest)
+        warnings += _warnings(items[-1])
+    return Review(items, problems, warnings)
 
 
 def _sentence(credit: Credit) -> str:

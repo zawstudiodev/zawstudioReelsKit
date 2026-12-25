@@ -32,6 +32,10 @@ class LicenseTests(unittest.TestCase):
         for rules, spellings in names.items():
             self.assert_license(f"CC {rules.upper()} 3.0", f"{CC}/licenses/{rules}/3.0/", *spellings)
 
+    def test_a_rule_after_the_version_is_not_lost(self) -> None:
+        self.assert_license("CC BY-NC 4.0", f"{CC}/licenses/by-nc/4.0/", "CC BY 4.0 (NonCommercial)", "CC BY 4.0, NC")
+        self.assert_license("CC BY-NC-ND 3.0 PL", f"{CC}/licenses/by-nc-nd/3.0/pl/", "CC BY-NC 3.0 No Derivatives PL")
+
     def test_a_license_of_one_country_keeps_its_own_text(self) -> None:
         polish = ("CC BY-SA 3.0 PL", "cc-by-sa-3.0-pl", f"{CC}/licenses/by-sa/3.0/pl/")
         self.assert_license("CC BY-SA 3.0 PL", f"{CC}/licenses/by-sa/3.0/pl/", *polish)
@@ -63,6 +67,8 @@ class LicenseTests(unittest.TestCase):
             "used with permission by the author",
             "MIT",
             "Attribution",
+            "not public domain",
+            "not in the public domain",
         )
         for text in (*texts, "Creative Commons", "CC BY-SA-ND 4.0", "CC Sampling Plus 1.0", "Owned by a label"):
             with self.subTest(text):

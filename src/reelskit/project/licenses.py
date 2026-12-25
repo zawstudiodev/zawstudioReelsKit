@@ -62,12 +62,12 @@ _SPELLINGS = {
 }
 _ATTRIBUTION = re.compile(
     r"(?P<cc>^|\bcc\W*(?:org/licenses/|licen[cs]e\W+)?)by(?P<rules>(?:\W+(?:nc|nd|sa))*)\b"
-    r"(?:\W+v?(?P<version>\d(?:\.\d)?)(?!\d))?(?:\W+(?P<country>[a-z]{2,3})\W*$)?"
+    r"(?:\W+v?(?P<version>\d(?:\.\d)?)(?!\d))?(?P<late>(?:\W+(?:nc|nd|sa)\b)*)(?:\W+(?P<country>[a-z]{2,3})\W*$)?"
 )
 _OTHERS = {
     r"\bcc\W*(?:org/publicdomain/)?0\b": "CC0 1.0",
     r"org/publicdomain/mark\b|\bpublic domain mark\b|\bpdm\b": "Public Domain Mark 1.0",
-    r"\bpublic\W?domain\b": "public domain",
+    r"^(?!.*\bno[nt](?:\W+\w+){0,2}\W+public\b).*\bpublic\W?domain\b": "public domain",
     r"\bofl\b|\bopen font licen[cs]e\b": "SIL Open Font License 1.1",
     r"^(?:my |our )?own(?: work\b.*)?$": OWN_WORK,
 }
@@ -75,7 +75,7 @@ _OTHERS = {
 
 def _attribution(found: re.Match[str]) -> License | None:
     """Build a Creative Commons license from its parts. Without the words "CC", a lone "by" is only an author."""
-    rules, version, country = found["rules"], found["version"], found["country"]
+    rules, version, country = found["rules"] + found["late"], found["version"], found["country"]
     if not (found["cc"] or rules or version):
         return None
     name = "-".join(["CC BY", *(rule.upper() for rule in ("nc", "sa", "nd") if rule in rules)])

@@ -1,9 +1,12 @@
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
+import unicodedata
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.project import workspace
@@ -22,7 +25,7 @@ class CreditsTests(unittest.TestCase):
     def film(self, **fields: object) -> None:
         touch(PROJECT / "data" / "film.json", json.dumps(fields).encode())
 
-    def asset(self, path: str, **fields: object) -> None:
+    def asset(self, path: str, /, **fields: object) -> None:
         """Add a file to the shared assets, scan it and fill in its entry by hand."""
         file = touch(Path(path), path.encode())
         records = [record.to_dict() for record in scan(workspace.ASSETS).records]
@@ -155,6 +158,38 @@ class CreditsTests(unittest.TestCase):
         self.assertIn("by Jan Kowalski, licensed under CC BY\n", self.run_command()[1])
         self.song(license="Stock License")
         self.assertIn("the kit does not know the license 'Stock License'", self.warnings())
+
+    def test_a_file_replaced_under_the_same_name_gives_a_warning(self) -> None:
+        self.song()
+        Path(SONG).write_bytes(b"another track")
+        self.assertEqual(
+            self.warnings(),
+            f"[WARN] {SONG}: the file changed after the last scan, so its entry in work/assets/manifest.json and this "
+            "credit may belong to another file. Check the title, author, source and license there, "
+            "then run `reels assets scan`\n",
+        )
+        save_manifest(workspace.ASSETS, scan(workspace.ASSETS).records)
+        self.assertEqual(self.warnings(), "")
+
+    def test_an_entry_without_a_sum_or_in_capital_letters_gives_no_warning(self) -> None:
+        self.song()
+        for text in ("", load_manifest(workspace.ASSETS)[0].sha256.upper()):
+            with self.subTest(text):
+                self.song(sha256=text)
+                self.assertEqual(self.warnings(), "")
+
+    def test_a_file_that_another_program_holds_open_still_gets_its_credit(self) -> None:
+        self.song()
+        with mock.patch.object(hashlib, "file_digest", side_effect=PermissionError(13, "Permission denied")):
+            code, output, errors = self.run_command()
+        self.assertEqual(code, 0)
+        self.assertIn('Music: "Żółty song" by Jan Kowalski', output)
+        self.assertIn(f"[WARN] {SONG}: cannot be read, so nobody knows whether its entry in", errors)
+        self.assertIn("Close the program that uses it", errors)
+
+    def test_a_name_saved_with_separate_marks_belongs_to_the_same_file(self) -> None:
+        self.song(path=unicodedata.normalize("NFD", "music/Żółty song.mp3"))
+        self.assertIn('Music: "Żółty song" by Jan Kowalski', self.post())
 
     def test_a_missing_file_gives_a_warning(self) -> None:
         self.song()

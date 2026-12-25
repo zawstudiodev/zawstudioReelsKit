@@ -85,9 +85,75 @@ class UsedAssetsTests(unittest.TestCase):
             '<!-- <img src="old.png"> --><link href="style.css"><script src="film.js"></script>',
             style_css='/* a { background: url("old.png") } */ b { color: red; } /* url(old.png) */',
             film_js="""  // load('old.png')
+            // if (a < b) don't load('old.png')
             const type = 'image/*'; load('new.png'); /* load('old.png') */ const link = 'https://example.com';""",
         )
         self.assertEqual(found, ["reel/film/new.png"])
+
+    def test_a_comment_after_code_does_not_count(self) -> None:
+        self.add("reel/film/old.png", "reel/film/new.png")
+        for code in (
+            "load('new.png');",
+            'a["new.png"] = {}',
+            "const b = `new.png`,",
+            "const c = \"it's\", d = 'new.png';",
+        ):
+            with self.subTest(code):
+                found = self.page_files("<script src='film.js'></script>", film_js=f"{code} // before: 'old.png'")
+                self.assertEqual(found, ["reel/film/new.png"])
+
+    def test_two_slashes_in_a_text_are_not_a_comment(self) -> None:
+        self.add("reel/film/new.png")
+        for code in (
+            "const text = 'Kino // Lato', photo = 'new.png';",
+            """s.split(/"/); const text = "Kino // Lato", photo = 'new.png';""",
+            """const page = `\n<p>Kino // Lato</p><img src="new.png">`;""",
+            "const link = 'https://example.org/', photo = 'new.png';",
+        ):
+            with self.subTest(code):
+                found = self.page_files("<script src='film.js'></script>", film_js=code)
+                self.assertEqual(found, ["reel/film/new.png"])
+        for html in ('<p>Kino // Lato</p><img src="new.png">', '<p>\n// Lato <img src="new.png">\n</p>'):
+            with self.subTest(html):
+                self.assertEqual(self.page_files(html), ["reel/film/new.png"])
+
+    def test_an_odd_quote_hides_no_file(self) -> None:
+        self.add("reel/film/my photo.png")
+        for code in (
+            """const a = { text: 'Ekran 27"', photo: "my photo.png" };""",
+            """const a = { text: "Rock 'til dawn", photo: 'my photo.png' };""",
+            """s.split(/"/); load("my photo.png?v=2");""",
+            """s.split(/`/);\nload(`my photo.png`);""",
+            r"""body.innerHTML = "<img src=\"my photo.png\">";""",
+        ):
+            with self.subTest(code):
+                found = self.page_files('<p>27" 4K</p><script src="film.js"></script>', film_js=code)
+                self.assertEqual(found, ["reel/film/my photo.png"])
+        for html in (
+            '<p>Ekran 27" 4K</p><img src="my photo.png">',
+            """<p>27"</p><p>it's</p><img src='my photo.png'>""",
+            """<div data-photos="[&quot;my photo.png&quot;]"></div>""",
+        ):
+            with self.subTest(html):
+                self.assertEqual(self.page_files(html), ["reel/film/my photo.png"])
+
+    def test_a_name_that_an_odd_quote_cuts_is_listed(self) -> None:
+        self.add("reel/film/it's.png")
+        self.write(PAGE, """<p>Ekran 27" 4K</p><img src="it's.png"><img src="gone.png">""")
+        found = self.find("motion.json", page=PAGE)
+        self.assertEqual(found.files, [])
+        self.assertEqual(found.unresolved, [(Path(PAGE), "s.png"), (Path(PAGE), "gone.png")])
+
+    def test_a_picture_without_a_size_in_a_list_of_sizes_is_found(self) -> None:
+        self.add("reel/film/one.png", "reel/film/two.png")
+        found = self.page_files('<img srcset="one.png, two.png 2x">')
+        self.assertEqual(found, ["reel/film/one.png", "reel/film/two.png"])
+
+    def test_a_data_file_names_files_like_the_page_does(self) -> None:
+        self.add("reel/film/img/near page.png", "reel/film/data/near data.png")
+        self.write("reel/film/data/pictures.json", '["img/near page.png", "near data.png"]')
+        found = self.page_files("<script>fetch('data/pictures.json')</script>")
+        self.assertEqual(found, ["reel/film/img/near page.png", "reel/film/data/near data.png"])
 
     def test_the_score_names_files_from_the_root_or_next_to_itself(self) -> None:
         self.add("music/beat.wav", "reel/film/hit.wav", "old.wav")

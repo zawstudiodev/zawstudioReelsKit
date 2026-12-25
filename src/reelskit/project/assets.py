@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import unicodedata
 from collections.abc import Container, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from itertools import chain, count
@@ -126,13 +127,19 @@ def load_manifest(root: Path) -> list[AssetRecord]:
     return records
 
 
+def _composed(name: str) -> str:
+    """Return one form of letters such as "ż". macOS can save them as a letter and a separate mark."""
+    return unicodedata.normalize("NFC", name)
+
+
 def find_record(root: Path, file: Path) -> tuple[Path, AssetRecord] | None:
     """Look the file up in the nearest manifest above it, but never outside the repository root."""
     root, file = root.resolve(), (root / file).resolve()
     for folder in file.parents:
         if folder.is_relative_to(root) and (folder / MANIFEST_NAME).is_file():
-            path, manifest = file.relative_to(folder).as_posix(), folder.relative_to(root) / MANIFEST_NAME
-            return next(((manifest, record) for record in load_manifest(folder) if record.path == path), None)
+            path, manifest = _composed(file.relative_to(folder).as_posix()), folder.relative_to(root) / MANIFEST_NAME
+            records = load_manifest(folder)
+            return next(((manifest, record) for record in records if _composed(record.path) == path), None)
     return None
 
 
