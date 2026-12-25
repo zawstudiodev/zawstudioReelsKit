@@ -4,15 +4,19 @@ import json
 import shutil
 import subprocess
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from math import inf
 from pathlib import Path
 from typing import Any
 
-from reelskit.delivery.video_input import video_input
+from reelskit.delivery.video_input import picture_input, video_input
 from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
-from reelskit.film.clip_fill import background, blur_size, on_background
+from reelskit.film.clip_fill import Fill, background, blur_size, on_background
+from reelskit.film.clip_layout import place_problems
+from reelskit.film.clip_window import MIDDLE, SlotView, slot_views
+from reelskit.film.picture import picture_size
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
-from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
+from reelskit.film.spec import PICTURE_TYPES, Audio, Clip, FilmSpec, PlacedLayout, Scene
 from reelskit.sound.in_place import IN_PLACE
 from reelskit.standards import HD_MIN_WIDTH, SD_MAX_LINES
 
@@ -25,13 +29,16 @@ MEASURABLE_S = 0.5
 _UNSTATED = frozenset({"unknown", "unspecified", "reserved"})
 _ENTRIES = (
     "stream=codec_type,width,height,color_space,color_transfer,color_primaries,start_time,duration"
-    ":stream_disposition=attached_pic:format=start_time,duration"
+    ",sample_aspect_ratio:stream_disposition=attached_pic:stream_side_data=rotation:format=start_time,duration"
 )
 
 
 @dataclass(frozen=True, slots=True)
 class Source:
-    """Facts about a video file. A color tag is None when the file does not state it."""
+    """Facts about a video file. A color tag is None when the file does not state it.
+
+    ``shape`` is the width of the shown picture divided by its height, also of a video that a phone recorded lying.
+    """
 
     file: Path
     size: tuple[int, int]
@@ -40,6 +47,7 @@ class Source:
     primaries: str | None = None
     transfer: str | None = None
     has_sound: bool = False
+    shape: float = 1
 
     @property
     def is_hdr(self) -> bool:
@@ -52,18 +60,36 @@ class Source:
 
 @dataclass(frozen=True, slots=True)
 class Part:
-    """The part of a video that one scene shows, with the frames of the film that it fills."""
+    """The part of a video that one scene shows, with the frames of the film that it fills.
+
+    A clip in a layout has its ``view``, and the first of them also brings the ``fill`` behind the slots.
+    """
 
     clip: Clip
     source: Source
     frames: range
+    view: SlotView | None = None
+    fill: Fill | None = None
+
+
+def _is_picture(file: Path) -> bool:
+    return file.suffix.lower() in PICTURE_TYPES
+
+
+def _input(file: Path) -> list[str]:
+    return picture_input(file) if _is_picture(file) else video_input(file)
+
+
+def _damaged(file: Path) -> ValueError:
+    kind = "picture" if _is_picture(file) else "video"
+    return ValueError(f"cannot read {file.name}, it is damaged, not fully copied or not a {kind}")
 
 
 def _ask(file: Path, *arguments: str) -> str:
-    command = ["ffprobe", "-v", "error", *arguments, *video_input(file)]
+    command = ["ffprobe", "-v", "error", *arguments, *_input(file)]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     if result.returncode != 0:
-        raise ValueError(f"cannot read {file.name}, it is damaged, not fully copied or not a video")
+        raise _damaged(file)
     return result.stdout
 
 
@@ -81,6 +107,17 @@ def _duration(file: Path, picture: dict[str, Any], container: dict[str, Any]) ->
     return float(container["duration"]) if "duration" in container else _last_moment(file) - start
 
 
+def _shape(file: Path, picture: dict[str, Any]) -> float:
+    """Return the shape of the shown picture. A phone stores a turned picture, and some files stretched pixels."""
+    if _is_picture(file) and (size := picture_size(file)):
+        return size[0] / size[1]
+    across, down = picture.get("sample_aspect_ratio", "1:1").split(":")
+    pixel = int(across) / int(down) if int(across) and int(down) else 1.0
+    shape: float = picture["width"] / picture["height"] * pixel
+    turned = any(round(data.get("rotation", 0)) % 180 for data in picture.get("side_data_list", ()))
+    return 1 / shape if turned else shape
+
+
 def _stated(tag: str | None) -> str | None:
     return None if tag in _UNSTATED else tag
 
@@ -92,29 +129,58 @@ def read_source(file: Path) -> Source:
     if not pictures:
         raise ValueError(f"{file.name} has no picture, it is not a video")
     picture = pictures[0]
+    if not picture["width"] or not picture["height"]:
+        raise _damaged(file)
     return Source(
         file,
         size=(picture["width"], picture["height"]),
-        duration=_duration(file, picture, answer["format"]),
+        duration=inf if _is_picture(file) else _duration(file, picture, answer["format"]),
         matrix=_stated(picture.get("color_space")),
         primaries=_stated(picture.get("color_primaries")),
         transfer=_stated(picture.get("color_transfer")),
         has_sound=any(item["codec_type"] == "audio" for item in streams),
+        shape=_shape(file, picture),
     )
 
 
+def _views(scene: Scene, spec: FilmSpec) -> Sequence[SlotView | None]:
+    """Return the view of every clip of a scene. A clip without a layout has none."""
+    if not isinstance(scene.layout, PlacedLayout):
+        return [None] * len(scene.clips)
+    return slot_views(scene.layout, scene.layout.stages, spec.size, scene.frames(spec.fps).start, spec.fps)
+
+
+def _parts(spec: FilmSpec, sources: Sequence[Source]) -> list[Part]:
+    """Join every clip of the film with its file. A slot with the fit ``contain`` takes the shape of its picture."""
+    shots = [
+        (scene.frames(spec.fps), *shot)
+        for scene in spec.scenes
+        for shot in zip(scene.clips, _views(scene, spec), scene.fills, strict=True)
+    ]
+    parts: list[Part] = []
+    for (frames, clip, view, fill), source in zip(shots, sources, strict=True):
+        shown = view.fitted(source.shape) if view and clip.fit == "contain" else view
+        parts.append(Part(clip, source, frames, shown, fill if view and fill.fill else None))
+    return parts
+
+
 def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
-    """Read the video of every scene with a clip."""
-    parts = [(scene.clip, scene.frames(spec.fps)) for scene in spec.scenes if scene.clip is not None]
-    if parts and shutil.which("ffprobe") is None:
+    """Read the video of every scene with a clip or a layout."""
+    clips = [clip for scene in spec.scenes for clip in scene.clips]
+    if clips and shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, a film with clips needs it")
-    return [Part(clip, read_source((root / clip.file).resolve()), frames) for clip, frames in parts]
+    return _parts(spec, [read_source((root / clip.file).resolve()) for clip in clips])
 
 
 def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
     """Return the parts with the clips of the scaled film, whose places fit its size."""
-    clips = (scene.clip for scene in spec.scenes if scene.clip is not None)
-    return [replace(part, clip=clip) for part, clip in zip(parts, clips, strict=True)]
+    return _parts(spec, [part.source for part in parts])
+
+
+def masks(parts: Sequence[Part]) -> dict[str, bytes]:
+    """Return the pictures by file name that cut the clips of a layout to their slots."""
+    files = (part.view.masks(number) for number, part in enumerate(parts) if part.view)
+    return dict(item for found in files for item in found.items())
 
 
 def _opened_at(clip: Clip) -> float:
@@ -131,7 +197,7 @@ def inputs(parts: Sequence[Part]) -> list[str]:
     for part in parts:
         if start := _opened_at(part.clip):
             arguments += ["-noaccurate_seek", "-ss", f"{start:.6f}"]
-        arguments += video_input(part.source.file)
+        arguments += _input(part.source.file)
     return arguments
 
 
@@ -144,14 +210,15 @@ def _frame_rate(part: Part, fps: int) -> list[str]:
     return [f"setpts=PTS{shift:+.6f}/TB", f"fps={fps}:start_time=0"]
 
 
-def _place(frames: range) -> list[str]:
+def _held(frames: range) -> list[str]:
     """Fill every frame of the scene, and hold the last picture when the video ends a moment too early."""
-    return [
-        "format=rgb24",
-        "tpad=stop=-1:stop_mode=clone",
-        f"trim=end_frame={len(frames)}",
-        f"setpts=PTS+{frames.start}",
-    ]
+    return ["tpad=stop=-1:stop_mode=clone", f"trim=end_frame={len(frames)}"]
+
+
+def _place(part: Part) -> list[str]:
+    """Move a clip to its scene. The clip of a layout already fills it, because its slot can move in every frame."""
+    filled = [] if part.view else ["format=rgb24", *_held(part.frames)]
+    return [*filled, f"setpts=PTS+{part.frames.start}"]
 
 
 def _color_tags(source: Source) -> list[str]:
@@ -168,22 +235,36 @@ def _color_tags(source: Source) -> list[str]:
     return [f"setparams={':'.join(missing)}"] if missing else []
 
 
-def _fit(fit: str, size: tuple[int, int]) -> list[str]:
-    """Scale to the whole frame and cut off the rest, or show the whole picture inside the frame."""
+def _fit(fit: str, size: tuple[int, int], focus: tuple[float, float] | None = None) -> list[str]:
+    """Scale to the whole frame and cut off the rest far from the focus, or show the whole picture inside the frame."""
     width, height = size
     side = "max" if fit == "cover" else "min"
     scaled = f"w={side}({width}\\,round({height}*dar)):h={side}({height}\\,round({width}/dar))"
     scale = f"scale={scaled}:flags=bicubic+accurate_rnd+full_chroma_int"
-    return [scale, f"crop={width}:{height}"] if fit == "cover" else [scale]
+    if fit != "cover":
+        return [scale]
+    corner = f":x=clip({focus[0]:g}*iw-ow/2\\,0\\,iw-ow):y=clip({focus[1]:g}*ih-oh/2\\,0\\,ih-oh)" if focus else ""
+    return [scale, f"crop={width}:{height}{corner}"]
 
 
 def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[str]:
     """Scale the clip into the place below its ``y``, and put it on its background when it has a ``fill``."""
-    picture = _fit(clip.fit, (size[0], size[1] - (clip.y or 0)))
+    picture = _fit(clip.fit, (size[0], size[1] - (clip.y or 0)), clip.focus)
     if clip.fill is None:
         return picture
     cover = _fit("cover", blur_size(size) if clip.fill == "blur" else size)
     return [on_background(clip, picture, background(clip, cover, size, fps, number), number)]
+
+
+def _slotted(part: Part, view: SlotView, size: tuple[int, int], fps: int, number: int) -> list[str]:
+    """Cut the clip to its slot. The first clip of a layout can also bring the background of all slots."""
+    picture = [view.filters(part.clip.focus or MIDDLE, fps, number)]
+    if part.fill is None:
+        return [*_held(part.frames), *picture]
+    cover = _fit("cover", blur_size(size) if part.fill.fill == "blur" else size)
+    left, top, *_ = view.outline
+    behind = background(part.fill, cover, size, fps, number)
+    return [*_held(part.frames), on_background(part.fill, picture, behind, number, f"x={left}:y={top}")]
 
 
 def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
@@ -192,22 +273,29 @@ def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> Clip
     return ClipChain(
         frame_rate=_frame_rate(part, fps),
         colors=[*_color_tags(source), *conversion],
-        fit=_filled(part.clip, size, fps, number),
+        fit=_slotted(part, part.view, size, fps, number) if part.view else _filled(part.clip, size, fps, number),
     )
 
 
 def chains(parts: Sequence[Part], first_input: int, size: tuple[int, int], fps: int) -> list[str]:
     """Return the filters that turn each video into RGB pictures at the size, frame rate and time of its scene."""
     return [
-        f"[{first_input + index}:V:0]{_treatment(part, size, fps, index)},{','.join(_place(part.frames))}[clip{index}]"
+        f"[{first_input + index}:V:0]{_treatment(part, size, fps, index)},{','.join(_place(part))}[clip{index}]"
         for index, part in enumerate(parts)
     ]
 
 
+def _corner(part: Part) -> str:
+    """Return where the picture of a part goes. A filled one is already as large as the frame."""
+    if part.view and part.fill is None:
+        left, top, *_ = part.view.outline
+        return f"x={left}:y={top}"
+    return f"x=(W-w)/2:y={'0' if part.fill or part.clip.fill else part.clip.top}"
+
+
 def layers(parts: Sequence[Part]) -> list[str]:
-    """Return the filters that paint the videos in the frame. A filled clip is already as large as the frame."""
-    tops = ["0" if part.clip.fill else part.clip.top for part in parts]
-    return [f"[clip{index}]overlay=x=(W-w)/2:y={top}:eof_action=pass:format=rgb" for index, top in enumerate(tops)]
+    """Return the filters that paint the videos in the frame."""
+    return [f"[clip{index}]overlay={_corner(part)}:eof_action=pass:format=rgb" for index, part in enumerate(parts)]
 
 
 def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
@@ -262,30 +350,37 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
     return problems
 
 
+def _file_problems(scene: Scene, clip: Clip, root: Path, fps: int, *, can_read: bool) -> list[str]:
+    file = root / clip.file
+    if not file.is_file():
+        folder = "photos" if clip.is_picture else "video"
+        return [f"missing clip file: {clip.file} (put it in work/assets/{folder})"]
+    try:
+        return _source_problems(scene, clip, read_source(file), fps) if can_read else []
+    except ValueError as error:
+        return [str(error)]
+
+
 def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
     """Return what stops a clip from filling its scene. Without ffmpeg only the presence of the files is checked."""
     problems: list[str] = []
     can_read = not _missing_programs()
     for index, scene in enumerate(spec.scenes, start=1):
-        if scene.clip is None:
-            continue
-        found: list[str] = []
-        file = root / scene.clip.file
-        if not file.is_file():
-            found = [f"missing clip file: {scene.clip.file} (put it in work/assets/video)"]
-        elif can_read:
-            try:
-                found = _source_problems(scene, scene.clip, read_source(file), spec.fps)
-            except ValueError as error:
-                found = [str(error)]
-        found += scene.clip.problems(root, spec.size[1])
-        problems += [f"scene {index}: {problem}" for problem in found]
+        name = f"scene {index}"
+        for number, clip in enumerate(scene.clips, start=1):
+            owner = f"{name}, slot {number}" if scene.layout else name
+            found = _file_problems(scene, clip, root, spec.fps, can_read=can_read)
+            problems += [f"{owner}: {problem}" for problem in found]
+        if fill := scene.layout or scene.clip:
+            problems += [f"{name}: {problem}" for problem in fill.problems(root, spec.size[1])]
+        if isinstance(scene.layout, PlacedLayout):
+            problems += [f"{name}: {problem}" for problem in place_problems(scene.layout.stages, spec.size)]
     return problems
 
 
 def clip_notes(spec: FilmSpec) -> list[str]:
     """Say what ``clip_problems`` could not check."""
-    missing = _missing_programs() if any(scene.clip for scene in spec.scenes) else []
+    missing = _missing_programs() if any(scene.clips for scene in spec.scenes) else []
     if not missing:
         return []
     return [f"{' and '.join(missing)} not found in PATH, so the length, sound and colors of the clips were not checked"]

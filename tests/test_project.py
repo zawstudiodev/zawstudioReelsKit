@@ -10,6 +10,7 @@ from typing import Any
 from unittest import mock
 
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
+from reelskit.film.clips import Source
 from reelskit.project import captions
 from reelskit.project import scaffold as scaffolding
 from reelskit.project.assets import AssetRecord, load_manifest, save_manifest
@@ -442,6 +443,21 @@ class ConfigTests(unittest.TestCase):
                 self.assertEqual(len(notes), len(expected), notes)
                 for note, part in zip(notes, expected, strict=True):
                     self.assertTrue(note.startswith("film.json: scene ") and part in note, note)
+
+    def test_face_under_the_interface_gives_a_warning(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        self.configure(duration_s=15)
+        touch(self.project / "Main.ttf", tiny_font("AB"))
+        slots = [{"file": touch(Path(name)).as_posix(), "focus": [0.5, 0.95]} for name in ("a.mp4", "b.mp4")]
+        layout = {"name": "picture-in-picture", "slots": slots}
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        self.enterContext(mock.patch("shutil.which", return_value="ffprobe"))
+        source = Source(Path("a.mp4"), (1080, 1920), 20, shape=9 / 16)
+        for reader in ("clips", "layout_notes"):
+            self.enterContext(mock.patch(f"reelskit.film.{reader}.read_source", return_value=source))
+        self.assertEqual(self.film_problems(film | {"scenes": [scene(layout=layout)]}), [])
+        faces = [note for note in warnings(self.project) if "focus point" in note]
+        self.assertEqual([note[:59] for note in faces], ["film.json: scene 1, slot 1: from 0 s on the focus point is "])
 
     def test_wrong_fps_and_format_are_reported(self) -> None:
         errors = validate_config(default_config("reel") | {"fps": 29, "format": "16:9"})

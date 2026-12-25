@@ -1,0 +1,1 @@
+A scene of a text film can show two or three clips or pictures at once: split screen, three rows, picture-in-picture or free places, with a gap, round corners, a border and a movement from one layout to the next. Film pages get the same layouts with `layout()`, and a clip can keep a chosen point with `focus`.

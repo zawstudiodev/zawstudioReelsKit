@@ -103,6 +103,10 @@ class ColorTests(unittest.TestCase):
             with self.subTest(brand=brand, clip=clip):
                 self.assertEqual(self.colors(brand, **clip), expected)
 
+    def test_space_behind_a_layout_takes_the_same_colors(self) -> None:
+        data = {"background": BACKGROUND, "scenes": [{"layout": {"fill": "color"}}]}
+        self.assertEqual(with_project_colors(data, BRAND)["scenes"][0]["layout"]["fill_color"], BRAND[0])
+
     def test_wrong_background_is_not_taken(self) -> None:
         for value in ("black", None, 5):
             with self.subTest(value):

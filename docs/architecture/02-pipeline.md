@@ -281,7 +281,7 @@ It works the same for both kinds of films: six frames in a row, each 360 px wide
 | Film | Moments without `--at` |
 |---|---|
 | `motion.json` | 24 at even distances |
-| `film.json` with scenes | three of every scene: the first frame that shows every text after its fade, the middle and the last frame |
+| `film.json` with scenes | three of every scene: the first frame that shows every text after its fade, the middle and the last frame. A [layout](#several-clips-at-once) also gives the frame after each of its changes |
 | `film.json` with a `composition` | 24 at even distances, because the scenes are inside the page |
 
 Without `--at` a sheet has at most 24 frames. A text film with too many scenes for three frames each shows two of every scene, after the fades and at the end.
@@ -330,9 +330,10 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `font` | `font` of the film | relative path to an existing file |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
-| `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
+| `clip` | none | your own video or picture behind the text, see [below](#your-own-video-clips) |
+| `layout` | none | two or three clips at once, see [below](#several-clips-at-once) |
 
-A scene has `start`, `end` and either `text` or `texts`. Only a scene with a `clip` can go without a text. The other fields are optional.
+A scene has `start`, `end` and either `text` or `texts`. Only a scene with a `clip` or a `layout` can go without a text. The other fields are optional.
 It is on screen from `start` up to, but not including, `end`, so the next scene can start at the same second.
 Its text fades in from transparent within `fade_s` seconds, default 0.4, so save a cover after the fade. With `fade_s: 0` the text is fully visible from the first frame.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width of each line is measured with the font.
@@ -437,7 +438,7 @@ For recordings without a picture, WCAG 2.2 asks for 20 dB at its highest level, 
 
 ### Your own video clips
 
-A scene can show a video that you recorded, behind its text, boxes and logo:
+A scene can show a video that you recorded, or a picture, behind its text, boxes and logo:
 
 ```json
 {
@@ -450,9 +451,10 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 
 | Field | Rule |
 |---|---|
-| `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
-| `from_s` | the second of the video at which the scene starts, default 0 |
+| `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, or a PNG, JPEG or WebP picture, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
+| `from_s` | the second of the video at which the scene starts, default 0. A picture has none |
 | `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
+| `focus` | the point that `cover` keeps, as shares of the width and the height of the picture, for example `[0.7, 0.5]`; without it the middle stays |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
 | `y` | only with `contain`: the top of the video in the frame, from 0 to 1720; without it the video stands in the middle |
 | `fill` | only with `contain`: what fills the [space around the video](#space-around-a-wide-clip): `blur`, `color`, `gradient` or `image` |
@@ -472,11 +474,13 @@ A quiet recording is raised together with its noise. The render stops when the u
 
 | `reels check` finds | Result |
 |---|---|
-| a missing file, or one that ffmpeg cannot read as a video | `[FAIL]` |
+| a missing file, or one that ffmpeg cannot read as a video or a picture | `[FAIL]` |
 | a video that ends more than one frame before its scene | `[FAIL]` with both lengths |
 | a `volume` above 0 for a video without sound | `[FAIL]` |
 | HDR or wide colors, and an ffmpeg without the filters that convert them | `[FAIL]` |
 | a `y` outside the frame, a missing `fill_image`, or a field that the chosen `fill` does not use | `[FAIL]` |
+| a slot of a [layout](#several-clips-at-once) that leaves the frame or is too small, or a change outside its scene | `[FAIL]` |
+| a `focus` in a slot that an app would cover | `[WARN]` |
 | no license in the nearest `manifest.json` | `[WARN]` |
 | no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
 
@@ -517,6 +521,57 @@ and all of them stay outside the [covered zones](13-render-settings.md#covered-z
   the `background` of the film is used. Write a name such as `"fill_color": "brand.accent"` to choose one.
 - **Text on the blur:** the color values of the blurred copy are lowered to 58%. White on its brightest place has a contrast of 3.03:1, above the 3:1 that WCAG 2.2 asks for large text
   ([success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), checked on 2026-12-25). Small text needs a box. The other fills are not made darker.
+
+### Several clips at once
+
+A reaction, a comparison or a talk needs two or three pictures on the screen. A scene then has a `layout` instead of a `clip`:
+
+```json
+{
+  "scenes": [
+    {
+      "start": 0, "end": 6,
+      "layout": {
+        "name": "top-bottom",
+        "radius": 40,
+        "border": 8,
+        "slots": [
+          { "file": "work/assets/video/goal.mp4", "volume": 1 },
+          { "file": "work/assets/video/my-face.mov", "focus": [0.5, 0.35] }
+        ],
+        "changes": [{ "start": 3, "name": "picture-in-picture", "corner": "bottom-left" }]
+      }
+    }
+  ]
+}
+```
+
+| `name` | Slots |
+|---|---|
+| `top-bottom` | two, one above the other |
+| `side-by-side` | two, next to each other |
+| `three-rows` | three, one above the other |
+| `picture-in-picture` | the first fills the frame, the second is a window of 390 × 520 px in a `corner` of the safe area: `top-left`, `top-right` (default), `bottom-left` or `bottom-right` |
+
+| Field | Rule |
+|---|---|
+| `slots` | the clips in this order, a later one lies over an earlier one. Each has `file`, `from_s`, `fit`, `volume` and `focus` like [a single clip](#your-own-video-clips) |
+| `area` | `visible` (default) keeps the slots between the [covered zones](13-render-settings.md#covered-zones) of the platform. With `frame` the outer slots reach the edges of the frame, and the cuts between them stay in the uncovered part |
+| `gap`, `margin` | px between the slots, default 16, and around them, default 0 |
+| `radius`, `border`, `border_color` | round corners and a line inside the edge of every slot, default 0, 0 and `#FFFFFF`. A slot as large as the frame has neither |
+| `places` | instead of `name`: your own positions, one `{ "x": 90, "y": 300, "w": 900, "h": 500 }` for every slot, at least 100 px on each side and inside the frame |
+| `changes` | the next layouts of the same scene: `start` in seconds of the film, `name` or `places` with `corner` or `area`, and `move_s`, the length of the movement, default 0.5; 0 is a cut |
+| `fill`, `fill_color`, `fill_end_color`, `fill_image` | what stands [behind the slots](#space-around-a-wide-clip), by default the background of the film. `blur` uses the first slot |
+
+- **Every slot plays from the start of the scene.** To go on with the same clips in the next scene, add the length of this scene to their `from_s`.
+- **Sound:** clips are silent by default, also in a layout, so only the slots with a `volume` are heard.
+- **Faces:** `focus` names the important point of a picture, as shares of its width and height: `[0.5, 0.35]` is in the middle and a little above the center.
+  The crop brings this point as near as it can to the middle of the uncovered part of its slot. `reels check` prints `[WARN]` when an app would still cover it.
+- **Changes:** a layout with fewer slots shows the first ones, and the others wait below the frame. All slots move, grow and get their corners together.
+- **Pictures:** a slot can show a PNG, JPEG or WebP picture. For an animated scene, render it with `motion.json` first and use the finished film as a clip.
+  In an animated film the function [`layout()`](03-providers.md#layouts-of-a-film-page) gives the same layouts to elements of the page.
+
+[examples/reaction-film](../../examples/README.md) is a finished animated film with a split screen that turns into a picture-in-picture and back.
 
 ### Captions of a text film
 

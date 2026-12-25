@@ -4,18 +4,20 @@ import re
 from dataclasses import asdict, dataclass, fields, replace
 from math import log10
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
-from reelskit.delivery.profiles import PLATFORMS, Platform
+from reelskit.delivery.profiles import PLATFORMS, Platform, Zones
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
 from reelskit.film.clip_fill import Fill
+from reelskit.film.clip_layout import SlotLayout, Stage
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.project import theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
 
 CLIP_FITS = ("cover", "contain")
+PICTURE_TYPES = (".jpeg", ".jpg", ".png", ".webp")
 COMPOSITION_DEFAULTS = {
     "provider": "hyperframes",
     "size": list(LAYOUT_SIZE),
@@ -54,29 +56,79 @@ class Logo:
 
 @dataclass(frozen=True, slots=True)
 class Clip(Fill):
-    """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out."""
+    """Own video or picture behind the texts.
+
+    ``volume`` is applied after the loudness target, and 0 leaves its sound out. ``focus`` is the point that a crop
+    keeps, as shares of the width and the height of the picture. Without it the middle stays.
+    """
 
     file: str
     from_s: float = 0
     fit: str = "cover"
     volume: float = 0
+    focus: tuple[float, float] | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
             raise ValueError("from_s cannot be negative")
+        if self.is_picture and self.from_s:
+            raise ValueError("from_s: only for a video, not for a picture")
         if self.fit not in CLIP_FITS:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
+        if self.focus is not None and not all(0 <= share <= 1 for share in self.focus):
+            raise ValueError("focus must be two shares of the picture from 0 to 1, for example [0.5, 0.3]")
         for name, value in (("fill_color", self.fill_color), ("fill_end_color", self.fill_end_color)):
             if value is not None and not is_hex_color(value):
                 raise ValueError(f"invalid {name}: {value}")
         self.check_fill(self.fit)
 
+    @property
+    def is_picture(self) -> bool:
+        return self.file.lower().endswith(PICTURE_TYPES)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Layout(SlotLayout):
+    """Several clips or pictures in one scene. Each of them plays from the start of the scene."""
+
+    slots: tuple[Clip, ...]
+
+    def __post_init__(self) -> None:
+        self.check_layout(len(self.slots))
+        for name in ("fill_color", "fill_end_color", "border_color"):
+            value = getattr(self, name)
+            if value is not None and not is_hex_color(value):
+                raise ValueError(f"invalid {name}: {value}")
+        for number, slot in enumerate(self.slots, start=1):
+            if given := [name for name in Fill.__dataclass_fields__ if getattr(slot, name) is not None]:
+                raise ValueError(f"slot {number}: {', '.join(given)}: not used in a slot")
+
+    def placed(self, start: float, size: tuple[int, int], zones: Zones) -> PlacedLayout:
+        """Calculate the window of every slot in a frame of this size."""
+        given = {field.name: getattr(self, field.name) for field in fields(Layout)}
+        return PlacedLayout(**given, zones=zones, stages=self.arranged(len(self.slots), start, size, zones))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlacedLayout(Layout):
+    """Layout that knows where its slots are. The ``zones`` always belong to the frame of 1080 x 1920 px."""
+
+    zones: Zones
+    stages: tuple[Stage, ...]
+
+    def grown(self, factor: float) -> Self:
+        stages = tuple(stage.grown(factor) for stage in self.stages)
+        return replace(self, radius=round(self.radius * factor), border=round(self.border * factor), stages=stages)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Scene(TextBlock):
-    """Part of a film with one text of its own, or with several ``texts``. Only a scene with a clip needs no text."""
+    """Part of a film with one text of its own, or with several ``texts``.
+
+    Only a scene with a clip or a ``layout`` of several clips needs no text.
+    """
 
     start: float
     end: float
@@ -85,13 +137,18 @@ class Scene(TextBlock):
     boxes: tuple[Box, ...] = ()
     logo: Logo | None = None
     clip: Clip | None = None
+    layout: Layout | None = None
 
     def __post_init__(self) -> None:
-        if not self.text.strip() and not self.texts and self.clip is None:
-            raise ValueError("text cannot be empty, only a scene with a clip can go without it")
+        if not self.text.strip() and not self.texts and not self.clips:
+            raise ValueError("text cannot be empty, only a scene with a clip or a layout can go without it")
         if not 0 <= self.start < self.end:
-            name = self.text[:20] or (self.clip.file if self.clip else "")
+            name = self.text[:20] or (self.clips[0].file if self.clips else "")
             raise ValueError(f"scene '{name}': start must be lower than end")
+        if self.layout is not None:
+            if self.clip is not None:
+                raise ValueError("clip: not used with a layout, put it in one of the slots")
+            self.layout.check_times(self.start, self.end)
         if self.texts:
             self._check_texts()
         else:
@@ -119,10 +176,23 @@ class Scene(TextBlock):
         own = ({name: value for name, value in asdict(block).items() if value is not None} for block in self.texts)
         return tuple(Scene(**times | values) for values in own) or ((self,) if self.text.strip() else ())
 
+    @property
+    def clips(self) -> tuple[Clip, ...]:
+        """Return the clip of the scene, or those in the slots of its layout."""
+        if self.layout is not None:
+            return self.layout.slots
+        return (self.clip,) if self.clip else ()
+
+    @property
+    def fills(self) -> tuple[Fill, ...]:
+        """Return what fills the space around each clip. The first slot stands for the whole layout."""
+        return (self.layout, *self.layout.slots[1:]) if self.layout is not None else self.clips
+
     def placed(self, platform: Platform) -> Scene:
+        layout = self.layout.placed(self.start, LAYOUT_SIZE, platform.zones) if self.layout is not None else None
         if self.texts:
-            return replace(self, texts=tuple(placed(block, platform) for block in self.texts))
-        return placed(self, platform)
+            return replace(self, layout=layout, texts=tuple(placed(block, platform) for block in self.texts))
+        return replace(placed(self, platform), layout=layout)
 
     def grown(self, factor: float) -> Scene:
         if self.texts:
@@ -197,8 +267,8 @@ class FilmSpec:
     @property
     def recordings(self) -> list[str]:
         """Own video, picture and sound files that the film shows or plays."""
-        clips = [scene.clip for scene in self.scenes if scene.clip]
-        shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
+        clips = [pair for scene in self.scenes for pair in zip(scene.clips, scene.fills, strict=True)]
+        shown = [file for clip, fill in clips for file in (clip.file, fill.fill_image) if file]
         return [*shown, *(sound.file for sound in self.sounds.values())]
 
     @property
@@ -207,7 +277,7 @@ class FilmSpec:
 
         The volumes of a voice and music only set the balance between both, so their mix counts as one full sound.
         """
-        volumes = [scene.clip.volume for scene in self.scenes if scene.clip and scene.clip.volume]
+        volumes = [clip.volume for scene in self.scenes for clip in scene.clips if clip.volume]
         volumes += [1] if self.voice and self.music else [sound.volume for sound in self.sounds.values()]
         return self.audio_lufs + 20 * log10(max(volumes, default=1))
 
@@ -241,6 +311,7 @@ class FilmSpec:
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
                 clip=scene.clip.grown(factor) if scene.clip else None,
+                layout=scene.layout.grown(factor) if scene.layout else None,
             )
             for scene in self.scenes
         )

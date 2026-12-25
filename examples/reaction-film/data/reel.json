@@ -1,0 +1,19 @@
+{
+  "slug": "reaction-film",
+  "format": "9:16",
+  "content": "talking-head",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 7.5,
+  "elements": [
+    { "name": "text", "x": 130, "width": 820, "y": 310, "height": 640 }
+  ],
+  "lines": [
+    "Can I stay calm?",
+    "Will it go in?",
+    "Yes!",
+    "Your turn to react"
+  ]
+}

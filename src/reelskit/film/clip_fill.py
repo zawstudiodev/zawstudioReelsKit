@@ -68,14 +68,15 @@ class Fill:
 
 
 def _with_colors(scene: Any, colors: Iterable[str]) -> Any:
-    clip = scene.get("clip") if isinstance(scene, dict) else None
+    owner = "layout" if isinstance(scene, dict) and "layout" in scene else "clip"
+    clip = scene.get(owner) if isinstance(scene, dict) else None
     if not isinstance(clip, dict) or not isinstance(clip.get("fill"), str):
         return scene
     needed = [name for name in FILLS.get(clip["fill"], ()) if name.endswith("_color")]
     missing = [name for name in needed if clip.get(name) is None]
     given = {str(clip[name]).upper() for name in needed if name not in missing}
     unused = [color for color in colors if color not in given]
-    return scene | {"clip": clip | dict(zip(missing, unused, strict=False))} if missing else scene
+    return scene | {owner: clip | dict(zip(missing, unused, strict=False))} if missing else scene
 
 
 def with_project_colors(film: Any, brand: Sequence[str]) -> Any:
@@ -122,11 +123,11 @@ def background(clip: Fill, cover: Sequence[str], size: tuple[int, int], fps: int
     return [f"gradients={frame}:c0={clip.fill_color}:c1={clip.fill_end_color}:{down}", *still]
 
 
-def on_background(clip: Fill, picture: Sequence[str], behind: Sequence[str], number: int) -> str:
+def on_background(clip: Fill, picture: Sequence[str], behind: Sequence[str], number: int, place: str = "") -> str:
     """Return the filters that put a clip on its background. A blurred one starts from a copy of the clip."""
     front, back, whole, copy = (f"[{name}{number}]" for name in ("front", "back", "whole", "copy"))
     fork, source = (f"split{whole}{copy};{whole}", copy) if clip.fill == "blur" else ("", "")
     return (
         f"{fork}{','.join(picture)}{front};{source}{','.join(behind)}{back};"
-        f"{back}{front}overlay=x=(W-w)/2:y={clip.top}:shortest=1:format=rgb"
+        f"{back}{front}overlay={place or f'x=(W-w)/2:y={clip.top}'}:shortest=1:format=rgb"
     )

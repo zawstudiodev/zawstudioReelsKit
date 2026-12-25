@@ -47,8 +47,10 @@ from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, pl
 from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
+from reelskit.film.clip_layout import CORNERS
+from reelskit.film.clip_window import slot_views
 from reelskit.film.font import load_font
-from reelskit.film.spec import load_spec
+from reelskit.film.spec import PlacedLayout, load_spec
 from reelskit.loopback import LoopbackServer
 from reelskit.motion import render as motion
 from reelskit.motion.camera import MotionError
@@ -60,7 +62,8 @@ from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
 from reelskit.standards import FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE
-from support import ROOT, load_script
+from support import ROOT, film_spec, load_script
+from test_film_picture import exif
 from test_motion_timeline import MISTAKES, SEQUENCES
 
 easing_curves = load_script("easing_curves")
@@ -498,6 +501,17 @@ CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
 }"""
+LAYOUT_BOXES = """async ([options, times]) => {
+  const { layout } = await import('/@reelskit/motion.js');
+  const { slots, update } = layout(document.body, options);
+  return times.map((time) => {
+    update(time);
+    return slots.map((slot) => {
+      const { x, y, width, height } = slot.getBoundingClientRect();
+      return slot.style.display === 'none' ? null : [x, y, width, height, parseFloat(slot.style.borderRadius)];
+    });
+  });
+}"""
 REVEAL_LETTERS = """async (delays) => {
   const { el, reveal } = await import('/@reelskit/motion.js');
   const letters = Array.from({ length: 5 }, () => el(document.body, 'span'));
@@ -553,7 +567,7 @@ REFUSED_BY_THE_PAGE = """() => new Promise((resolve) => {
 class ExampleTests(LiveTestCase):
     def test_examples_render_with_one_command(self) -> None:
         shutil.copytree(ROOT / "examples", self.root / "examples", ignore=shutil.ignore_patterns("out"))
-        for name, frames in (("text-film", "300"), ("animated-film", "360")):
+        for name, frames in (("text-film", "300"), ("reaction-film", "225"), ("animated-film", "360")):
             with self.subTest(name):
                 output = self.reels("render", Path("examples") / name)
                 self.assertIn("[OK] loudness", output)
@@ -1366,6 +1380,9 @@ class TextFilmTests(PaletteTestCase):
         self.assertTrue(pictures[0] == pictures[1], "a character without a warning draws something")
 
 
+PAINTS = {"red": "#C03028", "green": "#208040", "blue": "#2848C0", "yellow": "#E0C040"}
+
+
 class ClipTests(LiveTestCase):
     """The test clips draw the number of each frame as eight black or white bars, so every film frame is compared."""
 
@@ -1615,7 +1632,7 @@ class ClipTests(LiveTestCase):
         clip = self.video("short.mp4", self.NUMBERS)
         self.write("work/assets/video/note.mp4", "not a video")
         self.write("work/assets/video/list.mp4", DASH_LIST.format("short.mp4"))
-        self.video("photo.png", "null", "-c:v", "png", "-frames:v", "1")
+        self.write("work/assets/video/photo.png", "not a picture")
         self.film(
             {"start": 0, "end": 3.5, "clip": {"file": clip, "from_s": 1.5}},
             {"start": 3.5, "end": 5, "clip": {"file": clip, "volume": 1}},
@@ -1632,7 +1649,81 @@ class ClipTests(LiveTestCase):
                 self.assertIn("scene 3: cannot read note.mp4", output)
                 self.assertIn("scene 4: missing clip file: work/assets/video/none.mp4", output)
                 self.assertIn("scene 5: cannot read list.mp4", output)
-                self.assertRegex(output, "scene 6: cannot read photo.png, .* not a video")
+                self.assertRegex(output, "scene 6: cannot read photo.png, .* not a picture")
+
+    def paint(self, name: str, size: str) -> str:
+        """Make a clip of 4 s in one of the ``PAINTS``."""
+        return self.video(f"{name}.mp4", "null", source=f"color={PAINTS[name]}:s={size}:r=30:d=4")
+
+    def assert_shown(self, file: Path, moment: float, expected: dict[tuple[int, int, int, int], str]) -> None:
+        """Look for the color in every corner of each box, 6 px inside it, where the compression changes it a little."""
+        for (x, y, w, h), name in expected.items():
+            corners = [(left, top) for left in (x + 6, x + w - 7) for top in (y + 6, y + h - 7)]
+            for corner, color in zip(corners, shown_colors(file, moment, corners), strict=True):
+                with self.subTest(moment=moment, corner=corner, expected=name, shown=color):
+                    distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(PAINTS[name][1:]), strict=True))
+                    self.assertLessEqual(distance, 15)
+
+    def test_four_layouts_with_clips_of_different_sizes(self) -> None:
+        sizes = {"red": "320x180", "green": "180x320", "blue": "240x240"}
+        slots = [{"file": self.paint(name, size)} for name, size in sizes.items()]
+        changes = [
+            {"start": 1, "name": "side-by-side", "move_s": 0.4},
+            {"start": 2, "name": "three-rows", "area": "frame"},
+            {"start": 3, "name": "picture-in-picture", "corner": "bottom-left"},
+        ]
+        layout = {"name": "top-bottom", "slots": slots, "gap": 40, "changes": changes}
+        self.film({"start": 0, "end": 4, "layout": layout}, background=PAINTS["yellow"], fps=60)
+        output, film = self.render()
+        self.assertIn("[OK] no unexpected black, frozen or silent parts", output)
+        for moment, expected in (
+            (0.5, {"red": (0, 288, 1080, 460), "green": (0, 788, 1080, 460), "yellow": (0, 748, 1080, 40)}),
+            (1.8, {"red": (0, 288, 520, 960), "green": (560, 288, 520, 960), "yellow": (520, 288, 40, 960)}),
+            (2.8, {"red": (0, 0, 1080, 581), "green": (0, 621, 1080, 294), "blue": (0, 955, 1080, 965)}),
+            (3.8, {"red": (0, 0, 1080, 700), "green": (130, 728, 390, 520)}),
+        ):
+            self.assert_shown(film, moment, {box: name for name, box in expected.items()})
+        darkest = min(min(picture) for picture in raw_pictures(film, (270, 480)))
+        self.assertGreater(darkest, 60, "a moving slot shows a black part")
+
+    def test_pictures_with_a_focus_a_border_and_round_corners(self) -> None:
+        halves = f"drawbox=w=iw/2:h=ih:color={PAINTS['red']}:t=fill"
+        source = f"color={PAINTS['blue']}:s=%s:r=30:d=1"
+        still = ("-frames:v", "1", "-pix_fmt")
+        wide = self.video("wide.png", halves, "-c:v", "png", *still, "rgb24", source=source % "2000x200")
+        photo = self.root / self.video(
+            "phone.jpg", halves, "-c:v", "mjpeg", *still, "yuvj444p", source=source % "400x200"
+        )
+        photo.write_bytes(b"\xff\xd8" + exif(6) + photo.read_bytes()[2:])
+        slots = [{"file": wide, "focus": [0.25, 0.5]}, {"file": "work/assets/video/phone.jpg", "fit": "contain"}]
+        look = {"radius": 60, "border": 12, "border_color": PAINTS["green"], "fill": "color", "fill_color": "#E0C040"}
+        self.film({"start": 0, "end": 3, "layout": {"name": "top-bottom", "slots": slots} | look})
+        for size in ("720p", "4k"):
+            self.reels("cover", self.project, "--at", "1", "--size", size)
+            cover = self.project / "out/cover.png"
+            expected = {"red": (60, 300, 960, 448), "yellow": (0, 776, 422, 472), "green": (482, 776, 116, 12)}
+            self.assert_shown(cover, 0, {box: name for name, box in expected.items()})
+            self.assert_shown(cover, 0, {(434, 836, 212, 170): "red", (434, 1018, 212, 170): "blue"})
+            points = {(2, 290): "yellow", (6, 500): "green", (424, 778): "yellow"}
+            self.assert_shown(cover, 0, {(x - 6, y - 6, 13, 13): name for (x, y), name in points.items()})
+
+    def test_only_the_slot_with_a_volume_is_heard(self) -> None:
+        def talk(name: str, tone: int) -> str:
+            source = f"color=black:s=144x256:r=30:d=4[out0];sine=frequency={tone}:duration=4[out1]"
+            return self.video(name, self.NUMBERS, source=source)
+
+        slots = [{"file": talk("low.mp4", 300), "from_s": 1}, {"file": talk("high.mp4", 3000), "volume": 0.5}]
+        layout = {"name": "picture-in-picture", "slots": slots}
+        self.film({"start": 0, "end": 1, "text": "Before"}, {"start": 1, "end": 3.5, "layout": layout})
+        output, film = self.render()
+        self.assertRegex(output, r"\[OK\] loudness .*target -20")
+        self.assertEqual(self.numbers(film)[30:], [*range(30, 105)])
+        heard = [
+            analyse(film, "atrim=start=1.5:duration=1", f"bandpass=f={tone}:width_type=h:w=50").integrated > -40
+            for tone in (300, 3000)
+        ]
+        self.assertEqual(heard, [False, True])
+        self.assertAlmostEqual(sound_start(film), 1, delta=0.05)
 
     def test_render_never_replaces_a_recording_of_the_film(self) -> None:
         clip = self.video("clip.mp4", self.NUMBERS)
@@ -2098,6 +2189,50 @@ class MotionFilmTests(LiveTestCase):
             with self.subTest(parts=parts, options=options):
                 self.assertEqual(call(parts, options), message)
         self.assertEqual(call({"a": 1}), "the parts of the sequence must be a list")
+
+    def test_page_and_text_film_have_the_same_layouts(self) -> None:
+        page = self.film_page()
+        places = [{"x": 100, "y": 200, "w": 300, "h": 400}, {"x": 500, "y": 700, "w": 480, "h": 270}]
+        layouts: tuple[dict[str, Any], ...] = (
+            {"name": "top-bottom"},
+            {"name": "side-by-side", "area": "frame"},
+            {"name": "three-rows"},
+            {"name": "three-rows", "area": "frame"},
+            *({"name": "picture-in-picture", "corner": corner} for corner in CORNERS),
+            {"places": places},
+        )
+        for first, second in itertools.pairwise(layouts):
+            look = {"gap": 24, "margin": 10, "radius": 30}
+            changes = {"changes": [second | {"start": 1, "move_s": 0.4}]}
+            slots = [{"file": f"{number}.png"} for number in range(3 if "three-rows" in str((first, second)) else 2)]
+            data = {"start": 0, "end": 4, "layout": first | look | changes | {"slots": slots}}
+            layout = film_spec(scenes=[data]).scenes[0].layout
+            assert isinstance(layout, PlacedLayout)
+            views = slot_views(layout, layout.stages, LAYOUT_SIZE, 0, 30)
+            frames = (0, 30, 34, 36, 41, 42, 90)
+            options = first | look | {"changes": [second | {"at": 1, "duration": 0.4}]}
+            shown = page.evaluate(LAYOUT_BOXES, [options, [frame / 30 for frame in frames]])
+            for frame, boxes in zip(frames, shown, strict=True):
+                for view, box in zip(views, boxes, strict=True):
+                    expected = view.shape_at(frame)
+                    with self.subTest(first=first, second=second, frame=frame):
+                        if box is None:
+                            self.assertGreaterEqual(expected.y, LAYOUT_SIZE[1])
+                        else:
+                            for value, drawn in zip(box, expected, strict=True):
+                                self.assertAlmostEqual(value, drawn, delta=0.51)
+
+    def test_wrong_layout_of_a_page_is_explained(self) -> None:
+        call = self.helper("layout")
+        for options, message in (
+            ({}, "needs places or a name, one of: top-bottom, side-by-side, three-rows, picture-in-picture"),
+            ({"name": "grid"}, "needs places or a name, one of: top-bottom, side-by-side, three-rows, "),
+            ({"name": "top-bottom", "area": "all"}, "unknown area 'all', use one of: visible, frame"),
+            ({"name": "picture-in-picture", "corner": "left"}, "unknown corner 'left', use one of: top-left, "),
+            ({"name": "top-bottom", "changes": [{"name": "three-rows"}]}, "each change needs at, the second in which"),
+        ):
+            with self.subTest(options):
+                self.assertIn(f"layout(): {message}", call(None, options))
 
     def test_stagger_starts_from_any_place_and_keeps_its_random_order(self) -> None:
         call = self.helper("stagger")

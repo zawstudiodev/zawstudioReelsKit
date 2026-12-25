@@ -7,7 +7,7 @@ from subprocess import CompletedProcess
 from typing import Any
 from unittest import mock
 
-from reelskit.delivery.video_input import video_input
+from reelskit.delivery.video_input import picture_input, video_input
 from reelskit.film import clips
 from reelskit.film.clip_chain import to_bt709
 from reelskit.film.clips import (
@@ -38,7 +38,7 @@ def answer(*streams: dict[str, Any], **container: str) -> str:
 
 
 def source(**changes: Any) -> Source:
-    facts: dict[str, Any] = {"file": Path("clip.mp4"), "size": (1920, 1080), "duration": 10}
+    facts: dict[str, Any] = {"file": Path("clip.mp4"), "size": (1920, 1080), "duration": 10, "shape": 16 / 9}
     return Source(**facts | changes)
 
 
@@ -48,6 +48,11 @@ def part(frames: range = range(60), video: Source | None = None, **clip: Any) ->
 
 def clip_film(**clip: Any) -> FilmSpec:
     return film_spec(scenes=[{"start": 0, "end": 4, "clip": {"file": CLIP} | clip}])
+
+
+def layout_film(second: dict[str, Any] | None = None, **layout: Any) -> FilmSpec:
+    slots = [{"file": CLIP}, {"file": CLIP} | (second or {})]
+    return film_spec(scenes=[{"start": 0, "end": 4, "layout": {"name": "top-bottom", "slots": slots} | layout}])
 
 
 class ToolTestCase(unittest.TestCase):
@@ -93,10 +98,29 @@ class SourceTests(ToolTestCase):
         with self.assertRaisesRegex(ValueError, r"clip\.mp4 has no picture, it is not a video"):
             self.read(answer(SOUND, cover, duration="60"))
 
+    def test_shape_is_the_one_that_a_player_shows(self) -> None:
+        turned = {"side_data_list": [{"rotation": -90}]}
+        for facts, shape in (
+            ({}, 16 / 9),
+            (turned, 9 / 16),
+            ({"side_data_list": [{"rotation": 180}, {}]}, 16 / 9),
+            ({"width": 1440, "sample_aspect_ratio": "4:3"}, 16 / 9),
+            ({"sample_aspect_ratio": "0:1"}, 16 / 9),
+        ):
+            with self.subTest(facts):
+                self.assertAlmostEqual(self.read(answer(PICTURE | {"duration": "1"} | facts)).shape, shape)
+
+    def test_picture_has_no_end(self) -> None:
+        self.answers = [answer(PICTURE)]
+        self.assertEqual(read_source(self.root / "wall.jpg").duration, math.inf)
+
     def test_damaged_file_is_named(self) -> None:
         self.code = 1
         with self.assertRaisesRegex(ValueError, r"cannot read clip\.mp4, it is damaged, not fully copied or not a"):
             self.read("")
+        self.code, self.answers = 0, [answer(PICTURE | {"width": 0, "height": 0})]
+        with self.assertRaisesRegex(ValueError, r"cannot read wall\.png, it is damaged, not fully copied or not a pic"):
+            read_source(Path("wall.png"))
 
 
 class PictureTests(unittest.TestCase):
@@ -122,6 +146,17 @@ class PictureTests(unittest.TestCase):
         self.assertIn("crop=1080:1920", cover)
         self.assertIn("scale=w=min(1080\\,round(1920*dar)):h=min(1920\\,round(1080/dar)):", contain)
         self.assertNotIn("crop", contain)
+
+    def test_crop_keeps_the_focus_point(self) -> None:
+        self.assertIn(
+            "crop=1080:1920:x=clip(0.2*iw-ow/2\\,0\\,iw-ow):y=clip(0.5*ih-oh/2\\,0\\,ih-oh)",
+            self.chain(part(focus=(0.2, 0.5))),
+        )
+
+    def test_picture_is_read_as_a_picture(self) -> None:
+        wall = Path("wall.png")
+        item = Part(Clip(wall.as_posix()), source(file=wall, duration=math.inf), range(60))
+        self.assertEqual(inputs([item]), picture_input(wall))
 
     def test_clip_with_its_own_place_is_not_higher_than_the_space_below_it(self) -> None:
         for fill in (None, "blur"):
@@ -175,6 +210,24 @@ class PictureTests(unittest.TestCase):
         graphs = chains([part(), part()], 1, (1080, 1920), 30)
         self.assertEqual([graph[:8] for graph in graphs], ["[1:V:0]s", "[2:V:0]s"])
         self.assertEqual([graph[-7:] for graph in graphs], ["[clip0]", "[clip1]"])
+
+    def test_clip_of_a_layout_is_painted_where_its_slot_is(self) -> None:
+        for fill, corners in ((None, ["x=0:y=288", "x=0:y=776"]), ("blur", ["x=(W-w)/2:y=0", "x=0:y=776"])):
+            with self.subTest(fill=fill):
+                spec = layout_film(fill=fill)
+                parts = scaled([part(), part()], spec)
+                self.assertEqual([layer.split("overlay=")[1].rsplit(":", 2)[0] for layer in layers(parts)], corners)
+                graphs = chains(parts, 0, spec.size, spec.fps)
+                self.assertEqual(["gblur" in graph for graph in graphs], [bool(fill), False])
+
+    def test_slot_can_take_the_shape_of_its_picture(self) -> None:
+        views = [item.view for item in scaled([part(), part()], layout_film({"fit": "contain"}))]
+        self.assertEqual([view and view.outline for view in views], [(0, 288, 1080, 472), (120, 776, 839, 472)])
+
+    def test_masks_are_named_after_their_clips(self) -> None:
+        self.assertEqual(clips.masks(scaled([part(), part()], layout_film())), {})
+        rounded = clips.masks(scaled([part(), part()], layout_film(radius=20, border=4)))
+        self.assertEqual(list(rounded), ["slot0.png", "inside0.png", "slot1.png", "inside1.png"])
 
 
 class SoundTests(unittest.TestCase):
@@ -247,6 +300,20 @@ class ProblemTests(ToolTestCase):
             [
                 "scene 1: the y of the clip is 1800, it must be from 0 to 1720 px",
                 "scene 1: missing fill image: work/assets/photos/wall.jpg (put it in work/assets/photos)",
+            ],
+        )
+
+    def test_problems_of_a_layout_name_the_slot(self) -> None:
+        self.answers = [answer(PICTURE | {"duration": "3"})]
+        places = [{"x": 0, "y": 0, "w": 90, "h": 600}, {"x": 0, "y": 700, "w": 600, "h": 600}]
+        spec = layout_film({"file": "wall.webp"}, name=None, places=places)
+        self.assertEqual(
+            self.problems(spec),
+            [
+                f"scene 1, slot 1: the clip {CLIP} is shorter than its scene: 3.00 s are left after from_s 0, the "
+                "scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip",
+                "scene 1, slot 2: missing clip file: wall.webp (put it in work/assets/photos)",
+                "scene 1: slot 1 is 90 x 600 px at x 0 and y 0, each side must be at least 100 px",
             ],
         )
 

@@ -64,10 +64,14 @@ def _report_file_size(file: Path, platform: Platform) -> int:
 
 
 def _planned_stills(path: Path) -> list[Part]:
-    """Return the scenes of ``film.json`` without a clip. Their text stands still by design."""
+    """Return the scenes of ``film.json`` without a video. They stand still by design."""
     if path.name == "motion.json":
         return []
-    return [Part(FROZEN, scene.start, scene.end) for scene in film.load_spec(path).scenes if scene.clip is None]
+    return [
+        Part(FROZEN, scene.start, scene.end)
+        for scene in film.load_spec(path).scenes
+        if all(clip.is_picture for clip in scene.clips)
+    ]
 
 
 def _warn_about_parts(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> None:

@@ -49,6 +49,18 @@ class ReviewFramesTests(unittest.TestCase):
         film = film_spec(scenes=[{"start": 1, "end": 2, "clip": {"file": "clip.mp4"}}])
         self.assertEqual(review_frames(film, LIMIT), [30, 44, 59])
 
+    def test_every_layout_of_a_scene_is_shown_after_its_change(self) -> None:
+        layout = {
+            "name": "top-bottom",
+            "slots": [{"file": "clip.mp4"}, {"file": "face.mp4"}],
+            "changes": [
+                {"start": 1, "name": "picture-in-picture", "move_s": 0.4},
+                {"start": 3.5, "name": "side-by-side"},
+            ],
+        }
+        film = film_spec(scenes=[{"start": 0, "end": 4, "layout": layout}])
+        self.assertEqual(review_frames(film, LIMIT), [0, 42, 59, 119])
+
     def test_overlapping_scenes_give_sorted_frames_without_duplicates(self) -> None:
         scenes = [scene(start=2, end=4), scene(end=4, fade_s=0), scene(end=4, fade_s=0)]
         self.assertEqual(review_frames(film_spec(scenes=scenes), LIMIT), [0, 59, 72, 89, 119])

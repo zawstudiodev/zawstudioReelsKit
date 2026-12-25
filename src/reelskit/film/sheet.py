@@ -13,14 +13,19 @@ from reelskit.film.spec import FilmSpec, Scene
 
 
 def _scene_frames(scene: Scene, fps: int, total: int) -> tuple[int, ...]:
-    """Return the first frame with every text, the middle and the last frame, or nothing for a scene without one."""
+    """Return the first frame with every text, the middle, the last frame and the end of every change of a layout.
+
+    A scene without a frame gets none.
+    """
     frames = scene.frames(fps)
     first, last = frames.start, min(frames.stop, total) - 1
     if last < first:
         return ()
     shown = max((block.start + block.fade_s for block in scene.blocks), default=scene.start)
     whole = min(first_frame(shown, fps), last)
-    return whole, max(whole, (first + last) // 2), last
+    changes = scene.layout.changes if scene.layout is not None else ()
+    complete = (min(first_frame(change.start + change.move_s, fps), last) for change in changes)
+    return whole, max(whole, (first + last) // 2), last, *complete
 
 
 def _spread(frames: Sequence[int], limit: int) -> list[int]:

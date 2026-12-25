@@ -297,6 +297,10 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.setting` | `film.json: scenes item 1: clip: volume must be from 0 (no sound) to 1 (full)` |
 | `clip.place` | `film.json: scene 1: the y of the clip is 1800, it must be from 0 to 1720 px` |
 | `clip.fill_image` | `cannot read the fill image wall.jpg, save it as PNG` |
+| `layout.setting` | `film.json: scenes item 1: layout: the number of slots is 1, the layout needs 2` |
+| `layout.time` | `film.json: scenes item 1: change 1 of the layout lasts from 3.8 to 4.3 s, it must be from 0 to 4 s, in the time of the scene and after the change before it` |
+| `layout.place` | `film.json: scene 1: slot 2 is 90 x 600 px at x 0 and y 700, each side must be at least 100 px` |
+| `layout.focus` | `film.json: scene 1, slot 2: from 0 s on the focus point is at y 1330, under the interface of the app. Correct the focus, or choose another layout, area or place` |
 | `recommend.reason` | `30 fps: it is the safe choice for most reels.\n1080p: it is sharp on a phone and every platform accepts it.` |
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |

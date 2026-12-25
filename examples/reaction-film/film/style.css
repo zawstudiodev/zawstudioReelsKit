@@ -1,0 +1,16 @@
+@font-face { font-family: 'Archivo Black'; src: url('../../assets/fonts/ArchivoBlack-Regular.ttf'); }
+:root { --ink: #14120f; --cream: #f3ead7; --coral: #ff5a3c; --sun: #ffc93c; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+#stage, .scene { position: absolute; inset: 0; }
+#stage { font-family: 'Archivo Black', sans-serif; letter-spacing: -0.02em; text-align: center; color: var(--ink); }
+.scene { overflow: hidden; }
+.face, .trick-shot { display: block; width: 100%; height: 100%; object-fit: cover; }
+.face { object-position: 50% 100%; }
+.trick-shot { object-position: 67.5% 50%; }
+.title { position: absolute; left: 130px; top: 310px; width: 820px; font-size: 104px; line-height: 1.1; font-weight: 400; }
+.sign { position: absolute; left: 180px; top: 703px; width: 720px; height: 130px; background: var(--sun); font-size: 76px; line-height: 126px; }
+.cheer { position: absolute; left: 180px; top: 330px; color: var(--cream); font-size: 150px; line-height: 1; }
+.invitation { background: var(--ink); color: var(--cream); }
+.invitation .title { top: 620px; font-size: 130px; }
+.rule { position: absolute; left: 130px; top: 950px; width: 820px; height: 16px; background: var(--coral); }

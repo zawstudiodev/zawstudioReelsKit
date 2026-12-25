@@ -47,9 +47,11 @@ class ExampleTests(unittest.TestCase):
         self.assertEqual(ROOT / style.file, project / "data" / captions.FILE_NAME)
         self.assertGreater(len(captions.load(ROOT / style.file)), 1)
 
-    def test_scenes_fill_the_animated_film(self) -> None:
-        project = EXAMPLES / "animated-film"
-        self.assertEqual(load_sequence(project / "data/timeline.json").end, config.film_length(project))
+    def test_scenes_fill_the_animated_films(self) -> None:
+        for name in ("animated-film", "reaction-film"):
+            with self.subTest(name):
+                project = EXAMPLES / name
+                self.assertEqual(load_sequence(project / "data/timeline.json").end, config.film_length(project))
 
     def test_every_file_that_is_not_text_has_a_license(self) -> None:
         store = EXAMPLES / "assets"

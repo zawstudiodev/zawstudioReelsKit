@@ -1,0 +1,6 @@
+{
+  "page": "examples/reaction-film/film/index.html",
+  "score": "examples/reaction-film/film/music.py",
+  "duration": 7.5,
+  "allow_folders": ["examples/assets"]
+}

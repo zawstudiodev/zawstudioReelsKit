@@ -49,6 +49,13 @@ class UsedAssetsTests(unittest.TestCase):
             self.write(f"reel/film/{name.replace('_', '.')}", text)
         return self.files("motion.json", page=PAGE)
 
+    def test_files_of_a_layout_are_found(self) -> None:
+        self.add("clips/sea.mp4", "photos/cat.jpg", "photos/wall.png")
+        slots = [{"file": "clips/sea.mp4"}, {"file": "photos/cat.jpg"}]
+        layout = {"name": "top-bottom", "slots": slots, "fill": "image", "fill_image": "photos/wall.png"}
+        found = self.files("film.json", scenes=[{"layout": layout}])
+        self.assertEqual(found, ["clips/sea.mp4", "photos/cat.jpg", "photos/wall.png"])
+
     def test_every_text_field_of_film_json_can_name_a_file(self) -> None:
         self.add("music/song.mp3", "voice/one.wav", "voice/Żółty kot.OPUS", "clips/sea.mp4", "fonts/Main.ttf")
         found = self.files(

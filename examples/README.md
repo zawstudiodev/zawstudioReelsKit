@@ -1,15 +1,17 @@
 # Examples
 
-Two finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
+Three finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
 
 | Example | Engine | What it shows |
 |---|---|---|
 | [text-film](text-film/) | `ffmpeg` | scenes, fades, colored backgrounds and captions from JSON files, without any code |
 | [animated-film](animated-film/) | `motion` | five animated scenes cut to the beat, music written in Python and highlighted captions |
+| [reaction-film](reaction-film/) | `motion` | a shot and the face of a person who watches it: a split screen that turns into a picture-in-picture and back |
 
 ```sh
 reels render examples/text-film
 reels render examples/animated-film
+reels render examples/reaction-film
 ```
 
 Each film is saved in the `out/` folder of its example, which git ignores.
@@ -26,10 +28,12 @@ Each film is saved in the `out/` folder of its example, which git ignores.
 
 ## Make it yours
 
-Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font` and the `file` of the captions in `film.json`, or `page` and `score` in `motion.json`. In the animated film, change the font address in `film/style.css` to `/examples/assets/fonts/ArchivoBlack-Regular.ttf` or to your own font. The copy may read `examples/assets/`, because `allow_folders` in its `motion.json` names that folder.
+Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font` and the `file` of the captions in `film.json`, or `page` and `score` in `motion.json`. In an animated film, change the font address in `film/style.css` to `/examples/assets/fonts/ArchivoBlack-Regular.ttf` or to your own font. The copy may read `examples/assets/`, because `allow_folders` in its `motion.json` names that folder.
 
-The scenes of the animated film follow the lengths in `data/timeline.json`. One new length there moves the later scenes and their sounds. Set the new sum in `duration_s` of `data/reel.json` and `duration` of `data/motion.json`, and import captions with new times.
+In the reaction film, both scenes are drawn by code, `trick-shot.js` and `face.js`. Put your own recordings in their places: a page shows them with [`clip()`](../docs/architecture/03-providers.md#video-clips-in-the-film), and a text film with the [`layout`](../docs/architecture/02-pipeline.md#several-clips-at-once) of a scene needs no code at all.
+
+The scenes of the animated films follow the lengths in `data/timeline.json`. One new length there moves the later scenes and their sounds. Set the new sum in `duration_s` of `data/reel.json` and `duration` of `data/motion.json`, and import captions with new times.
 
 ## Licenses
 
-The graphics are drawn by the code and the sound is made by `film/score.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).
+The graphics are drawn by the code and the sound is made by `film/score.py` and `film/music.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).

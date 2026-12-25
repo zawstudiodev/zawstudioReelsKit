@@ -52,6 +52,8 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   The frame rate is first, so every later step works on the frames of the film. A new treatment is a field of its own at its place in this order.
 - Space around a clip: `film/clip_fill.py` makes the background of a clip with a `fill`, and `overlay` puts the clip on it, so both leave the chain as one picture of the size of the frame.
   The blur works on a copy with a shorter side of 135 px. It costs little there and looks the same in a 720p and in a 4K film.
+- Layouts of clips: `film/clip_layout.py` calculates where every slot is, and `film/clip_window.py` turns that into the last filters of its chain. The picture is scaled for every film frame while its slot moves.
+  Round corners and borders are gray PNG masks that the kit draws itself, one for each frame of a movement, and `alphamerge` cuts the clip with them.
 - Colors of clips: BT.601 and full range become BT.709. HDR (HLG and PQ) and wide colors such as Display P3 go through `zscale`, and `tonemap=mobius` darkens the highlights of HDR. It leaves everything up to 60% of the white as it is. Its desaturation is off, because ffmpeg 6.1 and 8 do it differently and the same clip would get other colors.
   White is 203 cd/m² and the brightest highlight 1000 cd/m², the reference levels of [Report ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408).
   A video without color tags counts as BT.601 up to 576 lines and below 1280 px of width, and as BT.709 above that, the [rule of libplacebo](https://raw.githubusercontent.com/haasn/libplacebo/master/src/colorspace.c).
@@ -188,6 +190,26 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 **Why not WebCodecs?** [WebCodecs](https://www.w3.org/TR/webcodecs/) could decode the exact frame in the page without files on the disk, for example with [Mediabunny](https://mediabunny.dev/guide/supported-formats-and-codecs).
 But browsers do not have to support any codec, and the [Chromium of Playwright](https://playwright.dev/python/docs/browsers) has fewer of them than Google Chrome (checked 2026-12-25).
 The kit needs `ffmpeg` anyway, and `ffmpeg` treats codecs, rotation and HDR the same way on every computer and needs no extra library in the page.
+
+### Layouts of a film page
+
+`layout(parent, { name, … })` makes the slots of a split screen or a picture-in-picture, with the same names, places and movements as [`layout` in a text film](02-pipeline.md#several-clips-at-once):
+
+```js
+import { clip, createFilm, el, layout } from 'motion';
+
+const stage = document.getElementById('stage');
+const split = layout(stage, { name: 'top-bottom', radius: 40, changes: [{ at: 3, name: 'picture-in-picture', corner: 'bottom-left' }] });
+const play = clip(split.slots[0], '../assets/goal.mp4', { duration: 6 });
+el(split.slots[1], 'div.score', '2 : 1');
+createFilm({ duration: 6, scenes: [], always: (t) => { split.update(t); play(t); } });
+```
+
+- `split.slots` are empty `div.slot` elements that cut off what does not fit. Fill them with a clip, a picture or any animated element.
+- Call `split.update(t)` in `update` or `always`. It sets the place of every slot at this moment and depends on nothing else.
+- The options are `name` or `places`, `corner`, `area`, `gap`, `margin`, `radius`, `border`, `borderColor` and `changes`. A change has `at` and `duration` in seconds instead of `start` and `move_s`.
+- The page does not know the platform, so it keeps the zones free that the platform `all` covers. Other values: `zones: { top: 240, bottom: 660 }`.
+- A live test compares every named layout and its movement with the text film. They must agree within a pixel.
 
 ## `hyperframes` (optional, tested)
 

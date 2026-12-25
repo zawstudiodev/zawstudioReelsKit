@@ -724,11 +724,18 @@ class RenderEventTests(unittest.TestCase):
         self.picture_check(return_value=[])
         self.check.assert_called_once_with(out, (Part("silent", 0, 4), Part("frozen", 0, 2)))
         film = json.loads((self.data / "film.json").read_text(encoding="utf-8"))
-        moving = scene(start=2, end=5, clip={"file": touch(Path("street.mp4")).as_posix()})
-        (self.data / "film.json").write_text(json.dumps(film | {"scenes": [scene(), moving]}), encoding="utf-8")
-        with mock.patch("reelskit.film.validation.clip_problems", return_value=[]):
-            self.picture_check(return_value=[])
-        self.check.assert_called_once_with(out, (Part("silent", 0, 4), Part("frozen", 0, 2)))
+        street, wall = ({"file": touch(Path(name)).as_posix()} for name in ("street.mp4", "wall.jpg"))
+        for moving, stills in (
+            ({"clip": street}, []),
+            ({"clip": wall}, [Part("frozen", 2, 5)]),
+            ({"layout": {"name": "top-bottom", "slots": [wall, street]}}, []),
+            ({"layout": {"name": "top-bottom", "slots": [wall, wall]}}, [Part("frozen", 2, 5)]),
+        ):
+            scenes = [scene(), scene(start=2, end=5) | moving]
+            (self.data / "film.json").write_text(json.dumps(film | {"scenes": scenes}), encoding="utf-8")
+            with self.subTest(moving), mock.patch("reelskit.film.validation.clip_problems", return_value=[]):
+                self.picture_check(return_value=[])
+                self.check.assert_called_once_with(out, (Part("silent", 0, 4), Part("frozen", 0, 2), *stills))
         motion = {"page": touch(self.data / "page.html").as_posix(), "duration": 5}
         (self.data / "motion.json").write_text(json.dumps(motion), encoding="utf-8")
         self.picture_check(return_value=[])

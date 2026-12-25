@@ -440,6 +440,34 @@ class RealMessagesTests(unittest.TestCase):
         ):
             self.assert_check([({"film": FILM | {"scenes": [scene(size=90, y=900, clip=clip | fill)]}}, codes)])
 
+    def test_layout_of_several_clips(self) -> None:
+        slot, place = {"file": "none.mp4"}, {"x": 0, "y": 300, "w": 500, "h": 500}
+        layout: dict[str, Any] = {"name": "top-bottom", "slots": [slot, slot | {"file": "none.jpg"}]}
+        missing = ["clip.missing", "clip.missing"]
+        for changes, codes in (
+            ({}, missing),
+            ({"fill": "image", "fill_image": "none.png"}, [*missing, "clip.missing"]),
+            ({"name": None, "places": [place, place | {"w": 90}]}, [*missing, "layout.place"]),
+            ({"name": None, "places": [place, place | {"x": 900}]}, [*missing, "layout.place"]),
+            ({"slots": [slot]}, ["layout.setting"]),
+            ({"name": "grid"}, ["layout.setting"]),
+            ({"name": None}, ["layout.setting"]),
+            ({"area": "all"}, ["layout.setting"]),
+            ({"corner": "top-left"}, ["layout.setting"]),
+            ({"gap": -1}, ["layout.setting"]),
+            ({"y": 640}, ["layout.setting"]),
+            ({"slots": [slot, slot | {"y": 640, "fit": "contain"}]}, ["layout.setting"]),
+            ({"changes": [{"start": 1, "name": "side-by-side", "move_s": -1}]}, ["layout.setting"]),
+            ({"changes": [{"start": 5, "name": "side-by-side"}]}, ["layout.time"]),
+            ({"border_color": "red"}, ["film.color"]),
+            ({"slots": [slot, slot | {"focus": [2, 0]}]}, ["clip.setting"]),
+            ({"slots": [slot, {"file": "none.jpg", "from_s": 1}]}, ["clip.setting"]),
+        ):
+            film = FILM | {"scenes": [scene(size=90, y=900, layout=layout | changes)]}
+            self.assert_check([({"film": film}, codes)])
+        both = FILM | {"scenes": [scene(size=90, y=900, layout=layout, clip=slot)]}
+        self.assert_check([({"film": both}, ["layout.setting"])])
+
     def test_captions(self) -> None:
         self.assertEqual(self.codes("captions", "none"), ["project.missing"])
         self.assertEqual(self.codes("captions", PROJECT), ["captions.not_imported"])

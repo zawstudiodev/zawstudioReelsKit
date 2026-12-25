@@ -4,7 +4,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from itertools import accumulate
 from pathlib import Path
@@ -164,15 +164,17 @@ def _save_picture(source: Path, out: Path, name: str) -> None:
         raise ValueError(f"cannot read the {name} {source.name}, save it as PNG")
 
 
-def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
+def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, masks: Mapping[str, bytes]) -> None:
     """Copy inputs under plain names, because ffmpeg filters cannot take Windows drive paths."""
+    for name, content in masks.items():
+        (folder / name).write_bytes(content)
     for source, name in spec.fonts.items():
         shutil.copyfile(root / source, folder / name)
     if spec.logo is not None:
         _save_picture(root / spec.logo, folder / LOGO_FILE, "logo")
-    for number, clip in enumerate(scene.clip for scene in spec.scenes if scene.clip):
-        if clip.fill_image is not None:
-            _save_picture(root / clip.fill_image, folder / image_file(number), "fill image")
+    for number, fill in enumerate(fill for scene in spec.scenes for fill in scene.fills):
+        if fill.fill_image is not None:
+            _save_picture(root / fill.fill_image, folder / image_file(number), "fill image")
     for scene_index, scene in enumerate(spec.scenes):
         for line_index, line in enumerate(line for block in scene.blocks for line in block.lines):
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
@@ -205,15 +207,21 @@ def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, 
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
         frames = span.frames if span else range(round(spec.duration_s * spec.fps))
         progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
-        _run(spec, root, build_command(spec, target, size, quality, span, track, parts), target, frames.start)
+        command = build_command(spec, target, size, quality, span, track, parts)
+        _run(spec, root, command, target, frames.start, _masks(spec, parts, size))
     return out.resolve()
 
 
 def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
     """Save one frame of the film as PNG, without video compression."""
     spec = with_captions(spec, root)
-    command = build_still_command(spec, frame, out.resolve(), size, clips.read_parts(spec, root))
-    return _run(spec, root, command, out.resolve())
+    parts = clips.read_parts(spec, root)
+    command = build_still_command(spec, frame, out.resolve(), size, parts)
+    return _run(spec, root, command, out.resolve(), masks=_masks(spec, parts, size))
+
+
+def _masks(spec: FilmSpec, parts: Sequence[Part], size: Size) -> dict[str, bytes]:
+    return clips.masks(clips.scaled(parts, spec.scaled(size.scale)))
 
 
 def _with_graph_file(command: list[str], folder: Path) -> list[str]:
@@ -229,18 +237,21 @@ def _with_graph_file(command: list[str], folder: Path) -> list[str]:
 def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
     """Save chosen frames, sorted and without duplicates, as PNG files of the layout size."""
     spec, folder = with_captions(spec, root), folder.resolve()
-    _run(spec, root, build_stills_command(spec, frames, folder, clips.read_parts(spec, root)), folder)
+    parts = clips.read_parts(spec, root)
+    _run(spec, root, build_stills_command(spec, frames, folder, parts), folder, masks=clips.masks(parts))
     return sorted(folder.glob("*.png"))
 
 
-def _run(spec: FilmSpec, root: Path, command: list[str], out: Path, first_frame: int = 0) -> Path:
+def _run(
+    spec: FilmSpec, root: Path, command: list[str], out: Path, first_frame: int = 0, masks: Mapping[str, bytes] = {}
+) -> Path:
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH")
     out.parent.mkdir(parents=True, exist_ok=True)
     counted = progress.read_frames(first=first_frame)
     with tempfile.TemporaryDirectory(prefix="reels-render-") as temporary, counted as output:
         folder = Path(temporary)
-        _collect_inputs(spec, root, folder)
+        _collect_inputs(spec, root, folder, masks)
         result = subprocess.run(
             _with_graph_file(command, folder),
             cwd=folder,

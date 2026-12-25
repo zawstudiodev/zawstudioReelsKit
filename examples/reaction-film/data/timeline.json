@@ -1,0 +1,7 @@
+{
+  "parts": [
+    ["question", 1.2],
+    ["shot", 5],
+    ["invitation", 1.3]
+  ]
+}

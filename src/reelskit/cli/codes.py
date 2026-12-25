@@ -14,6 +14,7 @@ GENERAL = "other"
 _JSON = r'[^:"\n]+\.json: '
 _FILE = rf"({_JSON})?"
 _FIELD = rf"{_JSON}(\w+( (item )?\d+)*: )*"
+_CLIP = rf"{_FILE}(scene \d+(, slot \d+)?: )?"
 _KIND = r"(text|a (whole )?number|true or false|an object|a list( of [\w ]+)?)"
 _CAPTION = rf"{_FILE}captions? \d+( to \d+)? \([^()]+\): "
 CATALOGUE = (
@@ -155,7 +156,10 @@ CATALOGUE = (
     ("composition.no_picture", r"^the composition has no picture at "),
     ("scene.time", rf"^({_FIELD})?scene '.*': start must be lower than end$"),
     ("scene.after_film", rf"^{_FILE}scene \d+ ends after the film \("),
-    ("scene.empty", rf"^({_FIELD})?text cannot be empty(, only a scene with a clip can go without it)?$"),
+    (
+        "scene.empty",
+        rf"^({_FIELD})?text cannot be empty(, only a scene with a clip( or a layout)? can go without it)?$",
+    ),
     ("scene.text_time", rf"^({_FIELD})?text \d+: start is \S+, it must be from .+, the time of the scene$"),
     ("scene.unused_fields", rf"^({_FIELD})?[\w, ]+: not used with texts, each of the texts has its own$"),
     ("scene.place_and_y", rf"^({_FIELD})?place and y both set the height of the text, use only one of them$"),
@@ -228,7 +232,7 @@ CATALOGUE = (
     (
         "clip.missing",
         (
-            rf"(^{_FILE}(scene \d+: )?missing (clip file|fill image): .+ \(put it in work/assets/(video|photos)\)"
+            rf"(^{_CLIP}missing (clip file|fill image): .+ \(put it in work/assets/(video|photos)\)"
             r"|: there is no file .+\. Put the video there or correct the path, which starts at the folder of "
             r"the film page)$"
         ),
@@ -242,7 +246,7 @@ CATALOGUE = (
     ),
     (
         "clip.no_sound",
-        rf"^({_FILE}(scene \d+: )?the clip .+ has no sound|the used part of .+ is silent), set its volume to 0$",
+        rf"^({_CLIP}the clip .+ has no sound|the used part of .+ is silent), set its volume to 0$",
     ),
     (
         "clip.hdr",
@@ -255,8 +259,8 @@ CATALOGUE = (
     (
         "clip.unreadable",
         (
-            rf"((?<!: it) is damaged|^{_FILE}(scene \d+: )?cannot read .+, it is damaged), not fully copied or not "
-            r"a video$"
+            rf"((?<!: it) is damaged|^{_CLIP}cannot read .+, it is damaged), not fully copied or not "
+            r"a (video|picture)$"
         ),
     ),
     (
@@ -276,7 +280,8 @@ CATALOGUE = (
     (
         "clip.setting",
         (
-            rf"^({_FIELD})?(from_s cannot be negative|fit must be .+, not .+"
+            rf"^({_FIELD})?(from_s cannot be negative|from_s: only for a video, .+|fit must be .+, not .+"
+            r"|focus must be two shares of the picture from 0 to 1, .+"
             r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
             r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
             r"|the fill \w+ needs fill_.+)$"
@@ -284,6 +289,24 @@ CATALOGUE = (
     ),
     ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),
     ("clip.fill_image", r"^cannot read the fill image .+, save it as PNG$"),
+    (
+        "layout.setting",
+        (
+            rf"^({_FIELD})?(a layout needs either places or a name, .+|unknown (layout|corner|area) '.*', use one of: "
+            r".+|(corner|area): not used with [\w-]+|move_s cannot be negative|the number of slots is \d+, .+"
+            r"|gap, margin, radius and border cannot be negative|y: not used in a layout, .+"
+            r"|slot \d+: [\w, ]+: not used in a slot|clip: not used with a layout, .+)$"
+        ),
+    ),
+    ("layout.time", rf"^({_FIELD})?change \d+ of the layout lasts from \S+ to \S+ s, it must be from "),
+    (
+        "layout.place",
+        (
+            rf"^{_FILE}scene \d+: slot \d+ is -?\d+ x -?\d+ px at x -?\d+ and y -?\d+, "
+            r"(each side must be at least \d+ px|it leaves the frame of \d+ x \d+ px)$"
+        ),
+    ),
+    ("layout.focus", rf"^{_FILE}scene \d+, slot \d+: from \S+ s on the focus point is at y -?\d+, under .+$"),
     ("recommend.reason", r"^\d+ fps: "),
     ("recommend.choose", r"^To choose yourself: "),
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),
