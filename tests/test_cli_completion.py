@@ -16,8 +16,8 @@ from reelskit.cli.app import build_parser, main
 from reelskit.cli.completion import SHELLS, build_script
 from support import ROOT
 
-PROJECTS = {"work/projects/summer-sale", "work/projects/two words"}
-ODD_WORDS = ["it's", "$HOME", "back\\slash"]
+PROJECTS = {"work/projects/summer-sale", "work/projects/two words", "work/projects/a[1]"}
+ODD_WORDS = ["it's", "$HOME", "back\\slash", "[x]"]
 CASES: dict[tuple[str, ...], set[str]] = {
     ("ren",): {"render"},
     ("render", "--q"): {"--quality"},
@@ -25,6 +25,8 @@ CASES: dict[tuple[str, ...], set[str]] = {
     ("render", ""): PROJECTS,
     ("render", "tw"): {"work/projects/two words"},
     ("render", "work/projects/s"): {"work/projects/summer-sale"},
+    ("render", "a["): {"work/projects/a[1]"},
+    ("render", "work/projects/a[1"): {"work/projects/a[1]"},
     ("render", "--workers", "2", "--skip-loudness", ""): PROJECTS,
     ("check", "--deep", ""): PROJECTS,
     ("frames", "--at", "1", "2.5", "--out", "a.png", ""): PROJECTS,
@@ -33,6 +35,7 @@ CASES: dict[tuple[str, ...], set[str]] = {
     ("version", ""): {"-h", "--help", "--json"},
     ("odd", ""): set(ODD_WORDS),
     ("odd", "b"): {"back\\slash"},
+    ("odd", "["): {"[x]"},
 }
 BASH = """
 answer() {

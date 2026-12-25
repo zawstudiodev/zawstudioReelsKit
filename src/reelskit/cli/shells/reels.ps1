@@ -41,9 +41,10 @@ Register-ArgumentCompleter -Native -CommandName reels, reels.exe -ScriptBlock {
     elseif ("$current" -or $option -or ($found | Where-Object Key -NotMatch '^(-|<text>)')) {
         $found = $found | Where-Object Key -NotLike '-*'
     }
+    $start = [WildcardPattern]::Escape("$current")
     foreach ($entry in $found) {
         if ($entry.Key -eq '<project>') {
-            $typed = "$current".Replace('\', '/').Trim("'", '"')
+            $typed = [WildcardPattern]::Escape("$current".Replace('\', '/').Trim("'", '"'))
             Get-ChildItem work/projects -Directory -ErrorAction SilentlyContinue | ForEach-Object {
                 if ($_.Name -like "$typed*" -or "work/projects/$($_.Name)" -like "$typed*") {
                     $path = Join-Path (Join-Path work projects) $_.Name
@@ -51,7 +52,7 @@ Register-ArgumentCompleter -Native -CommandName reels, reels.exe -ScriptBlock {
                     [Management.Automation.CompletionResult]::new($path, $_.Name, 'ProviderContainer', $path)
                 }
             }
-        } elseif ($entry.Key -notlike '<*' -and $entry.Key -like "$current*") {
+        } elseif ($entry.Key -notlike '<*' -and $entry.Key -like "$start*") {
             $help = if ($entry.Value) { $entry.Value } else { $entry.Key }
             $kind = if ($entry.Key -like '-*') { 'ParameterName' } else { 'ParameterValue' }
             [Management.Automation.CompletionResult]::new($entry.Key, $entry.Key, $kind, $help)
