@@ -26,9 +26,39 @@ Goal: music that leads the edit and effects that give the picture weight. A cons
    | middle | one layer enters or leaves every 2 bars |
    | finale | one strong chord with reverb and a clean end |
 
-6. Match effects to movement: `whoosh` for transitions, `click` for clicks, `bell` for numbers and the logo, `zap` for fast elements.
+6. Match effects to movement with the [table of moments](#moment-and-matching-effect).
 7. Let the music give way to the kick with `sidechain(...)` on bass and chords.
 8. Finish with `mix.master(..., target_lufs=-14)`.
+
+## Moment and matching effect
+
+| Moment | Effect | Where it goes |
+|---|---|---|
+| a scene changes or a large element flies past | `whoosh` | loudest at the cut |
+| a card, a photo or a menu slides in | `swipe` | loudest in the middle of the move |
+| the seconds before a reveal | `rise` | ends at the reveal |
+| the main reveal or a hard cut | `hit` | at the cut |
+| the opening shot or a slow, heavy reveal | `boom` | at the first frame |
+| a button, a switch or the mouse is pressed | `click` | at the press |
+| a countdown, a counter or list items one by one | `tick` | at every step |
+| a small element appears, such as a sticker or a badge | `pop` | at its first frame |
+| text is typed on the screen | `typing` | with the first letter |
+| a photo, a screenshot or a frozen frame | `camera` | at the frame that stops |
+| a page, a note or a document turns or unfolds | `paper` | with the move |
+| a message or an alert on a phone | `notification` | when it appears |
+| a finished step, a check mark, a payment that went through | `success` | when the mark appears |
+| a mistake, a wrong answer, a crossed out text | `error` | when it is crossed out |
+| an important number, a price or the logo | `bell` | when it stands still |
+| a clean, new or shining object | `sparkle` | with the shine |
+| a beat of the edit without music | `clap` | on the beat |
+| the first shot of a loud part | `crash` | at the cut |
+| a fast line, an arrow or a sudden change | `zap` | with the move |
+| a distorted picture or a broken text | `glitch` | as long as the distortion |
+
+- `reels sfx play <name> --seed 1 2 3` plays three variants. Ask the owner before you play sound on their computer.
+- Text film: `reels sfx add <name> work/projects/<slug>` saves the file and prints the line for `tracks`. Animated film: `effect("click", seed=2)` from `reelskit.sound.recipes` in `score.py`.
+- When an effect comes back, take another `--seed` each time.
+- Not every movement needs a sound. Start with the main hit and the cuts, and leave the rest silent when the film is clear without it.
 
 ## Rules
 
@@ -38,6 +68,7 @@ Goal: music that leads the edit and effects that give the picture weight. A cons
 - Use only your own composition or a track with a confirmed license. Do not copy trending melodies.
 - A text film (`film.json`) takes a finished track through its `audio` field. `reels check` warns when the track has no license entry.
 - A voice and music for a text film stay two files, in the fields `voice` and `music`. The kit lowers the music by `duck_db` (default 12) while the voice speaks. Do not mix them beforehand.
+- Several sounds of a text film go into `tracks`, each with a `role` (`voice`, `music` or `effect`) and its start `at` in seconds. Give a scene a `name` and an effect the same `scene`, and the effect moves with the scene. `volume` sets the balance.
 - For a finished track, `reels beats work/projects/<slug>` finds the tempo and saves the beats to `data/beats.json`. In a text film `--snap` shows how to move the scene changes to them, and `--yes` writes it.
 
 ## Checking
