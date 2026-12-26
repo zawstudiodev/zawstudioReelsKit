@@ -1,0 +1,1 @@
+New skill `reel-podcast-clips`: it finds the moments of a podcast or interview that work as short films, with times, a title and a reason for each, and cuts them without changing what the guest meant.
