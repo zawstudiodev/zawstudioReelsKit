@@ -207,6 +207,42 @@ class ForeignCommandTests(JsonTestCase):
         values = {"silence": None, "length": 1.5, "count": 2, "missing": None, "names": {"1": "żółw"}}
         self.assertEqual(content["data"], {"rows": rows, "file": "a.json"} | values)
 
+    def test_values_of_a_part_stay_out_of_the_values_of_the_command(self) -> None:
+        def handler() -> None:
+            console.provide(size=1)
+            with console.part() as first:
+                console.provide(size=2, length=3)
+                console.success("saved the cover: cover.png")
+            with contextlib.suppress(RuntimeError), console.part():
+                console.provide(size=4)
+                raise RuntimeError
+            console.provide(first=first)
+
+        content = self.run_handler(handler)
+        self.assertEqual(content["data"], {"size": 1, "first": {"size": 2, "length": 3}})
+        self.assertEqual([message["text"] for message in content["messages"]], ["saved the cover: cover.png"])
+        with console.part() as values:
+            console.provide(size=1)
+        self.assertEqual(values, {})
+
+    def test_warnings_of_a_block_are_noted_and_still_shown(self) -> None:
+        def handler() -> None:
+            with console.noted_warnings() as noted:
+                console.warning("first")
+                with console.noted_warnings() as inner:
+                    console.warning("second")
+                console.success("done")
+            console.warning("third")
+            console.provide(noted=noted, inner=inner)
+
+        content = self.run_handler(handler)
+        self.assertEqual(content["data"], {"noted": ["first"], "inner": ["second"]})
+        warnings = [message["text"] for message in content["messages"] if message["level"] == "warn"]
+        self.assertEqual(warnings, ["first", "second", "third"])
+        with contextlib.redirect_stderr(io.StringIO()) as errors, console.noted_warnings() as noted:
+            console.warning("first")
+        self.assertEqual((noted, errors.getvalue()), (["first"], "[WARN] first\n"))
+
     def test_every_way_to_end_gives_an_object(self) -> None:
         for handler, code, message in (
             (lambda: 1, 1, None),
@@ -273,6 +309,10 @@ class DataTests(JsonTestCase):
         self.assertIn("safe choice", advice["fps_reason"])
         self.assertTrue(advice["size_reason"])
         self.assertEqual((data["settings"]["fps"], data["settings"]["fps_source"]), (30, "recommended"))
+        self.assertEqual(data["settings"]["ratio"], "9:16")
+        wide = self.run_json("recommend", "reel", "--ratio", "16:9")["data"]
+        self.assertEqual((wide["recommended"]["width"], wide["recommended"]["height"]), (1920, 1080))
+        self.assertEqual((wide["settings"]["ratio"], wide["settings"]["size"]), ("16:9", "1080p"))
 
     def test_loudness_gives_the_measured_value_and_the_target(self) -> None:
         for measured, code in ((-14.23, 0), (-9.5, 1)):

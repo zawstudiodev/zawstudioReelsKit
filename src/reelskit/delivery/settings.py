@@ -1,22 +1,25 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.advice import Advice, advise
-from reelskit.delivery.footage import scan
+from reelskit.delivery.footage import Footage, scan
 from reelskit.delivery.picture_check import Part, allowed_parts
 from reelskit.delivery.profiles import (
     AUTO,
     CONTENT,
     PLATFORMS,
     QUALITIES,
+    RATIOS,
     SIZES,
+    VERTICAL,
     Content,
     Platform,
     Quality,
+    Ratio,
     Size,
     parse_size,
     pick,
@@ -34,13 +37,16 @@ class Choice:
     fps: int | None = None
     size: str | None = None
     quality: str | None = None
+    ratio: str | None = None
+    platform: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class Settings:
     """Final render settings. The sources say where the frame rate and the size came from.
 
-    ``footage_warnings`` names the recordings that the recommendation could not use.
+    ``footage_warnings`` names the recordings that the recommendation could not use. ``others`` are the platforms that
+    get the same film as ``platform`` in an export.
     """
 
     fps: int
@@ -51,6 +57,8 @@ class Settings:
     size_source: str
     footage_warnings: tuple[str, ...] = ()
     allowed_parts: tuple[Part, ...] = ()
+    ratio: Ratio = VERTICAL
+    others: tuple[Platform, ...] = ()
 
     def __str__(self) -> str:
         return f"{self.fps} fps ({self.fps_source}), {self.size} ({self.size_source}), {self.quality.name} quality"
@@ -74,9 +82,21 @@ def target_platform(config: Mapping[str, Any]) -> Platform:
     return pick(PLATFORMS, str(config.get("platform", "all")), "platform")
 
 
+def target_ratio(config: Mapping[str, Any], option: str | None = None) -> Ratio:
+    """Return the shape of the film: the option of the command, or the own shape of the project."""
+    return pick(RATIOS, option, "ratio") if option else own_ratio(config)
+
+
+def own_ratio(config: Mapping[str, Any]) -> Ratio:
+    """Return the shape that a project has without an option. A wrong ``format`` has its own message in a check."""
+    return RATIOS.get(str(config.get("format")), VERTICAL)
+
+
 def problems(config: Mapping[str, Any]) -> list[str]:
     """Return the delivery fields of ``reel.json`` that hold unknown values."""
     found: list[str] = []
+    if str(config.get("format", VERTICAL.name)) not in RATIOS:
+        found.append(f"format must be one of: {', '.join(RATIOS)}")
     if config.get("fps", AUTO) not in (AUTO, *FRAME_RATES):
         found.append(f"fps must be one of: {AUTO}, {', '.join(map(str, FRAME_RATES))}")
     if not isinstance(config.get("loop", False), bool):
@@ -94,11 +114,18 @@ def problems(config: Mapping[str, Any]) -> list[str]:
     return found
 
 
-def recommend(project: Path, content: str | None = None, platform: str | None = None) -> Advice:
+def recommend(
+    project: Path,
+    content: str | None = None,
+    platform: str | None = None,
+    ratio: Ratio | None = None,
+    look: Callable[[Path], Footage] | None = None,
+) -> Advice:
+    """Recommend settings for a project. ``look`` replaces the analysis of the footage, for example by its result."""
     config = read_json(project / "data" / "reel.json")
     config |= {key: value for key, value in (("content", content), ("platform", platform)) if value is not None}
-    footage = scan(project / "video")
-    advice = advise(_content(config), target_platform(config), footage.clips)
+    footage = (look or scan)(project / "video")
+    advice = advise(_content(config), target_platform(config), footage.clips, ratio or own_ratio(config))
     return replace(advice, footage_warnings=footage.warnings)
 
 
@@ -106,12 +133,16 @@ def _first(*options: tuple[Any, str]) -> tuple[Any, str]:
     return next((option for option in options if option[0] is not None), (None, ""))
 
 
-def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Settings:
+def resolve(
+    project: Path, choice: Choice, advice: Advice | None = None, look: Callable[[Path], Footage] | None = None
+) -> Settings:
     """Pick each setting from the command line, the engine file, ``reel.json`` or the recommendation, in that order.
 
     The footage is analysed only when a setting is still open.
     """
     config = read_json(project / "data" / "reel.json")
+    if choice.platform is not None:
+        config["platform"] = choice.platform
     if found := problems(config):
         raise SpecError([f"reel.json: {problem}" for problem in found])
     allowed = allowed_parts(config)
@@ -131,9 +162,11 @@ def resolve(project: Path, choice: Choice, advice: Advice | None = None) -> Sett
         (SIZES["720p"] if quality.name == "draft" else None, "draft"),
         (parse_size(config.get("resolution", AUTO)), "set in reel.json"),
     )
+    ratio = target_ratio(config, choice.ratio)
     if fps is None or size is None:
-        advice = advice or recommend(project)
+        advice = advice or recommend(project, platform=choice.platform, ratio=ratio, look=look)
         fps, fps_source = _first((fps, fps_source), (advice.fps, "recommended"))
         size, size_source = _first((size, size_source), (advice.size, "recommended"))
     warnings = advice.footage_warnings if advice else ()
-    return Settings(int(fps), size, quality, target_platform(config), fps_source, size_source, warnings, allowed)
+    sources = (fps_source, size_source)
+    return Settings(int(fps), size.shaped(ratio), quality, target_platform(config), *sources, warnings, allowed, ratio)

@@ -161,8 +161,8 @@ class ConfigTests(unittest.TestCase):
             ("fps", True, "fps must be one of: auto, 24, 25, 30, 50, 60"),
             ("resolution", 1080, "unknown resolution '1080'. Available: auto, 720p, 1080p, 4k"),
             ("content", "opera", f"unknown content 'opera'. Available: auto, {', '.join(CONTENT)}"),
-            ("platform", ["tiktok"], "unknown platform '['tiktok']'. Available: all, instagram, tiktok, youtube"),
-            ("format", 9, "format must be 9:16"),
+            ("platform", ["tiktok"], f"unknown platform '['tiktok']'. Available: {', '.join(PLATFORMS)}"),
+            ("format", 9, "format must be one of: 9:16, 4:5, 1:1, 16:9"),
             ("elements", {}, "elements must be a list"),
             ("loop", "yes", "loop must be true or false"),
             ("loop", 1, "loop must be true or false"),
@@ -192,6 +192,8 @@ class ConfigTests(unittest.TestCase):
         )
         self.configure(elements=[title], platform="tiktok")
         self.assertEqual(check_project(self.project), [])
+        problem = "title: top edge at 250 px, instagram covers everything above 269 px"
+        self.assertEqual(check_project(self.project, platform="instagram"), [problem])
 
     def test_invalid_element_is_reported(self) -> None:
         card = {"name": "card", "x": 130, "width": 300}
@@ -291,6 +293,17 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(
             self.film_problems(film | {"scenes": [scene(start="0")]}),
             ["film.json: scenes item 1: start must be a number"],
+        )
+
+    def test_text_film_is_checked_for_the_chosen_platform(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        touch(self.project / "Main.ttf", tiny_font("A"))
+        self.configure(platform="tiktok", duration_s=15)
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        self.assertEqual(self.film_problems(film | {"scenes": [scene(align="right")]}), [])
+        problems = check_project(self.project, platform="snapchat")
+        self.assertEqual(
+            problems, ["film.json: scene 1: right edge at 950 px, snapchat covers everything right of 918 px"]
         )
 
     def test_valid_film_passes(self) -> None:
@@ -444,10 +457,9 @@ class ConfigTests(unittest.TestCase):
                     self.assertTrue(note.startswith("film.json: scene ") and part in note, note)
 
     def test_wrong_fps_and_format_are_reported(self) -> None:
-        errors = validate_config(default_config("reel") | {"fps": 29, "format": "16:9"})
-        self.assertEqual(
-            errors, ["reel.json: format must be 9:16", "reel.json: fps must be one of: auto, 24, 25, 30, 50, 60"]
-        )
+        errors = validate_config(default_config("reel") | {"fps": 29, "format": "3:4"})
+        choices = ("format must be one of: 9:16, 4:5, 1:1, 16:9", "fps must be one of: auto, 24, 25, 30, 50, 60")
+        self.assertEqual(errors, [f"reel.json: {choice}" for choice in choices])
 
 
 class MarginTests(unittest.TestCase):
@@ -477,11 +489,21 @@ class MarginTests(unittest.TestCase):
                     ],
                 )
 
-    def test_shared_profile_is_as_strict_as_every_platform(self) -> None:
-        shared = PLATFORMS["all"].zones
-        for platform in PLATFORMS.values():
-            self.assertGreaterEqual(shared.top, platform.zones.top)
-            self.assertGreaterEqual(shared.bottom, platform.zones.bottom)
+    def test_buttons_at_a_side_count_for_their_platform(self) -> None:
+        wide = [Element("text", 100, 830)]
+        left = "text: left edge at 100 px, minimum is 130 px"
+        for name, limit in (("snapchat", 918), ("pinterest", 885)):
+            right = f"text: right edge at 930 px, {name} covers everything right of {limit} px"
+            self.assertEqual(violations(wide, platform=PLATFORMS[name]), [left, right])
+        for name in ("all", "instagram", "facebook", "x"):
+            self.assertEqual(violations(wide, platform=PLATFORMS[name]), [left])
+
+    def test_zones_that_a_platform_does_not_publish_belong_to_the_apps(self) -> None:
+        for name, app in (("all", "the apps cover"), ("linkedin", "the apps cover"), ("facebook", "facebook covers")):
+            with self.subTest(name):
+                found = covered([Element("text", 130, 820, 200, 100)], PLATFORMS[name])
+                self.assertEqual(len(found), 1)
+                self.assertIn(f"{app} everything above", found[0])
 
     def test_elements_without_a_height_are_not_checked_vertically(self) -> None:
         self.assertEqual(covered([Element("title", 130, 820)], PLATFORMS["all"]), [])

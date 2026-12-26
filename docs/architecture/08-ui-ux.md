@@ -114,7 +114,20 @@ reels check work/projects/my-film --json
       "right": 950,
       "top": 288,
       "bottom": 1248
-    }
+    },
+    "ratios": {
+      "9:16": {
+        "left": 130,
+        "right": 950,
+        "top": 288,
+        "bottom": 1248
+      }
+    },
+    "platforms": [
+      "instagram",
+      "tiktok",
+      "youtube"
+    ]
   }
 }
 ```
@@ -136,12 +149,13 @@ reels check work/projects/my-film --json
 
 | Command | `data` |
 |---|---|
-| `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, and `safe_area` with the edges in layout pixels |
-| `check --deep` | also `texts_outside` with `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
+| `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, `safe_area` with the edges in layout pixels, `ratios` with these edges for every checked shape, and `platforms` that the check stands for |
+| `check --deep` | also `texts_outside` with `ratio`, `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
-| `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
+| `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
+| `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
@@ -199,7 +213,7 @@ A new command needs no code for this, because every message that it prints with 
 | `score.no_compose` | `score.py has no compose() function` |
 | `score.no_sound` | `compose() in score.py returns nothing, end it with return and the sound` |
 | `score.type` | `motion.json: score must be a Python file with a compose() function, not film/song.wav` |
-| `name.unknown` | `reel.json: unknown platform 'vimeo'. Available: all, instagram, tiktok, youtube` |
+| `name.unknown` | `reel.json: unknown platform 'vimeo'. Available: all, instagram, tiktok, youtube, facebook, linkedin, x, threads, pinterest, snapchat` |
 | `file.missing` | `missing file: work/projects/my-film/data/reel.json` |
 | `file.unreadable` | `cannot read film.mp4: it is damaged, not fully copied or not a video` |
 | `file.system_error` | `[Errno 13] Permission denied: 'out/cover.png'` |
@@ -224,10 +238,10 @@ A new command needs no code for this, because every message that it prints with 
 | `project.not_checked` | `` 1 of them have no valid check, run `reels list` to see them. `` |
 | `project.not_recorded` | `` the result is not saved for `reels list`: cannot write work/analytics/events.jsonl: Permission denied `` |
 | `examples.missing` | `no examples/ here: they are in the main folder of a clone of the repository` |
-| `setting.format` | `reel.json: format must be 9:16` |
+| `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |
-| `setting.layout_size` | `motion.json: width and height must be 1080 x 1920, choose the output with --size` |
+| `setting.layout_size` | `motion.json: width and height must be 1080 x 1920, choose the output with --size and the shape with --ratio` |
 | `setting.loudness` | `motion.json: audio_lufs must be from -70 to -5, not 0` |
 | `setting.motion_blur` | `motion.json: samples must be 1 or more` |
 | `margin.left` | `title: left edge at 100 px, minimum is 130 px` |
@@ -248,6 +262,7 @@ A new command needs no code for this, because every message that it prints with 
 | `composition.unused_fields` | `film.json: scenes, font: not used with a composition, put them in its HTML file` |
 | `composition.length` | `the composition ends at 5 s, but duration_s in film.json is 6` |
 | `composition.no_picture` | `the composition has no picture at 5.5 s` |
+| `composition.shape` | `film.json: the composition is a 9:16 page and cannot change its shape: "format" in reel.json has to be "9:16" too, and 1:1 needs a film of its own with an HTML file, size [1080, 1080] and "format": "1:1"` |
 | `scene.time` | `film.json: scenes item 1: scene 'Hello': start must be lower than end` |
 | `scene.after_film` | `film.json: scene 2 ends after the film (9 s > 4 s)` |
 | `scene.empty` | `film.json: scenes item 2: text cannot be empty` |
@@ -257,6 +272,7 @@ A new command needs no code for this, because every message that it prints with 
 | `scene.line_height` | `film.json: scenes item 1: line_height is 9, it must be from 0.8 to 3` |
 | `scene.text_size` | `film.json: scene 1: size is 9, it must be from 16 to 1464 px` |
 | `scene.text_height` | `film.json: scene 1: the text is 2100 px high, more than the frame, use fewer lines or a smaller size` |
+| `scene.parts_height` | `film.json: scene 2: its texts and boxes are 900 px high together, but the apps leave only 820 px uncovered, set their positions for 16:9 in ratios` |
 | `scene.text_position` | `film.json: scene 1: y is 1900, it must be from 0 to 1812 px to keep the whole text in the frame` |
 | `scene.fade` | `film.json: scene 1: fade_s is 5, it must be from 0 to 2 s, the time of the text` |
 | `scene.box` | `film.json: a box in scene 1 leaves the frame` |
@@ -298,6 +314,11 @@ A new command needs no code for this, because every message that it prints with 
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |
 | `platform.bitrate` | `4k peaks at 68 Mbps, the limit for instagram is 25 Mbps.` |
+| `platform.length` | `the film is 120 s long, the limit for facebook is 90 s for uploads through its API` |
+| `platform.ratio` | `the film is 16:9, pinterest asks for 9:16, 4:5 or 1:1` |
+| `platform.shared` | `the platform all stands for instagram, tiktok and youtube, choose another platform for its own limits.` |
+| `platform.no_zones` | `linkedin publishes no covered zones, so the kit uses the ones of the platform all.` |
+| `platform.outdated` | `` the limits of the platform facebook were read on 2026-12-25, more than six months ago, and can be out of date: update reelskit or compare them with the sources in `reels profiles` `` |
 | `output.folder` | `cannot save to out, it is a folder: give --out a file name that ends with .mp4` |
 | `output.file_type` | `--out must end with .mp4, not 'film.mov'` |
 | `output.locked` | `cannot replace out/my-film.mp4: close the program that has it open, remove its write protection or choose another --out` |
@@ -308,6 +329,19 @@ A new command needs no code for this, because every message that it prints with 
 | `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
+| `export.folder` | `the export needs the folder work/projects/my-film/out/tiktok, but a file has this name. Rename the file` |
+| `export.cover_moment` | `the cover shows the film at 2.0 s, choose another moment with --cover-at SECOND.` |
+| `export.cover_outdated` | `the cover work/projects/my-film/out/cover.png is older than work/projects/my-film/data/film.json: look at it, or choose a moment with --cover-at SECOND` |
+| `export.no_captions` | `the project has no captions, so there is no captions.srt.` |
+| `export.no_post_text` | `no post text for instagram and tiktok: write it to work/projects/my-film/publish.md.` |
+| `export.films` | `some texts stand in another place for some of the platforms, so 2 films are rendered.` |
+| `export.film` | `Film 1 of 2: for instagram and x` |
+| `export.copied` | `copied the film of instagram for tiktok, without a new render: work/projects/my-film/out/tiktok/my-film.mp4` |
+| `export.encoded` | `encoded the film of instagram again for x, 720p (720 x 1280): work/projects/my-film/out/x/my-film.mp4` |
+| `export.leftover` | `an earlier export saved work/projects/my-film/out/x/captions.srt, and the project has no such text any more. Delete it` |
+| `export.files` | `files for tiktok: film, cover, captions and post text in work/projects/my-film/out/tiktok` |
+| `export.not_ready` | `2 of 3 platforms are ready in work/projects/my-film/out, look at tiktok` |
+| `export.ready` | `3 of 3 platforms are ready in work/projects/my-film/out` |
 | `picture.none` | `no unexpected black, frozen or silent parts` |
 | `picture.part` | `frozen picture from 1.0 s to 3.5 s` |
 | `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |
@@ -416,9 +450,11 @@ A new command needs no code for this, because every message that it prints with 
 | `theme.invalid_token` | `theme.json: color.accent: {color.red} is not a token, did you mean {color.read}?` |
 | `text.outside` | `"Summer sale" leaves the safe area by 30 px at 1.5 s: its left edge is at 100 px, the limit is 130 px` |
 | `text.more_outside` | `4 more texts leave the safe area` |
+| `text.lost` | `"Summer sale" is in the picture in 9:16 but not in 1:1` |
 | `text.inside` | `no text stays outside the safe area for 0.5 s` |
 | `text.not_checked` | `the safe area was not checked: ffmpeg failed` |
 | `text.no_page` | `--deep looks at the page of an animated film, and this project has no motion.json.` |
+| `text.not_looked_at` | `the text of the film page is not checked for 4:5, 1:1, add --deep to look at it in a browser.` |
 | `text.not_measured` | `` the film page has no text that the browser can measure, look at text in a canvas or a picture with `reels frames work/projects/my-film --zones`. `` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
 | `assets.scanned` | `saved 4 entries. Fill in the license and source fields by hand.` |
