@@ -183,7 +183,23 @@ CATALOGUE = (
     ("scene.overlap", rf"^{_FILE}scene \d+(, text \d+)? and .+: the texts overlap from \S+ to \S+ s, change .+$"),
     ("font.missing", rf"^{_FILE}missing font file: "),
     ("font.characters", rf"^{_FILE}((scene \d+(, text \d+)?|captions): )?characters missing in "),
-    ("font.not_checked", r", so (its characters|the characters of the captions) were not checked$"),
+    ("font.not_checked", r", so (its characters|the characters of the captions|they) were not checked$"),
+    ("font.from_parts", r" puts letters together from parts: .+, so look at their accents in a frame$"),
+    ("font.complete", r"^no character is missing in the fonts that were checked$"),
+    ("font.saved", r"^font saved: (?P<file>[^\n]+)"),
+    ("font.license_saved", r"^license saved: (?P<file>[^\n]+)"),
+    ("font.source", r"^font source: "),
+    ("font.weights", r"^weights of .+: \d+ to \d+ for a film page, film\.json draws \d+( and not \d+, .+)?$"),
+    ("font.letters", r"^Polish letters: "),
+    ("font.unknown", r"^no open font has the name '.*', look for its exact name on https://fonts\.google\.com$"),
+    ("font.other_saved", r"/ holds other content in .+, add --replace$"),
+    (
+        "font.unusable",
+        (
+            r"^(the list of font files (in .+ cannot be read|has a name that is not allowed: .+)"
+            r"|the downloaded file .+, so nothing was saved)$"
+        ),
+    ),
     (
         "logo.missing",
         rf"^{_FILE}(missing logo file: |(scenes use|scene \d+ shows) a logo, but the film has no logo file)",
@@ -650,6 +666,14 @@ CATALOGUE = (
     ("skills.damaged_record", r" is damaged, delete it and sync again: "),
     ("skills.own_folder", r" was not created by a sync, rename or remove it first$"),
     ("events.damaged", r", line \d+: not a complete event, skipped$"),
+    (
+        "download.failed",
+        (
+            r"^(refused to download over an address without https: .+|\S+ answered with status \d+ \(.*\)"
+            r"|no answer from \S+: .+|the file on \S+ is larger than \d+ MB, so it was refused"
+            r"|the download from \S+ stopped(: .+| before its end))$"
+        ),
+    ),
     ("webhook.listening", r"^listening on http://"),
     ("webhook.not_local", r"^the receiver only binds to .+; use a proxy for external access$"),
     ("token.missing", r"^missing token\. "),

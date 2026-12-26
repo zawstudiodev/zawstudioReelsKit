@@ -1,0 +1,1 @@
+`reels fonts add "Inter"` downloads an open font with the text of its license, writes its source, version and license in the manifest and says which languages it covers. `reels fonts check <project>` names the characters that the fonts of a film do not have.

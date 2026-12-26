@@ -157,6 +157,20 @@ def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def put_records(root: Path, records: Sequence[AssetRecord]) -> list[AssetRecord]:
+    """Add entries to the manifest and return them with their ids. The entry of a file that has one is replaced.
+
+    The id, the tags and the fields that a person added to the old entry stay.
+    """
+    entries = {record.path: record for record in load_manifest(root)}
+    for record in records:
+        old = entries.get(record.path, record)
+        entries[record.path] = replace(record, id=old.id, tags=old.tags or record.tags, extra=old.extra | record.extra)
+    saved = {record.path: record for record in _with_unique_ids(list(entries.values()))}
+    save_manifest(root, list(saved.values()))
+    return [saved[record.path] for record in records]
+
+
 def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -> list[str]:
     """List manifest problems. Binaries stay local, so clean clones pass ``require_files=False``."""
     problems: list[str] = []
@@ -213,6 +227,11 @@ def _files(root: Path) -> list[tuple[str, Path]]:
     ]
 
 
+def _is_license_text(kind: str, path: Path) -> bool:
+    """Tell if a file next to a font is the text of its license, which needs no entry of its own."""
+    return kind == "font" and path.suffix.lower() == ".txt"
+
+
 def _new_id(record: AssetRecord, taken: Container[str]) -> str:
     path = PurePosixPath(record.path)
     name = f"{record.kind}-{path.stem}".lower().replace(" ", "-")
@@ -251,7 +270,12 @@ def _pair(files: Mapping[str, str], entries: Sequence[AssetRecord]) -> dict[str,
 def scan(root: Path) -> ScanResult:
     """Build records for files on disk. An entry follows its file, and one filled in by hand outlives a missing file."""
     entries = load_manifest(root)
-    kinds = {path.relative_to(root).as_posix(): kind for kind, path in _files(root)}
+    known = {record.path for record in entries}
+    kinds = {
+        name: kind
+        for kind, path in _files(root)
+        if (name := path.relative_to(root).as_posix()) in known or not _is_license_text(kind, path)
+    }
     files = {path: sha256_file(root / path) for path in kinds}
     pairs = _pair(files, entries)
     records: list[AssetRecord] = []

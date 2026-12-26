@@ -130,6 +130,11 @@ def _character_problems(spec: FilmSpec, fonts: dict[str, Font | None]) -> list[s
     return problems
 
 
+def missing_characters(spec: FilmSpec, root: Path) -> list[str]:
+    """Return the characters of the scenes that their fonts do not have."""
+    return _character_problems(spec, _load_fonts(spec, root))
+
+
 def font_notes(spec: FilmSpec, root: Path) -> list[str]:
     """Return fonts that cannot be checked. It is no problem, because ffmpeg reads more kinds of font files."""
     notes: list[str] = []

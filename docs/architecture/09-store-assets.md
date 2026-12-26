@@ -57,6 +57,8 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 | `source` | where the file comes from |
 | `author` | optional, but `reels credits` needs it for a license such as CC BY |
 | `title` | optional; without it `reels credits` uses the file name |
+| `version` | optional; `reels fonts add` writes the version that the font names |
+| `license_file` | optional; the path of the license text next to the font, written by `reels fonts add` |
 
 ## Adding a file
 
@@ -65,6 +67,44 @@ where `reels` runs, so for a folder outside of it the message after `init` names
    else, such as `pictures/a.png` or `loose.png`, gets no entry, and a `[WARN]` line says where to move it.
 3. Fill in `license` and `source`, and add `author` when the license asks for a credit.
 4. Run `reels assets verify` or `reels ci`.
+
+The text of a license next to a font, such as `fonts/inter/OFL.txt`, needs no entry of its own, so `scan` leaves out new `.txt` files in `fonts/`.
+
+## Adding an open font
+
+`reels fonts add "Inter"` downloads a family from [Google Fonts](https://fonts.google.com) to a folder of its own in `work/assets/fonts/`, together with the text of its license.
+It writes the entry in the manifest with the source, the version, the author and the license. After that the font works without the internet.
+
+```text
+[OK] font saved: work/assets/fonts/inter/Inter[opsz,wght].ttf
+[OK] license saved: work/assets/fonts/inter/OFL.txt
+[OK] font source: Inter by Rasmus Andersson, version 4.001, SIL Open Font License 1.1, from https://github.com/google/fonts/tree/main/ofl/inter
+[OK] weights of work/assets/fonts/inter/Inter[opsz,wght].ttf: 100 to 900 for a film page, film.json draws 400
+[OK] Polish letters: Inter[opsz,wght].ttf has all of them
+All letters: English, Polish, Bulgarian, Croatian, ...
+```
+
+- **The files** come from the [public repository of Google Fonts](https://github.com/google/fonts), which needs no account and no key. Its folders tell the license of each family (checked on 2026-12-26):
+  the [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/), the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+  or the [Ubuntu Font Licence 1.0](https://canonical.com/legal/font-licence). They allow commercial use and ask that the license stays with every copy of the font, so keep the text when you give the folder to somebody.
+  Families with another license are not offered.
+- **The name** is the one on fonts.google.com. Capital letters, spaces and hyphens make no difference.
+- **`--italic`** also downloads the italic files. **A second run** changes nothing. When the folder holds other content under the same names, the command stops, and `--replace` overwrites it.
+- **Weights:** one file can hold all weights. A film page chooses one with `font-weight`, but ffmpeg always draws the weight that the file starts with. A `[WARN]` tells when it is not 400: Montserrat, for example, is very thin in `film.json`.
+- **Languages:** a language is named when the font has a character of its own for each letter in the [CLDR 49](https://cldr.unicode.org) list of the language, small and capital.
+  For languages in the Latin script this includes the whole basic alphabet. Polish has a line of its own, because many fonts miss only its letters.
+
+`reels fonts check work/projects/<slug>` compares the texts of a film with the fonts that draw them, and names each missing character:
+
+```text
+[FAIL] characters missing in work/assets/fonts/title.ttf, first in 'Kawa i żółw', use another font or change the text: ż (U+017C), ł (U+0142)
+```
+
+- **`film.json`:** the scenes and the captions are compared, as in `reels check`.
+- **An animated film** is opened in the browser, because its code writes the texts. The command goes through the film in steps of half a second and reads every text of the page, also the ones that are not visible yet.
+  When `font-family` names several fonts, a character counts as missing only when none of their files has it.
+- **Letters from parts:** some fonts have `z` and a dot, but no `ż`. The two are then put together, and the dot often lands in the wrong place or on the next letter. A `[WARN]` names such letters, so look at a frame.
+- **Not checked, with a `[WARN]`:** a font that the page takes from the system, such as Georgia, a WOFF2 file, a font on another server and one that is written into the page. The fonts of a HyperFrames composition are not checked either.
 
 ## Renaming, replacing and deleting files
 
@@ -207,6 +247,7 @@ The command knows the licenses below in their common spellings, for example `CC 
 | [CC BY-NC-ND](https://creativecommons.org/licenses/by-nc-nd/4.0/) | yes | no | no | writes the credit and warns |
 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/), [public domain](https://creativecommons.org/publicdomain/mark/1.0/) | no | yes | yes | lists the file |
 | [SIL Open Font License](https://openfontlicense.org/ofl-faq/) in a film | no | yes | yes | lists the file |
+| [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0), [Ubuntu Font Licence](https://canonical.com/legal/font-licence) of a font in a film | no | yes | yes | lists the file |
 | `own work` | no | yes | yes | lists the file |
 | any other text | not known | not known | not known | lists the file and asks you to read the license; names it in the post when `author` is filled in |
 
@@ -274,6 +315,6 @@ A cropped picture and a picture that is almost empty are not found, and two shad
 
 ## Licenses
 
-- Fonts: prefer the OFL. System fonts such as Arial and Calibri have a Microsoft license and must not reach the repository.
+- Fonts: prefer the OFL, for example with `reels fonts add`. System fonts such as Arial and Calibri have a Microsoft license and must not reach the repository.
 - Music and photos: you need the right to publish on the platforms. "Free to download" is not enough.
 - Client material: only with the client's consent and without personal data in the manifest.

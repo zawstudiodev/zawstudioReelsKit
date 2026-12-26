@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from reelskit.film.font import Font, FontError, describe, load_font
+from reelskit.film.font import Font, FontError, accent_notes, describe, list_characters, load_font, read_tables
 from support import ROOT, character_table, tiny_font, touch
 
 POLISH = "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ"
@@ -49,6 +49,21 @@ class CharacterTests(FontTestCase):
         for characters, text, missing in cases:
             with self.subTest(font=characters, text=text):
                 self.assertEqual(self.missing(tiny_font(characters), text), missing)
+
+    def test_letters_from_parts_are_listed(self) -> None:
+        font = load_font(touch(self.file, tiny_font("aązcA \u0328\u0301\u0307")))
+        self.assertEqual(font.assembled("ą ż Ą\tżć"), ["ż", "Ą", "ć"])
+        self.assertEqual(font.missing("ą ż Ą\tżć"), [])
+        self.assertEqual(font.assembled("aą zc ś"), [])
+        self.assertEqual(load_font(ARCHIVO).assembled(POLISH), [])
+
+    def test_accent_note_looks_at_the_font_that_draws_the_letter(self) -> None:
+        plain = load_font(touch(self.file, tiny_font("ą")))
+        parts = load_font(touch(self.file, tiny_font("az\u0328\u0307")))
+        note = "a.ttf puts letters together from parts: {}, so look at their accents in a frame"
+        self.assertEqual(accent_notes("a.ttf", [parts], "ąża"), [note.format("ą (U+0105), ż (U+017C)")])
+        self.assertEqual(accent_notes("a.ttf", [plain, parts], "ąż"), [note.format("ż (U+017C)")])
+        self.assertEqual(accent_notes("a.ttf", [plain], "ążć"), [])
 
     def test_characters_that_draw_nothing_are_not_reported(self) -> None:
         hidden = "\u00ad\u034f\u200b\u200d\u200e\u2060\ufe0f\ufeff\U000e0061"
@@ -164,6 +179,10 @@ class FontFileTests(FontTestCase):
         with self.assertRaisesRegex(FontError, "cannot be opened: "):
             load_font(self.file.with_name("none.ttf"))
 
+    def test_named_tables_are_read(self) -> None:
+        touch(self.file, tiny_font("A", name=b"names", post=b"other"))
+        self.assertEqual(read_tables(self.file, (b"name", b"fvar")), {b"name": b"names"})
+
     def test_damage_never_ends_with_another_error(self) -> None:
         for font in (tiny_font("Aż", (900, 500)), tiny_font({(3, 10): groups((0x41, 0x5A, 1))})):
             damaged = [font[:size] for size in range(len(font))]
@@ -189,6 +208,7 @@ class DescriptionTests(unittest.TestCase):
         ten = ", ".join(f"{char} (U+{ord(char):04X})" for char in "ABCDEFGHIJ")
         self.assertTrue(describe("a.ttf", "ABCDEFGHIJ").endswith(f": {ten}"))
         self.assertTrue(describe("a.ttf", "ABCDEFGHIJKL").endswith(f": {ten} and 2 more"))
+        self.assertEqual(list_characters("ABCDEFGHIJ"), ten)
 
 
 if __name__ == "__main__":

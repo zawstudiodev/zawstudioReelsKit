@@ -12,6 +12,7 @@ from reelskit.project import workspace
 from reelskit.project.assets import (
     AssetRecord,
     load_manifest,
+    put_records,
     safe_relative_path,
     save_manifest,
     scan,
@@ -142,6 +143,27 @@ class AssetTests(unittest.TestCase):
             manifest = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual((manifest["note"], manifest["version"]), ("ask first", 1))
             self.assertEqual({name: manifest["assets"][0][name] for name in added}, added)
+
+    def test_new_entry_keeps_the_id_the_tags_and_the_own_fields_of_the_old_one(self) -> None:
+        old = AssetRecord(
+            "mine", "font", "fonts/a.ttf", "0" * 64, tags=("title",), extra={"note": "ask", "version": "1"}
+        )
+        other = AssetRecord("font-b", "font", "fonts/b.ttf", "1" * 64)
+        save_manifest(self.root, [old, other])
+        new = AssetRecord("", "font", "fonts/a.ttf", "2" * 64, license="OFL-1.1", extra={"version": "2"})
+        second = AssetRecord("", "font", "fonts/sub/b.ttf", "3" * 64)
+        saved = put_records(self.root, [new, second])
+        self.assertEqual((saved[0].id, saved[0].sha256, saved[0].license), ("mine", "2" * 64, "OFL-1.1"))
+        self.assertEqual((saved[0].tags, saved[0].extra), (("title",), {"note": "ask", "version": "2"}))
+        self.assertEqual(saved[1].id, "font-b-ttf")
+        self.assertEqual(sorted(load_manifest(self.root), key=lambda entry: entry.path), [saved[0], other, saved[1]])
+
+    def test_license_text_next_to_a_font_gets_no_entry(self) -> None:
+        for name in ("fonts/sub/OFL.txt", "music/words.txt"):
+            touch(self.root / name)
+        self.assertEqual([entry.path for entry in scan(self.root).records], ["fonts/a.ttf", "music/words.txt"])
+        save_manifest(self.root, [AssetRecord("text", "font", "fonts/sub/OFL.txt", "0" * 64, license="own work")])
+        self.assertIn("text", [entry.id for entry in scan(self.root).records])
 
     def test_files_with_the_same_name_get_unique_ids(self) -> None:
         for name in ("logo.svg", "logo.png", "dark/logo.png", "light/logo.png", "logo"):

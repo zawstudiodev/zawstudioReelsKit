@@ -153,6 +153,8 @@ reels check work/projects/my-film --json
 | `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
+| `fonts add` | `family`, `fonts` with their entries of the manifest, `languages` whose letters are all in the font, `incomplete_languages` |
+| `fonts check` | `problems`, the missing characters |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
@@ -264,6 +266,16 @@ A new command needs no code for this, because every message that it prints with 
 | `font.missing` | `film.json: missing font file: work/assets/fonts/Main.ttf (put it in work/assets/fonts)` |
 | `font.characters` | `film.json: scene 1: characters missing in Main.ttf, use another font or change the text: ż (U+017C)` |
 | `font.not_checked` | `film.json: Main.otf has its table of characters in an unknown format, so its characters were not checked` |
+| `font.from_parts` | `work/assets/fonts/Main.ttf puts letters together from parts: ż (U+017C), so look at their accents in a frame` |
+| `font.complete` | `no character is missing in the fonts that were checked` |
+| `font.saved` | `font saved: work/assets/fonts/anton/Anton-Regular.ttf` |
+| `font.license_saved` | `license saved: work/assets/fonts/anton/OFL.txt` |
+| `font.source` | `font source: Anton by Vernon Adams, version 2.116, SIL Open Font License 1.1, from https://github.com/google/fonts/tree/main/ofl/anton` |
+| `font.weights` | `weights of work/assets/fonts/montserrat/Montserrat[wght].ttf: 100 to 900 for a film page, film.json draws 100 and not 400, so look at a frame first` |
+| `font.letters` | `Polish letters: Main.ttf has no ł (U+0142)` |
+| `font.unknown` | `no open font has the name 'Antom', look for its exact name on https://fonts.google.com` |
+| `font.other_saved` | `anton/ holds other content in Anton-Regular.ttf, add --replace` |
+| `font.unusable` | `the downloaded file Anton-Regular.ttf is damaged, so nothing was saved` |
 | `logo.missing` | `film.json: missing logo file: work/assets/brand/logo.png (put it in work/assets/brand)` |
 | `logo.size` | `film.json: scene 1: logo w is 0, it must be at least 1 px` |
 | `logo.outside` | `film.json: the logo in scene 1 leaves the frame: 400 px wide at x 900 and y 300, the frame is 1080 x 1920 px` |
@@ -457,6 +469,7 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.damaged_record` | `.reels-sync.json is damaged, delete it and sync again: Expecting value: line 1 column 1 (char 0)` |
 | `skills.own_folder` | `reel-brief was not created by a sync, rename or remove it first` |
 | `events.damaged` | `work/analytics/events.jsonl, line 3: not a complete event, skipped` |
+| `download.failed` | `raw.githubusercontent.com answered with status 503 (Service Unavailable)` |
 | `webhook.listening` | `listening on http://127.0.0.1:8787 (Ctrl+C to stop)` |
 | `webhook.not_local` | `the receiver only binds to 127.0.0.1, ::1; use a proxy for external access` |
 | `token.missing` | `missing token. Set the environment variable REELS_WEBHOOK_TOKEN. Never store tokens in files.` |

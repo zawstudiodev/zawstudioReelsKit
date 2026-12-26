@@ -51,6 +51,11 @@ class Font:
                 found |= dict.fromkeys(char for char in composed if not self._draws(char))
         return list(found)
 
+    def assembled(self, text: str) -> list[str]:
+        """Return the letters that the font has only as a plain letter and an accent, each once."""
+        letters = dict.fromkeys(unicodedata.normalize("NFC", text))
+        return [char for char in letters if len(glyphs := self._glyphs(char)) > 1 and char != "\t" and all(glyphs)]
+
     def width(self, line: str, size: int) -> float | None:
         """Return the width of a line in pixels, or None when the font does not say how wide its characters are.
 
@@ -183,16 +188,24 @@ def _lookup(table: bytes) -> GlyphLookup:
     return read(table[best:])
 
 
-def load_font(path: Path) -> Font:
-    """Read the characters of a font file and their widths. The other tables, which hold the shapes, are not loaded."""
+def _use[T](path: Path, read: Callable[[BinaryIO, Tables], T]) -> T:
     try:
         with path.open("rb") as file:
-            tables = _tables(file)
-            return Font(_lookup(_character_table(file, tables)), _advances(file, tables))
+            return read(file, _tables(file))
     except OSError as error:
         raise FontError(f"cannot be opened: {error.strerror}") from None
     except struct.error:
         raise FontError("is damaged") from None
+
+
+def load_font(path: Path) -> Font:
+    """Read the characters of a font file and their widths. The other tables, which hold the shapes, are not loaded."""
+    return _use(path, lambda file, tables: Font(_lookup(_character_table(file, tables)), _advances(file, tables)))
+
+
+def read_tables(path: Path, tags: Sequence[bytes]) -> dict[bytes, bytes]:
+    """Return the content of the named tables that the font has."""
+    return _use(path, lambda file, tables: {tag: _read(file, *tables[tag]) for tag in tags if tag in tables})
 
 
 def readable_font(path: Path) -> Font | None:
@@ -203,11 +216,30 @@ def readable_font(path: Path) -> Font | None:
 
 
 def describe(font: str, characters: Sequence[str], place: str = "") -> str:
-    """Say what is missing in a font. The codes are for consoles that cannot show the characters either."""
+    """Say what is missing in a font."""
+    return f"characters missing in {font}{place}, use another font or change the text: {list_characters(characters)}"
+
+
+def accent_notes(name: str, fonts: Sequence[Font], text: str) -> list[str]:
+    """Warn about letters that are put together, because many fonts place the accent next to the letter or over another.
+
+    A browser takes each letter from the first of the fonts that can draw it.
+    """
+    found = [
+        char
+        for char in dict.fromkeys(unicodedata.normalize("NFC", text))
+        if (font := next((font for font in fonts if not font.missing(char)), None)) and font.assembled(char)
+    ]
+    if not found:
+        return []
+    return [f"{name} puts letters together from parts: {list_characters(found)}, so look at their accents in a frame"]
+
+
+def list_characters(characters: Sequence[str]) -> str:
+    """Name characters with their codes, for consoles that cannot show the characters either."""
     names = [f"{char} (U+{ord(char):04X})" if _is_visible(char) else f"U+{ord(char):04X}" for char in characters]
     rest = len(names) - MAX_LISTED
-    listed = ", ".join(names[:MAX_LISTED]) + (f" and {rest} more" if rest > 0 else "")
-    return f"characters missing in {font}{place}, use another font or change the text: {listed}"
+    return ", ".join(names[:MAX_LISTED]) + (f" and {rest} more" if rest > 0 else "")
 
 
 def _is_visible(char: str) -> bool:

@@ -58,6 +58,10 @@ class LicenseTests(unittest.TestCase):
         font = "https://openfontlicense.org/open-font-license-official-text/"
         ofl = ("OFL", "OFL-1.1", "SIL Open Font License 1.1", "SIL OFL 1.1", "Open Font Licence")
         self.assert_license("SIL Open Font License 1.1", font, *ofl)
+        apache = ("Apache License 2.0", "Apache-2.0", "Apache 2", "Apache License, Version 2.0")
+        self.assert_license("Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0", *apache)
+        ubuntu = ("Ubuntu Font Licence 1.0", "UFL-1.0", "UFL", "Ubuntu Font License")
+        self.assert_license("Ubuntu Font Licence 1.0", "https://canonical.com/legal/font-licence", *ubuntu)
         self.assert_license("own work", "", "own work", "Own", "my own work, all rights reserved")
 
     def test_other_texts_are_unknown_and_kept(self) -> None:
@@ -66,6 +70,7 @@ class LicenseTests(unittest.TestCase):
             "by Jan Kowalski",
             "used with permission by the author",
             "MIT",
+            "Apache License 1.1",
             "Attribution",
             "not public domain",
             "not in the public domain",

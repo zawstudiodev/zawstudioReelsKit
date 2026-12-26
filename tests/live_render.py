@@ -59,7 +59,7 @@ from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
 from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
-from support import ROOT, load_script
+from support import ROOT, load_script, tiny_font, touch
 from test_motion_timeline import MISTAKES, SEQUENCES
 
 easing_curves = load_script("easing_curves")
@@ -354,6 +354,27 @@ const stage = document.getElementById('stage');
 el(stage, 'p', 'Read').style = 'position: absolute; left: 200px; top: 500px';
 UNREAD
 createFilm({ duration: 3, scenes: [] });
+"""
+FONT_FILM = """
+import { createFilm, el, split } from 'motion';
+
+const stage = document.getElementById('stage');
+split(el(stage, 'h1', 'Kawa ł'));
+el(stage, 'h2.loud', 'Kawa ż');
+el(stage, 'p', 'Not in the file: ż');
+const late = el(stage, 'h1');
+createFilm({ duration: 3, scenes: [], always: (t) => { late.textContent = t < 2 ? 'Kawa' : 'Kawa ę'; } });
+"""
+FONT_STYLE = """
+@import 'fonts/faces.css';
+h1 { font-family: 'My Font', sans-serif; }
+h2 { font-family: 'my font', Other; }
+p { font-family: Georgia, serif; }
+.loud { text-transform: uppercase; }
+"""
+FONT_FACES = """
+@font-face { font-family: "My Font"; src: url('../../../../assets/fonts/My%20font.ttf') format('truetype'); }
+@media screen { @font-face { font-family: Other; src: url(../../../../assets/fonts/Other.ttf); } }
 """
 SAFE_AREA_STYLE = """
 body { margin: 0; background: #000; }
@@ -1891,6 +1912,26 @@ class MotionFilmTests(LiveTestCase):
             with self.subTest(part):
                 output = self.reels("check", self.project, "--deep")
                 self.assertIn("Note: text in the iframe or the shadow root of the film page is not checked", output)
+
+    def test_characters_missing_in_the_font_files_of_the_page_are_found(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        self.write("work/projects/motion/film/film.js", FONT_FILM)
+        self.write("work/projects/motion/film/style.css", FONT_STYLE)
+        self.write("work/projects/motion/film/fonts/faces.css", FONT_FACES)
+        fonts = self.root / "work/assets/fonts"
+        touch(fonts / "My font.ttf", tiny_font("KawKAWż \u00a0"))
+        touch(fonts / "Other.ttf", tiny_font("łę"))
+        output = self.reels("fonts", "check", self.project, code=1)
+        name = "work/assets/fonts/My font.ttf"
+        for message in (
+            f"[FAIL] characters missing in {name}, first in 'Kawa ł', use another font or change the text: "
+            "ł (U+0142), ę (U+0119)",
+            f"[FAIL] characters missing in {name} and work/assets/fonts/Other.ttf, first in 'Kawa ż', use another font "
+            "or change the text: Ż (U+017B)",
+            "[WARN] the film page names no font file for Georgia, serif, so its characters were not checked",
+        ):
+            self.assertIn(message, output.splitlines())
+        self.assertEqual(output.count("["), 3, output)
 
     def test_cover_is_drawn_at_the_output_size(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
