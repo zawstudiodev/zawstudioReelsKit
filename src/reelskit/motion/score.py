@@ -34,13 +34,23 @@ class Score:
     compose: Callable[..., Any]
 
     @property
+    def _place(self) -> inspect.Parameter | None:
+        place = inspect.signature(self.compose).parameters.get("cues")
+        return place if place and place.kind in (place.POSITIONAL_OR_KEYWORD, place.KEYWORD_ONLY) else None
+
+    @property
     def takes_cues(self) -> bool:
-        return "cues" in inspect.signature(self.compose).parameters
+        return self._place is not None
 
     def sound(self, cues: Sequence[Cue] = ()) -> Any:
-        """Return the sound of ``compose()``. Only a function with a ``cues`` parameter gets the cues of the page."""
+        """Return the sound of ``compose()``. Only a function with a ``cues`` parameter gets the cues of the page.
+
+        A page without cues leaves the parameter its default, because an older score can use it for something else.
+        """
+        place = self._place
+        given = place is not None and (cues or place.default is place.empty)
         with _explained(self.file, self.name):
-            sound = self.compose(cues=tuple(cues)) if self.takes_cues else self.compose()
+            sound = self.compose(cues=tuple(cues)) if given else self.compose()
         if sound is None:
             raise ValueError(f"compose() in {self.name} returns nothing, end it with return and the sound")
         return sound

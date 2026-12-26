@@ -312,7 +312,10 @@ def compose_track(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue
     One finished sound keeps the loudness that ``compose()`` gave it, unless the project chose a target. The kit mixes
     a dictionary itself, so its sum always gets a target.
     """
-    warn_about_late(cues, spec.duration)
+    if cues:
+        from reelskit.sound.effects import lead
+
+        warn_about_late(cues, spec.duration, lead)
     if spec.score is None:
         return save_cue_sound(cues, spec, target)
     from reelskit.motion.score_tracks import save_mix

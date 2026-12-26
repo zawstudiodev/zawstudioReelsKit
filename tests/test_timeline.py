@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+import warnings
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
@@ -214,8 +215,23 @@ class TimelineTests(unittest.TestCase):
         self.cues.return_value = (Cue(1, "whoosh"),)
         self.assertIn("older than the project", self.read().sound_source)
 
+    def test_changed_page_counts_for_a_score_that_takes_cues_after_the_last_one_is_removed(self) -> None:
+        self.save("out/reel.mp4", age=50)
+        self.save("film/score.py", age=100, content="def compose(cues):\n    return play(cues)\n")
+        self.assertEqual(self.read().sound_source, "read from the finished film reel.mp4")
+        self.save("film/film.js", age=10)
+        self.assertIn("older than the project", self.read().sound_source)
+
+    def test_cue_at_the_last_moment_is_shown_and_a_later_one_is_not(self) -> None:
+        self.cues.return_value = (Cue(15, "riser"), Cue(15.1, "bell"))
+        self.assertEqual(self.read().texts, {"cues": [Caption(14.9, 15, "riser")]})
+
     def test_page_that_does_not_open_leaves_the_sound_of_the_score(self) -> None:
         self.cues.side_effect = MotionError("the film page did not start: scene is not defined")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CueWarning)
+            self.assertEqual(self.read().texts, {})
+        self.save("film/film.js", age=100, content="cue(1, 'bell');")
         with self.assertWarnsRegex(CueWarning, "^the cues of the film page were not read, .+: scene is not defined$"):
             self.assertEqual(self.read().texts, {})
         with self.assertRaises(MotionError):
