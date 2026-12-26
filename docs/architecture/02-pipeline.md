@@ -318,7 +318,7 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 |---|---|---|
 | `start` | | 0 or more, lower than `end` |
 | `end` | | at most `duration_s` |
-| `text` | | not empty; only a scene with a `clip` can go without it |
+| `text` | | not empty; only a scene with a `clip` or `images` can go without it |
 | `texts` | none | several texts instead of `text`, see [position of the texts](#position-of-the-texts) |
 | `size` | 96 | from 16 to 1464 px: smaller text cannot be read on a phone, and a single larger letter does not fit between the margins |
 | `color` | `#FFFFFF` | `#RRGGBB` |
@@ -330,9 +330,10 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `font` | `font` of the film | relative path to an existing file |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
+| `images` | none | pictures and stickers, each at its own time, see [below](#pictures-and-stickers) |
 | `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
 
-A scene has `start`, `end` and either `text` or `texts`. Only a scene with a `clip` can go without a text. The other fields are optional.
+A scene has `start`, `end` and either `text` or `texts`. Only a scene with a `clip` or `images` can go without a text. The other fields are optional.
 It is on screen from `start` up to, but not including, `end`, so the next scene can start at the same second.
 Its text fades in from transparent within `fade_s` seconds, default 0.4, so save a cover after the fade. With `fade_s: 0` the text is fully visible from the first frame.
 It must end before the film does, and its text must stay in the safe area between 130 and 950 px. The width of each line is measured with the font.
@@ -385,6 +386,44 @@ A text with its own `y` is not compared with the covered zones.
 Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s` and `font`, with the defaults from the table above. The scene itself then has none of these fields.
 `start` is a second of the film within the scene, by default the start of the scene. Every text stays until the scene ends, and a later one is drawn over an earlier one.
 The checks look at each text and name it, for example `scene 1, text 2`.
+
+### Pictures and stickers
+
+A scene can show any number of pictures: photos of products, icons of a list or a badge with a price. Each one has its own place and time:
+
+```json
+{
+  "start": 0,
+  "end": 4,
+  "text": "New this week",
+  "y": 320,
+  "images": [
+    { "file": "work/assets/photos/bread.jpg", "x": 140, "y": 620, "w": 520, "rotate": -5, "radius": 32, "shadow": true },
+    { "file": "work/assets/photos/price.png", "x": 600, "y": 560, "w": 260, "rotate": 10, "start": 1.5 },
+    { "file": "work/assets/photos/leaf.webp", "x": 420, "y": 1100, "w": 180, "start": 2, "end": 3.5 }
+  ]
+}
+```
+
+| Field | Default | Rule |
+|---|---|---|
+| `file` | | PNG, JPEG or WebP without animation, path from the repository root; transparent parts stay transparent |
+| `x`, `y` | | left and top edge in px, before the picture is turned |
+| `w` | | width in px, at least 1; the height follows from the size of the picture |
+| `rotate` | 0 | degrees clockwise around the center of the picture; a negative number turns it to the left |
+| `radius` | 0 | radius of the round corners in px; half of the shorter side or more gives a full round end, so a square becomes a circle |
+| `shadow` | `false` | `true` puts a soft shadow under the picture. It follows the shape of a transparent picture and grows with `w` |
+| `start`, `end` | the time of the scene | seconds of the film at which the picture appears and goes, inside the time of its scene |
+
+The pictures lie above the boxes and the logo and below the text. A later one in the list covers an earlier one. A picture appears at once, without a fade.
+`logo` stays the short form for the one picture that the whole film shares. It needs no license and has none of the other fields.
+
+`reels check` prints `[FAIL]` for a missing file, for a file that it cannot read and for a picture that leaves the frame, with the area that it covers after the turn.
+A shadow can reach over the edge. A picture without a license in the nearest `manifest.json` gives `[WARN]`.
+
+```text
+[FAIL] film.json: scene 1, image 2: work/assets/photos/price.png leaves the frame: it covers x 854 to 1156 and y 539 to 841, the frame is 1080 x 1920 px
+```
 
 ### Your own music or voice
 
@@ -600,7 +639,7 @@ second  new second  change                        plan
 `--snap` belongs to `reels beats`, because `reels check` only reads and never changes a file.
 
 - A change moves to the nearest beat, at most 0.25 s away. `--limit 0.1` sets another limit. The new time is the frame closest to the beat, at the frame rate of the project.
-- A change stays where it is, with the reason, when a scene would get too short for its text (20 characters per second, 17 for Polish), when the order would change, or when no beat is close.
+- A change stays where it is, with the reason, when a scene would get too short for its text (20 characters per second, 17 for Polish), when a text or a picture with its own time would be outside its scene, when the order would change, or when no beat is close.
 - The start and the end of the film never move, so its length stays the same.
 - Only the numbers that move are replaced. The old file stays next to the new one as `film.json.bak1`, then `film.json.bak2`.
 - Each change moves on its own, so a short overlap or gap between two scenes can get longer or shorter. The plan shows both changes.

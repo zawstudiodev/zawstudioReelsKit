@@ -942,6 +942,60 @@ class TextFilmTests(PaletteTestCase):
         upper_half = raw_picture(self.project / "out/text.mp4", 1.5, (180, 160), "iw:ih/2:0:0")
         self.assertGreater(max(upper_half), 200, "no logo")
 
+    def write_images(self) -> list[dict[str, Any]]:
+        """Save five pictures, each of its own kind, and return them one after another in the time of a scene."""
+        right_half = "geq=r=0:g=200:b=0:a='255*gte(X,W/2)'"
+        sources = {
+            "red.png": ("red:s=80x80", "format=rgb24"),
+            "half.png": ("black:s=80x80", f"format=rgba,{right_half}"),
+            "glass.webp": ("blue:s=80x80", "format=rgba,colorchannelmixer=aa=0.5"),
+            "round.jpg": ("white:s=80x80", "format=yuvj420p"),
+            "wide.png": ("white:s=160x40", "format=rgb24"),
+        }
+        images = []
+        for number, (name, (source, filters)) in enumerate(sources.items()):
+            options = ["-vf", filters, "-frames:v", "1", *(["-c:v", "libwebp"] if name.endswith("webp") else [])]
+            file = self.write(f"work/assets/photos/{name}", "")
+            made = run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color={source}", *options, file)
+            self.assertEqual(made.returncode, 0, made.stderr)
+            place = {"x": 100 + number % 2 * 500, "y": 200 + number // 2 * 500, "w": 400, "start": number * 0.4}
+            images.append({"file": f"work/assets/photos/{name}"} | place)
+        images[0]["end"] = 1.6
+        images[3]["radius"] = 200
+        images[4] |= {"rotate": 90, "shadow": True}
+        return images
+
+    def test_images_of_every_kind_appear_at_their_own_time(self) -> None:
+        images = self.write_images()
+        scene = {"start": 0, "end": 2, "text": "", "images": images}
+        content = self.film | {"duration_s": 3, "background": "#808080", "scenes": [scene]}
+        self.write("work/projects/text/data/film.json", content)
+        self.assertIn("work/assets/photos/half.png has no license", self.reels("check", self.project))
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        gray, white, film = (128, 128, 128), (255, 255, 255), self.project / "out/text.mp4"
+        parts = (
+            ((300, 400), (255, 0, 0), 0, 1.6),
+            ((700, 400), gray, 0, 0),
+            ((900, 400), (0, 200, 0), 0.4, 2),
+            ((300, 900), (64, 64, 192), 0.8, 2),
+            ((800, 900), white, 1.2, 2),
+            ((630, 730), gray, 0, 0),
+            ((300, 1400), white, 1.6, 2),
+            ((130, 1250), gray, 0, 0),
+        )
+        for moment in (0.2, 0.6, 1, 1.4, 1.8):
+            colors = shown_colors(film, moment, [point for point, *_ in parts])
+            for (point, color, start, end), shown in zip(parts, colors, strict=True):
+                expected = color if start <= moment < end else gray
+                with self.subTest(moment=moment, point=point, shown=shown, expected=expected):
+                    self.assertLessEqual(max(abs(a - b) for a, b in zip(shown, expected, strict=True)), 6)
+        shadow = shown_colors(film, 1.8, [(300, 1462)])[0]
+        self.assertLess(max(shadow), 120, "no shadow")
+        images[4]["x"] = 1000
+        self.write("work/projects/text/data/film.json", content)
+        problem = "scene 1, image 5: work/assets/photos/wide.png leaves the frame: it covers x 1150 to 1250"
+        self.assertIn(problem, self.reels("check", self.project, code=1))
+
     def test_cover_has_exact_colors_and_a_grid_crop(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
         self.reels("cover", self.project, "--at", "1", "--size", "1080p", "--grid")

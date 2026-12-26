@@ -25,15 +25,20 @@ class FilmSpecTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             Scene(start=0, end=2, text="x", color="red")
 
-    def test_only_a_scene_with_a_clip_can_go_without_text(self) -> None:
+    def test_only_a_scene_with_a_clip_or_images_can_go_without_text(self) -> None:
         clip = {"file": "clip.mp4"}
+        pictures = [{"file": "badge.png", "x": 0, "y": 0, "w": 90}]
+        shown = film_spec(scenes=[{"start": 0, "end": 2, "images": pictures}]).scenes[0]
+        self.assertEqual((shown.text, shown.lines, shown.blocks), ("", [], ()))
+        with self.assertRaisesRegex(ValueError, "scene 'badge.png': start must be lower than end"):
+            film_spec(scenes=[{"start": 2, "end": 1, "images": pictures}])
         shown = film_spec(scenes=[{"start": 0, "end": 2, "clip": clip}]).scenes[0]
         self.assertEqual((shown.text, shown.lines, shown.blocks), ("", [], ()))
         empty: tuple[dict[str, Any], ...] = ({}, {"text": " \n"}, {"texts": []})
         for wrong in empty:
             with (
                 self.subTest(wrong),
-                self.assertRaisesRegex(ValueError, "text cannot be empty, only a scene with a clip can go without it"),
+                self.assertRaisesRegex(ValueError, "text cannot be empty, only a scene with a clip or images can go"),
             ):
                 film_spec(scenes=[{"start": 0, "end": 2} | wrong])
         with self.assertRaisesRegex(ValueError, "scene 'clip.mp4': start must be lower than end"):
@@ -182,10 +187,12 @@ class PlaceTests(unittest.TestCase):
                 with_clip = film_spec(scenes=[quieter], **sounds).expected_lufs
                 self.assertAlmostEqual(with_clip, expected if sounds else -27.98, places=2)
 
-    def test_recordings_are_the_clips_and_every_sound(self) -> None:
+    def test_recordings_are_the_clips_the_images_and_every_sound(self) -> None:
         sounds = {name: {"file": f"{name}.mp4"} for name in ("audio", "voice", "music")}
-        spec = film_spec(scenes=[scene(), scene(clip={"file": "clip.mp4"})], **sounds)
-        self.assertEqual(spec.recordings, ["clip.mp4", "audio.mp4", "voice.mp4", "music.mp4"])
+        images = [{"file": f"{name}.png", "x": 0, "y": 0, "w": 90} for name in ("bread", "price")]
+        spec = film_spec(scenes=[scene(images=images), scene(clip={"file": "clip.mp4"})], **sounds)
+        names = ["clip.mp4", "bread.png", "price.png", "audio.mp4", "voice.mp4", "music.mp4"]
+        self.assertEqual(spec.recordings, names)
 
 
 if __name__ == "__main__":

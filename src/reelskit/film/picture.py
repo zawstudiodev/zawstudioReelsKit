@@ -81,6 +81,13 @@ def picture_size(path: Path) -> tuple[int, int] | None:
     return size if size is not None and min(size) > 0 else None
 
 
+def is_animated_webp(path: Path) -> bool:
+    """Tell whether a WebP file is an animation, which ffmpeg cannot open before version 9."""
+    with path.open("rb") as file:
+        start = file.read(21)
+    return len(start) == 21 and start[8:16] == b"WEBPVP8X" and bool(start[20] & 2)
+
+
 def scaled_height(size: tuple[int, int], width: int) -> int:
     """Return the height that ``scale=width:-1`` gives in ffmpeg, which keeps the old height when it rounds to 0."""
     return (2 * width * size[1] + size[0]) // (2 * size[0]) or size[1]

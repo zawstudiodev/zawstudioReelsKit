@@ -40,9 +40,9 @@ def scene(**changes: Any) -> dict[str, Any]:
 def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
     """Save a file of every kind that a text film can use, and return its ``film.json`` and the names of the files."""
     shared = ["fonts/title.ttf", "brand/logo.png", "fonts/text.ttf", "fonts/block.ttf", "fonts/captions.ttf"]
-    shared += ["spoken.json", "voice/voice.wav", "music/song.mp3", "video/walk.mp4"]
+    shared += ["spoken.json", "voice/voice.wav", "music/song.mp3", "video/walk.mp4", "photos/badge.png"]
     names = [THEME.as_posix(), *(f"work/assets/{name}" for name in shared)]
-    theme, title, logo, text, block, small, captions, voice, music, clip = names
+    theme, title, logo, text, block, small, captions, voice, music, clip, badge = names
     for name in names:
         touch(root / name)
     touch(root / captions, b"[]")
@@ -50,6 +50,7 @@ def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
     look = {"font": {"title": font}, "logo": {"$extensions": {EXTENSION: {"file": logo}}}}
     touch(root / theme, json.dumps(look).encode())
     blocks = [{"text": "Zawsze", "font": "brand.title"}, {"text": "blisko", "font": block}]
+    images = [{"file": badge, "x": 90, "y": 600, "w": 200}]
     film = {
         "duration_s": 5,
         "size": [1080, 1920],
@@ -59,9 +60,16 @@ def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
         "voice": {"file": voice},
         "music": {"file": music},
         "captions": {"file": captions, "font": small},
-        "scenes": [scene(text="", texts=blocks, clip={"file": clip}, logo={"x": 90, "y": 300, "w": 200})],
+        "scenes": [
+            scene(text="", texts=blocks, clip={"file": clip}, logo={"x": 90, "y": 300, "w": 200}, images=images)
+        ],
     }
     return film, names
+
+
+def png_start(width: int, height: int) -> bytes:
+    """Return the first bytes of a PNG file, which name its size. They are not a whole picture."""
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I4sII", 13, b"IHDR", width, height)
 
 
 def touch(path: Path, content: bytes = b"x") -> Path:

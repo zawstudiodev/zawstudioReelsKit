@@ -69,9 +69,37 @@ class Clip:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
 
 
+@dataclass(frozen=True, slots=True)
+class Image:
+    """Picture or sticker. ``x``, ``y`` and ``w`` describe it before ``rotate`` turns it around its center."""
+
+    file: str
+    x: int
+    y: int
+    w: int
+    rotate: float = 0
+    radius: int = 0
+    shadow: bool = False
+    start: float | None = None
+    end: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.w <= 0:
+            raise ValueError(f"w is {self.w}, it must be at least 1 px")
+        if self.radius < 0:
+            raise ValueError(f"radius is {self.radius}, it cannot be negative")
+
+    def grown(self, factor: float) -> Image:
+        x, y, w, radius = (round(value * factor) for value in (self.x, self.y, self.w, self.radius))
+        return replace(self, x=x, y=y, w=max(w, 1), radius=radius)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Scene(TextBlock):
-    """Part of a film with one text of its own, or with several ``texts``. Only a scene with a clip needs no text."""
+    """Part of a film with one text of its own, or with several ``texts``.
+
+    Only a scene with a clip or images needs no text.
+    """
 
     start: float
     end: float
@@ -80,12 +108,13 @@ class Scene(TextBlock):
     boxes: tuple[Box, ...] = ()
     logo: Logo | None = None
     clip: Clip | None = None
+    images: tuple[Image, ...] = ()
 
     def __post_init__(self) -> None:
-        if not self.text.strip() and not self.texts and self.clip is None:
-            raise ValueError("text cannot be empty, only a scene with a clip can go without it")
+        if not self.text.strip() and not self.texts and self.clip is None and not self.images:
+            raise ValueError("text cannot be empty, only a scene with a clip or images can go without it")
         if not 0 <= self.start < self.end:
-            name = self.text[:20] or (self.clip.file if self.clip else "")
+            name = self.text[:20] or next((shown.file for shown in (self.clip, *self.images) if shown), "")
             raise ValueError(f"scene '{name}': start must be lower than end")
         if self.texts:
             self._check_texts()
@@ -93,6 +122,14 @@ class Scene(TextBlock):
             self.check_layout()
         if not is_hex_color(self.color):
             raise ValueError(f"invalid color: {self.color}")
+        self._check_images()
+
+    def _check_images(self) -> None:
+        for number, image in enumerate(self.images, start=1):
+            start, end = self.time_of(image)
+            if not self.start <= start < end <= self.end:
+                limits = f"the scene lasts from {self.start:g} to {self.end:g} s"
+                raise ValueError(f"image {number}: it is shown from {start:g} to {end:g} s, but {limits}")
 
     def _check_texts(self) -> None:
         own = {field.name for field in fields(TextBlock)} - {"start"}
@@ -113,6 +150,11 @@ class Scene(TextBlock):
         times: dict[str, Any] = {"start": self.start, "end": self.end}
         own = ({name: value for name, value in asdict(block).items() if value is not None} for block in self.texts)
         return tuple(Scene(**times | values) for values in own) or ((self,) if self.text.strip() else ())
+
+    def time_of(self, image: Image) -> tuple[float, float]:
+        """Return the start and the end of an image, which are those of the scene unless it has its own."""
+        start = self.start if image.start is None else image.start
+        return start, self.end if image.end is None else image.end
 
     def placed(self, platform: Platform) -> Scene:
         if self.texts:
@@ -191,9 +233,10 @@ class FilmSpec:
 
     @property
     def recordings(self) -> list[str]:
-        """Own video and sound files that the film shows or plays."""
+        """Own video, picture and sound files that the film shows or plays."""
         clips = [scene.clip.file for scene in self.scenes if scene.clip]
-        return [*clips, *(sound.file for sound in self.sounds.values())]
+        images = [image.file for scene in self.scenes for image in scene.images]
+        return [*clips, *images, *(sound.file for sound in self.sounds.values())]
 
     @property
     def expected_lufs(self) -> float:
@@ -234,6 +277,7 @@ class FilmSpec:
                 scene.grown(factor),
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
+                images=tuple(image.grown(factor) for image in scene.images),
             )
             for scene in self.scenes
         )

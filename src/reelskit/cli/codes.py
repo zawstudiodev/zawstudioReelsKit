@@ -155,7 +155,7 @@ CATALOGUE = (
     ("composition.no_picture", r"^the composition has no picture at "),
     ("scene.time", rf"^({_FIELD})?scene '.*': start must be lower than end$"),
     ("scene.after_film", rf"^{_FILE}scene \d+ ends after the film \("),
-    ("scene.empty", rf"^({_FIELD})?text cannot be empty(, only a scene with a clip can go without it)?$"),
+    ("scene.empty", rf"^({_FIELD})?text cannot be empty(, only a scene with a clip or images can go without it)?$"),
     ("scene.text_time", rf"^({_FIELD})?text \d+: start is \S+, it must be from .+, the time of the scene$"),
     ("scene.unused_fields", rf"^({_FIELD})?[\w, ]+: not used with texts, each of the texts has its own$"),
     ("scene.place_and_y", rf"^({_FIELD})?place and y both set the height of the text, use only one of them$"),
@@ -179,6 +179,17 @@ CATALOGUE = (
     (
         "scene.box",
         rf"^({_FILE}a box in scene \d+ leaves the frame|({_FIELD})?a box needs a positive width and height)$",
+    ),
+    ("scene.image_missing", rf"^{_FILE}scene \d+, image \d+: missing image file: "),
+    (
+        "scene.image_unreadable",
+        rf"^({_FILE}scene \d+, image \d+: )cannot read the (size of|animation|picture) .+, save it as PNG.*$",
+    ),
+    ("scene.image_outside", rf"^{_FILE}scene \d+, image \d+: .+ leaves the frame: it covers x .+$"),
+    ("scene.image_time", rf"^({_FIELD})?image \d+: it is shown from \S+ to \S+ s, but the scene lasts from .+ s$"),
+    (
+        "scene.image_setting",
+        rf"^({_FIELD})?(w is -?\d+, it must be at least 1 px|radius is -\d+, it cannot be negative)$",
     ),
     ("scene.overlap", rf"^{_FILE}scene \d+(, text \d+)? and .+: the texts overlap from \S+ to \S+ s, change .+$"),
     ("font.missing", rf"^{_FILE}missing font file: "),

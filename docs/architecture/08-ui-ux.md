@@ -260,6 +260,11 @@ A new command needs no code for this, because every message that it prints with 
 | `scene.text_position` | `film.json: scene 1: y is 1900, it must be from 0 to 1812 px to keep the whole text in the frame` |
 | `scene.fade` | `film.json: scene 1: fade_s is 5, it must be from 0 to 2 s, the time of the text` |
 | `scene.box` | `film.json: a box in scene 1 leaves the frame` |
+| `scene.image_missing` | `film.json: scene 1, image 2: missing image file: work/assets/photos/badge.png (put it in work/assets/photos)` |
+| `scene.image_unreadable` | `film.json: scene 1, image 2: cannot read the size of badge.bmp, save it as PNG, JPEG or WebP` |
+| `scene.image_outside` | `film.json: scene 1, image 2: badge.png leaves the frame: it covers x 900 to 1130 and y 200 to 430, the frame is 1080 x 1920 px` |
+| `scene.image_time` | `film.json: scenes item 1: image 2: it is shown from 1 to 9 s, but the scene lasts from 0 to 4 s` |
+| `scene.image_setting` | `film.json: scenes item 1: images item 2: w is 0, it must be at least 1 px` |
 | `scene.overlap` | `film.json: scene 1 and scene 2: the texts overlap from 1 to 2 s, change y, place or align of one of them, or its time` |
 | `font.missing` | `film.json: missing font file: work/assets/fonts/Main.ttf (put it in work/assets/fonts)` |
 | `font.characters` | `film.json: scene 1: characters missing in Main.ttf, use another font or change the text: ż (U+017C)` |

@@ -34,7 +34,7 @@ from reelskit.project.timeline import Beats, Timeline
 from reelskit.sound import meter
 from reelskit.sound.levels import Hit, Levels
 from reelskit.sound.loudness import NoSoundTrackError
-from support import ROOT, scene, tiny_font, touch
+from support import ROOT, png_start, scene, tiny_font, touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
 ROW = re.compile(r"^\| `([a-z_.]+)` \| (.+) \|$", re.MULTILINE)
@@ -364,6 +364,9 @@ class RealMessagesTests(unittest.TestCase):
     def test_text_film(self) -> None:
         touch(Path("song.wav"))
         touch(Path("logo.png"))
+        touch(Path("badge.png"), png_start(60, 40))
+        touch(Path("moving.webp"), b"RIFF0000WEBPVP8X0000\x02000" + bytes(6))
+        badge = {"file": "badge.png", "x": 100, "y": 100, "w": 90}
         box = {"x": 0, "y": 0, "w": 2000, "h": 10, "color": "#ffffff"}
         logo = {"x": 900, "y": 300, "w": 400}
         self.assert_check(
@@ -402,6 +405,13 @@ class RealMessagesTests(unittest.TestCase):
             ({"fade_s": 5}, "scene.fade"),
             ({"boxes": [box]}, "scene.box"),
             ({"boxes": [box | {"w": 0}]}, "scene.box"),
+            ({"images": [badge | {"file": "none.png"}]}, "scene.image_missing"),
+            ({"images": [badge | {"file": "logo.png"}]}, "scene.image_unreadable"),
+            ({"images": [badge | {"file": "moving.webp"}]}, "scene.image_unreadable"),
+            ({"images": [badge | {"x": 1000}]}, "scene.image_outside"),
+            ({"images": [badge | {"end": 9}]}, "scene.image_time"),
+            ({"images": [badge | {"w": 0}]}, "scene.image_setting"),
+            ({"images": [badge | {"radius": -1}]}, "scene.image_setting"),
             ({"text": "Ż"}, "font.characters"),
             ({"logo": logo}, "logo.outside"),
             ({"logo": logo | {"w": 0}}, "logo.size"),

@@ -67,6 +67,22 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(new_times(film(2, fade_s=1.95), [1.9]), [2])
         self.assertEqual(new_times(film(2, fade_s=1.8), [1.9]), [1.9])
 
+    def test_own_time_of_a_text_or_an_image_stays_in_its_scene(self) -> None:
+        image = {"file": "badge.png", "x": 0, "y": 0, "w": 90}
+        for second_scene, first_scene in (
+            ({"text": "", "texts": [{"text": "B", "start": 2.05}]}, None),
+            ({"images": [image | {"start": 2.05}]}, None),
+            ({}, {"images": [image | {"end": 1.95}]}),
+        ):
+            with self.subTest(second_scene=second_scene, first_scene=first_scene):
+                scenes = [scene(end=2) | (first_scene or {}), scene(start=2, end=8) | second_scene]
+                spec = film_spec(duration_s=8, scenes=scenes)
+                blocked, free, number = (1.9, 2.1, 1) if first_scene else (2.1, 1.9, 2)
+                self.assertEqual(new_times(spec, [free]), [free])
+                self.assertEqual(new_times(spec, [blocked]), [2])
+                expected = f"scene {number} has a text or an image with its own time in the way"
+                self.assertEqual(plan(spec, [blocked], 0.25)[0].obstacle, expected)
+
     def test_order_of_the_changes_is_kept(self) -> None:
         self.assertEqual(new_times(film(2, 2.2), [2.1]), [2.1, 2.2])
         self.assertEqual(new_times(film(2, 2.1), [2.1]), [2, 2.1])

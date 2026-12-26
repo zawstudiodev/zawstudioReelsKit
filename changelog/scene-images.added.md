@@ -1,0 +1,1 @@
+A scene of a text film can show several pictures and stickers with `images`. Each one has its own place, size, turn, round corners, shadow and time, and `reels check` names the picture that is missing or leaves the frame.

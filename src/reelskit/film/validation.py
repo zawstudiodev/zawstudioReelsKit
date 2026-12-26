@@ -9,6 +9,7 @@ from reelskit.film.captions import caption_blocks, caption_problems
 from reelskit.film.clips import clip_problems
 from reelskit.film.font import Font, FontError, describe, load_font, readable_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
+from reelskit.film.images import image_problems
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
 from reelskit.film.spec import FilmSpec, Logo, Scene, is_hex_color
@@ -175,6 +176,7 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     elements: list[Element] = []
     for index, scene in enumerate(spec.scenes, start=1):
         problems += _scene_problems(index, scene, spec, picture)
+    problems += image_problems(spec, root)
     for name, block in spec.blocks.items():
         problems += [f"{name}: {problem}" for problem in _range_problems(block)]
         if _has_valid_size(block):

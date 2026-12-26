@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import count
 from math import ceil
 
@@ -80,6 +80,22 @@ def _shortened(spec: FilmSpec, before: Mapping[Edge, int], after: Mapping[Edge, 
     return found
 
 
+def _loses_a_part(spec: FilmSpec, change: Change, after: Mapping[Edge, int]) -> list[int]:
+    """Return the numbers of the scenes in which a text or an image has an own time that would be outside."""
+    found: list[int] = []
+    before = _edges(spec)
+    for index in sorted({index for index, _ in change.edges}):
+        scene = spec.scenes[index]
+        moved = {
+            edge: second(after[index, edge], spec.fps) for edge in EDGES if after[index, edge] != before[index, edge]
+        }
+        try:
+            replace(scene, start=moved.get("start", scene.start), end=moved.get("end", scene.end))
+        except ValueError:
+            found.append(index + 1)
+    return found
+
+
 def _choose(
     spec: FilmSpec, change: Change, targets: Sequence[int], edges: Mapping[Edge, int], room: range
 ) -> tuple[Move, dict[Edge, int]]:
@@ -87,11 +103,14 @@ def _choose(
     obstacles: list[str] = []
     for frame in targets:
         after = {**edges, **dict.fromkeys(change.edges, frame)}
-        shortened = _shortened(spec, edges, after)
-        if frame in room and not shortened:
+        if frame not in room:
+            obstacles.append("another change or the edge of the film is in the way")
+        elif shortened := _shortened(spec, edges, after):
+            obstacles.append(f"scene {shortened[0]} would be too short to read")
+        elif parted := _loses_a_part(spec, change, after):
+            obstacles.append(f"scene {parted[0]} has a text or an image with its own time in the way")
+        else:
             return Move(change, frame), after
-        blocked = "another change or the edge of the film is in the way"
-        obstacles.append(f"scene {shortened[0]} would be too short to read" if frame in room else blocked)
     return Move(change, change.frame, [*obstacles, "no beat within the limit"][0]), dict(edges)
 
 

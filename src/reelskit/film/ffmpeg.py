@@ -19,6 +19,7 @@ from reelskit.film import clips
 from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clips import Part
 from reelskit.film.ducking import film_sound
+from reelskit.film.images import Picture, image_layer, image_sources, prepare_images, scene_pictures
 from reelskit.film.soundtrack import Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
 
@@ -47,8 +48,8 @@ def _logo_sources(spec: FilmSpec) -> list[str]:
     return [f"[0:v]split={len(logos)}{outputs}", *scaled]
 
 
-def _visible(scene: Scene, fps: int) -> str:
-    frames = scene.frames(fps)
+def _visible(part: Scene | Picture, fps: int) -> str:
+    frames = part.frames(fps)
     return f"gte(n\\,{frames.start})*lt(n\\,{frames.stop})"
 
 
@@ -74,6 +75,8 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
             )
         if scene.logo is not None:
             layers.append(f"[lg{index}]overlay=x={scene.logo.x}:y={scene.logo.y}:enable={enable}:format=rgb")
+        pictures = scene_pictures(index, scene)
+        layers += [image_layer(picture, _visible(picture, spec.fps)) for picture in pictures]
         lines = [(block, y) for block in scene.blocks for y in block.line_tops]
         for line_index, (block, y) in enumerate(lines):
             layers.append(
@@ -99,7 +102,7 @@ def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part]) -> list[str]:
     layers = [*clips.layers(parts), *_scene_layers(spec)]
     videos = clips.chains(parts, _logo_inputs(spec), spec.size, spec.fps)
     chain = [f"[v{index}]{layer}[v{index + 1}]" for index, layer in enumerate(layers)]
-    return [canvas, *_logo_sources(spec), *videos, *chain, f"[v{len(layers)}]{finish}[vout]"]
+    return [canvas, *_logo_sources(spec), *image_sources(spec), *videos, *chain, f"[v{len(layers)}]{finish}[vout]"]
 
 
 def build_filter_graph(spec: FilmSpec, track: Track | None = None, parts: Sequence[Part] = ()) -> str:
@@ -168,6 +171,7 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
         shutil.copyfile(root / source, folder / name)
     if spec.logo is not None:
         _save_logo(root / spec.logo, folder)
+    prepare_images(spec, root, folder)
     for scene_index, scene in enumerate(spec.scenes):
         for line_index, line in enumerate(line for block in scene.blocks for line in block.lines):
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
@@ -200,7 +204,8 @@ def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, 
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
         frames = span.frames if span else range(round(spec.duration_s * spec.fps))
         progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
-        _run(spec, root, build_command(spec, target, size, quality, span, track, parts), target, frames.start)
+        command = build_command(spec, target, size, quality, span, track, parts)
+        _run(spec.scaled(size.scale), root, command, target, frames.start)
     return out.resolve()
 
 
@@ -208,7 +213,7 @@ def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Pat
     """Save one frame of the film as PNG, without video compression."""
     spec = with_captions(spec, root)
     command = build_still_command(spec, frame, out.resolve(), size, clips.read_parts(spec, root))
-    return _run(spec, root, command, out.resolve())
+    return _run(spec.scaled(size.scale), root, command, out.resolve())
 
 
 def _with_graph_file(command: list[str], folder: Path) -> list[str]:
