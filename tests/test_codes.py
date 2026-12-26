@@ -161,6 +161,7 @@ QUOTED = (
         "put a line break in its text or use a smaller size",
     ),
     ("clip.not_cut", "cannot cut shop.mp4 into pictures: {}"),
+    ("clip.not_stabilized", 'cannot stabilize clip("shop.mp4"): {}'),
     ("clip.not_loaded", 'cannot load work/projects/my-film/film/.shop.mp4 of clip(".shop.mp4"): {}'),
     ("picture.look", "look at each of these parts in the film. To keep one, allow it in data/reel.json: {}"),
     ("picture.not_checked", "the film was not checked for black, frozen and silent parts: {}"),
@@ -235,6 +236,12 @@ NAMED = (
     ("clip.missing", "film.json: scene 1: missing fill image: {} (put it in work/assets/photos)"),
     ("clip.fill_image", "cannot read the fill image {}, save it as PNG"),
     ("stems.old_file", "{} is from an earlier render, so it does not belong to the new film. Delete it"),
+    (
+        "clip.weaker_stabilizer",
+        "{}: stabilized, zoom 25%, strength 0.32 instead of 0.50, because more would cut off too much. "
+        "Look at the clip in the film, a calmer recording gives a steadier picture",
+    ),
+    ("clip.stabilized", "{}: stabilized, zoom 8%"),
     ("beats.none", "{}: no clear beat, the sound has no hits that stand out"),
     ("versions.film_missing", "{} is missing, --remove 3 deletes its description"),
     ("versions.film_changed", "{} is not the saved film any more, another program changed it"),

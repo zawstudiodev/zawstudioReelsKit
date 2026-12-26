@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
 from functools import partial
 from pathlib import Path
@@ -32,8 +32,10 @@ from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.film.clip_voice import loud_clips
+from reelskit.film.clips import read_parts, steadied
 from reelskit.film.providers import PROVIDERS, require_provider
 from reelskit.film.soundtrack import has_sound
+from reelskit.film.stabilize import Plan, strength
 from reelskit.film.tracks import voice_over_music
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
@@ -151,6 +153,20 @@ def _measures_loudness(args: argparse.Namespace) -> bool:
     return not args.skip_loudness and not _is_preview(args)
 
 
+def _report_steady(clips: Sequence[tuple[str, Plan]]) -> None:
+    """Name the zoom of every stabilized clip, because it takes away the edge of the picture."""
+    facts = [{"clip": name, "zoom": round(plan.zoom, 3), "strength": round(plan.used, 2)} for name, plan in clips]
+    console.provide(stabilized=facts)
+    for name, plan in clips:
+        message = f"{name}: stabilized, zoom {plan.zoom:.0%}"
+        if plan.used == plan.asked:
+            console.success(message)
+            continue
+        advice = "Look at the clip in the film, a calmer recording gives a steadier picture"
+        weaker = f"strength {plan.used:.2f} instead of {plan.asked:.2f}, because more would cut off too much"
+        console.warning(f"{message}, {weaker}. {advice}")
+
+
 def _warn_about_length(project: Path, fps: int, page: float | None = None) -> None:
     for note in length_notes(project, fps, page):
         console.warning(note)
@@ -179,7 +195,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
 
     def job() -> Path:
         with stems.saving(args, out, _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
-            return render(on_length=warn, inspect=inspect, on_sound=on_sound)
+            return render(on_length=warn, on_steady=_report_steady, inspect=inspect, on_sound=on_sound)
 
     _logged(args, "motion", settings, span, job)
     return target if _measures_loudness(args) and (spec.score is not None or has_sound(out)) else None
@@ -209,6 +225,13 @@ def _warn_about_loud_clips(spec: film.FilmSpec, root: Path) -> None:
         )
 
 
+def _report_steady_scenes(spec: film.FilmSpec, root: Path) -> None:
+    """Measure the shake before the long part of a render, which then takes the result from the cache."""
+    if any(scene.clip and strength(scene.clip.stabilize) for scene in spec.scenes):
+        parts = steadied(read_parts(spec, root), root, spec.fps)
+        _report_steady([(part.clip.file, part.plan) for part in parts if part.plan is not None])
+
+
 def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     root = Path.cwd()
     spec = film.load_spec(path, settings.ratio, params.given(args), platform=settings.platform)
@@ -227,6 +250,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     def job() -> Path:
         _report_voice(spec, root)
         _warn_about_loud_clips(spec, root)
+        _report_steady_scenes(spec, root)
         length = round(spec.duration_s * spec.fps) / spec.fps
         with stems.saving(args, out, _output(args, args.chosen), length, recordings) as on_sound:
             return provider.render(spec, root, out, settings.size, settings.quality, span, on_sound)

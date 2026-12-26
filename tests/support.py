@@ -6,6 +6,7 @@ import struct
 import sys
 import unittest
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -13,6 +14,7 @@ from unittest import mock
 
 from reelskit import defaults
 from reelskit.film.spec import FilmSpec
+from reelskit.film.stabilize import Move
 from reelskit.project.design_tokens import EXTENSION
 from reelskit.project.workspace import THEME
 from reelskit.work_folder import MARKER, work_folder
@@ -76,6 +78,11 @@ def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
         "scenes": [scene(text="", texts=blocks, clip={"file": clip}, logo={"x": 90, "y": 300, "w": 200})],
     }
     return film, names
+
+
+def movements(path: Sequence[Move]) -> list[Move | None]:
+    """Return the movement of a camera from each picture to the next one, as ``film/stabilize.py`` reads it."""
+    return [None, *((x - a, y - b, turn - c) for (a, b, c), (x, y, turn) in pairwise(path))]
 
 
 def touch(path: Path, content: bytes = b"x") -> Path:

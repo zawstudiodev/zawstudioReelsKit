@@ -20,6 +20,7 @@ work/
     brand/ fonts/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
   analytics/           events.jsonl
+  .cache/stabilize/    measured movement of shaky clips, can be deleted at any time
 ```
 
 `output` in [`reels.toml`](13-render-settings.md#your-own-defaults) puts the finished films of all projects into another folder instead of `out/`.

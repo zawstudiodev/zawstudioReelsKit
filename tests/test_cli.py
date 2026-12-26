@@ -14,11 +14,13 @@ from reelskit import doctor
 from reelskit.cli import console
 from reelskit.cli.app import main
 from reelskit.cli.codes import identify
+from reelskit.cli.render import _report_steady
 from reelskit.delivery.loop import Loop
 from reelskit.delivery.picture_check import Part, allowed_parts
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL
 from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
+from reelskit.film.stabilize import Plan
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion.render import LengthReport
 from reelskit.project import workspace
@@ -691,6 +693,39 @@ class RenderEventTests(unittest.TestCase):
         self.assertEqual(self.code, 0)
         self.assertIn("".join(f"[WARN] {message}\n" for message in messages), shown.getvalue())
         self.assertEqual({identify(message)[0] for message in messages}, {"audio.voice_level"})
+
+    def test_render_names_the_zoom_of_every_stabilized_clip(self) -> None:
+        shown = io.StringIO()
+        calm, weaker = Plan((), 1 / 1.084, 0.5, 0.5), Plan((), 0.8, 1, 0.512)
+        with (
+            contextlib.redirect_stdout(shown),
+            contextlib.redirect_stderr(shown),
+            mock.patch.object(console, "provide") as data,
+        ):
+            _report_steady([("walk.mp4", calm), ("run.mp4", weaker)])
+        facts = [{"clip": "walk.mp4", "zoom": 0.084, "strength": 0.5}]
+        facts.append({"clip": "run.mp4", "zoom": 0.25, "strength": 0.51})
+        data.assert_called_once_with(stabilized=facts)
+        advice = "Look at the clip in the film, a calmer recording gives a steadier picture"
+        self.assertEqual(
+            shown.getvalue(),
+            "[OK] walk.mp4: stabilized, zoom 8%\n[WARN] run.mp4: stabilized, zoom 25%, strength 0.51 instead of 1.00, "
+            f"because more would cut off too much. {advice}\n",
+        )
+
+    def test_shake_is_measured_before_the_render_of_a_film_that_asks_for_it(self) -> None:
+        clip = touch(Path("walk.mp4")).as_posix()
+        film = json.loads((self.data / "film.json").read_text(encoding="utf-8"))
+        for value, expected in ((True, 1), (0.2, 1), (False, 0)):
+            scenes = [scene(text="", clip={"file": clip, "stabilize": value})]
+            (self.data / "film.json").write_text(json.dumps(film | {"scenes": scenes}), encoding="utf-8")
+            with (
+                self.subTest(value=value),
+                mock.patch("reelskit.film.validation.clip_problems", return_value=[]),
+                mock.patch("reelskit.cli.render.read_parts", return_value=[]) as read,
+            ):
+                self.render(lambda *arguments: arguments[2], "--from", "0", "--to", "1")
+                self.assertEqual((self.code, read.call_count), (0, expected))
 
     def test_unusable_voice_stops_the_render(self) -> None:
         with mock.patch("reelskit.cli.render.voice_over_music", side_effect=ValueError("voice.wav is silent")):

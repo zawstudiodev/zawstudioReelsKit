@@ -161,7 +161,7 @@ reels check work/projects/my-film --json
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
-| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
+| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
 | `render`, `export`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
 | `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
@@ -364,6 +364,10 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.unreadable` | `film.json: scene 1: cannot read shop.mp4, it is damaged, not fully copied or not a video` |
 | `clip.no_picture` | `film.json: scene 1: song.mp4 has no picture, it is not a video` |
 | `clip.not_cut` | `cannot cut shop.mp4 into pictures: ffmpeg failed: Error opening input` |
+| `clip.no_stabilizer` | `film.json: scene 1: the clip shop.mp4 cannot be stabilized, because this ffmpeg has no vidstabdetect and vidstabtransform. Install a full build of ffmpeg or set stabilize to false` |
+| `clip.not_stabilized` | `cannot stabilize clip("shop.mp4"): ffmpeg failed: Error opening input` |
+| `clip.weaker_stabilizer` | `shop.mp4: stabilized, zoom 24%, strength 0.51 instead of 1.00, because more would cut off too much. Look at the clip in the film, a calmer recording gives a steadier picture` |
+| `clip.stabilized` | `shop.mp4: stabilized, zoom 8%` |
 | `clip.not_loaded` | `cannot load work/projects/my-film/film/.shop.mp4 of clip(".shop.mp4"): names that start with a dot stay private` |
 | `clip.no_space` | `the pictures of the video clips can take 2.5 GB, but only 1.0 GB are free. Free some space or render a shorter part` |
 | `clip.not_checked` | `film.json: ffprobe not found in PATH, so the length, sound and colors of the clips were not checked` |
@@ -611,6 +615,7 @@ A new command needs no code for this, because every message that it prints with 
 | `packages.missing` | `missing packages: numpy, scipy. Run: python -m pip install "zawstudioReelsKit[motion]"` |
 | `doctor.python` | `python: 3.14 (requires 3.14+)` |
 | `doctor.ffmpeg` | `ffmpeg: found, with every needed filter and encoder` |
+| `doctor.stabilize` | `stabilize: ffmpeg can steady shaky clips` |
 | `doctor.work_folder` | `work folder: can be written` |
 | `doctor.packages` | `packages: numpy, scipy and playwright are installed` |
 | `doctor.chromium` | `chromium: version 141.0 starts` |
