@@ -79,6 +79,14 @@ def raw_pictures(file: Path, size: tuple[int, int], pixels: str = "gray") -> lis
     return [data[start : start + length] for start in range(0, len(data), length)]
 
 
+def painted_box(picture: bytes, width: int, channel: int) -> tuple[int, int, int, int] | None:
+    """Return the left, top, right and bottom edge of the pixels in which one of the three channels is bright."""
+    bright = picture[channel::3].translate(bytes(value > 128 for value in range(256)))
+    columns = [x for x in range(width) if 1 in bright[x::width]]
+    rows = [y for y in range(len(bright) // width) if 1 in bright[y * width : (y + 1) * width]]
+    return (columns[0], rows[0], columns[-1] + 1, rows[-1] + 1) if rows else None
+
+
 def numbered_clip(file: Path, seconds: float) -> Path:
     """Make a clip with 30 fps. Its frames show their number as stripes: white is 1 and the lowest bit is first."""
     file.parent.mkdir(parents=True, exist_ok=True)

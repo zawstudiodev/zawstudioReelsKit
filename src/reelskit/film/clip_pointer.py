@@ -8,7 +8,7 @@ from itertools import pairwise
 from math import ceil, hypot
 from typing import NamedTuple
 
-from reelskit.film.moves import Step, Track, track
+from reelskit.film.moves import Ease, Step, Track, track
 from reelskit.film.picture_stream import opened, png
 
 SCREEN_LINES = 1080
@@ -140,7 +140,7 @@ class Pointer:
         drawn: list[str] = []
         if frames := [frame for frame, _ in self._ring_steps()]:
             (_, first), *others = self.clicks
-            jumps = [Step(frame - 1, 1, spot, is_soft=False) for frame, spot in others]
+            jumps = [Step(frame - 1, 1, spot, Ease.EVEN) for frame, spot in others]
             place = self._place(first, jumps, self._ring_side / 2)
             drawn.append(self._overlay(f"ring{number}", frames, place))
         if self.way:

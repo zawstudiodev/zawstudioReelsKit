@@ -153,8 +153,21 @@ NAMED = (
     ("beats.none", "{}: no clear beat, the sound has no hits that stand out"),
     (
         "zoom.other_saved",
-        "{} already has points for b.mp4. Add --replace to make new ones, or name another clip with --clip",
+        "{}/data/zoom.json already has points for b.mp4. Add --replace to make new ones, or name another clip with "
+        "--clip",
     ),
+    (
+        "reframe.other_saved",
+        "{}/data/reframe.json already has points for b.mp4. Add --replace to make new ones, or name another clip with "
+        "--clip",
+    ),
+    (
+        "reframe.choose",
+        "{} shows several people at the same time, choose one with --person and a number of the table. The fit contain "
+        "shows all of them",
+    ),
+    ("reframe.person", "{} never shows several people at the same time, leave --person out"),
+    ("reframe.no_face", "no face in {}, write the points of its subject by hand"),
     ("versions.film_missing", "{} is missing, --remove 3 deletes its description"),
     ("versions.film_changed", "{} is not the saved film any more, another program changed it"),
     ("versions.film_changed", "{} stays, because another program changed it. Delete it yourself"),
@@ -237,6 +250,7 @@ class CatalogueTests(unittest.TestCase):
             ("9 values imported to work/assets/brand/theme.json", "work/assets/brand/theme.json"),
             ("3 points for the zoom saved in data/zoom.json", "data/zoom.json"),
             ("1 point for the zoom saved in data/zoom.json", "data/zoom.json"),
+            ("9 points for the crop saved in data/reframe.json", "data/reframe.json"),
             ("cannot replace out/film.mp4: close the program that has it open", None),
         ):
             with self.subTest(text):
@@ -501,6 +515,36 @@ class RealMessagesTests(unittest.TestCase):
             with self.subTest(options), mock.patch("shutil.which", return_value="ffprobe"):
                 expected = {"--log": "zoom.no_log", "--clip": "zoom.no_clip", "--zoom": "argument.invalid"}[options[0]]
                 self.assertEqual(self.codes("zoom", PROJECT, *options), [expected])
+
+    def test_crop_that_follows_a_subject(self) -> None:
+        def film(**clip: object) -> dict[str, object]:
+            return FILM | {"scenes": [scene(size=90, y=900, clip={"file": "none.mp4", "fit": "follow"} | clip)]}
+
+        for clip, codes in (
+            ({}, ["clip.missing"]),
+            ({"focus": [0.5, 0.5]}, ["clip.setting"]),
+            ({"file": "face.jpg"}, ["clip.setting"]),
+        ):
+            self.assert_check([({"film": film(**clip)}, codes)])
+        point = {"time": 1, "x": 0.5, "y": 0.5}
+        wrong: list[dict[str, object]] = [{"points": []}, {"points": [point, point]}, {"searched": [[2, 1]]}]
+        wrong += [{"points": [point | change]} for change in ({"time": -1}, {"y": 1080})]
+        entries = [{"file": "none.mp4", "points": [point]} | fields for fields in wrong]
+        for clips in ([entries[2] | {"searched": []}] * 2, *([entry] for entry in entries)):
+            self.assert_check([({"film": film(), "reframe": {"clips": clips}}, ["reframe.file"])])
+        zoomed = {"file": "none.mp4", "points": [point | {"zoom": 2}]}
+        self.assert_check([({"film": film(), "reframe": {"clips": [zoomed]}}, ["json.unknown_field"])])
+        self.write(film=film(), reframe=None)
+        for options, code in (
+            (["--clip", "other.mp4"], "reframe.no_clip"),
+            (["--model", "none.onnx"], "reframe.no_model"),
+        ):
+            with (
+                self.subTest(options),
+                mock.patch("shutil.which", return_value="ffprobe"),
+                mock.patch.dict("sys.modules", cv2=mock.Mock(), numpy=mock.Mock()),
+            ):
+                self.assertEqual(self.codes("reframe", PROJECT, *options), [code])
 
     def test_captions(self) -> None:
         self.assertEqual(self.codes("captions", "none"), ["project.missing"])

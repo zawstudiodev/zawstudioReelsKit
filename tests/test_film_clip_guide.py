@@ -2,11 +2,12 @@ import unittest
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from reelskit.film.clip_guide import arrivals, covered_points, guide_problems
+from reelskit.film.clip_guide import arrivals, covered_points, guide_problems, unsearched_parts
 from reelskit.film.spec import FilmSpec
-from support import SCREEN, film_spec, zoom_point, zoomed_film
+from support import SCREEN, film_spec, followed_film, scene, zoom_point, zoomed_film
 
 ZOOMED = {"file": SCREEN, "fit": "zoom"}
+FOLLOWED = {"file": SCREEN, "fit": "follow", "from_s": 2}
 SHAPE = 16 / 9
 
 
@@ -14,6 +15,12 @@ def film(
     *points: dict[str, float], clip: dict[str, Any] | None = None, **marks: Sequence[Mapping[str, float]]
 ) -> FilmSpec:
     return zoomed_film({"start": 1, "end": 5, "clip": {**ZOOMED, **(clip or {})}}, file=SCREEN, points=points, **marks)
+
+
+def way(*places: tuple[float, float], **entry: Sequence[object]) -> FilmSpec:
+    """Return a film that follows a subject from second 2 of a video on. Each place has its time and its height."""
+    points = [{"time": time, "x": 0.5, "y": y} for time, y in places]
+    return followed_film({"start": 1, "end": 5, "clip": FOLLOWED}, file=SCREEN, points=points, **entry)
 
 
 class ProblemTests(unittest.TestCase):
@@ -46,6 +53,16 @@ class ProblemTests(unittest.TestCase):
             self.problems(spec, 4),
             [f"point 3 of {SCREEN} in data/zoom.json is at 7 s, after the end of the video at 4.00 s"],
         )
+        self.assertEqual(
+            self.problems(way((1, 0.5), (4.2, 0.5)), 4),
+            [f"point 2 of {SCREEN} in data/reframe.json is at 4.2 s, after the end of the video at 4.00 s"],
+        )
+
+    def test_clip_without_a_path_says_how_to_get_it(self) -> None:
+        advice = "write them by hand or let a face detector find them: reels reframe <project>"
+        spec = film_spec(scenes=[{"start": 1, "end": 5, "clip": FOLLOWED}])
+        self.assertEqual(self.problems(spec), [f"no points for {SCREEN} in data/reframe.json, {advice}"])
+        self.assertEqual(self.problems(way((1, 0.5))), [])
 
 
 class ArrivalTests(unittest.TestCase):
@@ -56,6 +73,7 @@ class ArrivalTests(unittest.TestCase):
         self.assertEqual(
             list(arrivals(film_spec(scenes=[{"start": 1, "end": 5, "clip": ZOOMED}]).scenes[0], 0, 30)), []
         )
+        self.assertEqual(list(arrivals(way((2, 0.5)).scenes[0], 0, 30)), [])
 
 
 class CoveredTests(unittest.TestCase):
@@ -74,3 +92,24 @@ class CoveredTests(unittest.TestCase):
         points = [zoom_point(1, y=0.02, zoom=1), zoom_point(2.5, x=0.4, y=0.02, zoom=1)]
         spec = zoomed_film({"start": 1, "end": 5, "layout": layout}, points=points)
         self.assertEqual((self.covered(spec), self.covered(spec, slot=1)), ([(3.5, 38)], []))
+
+    def test_subject_counts_from_the_first_frame_of_the_scene(self) -> None:
+        self.assertEqual(self.covered(way((0, 0.4), (1, 0.1), (3, 0.5), (3.5, 0.05), (9, 0.95))), [(1, 192), (2.5, 96)])
+        self.assertEqual(self.covered(way((2.5, 0.1))), [(1.5, 192)])
+        self.assertEqual(self.covered(way((3, 0.2), (4, 0.6))), [])
+
+
+class SearchedTests(unittest.TestCase):
+    def test_clip_that_shows_more_than_was_searched_is_named(self) -> None:
+        note = (
+            f"reels reframe did not look at all of {SCREEN} from 2 to 6 s, so the crop can miss the subject. Run it "
+            "again with --replace, or add points by hand and delete searched"
+        )
+        self.assertEqual(unsearched_parts(way((1, 0.5), searched=[[0, 5]])), [f"scene 1: {note}"])
+        one_frame_early = way((1, 0.5), searched=[[0, 5.97]])
+        for spec in (one_frame_early, way((1, 0.5)), film(zoom_point(1)), film_spec()):
+            self.assertEqual(unsearched_parts(spec), [])
+        layout = {"name": "top-bottom", "slots": [{"file": "a.mp4"}, FOLLOWED]}
+        points = [{"time": 1, "x": 0.5, "y": 0.5}]
+        two = followed_film(scene(end=2), {"start": 2, "end": 6, "layout": layout}, points=points, searched=[[0, 1]])
+        self.assertEqual(unsearched_parts(two), [f"scene 2, slot 2: {note}"])

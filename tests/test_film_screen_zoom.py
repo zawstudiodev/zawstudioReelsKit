@@ -6,6 +6,7 @@ from typing import Any
 
 from reelskit.film.clip_camera import Aim
 from reelskit.film.clip_pointer import Spot
+from reelskit.film.moves import Ease
 from reelskit.film.screen_zoom import Clock, Mark, Point, Recording, ZoomFile, load
 from reelskit.schema import SpecError
 from reelskit.standards import MAX_ZOOM
@@ -64,7 +65,7 @@ class PointerTests(unittest.TestCase):
         first, steps = pointer.way
         self.assertEqual(first, Spot(0, 0))
         self.assertEqual(
-            [(step.start, step.frames, step.is_soft) for step in steps], [(-30, 60, False), (30, 60, False)]
+            [(step.start, step.frames, step.ease) for step in steps], [(-30, 60, Ease.EVEN), (30, 60, Ease.EVEN)]
         )
         self.assertEqual([step.state for step in steps], [Spot(0.5, 0.5), Spot(1, 0.5)])
 
@@ -87,7 +88,9 @@ class FileTests(unittest.TestCase):
 
     def test_wrong_values_are_explained(self) -> None:
         good = {"time": 1, "x": 0.2, "y": 0.3, "zoom": 2}
-        place = "points item 1: x and y must be from 0 to 1, so divide pixels by the width and the height of the screen"
+        place = (
+            "points item 1: x and y must be from 0 to 1, so divide pixels by the width and the height of the picture"
+        )
         for entry, message in (
             ({}, "needs points, clicks or cursor"),
             ({"points": [good | {"x": 960}]}, place),

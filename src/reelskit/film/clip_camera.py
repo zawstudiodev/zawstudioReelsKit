@@ -59,7 +59,7 @@ class Camera:
                 window = step.state
             else:
                 aim = step.state
-            yield Step(step.start, step.frames, (aim, window), step.is_soft)
+            yield Step(step.start, step.frames, (aim, window), step.ease)
 
     def filters(self, view: SlotView, ratio: float) -> list[str]:
         """Return the filters that bring the view to the top left corner, as large as the slot needs it.

@@ -1,20 +1,15 @@
-"""Turns the clicks of screen recordings into focus points for the camera and keeps them in ``data/zoom.json``."""
+"""Turns the clicks of screen recordings into focus points for the camera."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
-from dataclasses import asdict, replace
+from dataclasses import replace
 from math import ceil
-from pathlib import Path
 
-from reelskit.delivery.output import replacing
-from reelskit.film import screen_zoom
 from reelskit.film.clip_camera import Aim, filling, visible
 from reelskit.film.clip_layout import Window
 from reelskit.film.clip_pointer import SCREEN_LINES
-from reelskit.film.screen_zoom import Mark, Point, Recording, ZoomFile
-from reelskit.film.spec import FilmSpec, PlacedLayout
+from reelskit.film.screen_zoom import Mark, Point, Recording
 from reelskit.project.click_log import ClickLog
 from reelskit.standards import MIN_READABLE_TEXT, SCREEN_TEXT_SIZE
 
@@ -24,22 +19,6 @@ CALM_SHARE = 0.8
 WIDEST, CLOSEST = 1.0, 3.0
 CURSOR_TOLERANCE = 0.003
 DIGITS = 4
-
-
-def path_of(project_dir: Path) -> Path:
-    return project_dir / "data" / screen_zoom.FILE_NAME
-
-
-def zoomed_clips(spec: FilmSpec) -> dict[str, list[Window]]:
-    """Return every place in which the film shows each clip with the fit ``zoom``."""
-    found: dict[str, list[Window]] = {}
-    for scene in spec.scenes:
-        if not isinstance(scene.layout, PlacedLayout):
-            continue
-        for slot, clip in enumerate(scene.layout.slots):
-            if clip.fit == "zoom":
-                found.setdefault(clip.file, []).extend(stage.windows[slot] for stage in scene.layout.stages)
-    return found
 
 
 def readable_zoom(windows: Sequence[Window], shape: float) -> float:
@@ -112,26 +91,3 @@ def recording(
     chosen = points(clicks, windows, shape, zoom or readable_zoom(windows, shape))
     rounded = tuple(replace(click, x=round(click.x, DIGITS), y=round(click.y, DIGITS)) for click in clicks)
     return Recording(file=file, points=chosen, clicks=rounded, cursor=_simplified(cursor))
-
-
-def _lines(name: str, marks: Sequence[Mark]) -> str:
-    """Write one mark in each line, so that a person can correct it."""
-    rows = ",\n".join(f"        {json.dumps(asdict(mark))}" for mark in marks)
-    return f'      "{name}": [\n{rows}\n      ]' if marks else f'      "{name}": []'
-
-
-def _entry(entry: Recording) -> str:
-    file = json.dumps(entry.file, ensure_ascii=False)
-    lists = ",\n".join(_lines(name, getattr(entry, name)) for name in ("points", "clicks", "cursor"))
-    return f'    {{\n      "file": {file},\n{lists}\n    }}'
-
-
-def save(project_dir: Path, new: Sequence[Recording]) -> None:
-    """Write the new entries. Those of other clips stay."""
-    path = path_of(project_dir)
-    names = {Path(entry.file) for entry in new}
-    kept = [entry for entry in screen_zoom.load(path).clips if Path(entry.file) not in names]
-    content = ZoomFile((*kept, *new))
-    with replacing(path) as unfinished:
-        text = ",\n".join(map(_entry, content.clips))
-        unfinished.write_text(f'{{\n  "clips": [\n{text}\n  ]\n}}\n', encoding="utf-8")

@@ -18,7 +18,7 @@ from reelskit.film.clip_layout import place_problems
 from reelskit.film.clip_pointer import Pointer
 from reelskit.film.clip_window import MIDDLE, SlotView, slot_views
 from reelskit.film.picture import picture_size
-from reelskit.film.screen_zoom import Clock
+from reelskit.film.screen_zoom import FRAME_SHIFT, Clock, Recording
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import PICTURE_TYPES, Audio, Clip, FilmSpec, GuidedClip, PlacedLayout, Scene
 from reelskit.sound.in_place import IN_PLACE
@@ -28,7 +28,6 @@ WIDE_PRIMARIES = frozenset({"bt2020", "smpte431", "smpte432"})
 COLOR_FILTERS = ("zscale", "tonemap")
 PROGRAMS = ("ffmpeg", "ffprobe")
 SEEK_MARGIN_S = 1.0
-FRAME_SHIFT = 0.2
 MEASURABLE_S = 0.5
 _UNSTATED = frozenset({"unknown", "unspecified", "reserved"})
 _ENTRIES = (
@@ -67,7 +66,7 @@ class Part:
     """The part of a video that one scene shows, with the frames of the film that it fills.
 
     A clip in a layout has its ``view``, and the first of them also brings the ``fill`` behind the slots. The ``camera``
-    and the ``pointer`` belong to a clip with the fit ``zoom``.
+    belongs to a clip with the fit ``zoom`` or ``follow``, and the ``pointer`` only to one with ``zoom``.
     """
 
     clip: Clip
@@ -172,10 +171,12 @@ def _parts(spec: FilmSpec, sources: Sequence[Source]) -> list[Part]:
     return parts
 
 
-def _guide(clip: GuidedClip, source: Source, count: int, fps: int) -> tuple[Camera, Pointer]:
-    clock, size = Clock(clip.from_s, fps), _upright(source)
-    pointer = clip.recording.pointer(size, clock, count, clip.ring_color, clip.cursor_scale)
-    return clip.recording.camera(clock, count), pointer
+def _guide(clip: GuidedClip, source: Source, count: int, fps: int) -> tuple[Camera, Pointer | None]:
+    clock, camera = Clock(clip.from_s, fps), clip.guide.camera
+    if not isinstance(clip.guide, Recording):
+        return camera(clock, count), None
+    pointer = clip.guide.pointer(_upright(source), clock, count, clip.ring_color, clip.cursor_scale)
+    return camera(clock, count), pointer
 
 
 def _upright(source: Source) -> tuple[int, int]:
@@ -204,19 +205,19 @@ def masks(parts: Sequence[Part]) -> dict[str, bytes]:
     return dict(item for found in files for item in found.items())
 
 
-def _opened_at(clip: Clip) -> float:
-    """Return where reading starts, a moment early or at the beginning.
+def opened_at(second: float) -> float:
+    """Return where reading of a part starts, a moment before this second or at the beginning.
 
     After a jump to a key frame some files cannot show the pictures just before it. AVI files need no jump near 0.
     """
-    return clip.from_s - SEEK_MARGIN_S if clip.from_s > 2 * SEEK_MARGIN_S else 0
+    return second - SEEK_MARGIN_S if second > 2 * SEEK_MARGIN_S else 0
 
 
 def inputs(parts: Sequence[Part]) -> list[str]:
     """Open each video a moment before its part. The files stay in their places, because a filter cannot open them."""
     arguments: list[str] = []
     for part in parts:
-        if start := _opened_at(part.clip):
+        if start := opened_at(part.clip.from_s):
             arguments += ["-noaccurate_seek", "-ss", f"{start:.6f}"]
         arguments += _input(part.source.file)
     return arguments
@@ -227,7 +228,7 @@ def _frame_rate(part: Part, fps: int) -> list[str]:
 
     The shift by a fifth of a frame keeps the choice of pictures even where a file rounds its times, as MKV does.
     """
-    shift = FRAME_SHIFT / fps - (part.clip.from_s - _opened_at(part.clip))
+    shift = FRAME_SHIFT / fps - (part.clip.from_s - opened_at(part.clip.from_s))
     return [f"setpts=PTS{shift:+.6f}/TB", f"fps={fps}:start_time=0"]
 
 

@@ -5,9 +5,15 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from reelskit.film.clip_guide import covered_points
+from reelskit.film.clip_guide import covered_points, slot_name
 from reelskit.film.clips import read_source
+from reelskit.film.guide_files import FOLLOW, ZOOM
 from reelskit.film.spec import FilmSpec, PlacedLayout, Scene
+
+CAMERAS = {
+    ZOOM: ("the zoom shows its point", "Zoom in more, or show"),
+    FOLLOW: ("the subject is", "Show"),
+}
 
 
 def _covered_points(layout: PlacedLayout, slot: int, root: Path, height: int) -> list[tuple[float, int]]:
@@ -33,11 +39,12 @@ def _focus_notes(layout: PlacedLayout, slot: int, root: Path, height: int) -> li
 
 def _camera_notes(scene: Scene, slot: int, root: Path, fps: int, height: int) -> list[str]:
     clip = scene.clips[slot]
-    if clip.fit != "zoom":
+    if clip.fit not in CAMERAS:
         return []
+    shown, advice = CAMERAS[clip.fit]
     return [
-        f"at {second:g} s the zoom shows its point at y {y}, under the interface of the app. Zoom in more, or show the "
-        "clip in a layout, for example window"
+        f"at {second:g} s {shown} at y {y}, under the interface of the app. {advice} the clip in a layout, for example "
+        "window"
         for second, y in covered_points(scene, slot, fps, read_source(root / clip.file).shape, height)[:1]
     ]
 
@@ -45,13 +52,12 @@ def _camera_notes(scene: Scene, slot: int, root: Path, fps: int, height: int) ->
 def covered_focus(spec: FilmSpec, root: Path) -> list[str]:
     """Name every slot with a ``focus`` or a camera that cannot bring its point out of the covered zones."""
     notes: list[str] = []
-    for index, scene in enumerate(spec.scenes, start=1):
+    for index, scene in enumerate(spec.scenes):
         layout = scene.layout
         if not isinstance(layout, PlacedLayout) or shutil.which("ffprobe") is None:
             continue
         for slot in range(len(layout.slots)):
-            owner = f"scene {index}" + (f", slot {slot + 1}" if len(layout.slots) > 1 else "")
             found = _focus_notes(layout, slot, root, spec.size[1])
             found += _camera_notes(scene, slot, root, spec.fps, spec.size[1])
-            notes += [f"{owner}: {note}" for note in found]
+            notes += [f"{slot_name(index, slot, len(layout.slots))}: {note}" for note in found]
     return notes

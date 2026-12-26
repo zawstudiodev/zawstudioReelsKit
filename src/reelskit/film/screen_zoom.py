@@ -2,20 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
-from math import ceil, inf
+from math import ceil, floor, inf
 from pathlib import Path
 
 from reelskit.film.clip_camera import Aim, Camera
 from reelskit.film.clip_pointer import RING_S, Pointer, Spot
-from reelskit.film.moves import Step, shown_steps
+from reelskit.film.moves import Ease, Step, shown_steps
 from reelskit.schema import build, read_object
 from reelskit.standards import MAX_ZOOM
 
 FILE_NAME = "zoom.json"
 CUT_FRAMES = 0.001
+FRAME_SHIFT = 0.2
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,10 +29,14 @@ class Clock:
     def frame(self, second: float) -> float:
         return round((second - self.from_s) * self.fps, 6)
 
+    def shown(self, second: float) -> int:
+        """Return the first frame of the scene that shows the picture of this moment."""
+        return floor(self.frame(second) + FRAME_SHIFT + 0.5)
+
 
 @dataclass(frozen=True, slots=True)
 class Mark:
-    """Something that happens at one place of the screen. ``x`` and ``y`` are shares of its width and height."""
+    """Something that happens at one place of the picture. ``x`` and ``y`` are shares of its width and height."""
 
     time: float
     x: float
@@ -41,7 +46,7 @@ class Mark:
         if self.time < 0:
             raise ValueError("time cannot be negative")
         if not (0 <= self.x <= 1 and 0 <= self.y <= 1):
-            raise ValueError("x and y must be from 0 to 1, so divide pixels by the width and the height of the screen")
+            raise ValueError("x and y must be from 0 to 1, so divide pixels by the width and the height of the picture")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -108,11 +113,18 @@ class Recording:
         frames = [clock.frame(mark.time) for mark in self.cursor]
         spots = [Spot(mark.x, mark.y) for mark in self.cursor]
         steps = [
-            Step(start, end - start, spot, is_soft=False)
+            Step(start, end - start, spot, Ease.EVEN)
             for (start, end), spot in zip(pairwise(frames), spots[1:], strict=True)
         ]
         first, shown = shown_steps(spots[0], steps, count)
         return first, tuple(shown)
+
+
+def require_one_entry(files: Iterable[str]) -> None:
+    """Refuse a list of clips in which one file has two entries, because only the first one would count."""
+    paths = list(map(Path, files))
+    if twice := next((path for path in paths if paths.count(path) > 1), None):
+        raise ValueError(f"{twice.as_posix()} has two entries, join them")
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,9 +134,7 @@ class ZoomFile:
     clips: tuple[Recording, ...]
 
     def __post_init__(self) -> None:
-        files = [Path(recording.file) for recording in self.clips]
-        if twice := next((file for file in files if files.count(file) > 1), None):
-            raise ValueError(f"{twice.as_posix()} has two entries, join them")
+        require_one_entry(recording.file for recording in self.clips)
 
     def recording(self, file: str) -> Recording | None:
         return next((recording for recording in self.clips if Path(recording.file) == Path(file)), None)

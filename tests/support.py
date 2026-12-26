@@ -12,8 +12,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from reelskit.film.guide_files import GuideFiles
 from reelskit.film.screen_zoom import ZoomFile
 from reelskit.film.spec import FilmSpec
+from reelskit.film.subject_path import ReframeFile
 from reelskit.project.design_tokens import EXTENSION
 from reelskit.project.workspace import THEME
 from reelskit.schema import build
@@ -45,8 +47,18 @@ def scene(**changes: Any) -> dict[str, Any]:
 def zoomed_film(*scenes: dict[str, Any], file: str = SCREEN, **marks: Sequence[Mapping[str, float]]) -> FilmSpec:
     """Return a film with the marks of one recording in its ``zoom.json``."""
     entry = {"file": file} | {name: list(places) for name, places in marks.items()}
-    spec, zoom = film_spec(scenes=list(scenes)), build(ZoomFile, {"clips": [entry]}, "zoom.json")
-    return replace(spec, scenes=tuple(scene.guided(zoom) for scene in spec.scenes))
+    return _guided_film(scenes, GuideFiles(build(ZoomFile, {"clips": [entry]}, "zoom.json"), ReframeFile(())))
+
+
+def followed_film(*scenes: dict[str, Any], file: str = SCREEN, **entry: Sequence[object]) -> FilmSpec:
+    """Return a film with the path of one subject in its ``reframe.json``."""
+    path = build(ReframeFile, {"clips": [{"file": file} | entry]}, "reframe.json")
+    return _guided_film(scenes, GuideFiles(ZoomFile(()), path))
+
+
+def _guided_film(scenes: Sequence[dict[str, Any]], guides: GuideFiles) -> FilmSpec:
+    spec = film_spec(scenes=list(scenes))
+    return replace(spec, scenes=tuple(scene.guided(guides) for scene in spec.scenes))
 
 
 def zoom_point(time: float, **changes: float) -> dict[str, float]:

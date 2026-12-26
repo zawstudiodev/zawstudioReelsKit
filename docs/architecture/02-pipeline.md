@@ -24,6 +24,7 @@ flowchart LR
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels zoom <folder>` | camera | reads the clicks of a [screen recording](#zoom-in-a-screen-recording) from the log of the recorder and saves points for the camera to `data/zoom.json` |
+| `reels reframe <folder>` | camera | finds the face in a wide clip and saves the way of the [crop that follows it](#follow-the-subject-of-a-wide-clip) to `data/reframe.json` |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
@@ -454,7 +455,7 @@ A scene can show a video that you recorded, or a picture, behind its text, boxes
 |---|---|
 | `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, or a PNG, JPEG or WebP picture, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
 | `from_s` | the second of the video at which the scene starts, default 0. A picture has none |
-| `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film; `zoom` moves a camera [over a screen recording](#zoom-in-a-screen-recording) |
+| `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film; `follow` moves the cut [with a person](#follow-the-subject-of-a-wide-clip); `zoom` moves a camera [over a screen recording](#zoom-in-a-screen-recording) |
 | `focus` | the point that `cover` keeps, as shares of the width and the height of the picture, for example `[0.7, 0.5]`; without it the middle stays |
 | `ring_color`, `cursor_scale` | only with `zoom`: `#RRGGBB` of a ring at every click, and the size of a cursor that the kit draws, from 1 to 8 |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
@@ -481,9 +482,11 @@ A quiet recording is raised together with its noise. The render stops when the u
 | a `volume` above 0 for a video without sound | `[FAIL]` |
 | HDR or wide colors, and an ffmpeg without the filters that convert them | `[FAIL]` |
 | a `y` outside the frame, a missing `fill_image`, or a field that the chosen `fill` does not use | `[FAIL]` |
-| a clip with the fit `zoom` without an entry in `zoom.json`, a point after the end of its video, or a ring or cursor without its marks | `[FAIL]` |
+| a clip with the fit `zoom` or `follow` without its entry in `zoom.json` or `reframe.json`, or a point after the end of its video | `[FAIL]` |
+| a ring or a cursor without its marks in `zoom.json` | `[FAIL]` |
 | a slot of a [layout](#several-clips-at-once) that leaves the frame or is too small, or a change outside its scene | `[FAIL]` |
-| a `focus` in a slot, or a point of a zoom, that an app would cover | `[WARN]` |
+| a `focus` in a slot, or a point of `zoom` or `follow`, that an app would cover | `[WARN]` |
+| a part of a clip with the fit `follow` that `reels reframe` did not search | `[WARN]` |
 | no license in the nearest `manifest.json` | `[WARN]` |
 | no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
 
@@ -524,6 +527,66 @@ and all of them stay outside the [covered zones](13-render-settings.md#covered-z
   the `background` of the film is used. Write a name such as `"fill_color": "brand.accent"` to choose one.
 - **Text on the blur:** the color values of the blurred copy are lowered to 58%. White on its brightest place has a contrast of 3.03:1, above the 3:1 that WCAG 2.2 asks for large text
   ([success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), checked on 2026-12-25). Small text needs a box. The other fills are not made darker.
+
+#### Follow the subject of a wide clip
+
+A 16:9 video that fills a 9:16 frame shows less than a third of its width. When the person stands still, `focus` keeps the right part. When the person walks, `"fit": "follow"` moves the crop:
+
+```json
+{ "scenes": [{ "start": 0, "end": 6, "clip": { "file": "work/assets/video/walk.mp4", "from_s": 2, "fit": "follow" } }] }
+```
+
+The way of the subject is in `data/reframe.json`, one entry for every video:
+
+```json
+{
+  "clips": [
+    {
+      "file": "work/assets/video/walk.mp4",
+      "points": [
+        { "time": 2.4, "x": 0.31, "y": 0.4 },
+        { "time": 4.1, "x": 0.62, "y": 0.4 },
+        { "time": 5.5, "x": 0.2, "y": 0.38, "cut": true }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `time` | second of the video, not of the film. The points stay right when `from_s` or the scene changes |
+| `x`, `y` | the subject as shares of the width and the height of the picture, from 0 to 1 |
+| `cut` | `true` when the video has a cut there: the crop jumps to this point and does not move to it |
+| `searched` | the parts in which `reels reframe` looked for faces. Leave it out when you write the points by hand |
+
+- **The crop moves evenly** through its points, without a stop at each of them. Between two equal points, before the first and after the last one it stands still.
+- **Never an empty area.** The crop brings the subject to the middle of the part that no app covers, but it stops at the edges of the picture.
+- **The same in every render.** A render reads only the file and never looks for the subject again.
+- In a [layout](#several-clips-at-once) every slot can follow its own video, also when the slot changes its shape.
+
+Any subject can be followed when you write its points by hand. For a face `reels reframe` writes them:
+
+```sh
+python -m pip install "zawstudioReelsKit[faces]"
+reels reframe work/projects/my-film
+reels reframe work/projects/my-film --clip work/assets/video/talk.mp4 --person 2 --replace
+```
+
+The command needs `opencv-python` from the `faces` extra and a model that you download once: `face_detection_yunet_2026may.onnx` from the page of
+[YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (MIT license, checked on 2026-12-26). Save it in `work/models/`, or name another place with `--model`.
+Everything runs on your computer, and the video stays there. The kit has no model of its own and downloads none.
+
+- It reads only the parts of the videos that the film shows, ten pictures a second, and finds the cuts in them.
+- **Small movements are ignored.** The crop rests while the face stays within a tenth of its width or height. It starts and stops gently.
+- **Several people at the same time:** the command prints `[WARN]` with a table of them, saves nothing for this clip and ends with exit code 1.
+  Choose one with `--person` and the number from the table, counted from left to right. When several parts of the clip show several people, one number counts for all of them,
+  or give one for each part: `--person 1 2`. To show everybody, use `"fit": "contain"` or a [layout](#several-clips-at-once).
+- A face that is much smaller than the largest one counts as background.
+- **No face:** a part in which the face is turned away or hidden for more than a second is named, and the crop goes straight to the place where it comes back.
+  A part without any face shows the middle of the picture. For a clip without any face nothing is saved.
+- Look at the result with `reels frames` and correct the points by hand. The command replaces the entry of a video only with `--replace` and never touches the others.
+  When the film shows another part of the video later, `reels check` says that this part was not searched.
 
 #### Zoom in a screen recording
 
@@ -639,6 +702,7 @@ A reaction, a comparison or a talk needs two or three pictures on the screen. A 
 - **Sound:** clips are silent by default, also in a layout, so only the slots with a `volume` are heard.
 - **Faces:** `focus` names the important point of a picture, as shares of its width and height: `[0.5, 0.35]` is in the middle and a little above the center.
   The crop brings this point as near as it can to the middle of the uncovered part of its slot. `reels check` prints `[WARN]` when an app would still cover it.
+  A person who moves needs `"fit": "follow"`, see [above](#follow-the-subject-of-a-wide-clip).
 - **Changes:** a layout with fewer slots shows the first ones, and the others wait below the frame. All slots move, grow and get their corners together.
 - **Pictures:** a slot can show a PNG, JPEG or WebP picture. For an animated scene, render it with `motion.json` first and use the finished film as a clip.
   In an animated film the function [`layout()`](03-providers.md#layouts-of-a-film-page) gives the same layouts to elements of the page.

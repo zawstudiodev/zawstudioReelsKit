@@ -1,4 +1,5 @@
 import contextlib
+import io
 import itertools
 import json
 import math
@@ -30,6 +31,7 @@ from live_support import (
     LiveTestCase,
     bright_rows,
     numbered_clip,
+    painted_box,
     picture_distance,
     picture_likeness,
     probe,
@@ -41,6 +43,7 @@ from live_support import (
     sound_start,
     stripe_number,
 )
+from reelskit.cli.app import main
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.picture_check import unexpected_parts
 from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, plan
@@ -58,11 +61,12 @@ from reelskit.motion.camera import MotionError
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import sequence
+from reelskit.project.people import Face
 from reelskit.project.sound_picture import ALERT, WIDTH
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
-from reelskit.standards import FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE
+from reelskit.standards import FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE, SAFE_MARGIN
 from support import ROOT, film_spec, load_script
 from test_film_picture import exif
 from test_motion_timeline import MISTAKES, SEQUENCES
@@ -1805,6 +1809,76 @@ class ClipTests(LiveTestCase):
                 with self.subTest(moment=moment, place=place, shown=shown):
                     distance = max(abs(a - b) for a, b in zip(shown, bytes.fromhex(color[1:]), strict=True))
                     self.assertLessEqual(distance, 20)
+
+    def people(self, name: str, *places: str, light: str = "0") -> str:
+        """Draw people with a face of one color each: the first one is red and the second one is green."""
+        faces = [f"lt(hypot(X-W*({place}),Y-H*0.4),30)" for place in (*places, "-1")][:2]
+        bodies = "+".join(f"lt(abs(X-W*({place})),40)*gt(Y,H*0.4+30)" for place in places)
+        red, green = (f"20+200*{face}" for face in faces)
+        painted = f"format=gbrp,geq=r='{red}':g='{green}':b='40+40*X/W+{light}+100*min({bodies},1)'"
+        return self.video(name, f"{painted},format=yuv444p", source="color=black:s=640x360:r=30:d=4")
+
+    def reframe(self, *options: str, code: int = 0) -> str:
+        """Run the command with a detector that knows the painted faces. The kit has no model of its own."""
+
+        def find(picture: bytes, size: tuple[int, int]) -> tuple[Face, ...]:
+            width, height = size
+            boxes = [box for channel in (2, 1) if (box := painted_box(picture, width, channel))]
+            return tuple(
+                Face((left + right) / 2 / width, (top + bottom) / 2 / height, (bottom - top) / height)
+                for left, top, right, bottom in boxes
+            )
+
+        with (
+            contextlib.chdir(self.root),
+            contextlib.redirect_stdout(io.StringIO()) as output,
+            contextlib.redirect_stderr(output),
+            mock.patch("reelskit.cli.reframe.face_finder", return_value=find),
+        ):
+            self.assertEqual(main(["reframe", str(self.project), *options]), code, output.getvalue())
+        return output.getvalue()
+
+    def assert_face_is_safe(self, film: Path, channel: int) -> None:
+        zones = PLATFORMS["all"].zones
+        for number, picture in enumerate(raw_pictures(film, (270, 480), "rgb24")):
+            with self.subTest(frame=number):
+                box = painted_box(picture, 270, channel)
+                assert box is not None
+                left, top, right, bottom = (4 * edge for edge in box)
+                self.assertGreater(right - left, 280, "the face is cut off")
+                self.assertGreaterEqual(left, SAFE_MARGIN)
+                self.assertLessEqual(right, 1080 - SAFE_MARGIN)
+                self.assertGreaterEqual(top, zones.top)
+                self.assertLessEqual(bottom, 1920 - zones.bottom)
+
+    def test_face_of_a_walking_person_stays_in_the_safe_area(self) -> None:
+        file = self.people("Spacer żółwia.mp4", "0.2+0.6*clip((T-0.8)/2.4,0,1)+0.006*sin(20*T)")
+        self.film({"start": 0, "end": 3.4, "clip": {"file": file, "fit": "follow", "from_s": 0.4}})
+        paths = self.project / "data/reframe.json"
+        self.assertIn(
+            f"scene 1: no points for {file} in data/reframe.json",
+            self.reels("render", self.project, *self.DRAFT, code=2),
+        )
+        self.assertIn("for the crop saved in", self.reframe())
+        saved = paths.read_bytes()
+        film = self.render()[1]
+        self.assert_face_is_safe(film, 0)
+        first = raw_pictures(film, (54, 96), "rgb24")
+        self.reframe("--replace")
+        self.assertEqual(paths.read_bytes(), saved)
+        self.assertEqual(raw_pictures(self.render()[1], (54, 96), "rgb24"), first)
+
+    def test_two_people_in_a_clip_need_a_choice(self) -> None:
+        file = self.people("talk.mp4", "if(lt(T,2),0.2,-1)", "if(lt(T,2),0.8,0.15)", light="40*gte(T,2)")
+        self.film({"start": 0, "end": 4, "clip": {"file": file, "fit": "follow"}})
+        self.assertIn(f"[WARN] {file} shows several people at the same time, choose one with", self.reframe(code=1))
+        paths = self.project / "data/reframe.json"
+        self.assertFalse(paths.exists())
+        self.reframe("--person", "2")
+        self.assertEqual(
+            [point.get("cut") for point in json.loads(paths.read_text())["clips"][0]["points"]], [None, True]
+        )
+        self.assert_face_is_safe(self.render()[1], 1)
 
     def test_render_never_replaces_a_recording_of_the_film(self) -> None:
         clip = self.video("clip.mp4", self.NUMBERS)

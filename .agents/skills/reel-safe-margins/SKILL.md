@@ -36,6 +36,8 @@ Apps draw their buttons and descriptions over the top and bottom of the video. T
 
 - Objects may leave the area for a moment during a camera move.
 - Faces and hands in footage should stay inside where possible.
+  In a text film `"fit": "follow"` keeps a person who walks through a wide clip inside: `reels reframe work/projects/<slug>` finds the face,
+  and `docs/architecture/02-pipeline.md` shows how to write the points of any other subject.
 
 ## Before the render
 

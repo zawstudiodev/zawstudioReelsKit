@@ -9,16 +9,18 @@ from typing import Any, Self
 from reelskit.delivery.profiles import PLATFORMS, Platform, Zones
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
-from reelskit.film import screen_zoom
+from reelskit.film import guide_files
 from reelskit.film.clip_fill import Fill
 from reelskit.film.clip_layout import Place, SlotLayout, Stage
+from reelskit.film.guide_files import FOLLOW, GUIDED_FITS, ZOOM, GuideFiles
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
-from reelskit.film.screen_zoom import Recording, ZoomFile
+from reelskit.film.screen_zoom import Recording
+from reelskit.film.subject_path import Subject
 from reelskit.project import theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import LAYOUT_SIZE, MAX_CURSOR_SCALE, TARGET_LUFS
 
-CLIP_FITS = ("cover", "contain", "zoom")
+CLIP_FITS = ("cover", "contain", "zoom", "follow")
 PICTURE_TYPES = (".jpeg", ".jpg", ".png", ".webp")
 COMPOSITION_DEFAULTS = {
     "provider": "hyperframes",
@@ -63,6 +65,7 @@ class Clip(Fill):
     ``volume`` is applied after the loudness target, and 0 leaves its sound out. ``focus`` is the point that a crop
     keeps, as shares of the width and the height of the picture. Without it the middle stays. With the fit ``zoom`` a
     camera follows the points in ``zoom.json``, and only then a click has a ring and the recording a drawn cursor.
+    With the fit ``follow`` the crop follows the subject of a video along its path in ``reframe.json``.
     """
 
     file: str
@@ -89,13 +92,15 @@ class Clip(Fill):
             if value is not None and not is_hex_color(value):
                 raise ValueError(f"invalid {name}: {value}")
         self.check_fill(self.fit)
-        self._check_zoom()
+        self._check_camera()
 
-    def _check_zoom(self) -> None:
-        if self.fit == "zoom" and self.focus is not None:
-            raise ValueError(f"focus: not used with the fit zoom, its points are in {screen_zoom.FILE_NAME}")
+    def _check_camera(self) -> None:
+        if self.fit in GUIDED_FITS and self.focus is not None:
+            raise ValueError(f"focus: not used with the fit {self.fit}, its points are in {GUIDED_FITS[self.fit]}")
+        if self.fit == FOLLOW and self.is_picture:
+            raise ValueError("fit follow: only for a video, show the subject of a picture with cover and focus")
         given = [name for name in ("ring_color", "cursor_scale") if getattr(self, name) is not None]
-        if given and self.fit != "zoom":
+        if given and self.fit != ZOOM:
             raise ValueError(f"{', '.join(given)}: only for a clip with the fit zoom, not {self.fit}")
         if self.cursor_scale is not None and not 1 <= self.cursor_scale <= MAX_CURSOR_SCALE:
             raise ValueError(f"cursor_scale must be from 1 to {MAX_CURSOR_SCALE:g}")
@@ -104,19 +109,19 @@ class Clip(Fill):
     def is_picture(self) -> bool:
         return self.file.lower().endswith(PICTURE_TYPES)
 
-    def guided(self, zoom: ZoomFile) -> Clip:
-        """Return the clip with its entry in the file. Without one it stays as it is, and a check asks for it."""
-        recording = zoom.recording(self.file) if self.fit == "zoom" else None
-        if recording is None:
+    def guided(self, files: GuideFiles) -> Clip:
+        """Return the clip with its entry in the files. Without one it stays as it is, and a check asks for it."""
+        guide = files.guide(self.file, self.fit)
+        if guide is None:
             return self
-        return GuidedClip(**{field.name: getattr(self, field.name) for field in fields(Clip)}, recording=recording)
+        return GuidedClip(**{field.name: getattr(self, field.name) for field in fields(Clip)}, guide=guide)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GuidedClip(Clip):
-    """Clip with the fit ``zoom`` and its entry in ``zoom.json``."""
+    """Clip with a camera and its entry in ``zoom.json`` or ``reframe.json``."""
 
-    recording: Recording
+    guide: Recording | Subject
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -222,7 +227,7 @@ class Scene(TextBlock):
     @property
     def _slots(self) -> Layout | None:
         """Return the layout. The camera of a single clip gets one slot as large as the frame."""
-        if self.clip is None or self.clip.fit != "zoom":
+        if self.clip is None or self.clip.fit not in GUIDED_FITS:
             return self.layout
         return Layout(slots=(self.clip,), places=(Place(0, 0, *LAYOUT_SIZE),))
 
@@ -234,11 +239,11 @@ class Scene(TextBlock):
             return replace(scene, texts=tuple(placed(block, platform) for block in self.texts))
         return placed(scene, platform)
 
-    def guided(self, zoom: ZoomFile) -> Scene:
+    def guided(self, files: GuideFiles) -> Scene:
         """Give every clip with a camera its points."""
         if self.layout is None:
             return self
-        return replace(self, layout=replace(self.layout, slots=tuple(slot.guided(zoom) for slot in self.layout.slots)))
+        return replace(self, layout=replace(self.layout, slots=tuple(slot.guided(files) for slot in self.layout.slots)))
 
     def grown(self, factor: float) -> Scene:
         if self.texts:
@@ -379,7 +384,5 @@ def load_spec(path: Path) -> FilmSpec:
     """
     name = str(read_json(path.with_name("reel.json")).get("platform"))
     spec = FilmSpec.from_dict(theme.apply(read_object(path), Path.cwd()), PLATFORMS.get(name, PLATFORMS["all"]))
-    if not any(clip.fit == "zoom" for scene in spec.scenes for clip in scene.clips):
-        return spec
-    zoom = screen_zoom.load(path.with_name(screen_zoom.FILE_NAME))
-    return replace(spec, scenes=tuple(scene.guided(zoom) for scene in spec.scenes))
+    guides = guide_files.load(path.parent, {clip.fit for scene in spec.scenes for clip in scene.clips})
+    return replace(spec, scenes=tuple(scene.guided(guides) for scene in spec.scenes))

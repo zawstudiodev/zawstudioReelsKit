@@ -18,6 +18,7 @@ work/
     manifest.json      list with licenses and sums
     brand/ fonts/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
+  models/              the face model of `reels reframe`, when you use it
   analytics/           events.jsonl
 ```
 

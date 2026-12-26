@@ -5,48 +5,21 @@ import shutil
 from dataclasses import asdict
 from pathlib import Path
 
-from reelskit.cli import console
+from reelskit.cli import console, guided_clips
 from reelskit.cli.arguments import Commands
-from reelskit.cli.checks import require_engine_file
 from reelskit.film import screen_zoom
-from reelskit.film.clip_layout import Window
 from reelskit.film.clips import read_source
+from reelskit.film.guide_files import ZOOM
 from reelskit.film.screen_zoom import Recording
-from reelskit.film.spec import load_spec
 from reelskit.project import click_log, zoom_points
+from reelskit.project.guided_clips import Use, path_of, save
 from reelskit.standards import MAX_ZOOM
 
 
-def _zoomed_clips(project_dir: Path) -> dict[str, list[Window]]:
-    path = require_engine_file(project_dir)
-    if path.name != "film.json":
-        raise ValueError(f"{path.name} has no clips with the fit zoom, only a scene of film.json can have one")
-    clips = zoom_points.zoomed_clips(load_spec(path))
-    if not clips:
-        raise ValueError(f'no clip in {path} has the fit zoom, write "fit": "zoom" next to the file of the recording')
-    return clips
-
-
-def _chosen(clips: dict[str, list[Window]], clip: Path | None, log: Path | None) -> list[str]:
-    known = ", ".join(clips)
-    if clip is not None:
-        files = [file for file in clips if Path(file) == clip]
-        if not files:
-            raise ValueError(f"no clip {clip} with the fit zoom, use one of: {known}")
-        return files
-    if log is not None and len(clips) > 1:
-        raise ValueError(f"--log belongs to one recording, name it with --clip: {known}")
-    return list(clips)
-
-
-def _require_free(project_dir: Path, files: list[str]) -> None:
-    path = zoom_points.path_of(project_dir)
-    saved = screen_zoom.load(path)
-    if kept := [file for file in files if saved.recording(file)]:
-        raise FileExistsError(
-            f"{path} already has points for {', '.join(kept)}. Add --replace to make new ones, or name another clip "
-            "with --clip"
-        )
+def _chosen(clips: dict[str, list[Use]], clip: Path | None, log: Path | None) -> list[str]:
+    if clip is None and log is not None and len(clips) > 1:
+        raise ValueError(f"--log belongs to one recording, name it with --clip: {', '.join(clips)}")
+    return guided_clips.choose(clips, clip, ZOOM)
 
 
 def _log_of(file: str, given: Path | None) -> Path:
@@ -57,8 +30,9 @@ def _log_of(file: str, given: Path | None) -> Path:
     return log
 
 
-def _found(file: str, log: Path, windows: list[Window], zoom: float | None) -> Recording:
+def _found(file: str, log: Path, uses: list[Use], zoom: float | None) -> Recording:
     source = read_source(Path(file).resolve())
+    windows = [window for use in uses for window in use.windows]
     return zoom_points.recording(file, click_log.read(log), windows, source.shape, source.duration, zoom)
 
 
@@ -83,16 +57,15 @@ def _zoom(args: argparse.Namespace) -> int:
         raise ValueError(f"--zoom must be from 1 to {MAX_ZOOM:g}, not {args.zoom:g}")
     if shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, it reads the length of the recording")
-    clips = _zoomed_clips(args.project_dir)
+    clips = guided_clips.find(args.project_dir, ZOOM)
     files = _chosen(clips, args.clip, args.log)
+    path = path_of(args.project_dir, ZOOM)
     if not args.replace:
-        _require_free(args.project_dir, files)
+        guided_clips.require_free(path, screen_zoom.load(path).clips, files)
     found = [_found(file, _log_of(file, args.log), clips[file], args.zoom) for file in files]
-    zoom_points.save(args.project_dir, found)
+    save(path, screen_zoom.load(path).clips, found)
     _show(found)
-    count = sum(len(recording.points) for recording in found)
-    points = "1 point" if count == 1 else f"{count} points"
-    console.success(f"{points} for the zoom saved in {zoom_points.path_of(args.project_dir)}")
+    console.success(f"{guided_clips.count(found)} for the zoom saved in {path}")
     return 0
 
 

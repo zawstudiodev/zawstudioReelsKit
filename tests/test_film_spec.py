@@ -51,7 +51,7 @@ class FilmSpecTests(unittest.TestCase):
     def test_wrong_clip_values_are_named(self) -> None:
         for field, value, message in (
             ("from_s", -1, "from_s cannot be negative"),
-            ("fit", "fill", "fit must be cover, contain or zoom, not 'fill'"),
+            ("fit", "fill", "fit must be cover, contain, zoom or follow, not 'fill'"),
             ("volume", 1.1, "volume must be from 0"),
             ("volume", -0.1, "volume must be from 0"),
             ("speed", 2, "unknown fields: speed"),
@@ -268,6 +268,15 @@ class CameraTests(unittest.TestCase):
                 {"fit": "cover", "ring_color": "#FFFFFF", "cursor_scale": 2},
             ),
             ("y: only for a clip with the fit contain, not zoom", {"y": 300}),
+            (
+                "focus: not used with the fit follow, its points are in reframe.json",
+                {"fit": "follow", "focus": [0.5, 0.5]},
+            ),
+            (
+                "fit follow: only for a video, show the subject of a picture with cover and focus",
+                {"fit": "follow", "file": "face.png"},
+            ),
+            ("cursor_scale: only for a clip with the fit zoom, not follow", {"fit": "follow", "cursor_scale": 2}),
         ):
             with self.subTest(message), self.assertRaisesRegex(ValueError, f"scenes item 1: clip: {message}"):
                 film_spec(scenes=[scene(clip={"file": SCREEN, "fit": "zoom"} | fields)])
@@ -277,6 +286,8 @@ class CameraTests(unittest.TestCase):
         film = folder / "film.json"
         zoom = {"clips": [{"file": SCREEN, "points": [zoom_point(1)]}]}
         touch(folder / "zoom.json", json.dumps(zoom).encode())
+        path = {"clips": [{"file": "other.mp4", "points": [{"time": 3, "x": 0.5, "y": 0.5}]}]}
+        touch(folder / "reframe.json", json.dumps(path).encode())
 
         def clips(*fits: str) -> list[Clip]:
             scenes = [
@@ -288,7 +299,9 @@ class CameraTests(unittest.TestCase):
 
         first, second = clips("zoom", "zoom")
         self.assertEqual((type(first), type(second)), (GuidedClip, Clip))
-        self.assertEqual(isinstance(first, GuidedClip) and first.recording.points[0].time, 1)
+        self.assertEqual(isinstance(first, GuidedClip) and first.guide.points[0].time, 1)
+        follower = clips("zoom", "follow")[1]
+        self.assertEqual(isinstance(follower, GuidedClip) and follower.guide.points[0].time, 3)
         touch(folder / "zoom.json", b"{")
         with self.assertRaisesRegex(ValueError, r"zoom\.json"):
             clips("zoom", "cover")

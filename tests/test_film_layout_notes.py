@@ -6,7 +6,7 @@ from unittest import mock
 
 from reelskit.film.clips import Source
 from reelskit.film.layout_notes import covered_focus
-from support import SCREEN, film_spec, scene, zoom_point, zoomed_film
+from support import SCREEN, film_spec, followed_film, scene, zoom_point, zoomed_film
 
 WHOLE = {"name": "picture-in-picture"}
 
@@ -58,6 +58,16 @@ class CoveredFocusTests(unittest.TestCase):
         window = {"start": 1, "end": 5, "layout": {"name": "window", "slots": [clip]}}
         self.assertEqual(covered_focus(zoomed_film(window, points=high), self.root), [])
         self.assertEqual(covered_focus(film_spec(scenes=[shown]), self.root), [])
+
+    def test_followed_subject_under_an_app_is_named(self) -> None:
+        self.source = Source(Path("a.mp4"), (1920, 1080), 10, shape=16 / 9)
+        shown = {"start": 1, "end": 5, "clip": {"file": SCREEN, "fit": "follow"}}
+        spec = followed_film(shown, points=[{"time": 0, "x": 0.5, "y": 0.5}, {"time": 2, "x": 0.5, "y": 0.05}])
+        note = (
+            "scene 1: at 3 s the subject is at y 96, under the interface of the app. Show the clip in a layout, for "
+            "example window"
+        )
+        self.assertEqual(covered_focus(spec, self.root), [note])
 
     def test_nothing_is_measured_without_ffprobe(self) -> None:
         self.which.return_value = None

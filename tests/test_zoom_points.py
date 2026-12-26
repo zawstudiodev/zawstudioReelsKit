@@ -1,13 +1,10 @@
-import json
-import tempfile
 import unittest
-from pathlib import Path
 
 from reelskit.film.clip_layout import Window
-from reelskit.film.screen_zoom import Mark, Point, Recording, load
+from reelskit.film.screen_zoom import Mark, Point
 from reelskit.project import zoom_points
 from reelskit.project.click_log import ClickLog
-from support import SCREEN, film_spec, touch
+from support import SCREEN
 
 FRAME = Window(0, 0, 1080, 1920, 768)
 WINDOW = Window(80, 480, 920, 518, 739)
@@ -29,18 +26,6 @@ class ZoomTests(unittest.TestCase):
         ):
             with self.subTest(windows=windows):
                 self.assertEqual(zoom_points.readable_zoom(windows, shape), zoom)
-
-    def test_every_place_of_a_recording_counts(self) -> None:
-        zoomed, change = {"file": SCREEN, "fit": "zoom"}, {"start": 1, "name": "side-by-side"}
-        layout = {"name": "top-bottom", "slots": [{"file": "face.mp4"}, zoomed], "changes": [change]}
-        spec = film_spec(scenes=[{"start": 0, "end": 2, "clip": zoomed}, {"start": 0, "end": 2, "layout": layout}])
-        found = zoom_points.zoomed_clips(spec)
-        self.assertEqual(list(found), [SCREEN])
-        self.assertEqual(
-            [(window.x, window.y, window.w) for window in found[SCREEN]],
-            [(0, 0, 1080), (0, 776, 1080), (548, 288, 532)],
-        )
-        self.assertEqual(zoom_points.zoomed_clips(film_spec()), {})
 
 
 class PointTests(unittest.TestCase):
@@ -80,33 +65,3 @@ class RecordingTests(unittest.TestCase):
         log = ClickLog((Mark(1, 0.5, 0.5),), ())
         found = zoom_points.recording(SCREEN, log, [FRAME], SHAPE, 5, None)
         self.assertEqual((found.points[0].zoom, found.cursor), (1.2, ()))
-
-
-class SaveTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.project = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.path = zoom_points.path_of(self.project)
-        self.path.parent.mkdir()
-
-    def recording(self, file: str, time: float) -> Recording:
-        return Recording(file=file, points=(Point(time=time, x=0.5, y=0.5, zoom=2),), clicks=(Mark(time, 0.5, 0.5),))
-
-    def test_points_of_other_clips_stay(self) -> None:
-        first, second = self.recording("work/żółw.mp4", 1), self.recording(SCREEN, 2)
-        zoom_points.save(self.project, [first, second])
-        zoom_points.save(self.project, [self.recording(f"./{SCREEN}", 3)])
-        self.assertEqual(load(self.path).clips, (first, self.recording(f"./{SCREEN}", 3)))
-        self.assertEqual([file.name for file in self.path.parent.iterdir()], ["zoom.json"])
-
-    def test_every_mark_has_a_line_of_its_own(self) -> None:
-        zoom_points.save(self.project, [self.recording("żółw.mp4", 1)])
-        text = self.path.read_text(encoding="utf-8")
-        self.assertIn('\n        {"time": 1, "x": 0.5, "y": 0.5, "zoom": 2, "move_s": 0.8}\n', text)
-        self.assertIn('"file": "żółw.mp4"', text)
-        self.assertEqual(json.loads(text)["clips"][0]["cursor"], [])
-
-    def test_damaged_file_is_not_replaced(self) -> None:
-        touch(self.path, b'{"clips": [')
-        with self.assertRaisesRegex(ValueError, r"zoom\.json"):
-            zoom_points.save(self.project, [self.recording(SCREEN, 1)])
-        self.assertEqual(self.path.read_bytes(), b'{"clips": [')

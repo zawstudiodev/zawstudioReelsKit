@@ -290,7 +290,8 @@ CATALOGUE = (
             r"|focus must be two shares of the picture from 0 to 1, .+"
             r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
             r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
-            r"|the fill \w+ needs fill_.+|focus: not used with the fit zoom, .+"
+            r"|the fill \w+ needs fill_.+|focus: not used with the fit (zoom|follow), .+"
+            r"|fit follow: only for a video, .+"
             r"|cursor_scale must be from 1 to \S+|\w+(, \w+)*: only for a clip with the fit zoom, not \w+)$"
         ),
     ),
@@ -323,7 +324,7 @@ CATALOGUE = (
     ),
     (
         "zoom.other_saved",
-        r" already has points for .+\. Add --replace to make new ones, or name another clip with --clip$",
+        r"zoom\.json already has points for .+\. Add --replace to make new ones, or name another clip with --clip$",
     ),
     (
         "zoom.no_clip",
@@ -354,6 +355,62 @@ CATALOGUE = (
         ),
     ),
     ("zoom.covered", rf"^{_CLIP}at \S+ s the zoom shows its point at y -?\d+, under .+$"),
+    ("reframe.saved", r"^\d+ points? for the crop saved in (?P<file>.+)$"),
+    (
+        "reframe.choose",
+        (
+            r" shows several people at the same time, choose one with --person and a number of the table\. "
+            r"The fit contain shows all of them$"
+        ),
+    ),
+    (
+        "reframe.person",
+        (
+            r"( never shows several people at the same time, leave --person out"
+            r"|^no person -?\d+ from \S+ to \S+ s, use a number from 1 to \d+"
+            r"|^--person (belongs to one clip, name it with --clip: |needs one number for ).+)$"
+        ),
+    ),
+    (
+        "reframe.no_face",
+        r"^no face (in .+, write the points of its subject by hand|to follow in .+ from \S+ to \S+ s, check the .+)$",
+    ),
+    (
+        "reframe.no_model",
+        r"^(no such model|not a model for faces): .+, download \S+\.onnx from https://\S+( and save it as .+)?$",
+    ),
+    (
+        "reframe.other_saved",
+        r"reframe\.json already has points for .+\. Add --replace to make new ones, or name another clip with --clip$",
+    ),
+    (
+        "reframe.no_clip",
+        (
+            r'^(no clip (in .+ has the fit follow, write "fit": "follow" next to .+|.+ with the fit follow, use .+)'
+            r"|motion\.json has no clips with the fit follow, only a scene of film\.json can have one)$"
+        ),
+    ),
+    (
+        "reframe.no_points",
+        rf"^{_CLIP}no points for .+ in data/reframe\.json, write them by hand or let a face detector find them: ",
+    ),
+    (
+        "reframe.file",
+        (
+            r"^reframe\.json: (clips item \d+: )?(points item \d+: )?(time cannot be negative"
+            r"|x and y must be from 0 to 1, .+|needs at least one point|the times of points must grow"
+            r"|searched: every part needs its start and a later end|.+ has two entries, join them)$"
+        ),
+    ),
+    (
+        "reframe.setting",
+        rf"^{_CLIP}point \d+ of .+ in data/reframe\.json is at \S+ s, after the end of the video at \S+ s$",
+    ),
+    (
+        "reframe.not_searched",
+        rf"^{_CLIP}reels reframe did not look at all of .+, so the crop can miss the subject\. .+$",
+    ),
+    ("reframe.covered", rf"^{_CLIP}at \S+ s the subject is at y -?\d+, under .+$"),
     ("recommend.reason", r"^\d+ fps: "),
     ("recommend.choose", r"^To choose yourself: "),
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),

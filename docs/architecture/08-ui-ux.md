@@ -152,6 +152,7 @@ reels check work/projects/my-film --json
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
 | `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `zoom` | `zoom` with `file`, `points`, `clicks` and `cursor` of every recording, as in `data/zoom.json` |
+| `reframe` | `people` with `clip`, `from`, `to`, `person`, `x`, `y` and `size` for every part of a clip in which the author has to choose one, and `reframe` with `file`, `points` and `searched` of every clip that got points, as in `data/reframe.json` |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
@@ -307,11 +308,23 @@ A new command needs no code for this, because every message that it prints with 
 | `zoom.no_log` | `no such click log: work/assets/video/screen.mp4.cursor.json, name it with --log <file>, or write the points by hand` |
 | `zoom.unknown_log` | `no clicks in log.json, it must be a log of OpenScreen or Cap, or hold clicks with time, x and y` |
 | `zoom.other_saved` | `work/projects/my-film/data/zoom.json already has points for work/assets/video/screen.mp4. Add --replace to make new ones, or name another clip with --clip` |
-| `zoom.no_clip` | `no clip in work/projects/my-film/data/film.json has the fit zoom, write "fit": "zoom" next to the file of the recording` |
+| `zoom.no_clip` | `no clip in work/projects/my-film/data/film.json has the fit zoom, write "fit": "zoom" next to the file of the clip` |
 | `zoom.no_points` | `film.json: scene 1: no points for work/assets/video/screen.mp4 in data/zoom.json, write them by hand or take them from a click log: reels zoom <project>` |
-| `zoom.file` | `zoom.json: clips item 1: points item 2: x and y must be from 0 to 1, so divide pixels by the width and the height of the screen` |
+| `zoom.file` | `zoom.json: clips item 1: points item 2: x and y must be from 0 to 1, so divide pixels by the width and the height of the picture` |
 | `zoom.setting` | `film.json: scene 1: ring_color: work/assets/video/screen.mp4 has no clicks in data/zoom.json` |
 | `zoom.covered` | `film.json: scene 1: at 1.7 s the zoom shows its point at y 180, under the interface of the app. Zoom in more, or show the clip in a layout, for example window` |
+| `reframe.saved` | `9 points for the crop saved in work/projects/my-film/data/reframe.json` |
+| `reframe.choose` | `work/assets/video/talk.mp4 shows several people at the same time, choose one with --person and a number of the table. The fit contain shows all of them` |
+| `reframe.person` | `no person 3 from 0 to 4.5 s, use a number from 1 to 2` |
+| `reframe.no_face` | `no face in work/assets/video/dog.mp4, write the points of its subject by hand` |
+| `reframe.no_model` | `no such model: work/models/face_detection_yunet_2026may.onnx, download face_detection_yunet_2026may.onnx from https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet and save it as work/models/face_detection_yunet_2026may.onnx` |
+| `reframe.other_saved` | `work/projects/my-film/data/reframe.json already has points for work/assets/video/walk.mp4. Add --replace to make new ones, or name another clip with --clip` |
+| `reframe.no_clip` | `no clip in work/projects/my-film/data/film.json has the fit follow, write "fit": "follow" next to the file of the clip` |
+| `reframe.no_points` | `film.json: scene 1: no points for work/assets/video/walk.mp4 in data/reframe.json, write them by hand or let a face detector find them: reels reframe <project>` |
+| `reframe.file` | `reframe.json: clips item 1: the times of points must grow` |
+| `reframe.setting` | `film.json: scene 1: point 4 of work/assets/video/walk.mp4 in data/reframe.json is at 9 s, after the end of the video at 7.50 s` |
+| `reframe.not_searched` | `film.json: scene 1: reels reframe did not look at all of work/assets/video/walk.mp4 from 2 to 6 s, so the crop can miss the subject. Run it again with --replace, or add points by hand and delete searched` |
+| `reframe.covered` | `film.json: scene 1: at 1.7 s the subject is at y 180, under the interface of the app. Show the clip in a layout, for example window` |
 | `recommend.reason` | `30 fps: it is the safe choice for most reels.\n1080p: it is sharp on a phone and every platform accepts it.` |
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |

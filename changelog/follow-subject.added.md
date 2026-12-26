@@ -1,0 +1,1 @@
+A wide clip that fills the frame can follow its subject with `"fit": "follow"`: the crop moves calmly through the points in `data/reframe.json`. `reels reframe` finds a face and writes the points, asks for a choice when a clip shows two people, and leaves corrections by hand alone.
