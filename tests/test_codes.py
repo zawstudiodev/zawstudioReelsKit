@@ -37,7 +37,7 @@ from reelskit.sound.loudness import NoSoundTrackError
 from support import ROOT, scene, tiny_font, touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
-HAS_SOUND = all(importlib.util.find_spec(name) for name in ("numpy", "scipy"))
+HAS_SOUND = HAS_NUMPY and importlib.util.find_spec("scipy") is not None
 ROW = re.compile(r"^\| `([a-z_.]+)` \| (.+) \|$", re.MULTILINE)
 PROJECT = Path("reel")
 FILM: dict[str, Any] = {
