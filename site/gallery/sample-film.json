@@ -1,0 +1,20 @@
+{
+  "title": "The sample film of a new project",
+  "author": "ZAWStudio",
+  "consent": true,
+  "engine": "motion",
+  "length_s": 4,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/templates/project",
+  "alt": "The words Your title in white on a blue disc, with a yellow line below them.",
+  "licenses": {
+    "music": [],
+    "fonts": [
+      {
+        "name": "Segoe UI, the system font of Windows",
+        "license": "text in pictures and films is allowed",
+        "link": "https://learn.microsoft.com/en-us/typography/fonts/font-faq"
+      }
+    ],
+    "pictures": []
+  }
+}

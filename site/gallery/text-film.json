@@ -1,0 +1,20 @@
+{
+  "title": "Three checks before you post",
+  "author": "ZAWStudio",
+  "consent": true,
+  "engine": "ffmpeg",
+  "length_s": 10,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/text-film",
+  "alt": "Black text on an orange background: 1. Is the first second clear? Below it is the caption: Show the best part right away.",
+  "licenses": {
+    "music": [],
+    "fonts": [
+      {
+        "name": "Archivo Black",
+        "license": "SIL Open Font License 1.1",
+        "link": "https://github.com/google/fonts/tree/main/ofl/archivoblack"
+      }
+    ],
+    "pictures": []
+  }
+}

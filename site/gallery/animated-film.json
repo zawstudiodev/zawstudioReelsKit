@@ -1,0 +1,26 @@
+{
+  "title": "Four editing rules",
+  "author": "ZAWStudio",
+  "consent": true,
+  "engine": "motion",
+  "length_s": 12,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/animated-film",
+  "alt": "The words Keep the edges free on a black field between two dashed lines. Orange fields cover the top and the bottom.",
+  "licenses": {
+    "music": [
+      {
+        "name": "Music made by the code of the film",
+        "license": "MIT",
+        "link": "https://github.com/zawstudiodev/zawstudioReelsKit/blob/master/LICENSE"
+      }
+    ],
+    "fonts": [
+      {
+        "name": "Archivo Black",
+        "license": "SIL Open Font License 1.1",
+        "link": "https://github.com/google/fonts/tree/main/ofl/archivoblack"
+      }
+    ],
+    "pictures": []
+  }
+}

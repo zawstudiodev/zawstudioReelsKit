@@ -33,6 +33,10 @@ The tests do not need `ffmpeg`. Type checks and sound tests need the `motion` ex
 - Never invent facts, numbers or results. Link the official documentation of any external service.
 - A skill must not publish, send or render a full film without the user's consent.
 
+## Films for the gallery
+
+To show a film that you made with the kit, follow [Add a film to the gallery](docs/gallery.md). The film stays with you, and the entry names the licenses of its music, fonts and pictures.
+
 ## Pull requests
 
 1. Name the branch after the change, for example `feat/skill-hook-writer` or `fix/caption-margin`. `feat/` and `fix/` set the label.

@@ -1,0 +1,1 @@
+The project site has a gallery of films made with the kit. A small file in `site/gallery/` adds a film, and a check refuses an entry without licenses, without the consent of the author or with too large pictures.

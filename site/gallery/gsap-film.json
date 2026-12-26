@@ -1,0 +1,20 @@
+{
+  "title": "Every letter gets its own moment",
+  "author": "ZAWStudio",
+  "consent": true,
+  "engine": "motion",
+  "length_s": 5,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/gsap-film",
+  "alt": "The words Every letter gets its own moment on black, with a red bar and the number 27 below them.",
+  "licenses": {
+    "music": [],
+    "fonts": [
+      {
+        "name": "Archivo Black",
+        "license": "SIL Open Font License 1.1",
+        "link": "https://github.com/google/fonts/tree/main/ofl/archivoblack"
+      }
+    ],
+    "pictures": []
+  }
+}

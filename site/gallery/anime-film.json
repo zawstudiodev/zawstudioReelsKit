@@ -1,0 +1,20 @@
+{
+  "title": "One wave moves every dot",
+  "author": "ZAWStudio",
+  "consent": true,
+  "engine": "motion",
+  "length_s": 5,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/anime-film",
+  "alt": "The words One wave moves every dot on blue, above a grid of orange dots in the shape of a wave.",
+  "licenses": {
+    "music": [],
+    "fonts": [
+      {
+        "name": "Archivo Black",
+        "license": "SIL Open Font License 1.1",
+        "link": "https://github.com/google/fonts/tree/main/ofl/archivoblack"
+      }
+    ],
+    "pictures": []
+  }
+}

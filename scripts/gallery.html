@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'">
+  <title>Films made with ZAWStudio Reels Kit</title>
+  <meta name="description" content="Vertical 9:16 films made with ZAWStudio Reels Kit, with their source files and licenses.">
+  <style>
+    :root { color-scheme: dark; --bg: #0b0b0f; --fg: #f4f4f6; --muted: #a0a0ad; --accent: #ffb703; --card: #15151d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.55; }
+    header, main, footer { max-width: 1080px; margin: 0 auto; padding: 32px 24px; }
+    h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); margin: 0 0 12px; line-height: 1.15; }
+    h2 { font-size: 1.15rem; margin: 14px 0 4px; }
+    h3 { font-size: 0.95rem; margin: 12px 0 4px; }
+    p { margin: 0 0 8px; color: var(--muted); }
+    a { color: var(--accent); }
+    a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .films { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; }
+    .film { background: var(--card); border-radius: 14px; padding: 16px; }
+    img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 10px; background: #000; }
+    summary { cursor: pointer; padding: 6px 0; }
+    details img { margin: 6px 0; }
+    ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <p><a href="../">ZAWStudio Reels Kit</a></p>
+    <h1>Films made with the kit</h1>
+    <p>Each film has a link to its source files. The licenses of its music, fonts and pictures are listed too.
+       To show your own film, read <a href="https://github.com/zawstudiodev/zawstudioReelsKit/blob/master/docs/gallery.md">how to add a film</a>.</p>
+  </header>
+  <main class="films">
+$films
+  </main>
+  <footer>
+    <p>The films belong to their authors. This page loads no scripts and nothing from other servers.</p>
+  </footer>
+</body>
+</html>

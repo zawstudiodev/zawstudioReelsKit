@@ -49,6 +49,8 @@ Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font
 
 The scenes of the animated film follow the lengths in `data/timeline.json`. One new length there moves the later scenes and their sounds. Set the new sum in `duration_s` of `data/reel.json` and `duration` of `data/motion.json`, and import captions with new times.
 
+You can show your film in the [gallery of the project](../docs/gallery.md).
+
 ## Licenses
 
 The graphics are drawn by the code and the sound is made by `film/score.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). GSAP and anime.js are not part of this repository and keep their own licenses. Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).

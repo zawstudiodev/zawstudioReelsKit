@@ -17,6 +17,7 @@ cookies.txt
 .claude/skills/
 node_modules/
 examples/*/film/vendor/
+site/gallery/index.html
 .vscode/
 .idea/
 .DS_Store
