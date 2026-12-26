@@ -68,6 +68,13 @@ class CharacterTests(FontTestCase):
         self.assertEqual(self.missing(tiny_font("-"), "\u2011"), ["\u2011"])
 
 
+class WeightTests(FontTestCase):
+    def test_weight_comes_from_the_font_and_is_regular_without_it(self) -> None:
+        for content, weight in ((tiny_font("A", weight=700), 700), (tiny_font("A"), 400)):
+            self.assertEqual(load_font(touch(self.file, content)).weight, weight)
+        self.assertEqual(load_font(ARCHIVO).weight, 400)
+
+
 class WidthTests(FontTestCase):
     def assert_widths(self, font: Font, widths: dict[str, float]) -> None:
         for line, expected in widths.items():

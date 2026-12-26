@@ -4,7 +4,7 @@ import re
 from dataclasses import asdict, dataclass, fields, replace
 from math import log10
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.settings import read_json
@@ -12,7 +12,7 @@ from reelskit.delivery.timing import first_frame
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.project import theme
 from reelskit.schema import SpecError, build, read_object
-from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
+from reelskit.standards import COVER_S, LAYOUT_SIZE, MIN_DURATION_S, TARGET_LUFS
 
 CLIP_FITS = ("cover", "contain")
 COMPOSITION_DEFAULTS = {
@@ -23,6 +23,11 @@ COMPOSITION_DEFAULTS = {
     "scenes": [],
 }
 _HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def in_cover(message: str) -> str:
+    """Name the cover in a message about it. Its checks see it as the first scene of a film."""
+    return message.replace("scene 1", "the cover", 1)
 
 
 def is_hex_color(value: str) -> bool:
@@ -114,7 +119,7 @@ class Scene(TextBlock):
         own = ({name: value for name, value in asdict(block).items() if value is not None} for block in self.texts)
         return tuple(Scene(**times | values) for values in own) or ((self,) if self.text.strip() else ())
 
-    def placed(self, platform: Platform) -> Scene:
+    def placed(self, platform: Platform) -> Self:
         if self.texts:
             return replace(self, texts=tuple(placed(block, platform) for block in self.texts))
         return placed(self, platform)
@@ -127,6 +132,25 @@ class Scene(TextBlock):
     def frames(self, fps: int) -> range:
         """Return the film frames from ``start`` up to, not including, ``end``, unmoved by rounded seconds."""
         return range(first_frame(self.start, fps), first_frame(self.end, fps))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Cover(Scene):
+    """Scene for the cover picture that the film does not show, so it has no time of its own."""
+
+    start: float = 0
+    end: float = COVER_S
+
+    def __post_init__(self) -> None:
+        if (self.start, self.end) != (0, COVER_S):
+            raise ValueError("start and end are not used, because a cover is one picture")
+        Scene.__post_init__(self)
+
+    def shown(self) -> Cover:
+        """Return the cover without fades, which would hide its texts in the first frame."""
+        if self.texts:
+            return replace(self, texts=tuple(replace(text, fade_s=0) for text in self.texts))
+        return replace(self, fade_s=0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,6 +206,15 @@ class FilmSpec:
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
+    cover: Cover | None = None
+
+    @property
+    def cover_film(self) -> FilmSpec | None:
+        """Return a silent film that shows only the cover."""
+        if self.cover is None:
+            return None
+        silent = replace(self, audio=None, voice=None, music=None, duck_db=None, captions=None)
+        return replace(silent, duration_s=MIN_DURATION_S, scenes=(self.cover.shown(),), cover=None)
 
     @property
     def sounds(self) -> dict[str, Audio]:
@@ -218,10 +251,14 @@ class FilmSpec:
     def from_dict(cls, data: dict[str, Any], platform: Platform = PLATFORMS["all"]) -> FilmSpec:
         """Read ``film.json``. A film with a composition needs no background, font or scenes."""
         spec = build(cls, COMPOSITION_DEFAULTS | data if data.get("composition") else data, "film.json")
-        problems = {name: place_problem(block, platform) for name, block in spec.blocks.items()}
+        blocks = spec.blocks
+        if spec.cover_film:
+            blocks |= {in_cover(name): block for name, block in spec.cover_film.blocks.items()}
+        problems = {name: place_problem(block, platform) for name, block in blocks.items()}
         if found := [f"film.json: {name}: {problem}" for name, problem in problems.items() if problem]:
             raise SpecError(found)
-        return replace(spec, scenes=tuple(scene.placed(platform) for scene in spec.scenes))
+        scenes = tuple(scene.placed(platform) for scene in spec.scenes)
+        return replace(spec, scenes=scenes, cover=spec.cover and spec.cover.placed(platform))
 
     def scaled(self, factor: float) -> FilmSpec:
         """Return the film with every position and font size multiplied, so that text stays sharp at any size."""

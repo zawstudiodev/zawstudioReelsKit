@@ -93,10 +93,13 @@ def character_table(characters: str) -> bytes:
     return struct.pack(f">{len(values)}H", *values)
 
 
-def tiny_font(tables: str | Mapping[tuple[int, int], bytes], widths: Sequence[int] = ()) -> bytes:
+def tiny_font(
+    tables: str | Mapping[tuple[int, int], bytes], widths: Sequence[int] = (), weight: int | None = None
+) -> bytes:
     """Build a font that only says which characters it has, from the characters or from finished subtables.
 
-    With ``widths`` it also says how wide glyph 0 and the next ones are, in thousandths of the font size.
+    With ``widths`` it also says how wide glyph 0 and the next ones are, in thousandths of the font size. With
+    ``weight`` it says how bold it is.
     """
     if isinstance(tables, str):
         tables = {(3, 1): character_table(tables)}
@@ -109,6 +112,8 @@ def tiny_font(tables: str | Mapping[tuple[int, int], bytes], widths: Sequence[in
     if widths:
         parts |= {b"head": bytes(18) + struct.pack(">H", 1000), b"hhea": bytes(34) + struct.pack(">H", len(widths))}
         parts[b"hmtx"] = b"".join(struct.pack(">HH", width, 0) for width in widths)
+    if weight is not None:
+        parts[b"OS/2"] = bytes(4) + struct.pack(">H", weight)
     return _font_file(parts)
 
 

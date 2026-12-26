@@ -158,7 +158,8 @@ reels check work/projects/my-film --json
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
-| `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
+| `cover` | `covers` with `number`, `at_s`, `edge_width_px`, and `texts` with `text`, `size_px`, `readable_in_grid` and `contrast`. For one cover also `at_s` and `settings`. `at_s` is null for the [cover of its own](02-pipeline.md#cover) |
+| `captions`, `assets`, `frames`, `version` | the number of `captions` or `entries`, `times_s`, and `version` |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
 
@@ -313,6 +314,14 @@ A new command needs no code for this, because every message that it prints with 
 | `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |
 | `picture.not_checked` | `the film was not checked for black, frozen and silent parts: ffmpeg was not found in PATH. Install it and try again.` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
+| `cover.time` | `film.json: cover: start and end are not used, because a cover is one picture` |
+| `cover.no_moment` | `choose a moment with --at, film.json has no cover of its own` |
+| `cover.too_many` | `7 covers do not fit on one picture, choose 6 or fewer` |
+| `cover.cut_text` | `cover 2: a 3:4 profile grid cuts the text "Order today" by 71 px at the top, the grid shows only y 240 to 1680 px` |
+| `cover.small_text` | `cover 2: no text can be read in a profile grid, its largest text "Order today" is 48 px, a small tile needs 83 px` |
+| `cover.blurred` | `cover 2: the picture may be blurred, its edges are 14 px wide, a sharp picture stays below 10 px` |
+| `cover.more` | `cover 2: the same problem in more texts: 4` |
+| `cover.choice` | `Save the best one with its moment, such as: reels cover work/projects/my-film --at 1` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.measured` | `loudness -14.1 LUFS (target -14)` |
 | `loudness.peak` | `true peak -1.5 dB (limit -1): the highest point of the sound wave, also between two samples` |
@@ -418,6 +427,7 @@ A new command needs no code for this, because every message that it prints with 
 | `text.more_outside` | `4 more texts leave the safe area` |
 | `text.inside` | `no text stays outside the safe area for 0.5 s` |
 | `text.not_checked` | `the safe area was not checked: ffmpeg failed` |
+| `text.contrast` | `cover 2: the text "Order today" has a contrast of 1.8:1, #6A7CF0 on #2447E6, it needs 4.5:1` |
 | `text.no_page` | `--deep looks at the page of an animated film, and this project has no motion.json.` |
 | `text.not_measured` | `` the film page has no text that the browser can measure, look at text in a canvas or a picture with `reels frames work/projects/my-film --zones`. `` |
 | `assets.valid` | `assets: 4 entries match the manifest` |

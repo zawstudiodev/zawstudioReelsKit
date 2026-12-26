@@ -21,8 +21,9 @@ description: >-
 1. Caption of 1 to 3 sentences, with a first line that grabs attention.
 2. 3 to 5 hashtags related to the topic, without unrelated popular tags.
 3. Alternative text for blind and low-vision people.
-4. Cover: `reels cover work/projects/<slug> --at <second> --grid` saves a frame from the film and its 3:4 crop from the
-   profile grid. Choose a moment with a short text that stays readable in both.
+4. Cover: `reels cover work/projects/<slug> --at <second> <second> <second>` shows several moments on one picture, also as a
+   small tile of a profile grid, and names cut, small or faint text. Choose one with a short text that stays readable in the
+   tile, then save it with `reels cover work/projects/<slug> --at <second> --grid`.
 5. Moving preview for a README, an e-mail or a pull request, when the user asks for one:
    `reels preview-image work/projects/<slug> --from <second> --to <second>` saves a looped GIF below 5 MB.
 

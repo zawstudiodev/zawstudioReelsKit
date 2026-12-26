@@ -11,7 +11,7 @@ from reelskit.film.font import Font, FontError, describe, load_font, readable_fo
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
-from reelskit.film.spec import FilmSpec, Logo, Scene, is_hex_color
+from reelskit.film.spec import FilmSpec, Logo, Scene, in_cover, is_hex_color
 from reelskit.project.margins import Element, violations
 from reelskit.standards import (
     DEFAULT_FADE_S,
@@ -49,6 +49,8 @@ def _composition_problems(spec: FilmSpec, page: Path) -> list[str]:
     media = ("scenes", "logo", "audio", "voice", "music", "captions")
     if unused := [name for name in media if getattr(spec, name)]:
         problems.append(f"{', '.join(unused)}: not used with a composition, put them in its HTML file")
+    if spec.cover is not None:
+        problems.append("cover: not used with a composition, choose a moment of the film for its cover")
     return problems
 
 
@@ -164,6 +166,10 @@ def _range_problems(block: Scene) -> list[str]:
     return problems
 
 
+def _cover_problems(spec: FilmSpec, root: Path) -> list[str]:
+    return [] if spec.cover_film is None else [in_cover(problem) for problem in validate_film(spec.cover_film, root)]
+
+
 def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     """Return every rule the spec breaks. An empty list means it can be rendered."""
     problems = _shared_problems(spec)
@@ -180,7 +186,8 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
         if _has_valid_size(block):
             width = max(line_widths(block, fonts[block.font or spec.font]))
             elements.append(Element(name=name, x=block.left(width), width=width))
-    return problems + violations(elements) + caption_problems(spec, root)
+    problems += violations(elements) + caption_problems(spec, root)
+    return list(dict.fromkeys(problems + _cover_problems(spec, root)))
 
 
 @dataclass(frozen=True, slots=True)

@@ -347,6 +347,15 @@ el(stage, 'div', '<iframe srcdoc="Decoration"></iframe>').dataset.decor = '';
 
 createFilm({ duration: 3, scenes: [] });
 """
+COVER_PAGE = """
+<!doctype html>
+<style>
+  body { margin: 0; width: 1080px; height: 1920px; background: #0000C0 }
+  h1 { position: absolute; left: 200px; top: 190px; margin: 0; font: 700 100px/1 sans-serif; color: #6070F0 }
+</style>
+<h1>Order today</h1>
+<script>window.film = { duration: 1, ready: document.fonts.ready, seek() {} };</script>
+"""
 UNREAD_FILM = """
 import { createFilm, el } from 'motion';
 
@@ -547,6 +556,13 @@ REFUSED_BY_THE_PAGE = """() => new Promise((resolve) => {
   document.addEventListener('securitypolicyviolation', (event) => resolve(event.effectiveDirective));
   fetch('http://127.0.0.1:9/', { method: 'POST', body: 'notes' }).then(() => resolve('sent'), () => {});
 })"""
+
+
+def colors_on_the_sheet(sheet: Path, column: int) -> list[str]:
+    """Return the color near the corner of the whole cover, of its 3:4 part and of its small tile."""
+    corners = ((8, 140), (8, 980), (150, 1810))
+    crops = [f"1:1:{32 + 472 * column + x}:{y}" for x, y in corners]
+    return [raw_picture(sheet, 0, (1, 1), crop, "rgb24").hex() for crop in crops]
 
 
 class ExampleTests(LiveTestCase):
@@ -959,6 +975,26 @@ class TextFilmTests(PaletteTestCase):
                 for value, expected in zip(corner, bytes.fromhex("101018"), strict=True):
                     self.assertAlmostEqual(value, expected, delta=2)
         self.assertGreater(max(raw_picture(folder / "cover.png", 0, (180, 40), "iw:200:0:800")), 200, "no text")
+
+    def test_covers_are_compared_on_one_picture_and_checked_for_the_grid(self) -> None:
+        full = {"x": 0, "y": 0, "w": 1080, "h": 1920}
+        cut = {"text": "Order today", "size": 100, "y": 180, "fade_s": 0.5}
+        faint = {"text": "small", "size": 40, "y": 900, "color": "#3030FF"}
+        self.film["scenes"][0]["boxes"] = [full | {"color": "#A00000"}]
+        self.film["cover"] = {"texts": [cut, faint], "boxes": [full | {"color": "#0000C0"}]}
+        self.write("work/projects/text/data/film.json", self.film)
+        output = self.reels("cover", self.project, "--at", "1", "3")
+        warnings = [line for line in output.splitlines() if line.startswith("[WARN]")]
+        self.assertEqual(len(warnings), 2, output)
+        self.assertRegex(warnings[0], r'cover 3: a 3:4 profile grid cuts the text "Order today" by \d+ px at the top')
+        self.assertRegex(warnings[1], r'cover 3: the text "small" has a contrast of 1\.\d:1, #30\w\wF\w on #0000C\w')
+        shown = [colors_on_the_sheet(self.project / "out/covers.png", column) for column in range(3)]
+        self.assertEqual(shown, [["a00000"] * 3, ["101018"] * 3, ["0000c0"] * 3])
+        self.reels("cover", self.project, "--size", "720p")
+        cover = self.project / "out/cover.png"
+        self.assertEqual(probe(cover)["video"]["width"], 720)
+        self.assertEqual(raw_picture(cover, 0, (1, 1), "1:1:0:0", "rgb24").hex(), "0000c0")
+        self.assertGreater(max(raw_picture(cover, 0, (180, 40), "iw:80:0:120")), 200, "the text of the cover is faded")
 
     def write_palette_film(self) -> None:
         source = "color=c=0x00C853:s=200x100,format=rgba,geq=r=0:g=200:b=83:a='if(lt(X,100),255,128)'"
@@ -1900,6 +1936,21 @@ class MotionFilmTests(LiveTestCase):
             self.assertEqual((picture["codec_name"], picture["width"], picture["height"]), (codec, 2160, 3840))
             pixels = raw_picture(self.root / name, 0, (90, 160))
             self.assertGreater(max(pixels) - min(pixels), 100, "the cover is empty")
+
+    def test_page_of_the_cover_is_compared_with_moments_of_the_film(self) -> None:
+        cover = "work/projects/motion/film/cover.html"
+        self.write(cover, COVER_PAGE)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "cover": cover})
+        output = self.reels("cover", self.project, "--at", "1", "2")
+        warnings = [line.removeprefix("[WARN] cover 3: ") for line in output.splitlines() if "cover 3: " in line]
+        self.assertRegex(warnings[0], r'^a 3:4 profile grid cuts the text "Order today" by \d+ px at the top')
+        self.assertRegex(warnings[1], r'^the text "Order today" has a contrast of 2\.\d:1, #6\w7\wF\w on #0000C0')
+        self.assertEqual(len(warnings), 2, output)
+        sheet = self.project / "out/covers.png"
+        self.assertEqual(probe(sheet)["video"]["width"], 1440)
+        self.reels("cover", self.project, "--size", "720p")
+        self.assertEqual(colors_on_the_sheet(sheet, 2), ["0000c0"] * 3)
+        self.assertEqual(raw_picture(self.project / "out/cover.png", 0, (1, 1), "1:1:0:0", "rgb24").hex(), "0000c0")
 
     def test_word_times_of_a_file_decide_when_a_word_is_highlighted(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})

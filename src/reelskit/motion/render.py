@@ -362,18 +362,17 @@ def render(
     return out
 
 
-def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) -> Path:
-    """Save one moment of the film as PNG at the output size, without motion blur."""
+def study[T](spec: MotionSpec, root: Path, times: Sequence[float], size: Size, inspect: Inspection[T]) -> T:
+    """Open the page with the clip pictures of these moments, so that an inspection can also photograph them."""
     _require_tools()
     from playwright.sync_api import sync_playwright
 
-    pictures = _clip_pictures(spec, root, size.scale, [second])
+    pictures = _clip_pictures(spec, root, size.scale, times)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, size.scale, clips.prepare)
-        picture = camera.photograph(second)
+        result = inspect(camera)
         camera.close()
-    out.write_bytes(picture)
-    return out
+    return result
 
 
 def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:

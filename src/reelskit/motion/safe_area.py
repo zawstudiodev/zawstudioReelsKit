@@ -16,6 +16,7 @@ from reelskit.standards import (
     OUTSIDE_LIMIT_S,
     OUTSIDE_STEP_S,
     OUTSIDE_TOLERANCE,
+    REGULAR_WEIGHT,
     SAFE_MARGIN,
     VISIBLE_OPACITY,
 )
@@ -29,7 +30,10 @@ SCRIPT = Path(__file__).with_name("text_boxes.js")
 
 @dataclass(frozen=True, slots=True)
 class TextBox:
-    """Painted box of one text in layout pixels. ``element`` is the place of its HTML element in the page."""
+    """Painted box of one text in layout pixels. ``element`` is the place of its HTML element in the page.
+
+    ``size``, ``weight`` and ``opacity`` belong to the letters. Where they differ, each is the lowest one in the text.
+    """
 
     element: str
     text: str
@@ -37,6 +41,9 @@ class TextBox:
     top: float
     right: float
     bottom: float
+    size: float = 0
+    weight: float = REGULAR_WEIGHT
+    opacity: float = 1
 
 
 @dataclass(frozen=True, slots=True)

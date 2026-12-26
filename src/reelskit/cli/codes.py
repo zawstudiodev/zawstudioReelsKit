@@ -16,6 +16,8 @@ _FILE = rf"({_JSON})?"
 _FIELD = rf"{_JSON}(\w+( (item )?\d+)*: )*"
 _KIND = r"(text|a (whole )?number|true or false|an object|a list( of [\w ]+)?)"
 _CAPTION = rf"{_FILE}captions? \d+( to \d+)? \([^()]+\): "
+_SCENE = r"(scene \d+|the cover)"
+_COVER = r"(cover \d+: )?"
 CATALOGUE = (
     ("command.stopped", r"^stopped by the user$"),
     ("command.crashed", r"^unexpected error: \w+: .*$"),
@@ -150,7 +152,10 @@ CATALOGUE = (
     ("film.color", rf"^({_FIELD})?(text \d+: )?invalid (box |background |\w+_)?color: .*$"),
     ("composition.missing", rf"^{_FILE}(missing composition: |the provider '\w+' needs a composition, )"),
     ("composition.provider", rf"^{_FILE}composition needs the provider '\w+', not '.*'$"),
-    ("composition.unused_fields", rf"^{_FILE}[\w, ]+: not used with a composition, put them in its HTML file$"),
+    (
+        "composition.unused_fields",
+        rf"^{_FILE}[\w, ]+: not used with a composition, (put them in its HTML|choose a moment of the) .+$",
+    ),
     ("composition.length", r"^the composition ends at "),
     ("composition.no_picture", r"^the composition has no picture at "),
     ("scene.time", rf"^({_FIELD})?scene '.*': start must be lower than end$"),
@@ -160,36 +165,36 @@ CATALOGUE = (
     ("scene.unused_fields", rf"^({_FIELD})?[\w, ]+: not used with texts, each of the texts has its own$"),
     ("scene.place_and_y", rf"^({_FIELD})?place and y both set the height of the text, use only one of them$"),
     ("scene.line_height", rf"^({_FIELD})?line_height is \S+, it must be from \S+ to \S+$"),
-    ("scene.text_size", rf"^{_FILE}(scene \d+(, text \d+)?|captions): size is -?\d+, it must be from "),
+    ("scene.text_size", rf"^{_FILE}({_SCENE}(, text \d+)?|captions): size is -?\d+, it must be from "),
     (
         "scene.text_height",
         (
-            rf"^{_FILE}(scene \d+(, text \d+)?: the text|caption \d+ '.*') is \d+ px high, (more than the frame"
+            rf"^{_FILE}({_SCENE}(, text \d+)?: the text|caption \d+ '.*') is \d+ px high, (more than the frame"
             r"|but [\w ]+ only \S+ px uncovered), .+$"
         ),
     ),
     (
         "scene.text_position",
         (
-            rf"^{_FILE}(scene \d+(, text \d+)?|captions): y is -?\d+, it must be from -?\d+ to -?\d+ px to keep "
+            rf"^{_FILE}({_SCENE}(, text \d+)?|captions): y is -?\d+, it must be from -?\d+ to -?\d+ px to keep "
             r".+ in the frame$"
         ),
     ),
-    ("scene.fade", rf"^{_FILE}scene \d+(, text \d+)?: fade_s is \S+, it must be from "),
+    ("scene.fade", rf"^{_FILE}{_SCENE}(, text \d+)?: fade_s is \S+, it must be from "),
     (
         "scene.box",
-        rf"^({_FILE}a box in scene \d+ leaves the frame|({_FIELD})?a box needs a positive width and height)$",
+        rf"^({_FILE}a box in {_SCENE} leaves the frame|({_FIELD})?a box needs a positive width and height)$",
     ),
-    ("scene.overlap", rf"^{_FILE}scene \d+(, text \d+)? and .+: the texts overlap from \S+ to \S+ s, change .+$"),
+    ("scene.overlap", rf"^{_FILE}{_SCENE}(, text \d+)? and .+: the texts overlap from \S+ to \S+ s, change .+$"),
     ("font.missing", rf"^{_FILE}missing font file: "),
-    ("font.characters", rf"^{_FILE}((scene \d+(, text \d+)?|captions): )?characters missing in "),
+    ("font.characters", rf"^{_FILE}(({_SCENE}(, text \d+)?|captions): )?characters missing in "),
     ("font.not_checked", r", so (its characters|the characters of the captions) were not checked$"),
     (
         "logo.missing",
-        rf"^{_FILE}(missing logo file: |(scenes use|scene \d+ shows) a logo, but the film has no logo file)",
+        rf"^{_FILE}(missing logo file: |(scenes use|{_SCENE} shows) a logo, but the film has no logo file)",
     ),
-    ("logo.size", rf"^{_FILE}scene \d+: logo w is "),
-    ("logo.outside", rf"^{_FILE}the logo in scene \d+ leaves the frame: "),
+    ("logo.size", rf"^{_FILE}{_SCENE}: logo w is "),
+    ("logo.outside", rf"^{_FILE}the logo in {_SCENE} leaves the frame: "),
     ("logo.unreadable", r"^cannot read the logo "),
     ("audio.missing", rf"^{_FILE}missing (audio|voice|music) file: "),
     ("audio.license", r" has no license in an asset manifest, run `reels assets scan` and fill in its license$"),
@@ -227,7 +232,7 @@ CATALOGUE = (
     (
         "clip.missing",
         (
-            rf"(^{_FILE}(scene \d+: )?missing clip file: .+ \(put it in work/assets/video\)"
+            rf"(^{_FILE}({_SCENE}: )?missing clip file: .+ \(put it in work/assets/video\)"
             r"|: there is no file .+\. Put the video there or correct the path, which starts at the folder of "
             r"the film page)$"
         ),
@@ -241,7 +246,7 @@ CATALOGUE = (
     ),
     (
         "clip.no_sound",
-        rf"^({_FILE}(scene \d+: )?the clip .+ has no sound|the used part of .+ is silent), set its volume to 0$",
+        rf"^({_FILE}({_SCENE}: )?the clip .+ has no sound|the used part of .+ is silent), set its volume to 0$",
     ),
     (
         "clip.hdr",
@@ -254,7 +259,7 @@ CATALOGUE = (
     (
         "clip.unreadable",
         (
-            rf"((?<!: it) is damaged|^{_FILE}(scene \d+: )?cannot read .+, it is damaged), not fully copied or not "
+            rf"((?<!: it) is damaged|^{_FILE}({_SCENE}: )?cannot read .+, it is damaged), not fully copied or not "
             r"a video$"
         ),
     ),
@@ -301,6 +306,26 @@ CATALOGUE = (
     ("picture.look", r"^look at each of these parts in the film\. To keep one, allow it in data/reel\.json: .+$"),
     ("picture.not_checked", r"^the film was not checked for black, frozen and silent parts: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
+    ("cover.time", rf"^({_FIELD})?start and end are not used, because a cover is one picture$"),
+    ("cover.no_moment", r"^choose a moment with --at, \S+ has no cover of its own$"),
+    (
+        "cover.too_many",
+        r"^(--grid and --size belong to one cover, .+|\d+ covers do not fit on one picture, choose \d+ or fewer)$",
+    ),
+    (
+        "cover.cut_text",
+        rf'^{_COVER}a 3:4 profile grid cuts the text ".*" by \d+ px at the \w+, the grid shows only .+ px$',
+    ),
+    (
+        "cover.small_text",
+        (
+            rf'^{_COVER}no text can be read in a profile grid, its largest text ".*" is \d+ px, '
+            r"a small tile needs \d+ px$"
+        ),
+    ),
+    ("cover.blurred", rf"^{_COVER}the picture may be blurred, its edges are \d+ px wide, "),
+    ("cover.more", rf"^{_COVER}the same problem in more texts: \d+$"),
+    ("cover.choice", r"^Save the best one with its moment, such as: "),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
     ("loudness.measured", r"^loudness .+ LUFS \(target "),
     (
@@ -559,6 +584,10 @@ CATALOGUE = (
     ("text.more_outside", r"^\d+ more texts leave the safe area$"),
     ("text.inside", r"^no text stays outside the safe area for \S+ s$"),
     ("text.not_checked", r"^the safe area was not checked: .+$"),
+    (
+        "text.contrast",
+        rf'^{_COVER}the text ".*" has a contrast of \S+:1, #\w{{6}} on #\w{{6}}, it needs \S+:1$',
+    ),
     ("text.no_page", r"^--deep looks at the page of an animated film, and this project has no motion\.json\.$"),
     (
         "text.not_measured",

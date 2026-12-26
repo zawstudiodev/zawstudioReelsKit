@@ -1,0 +1,1 @@
+`reels cover <folder> --at 1.2 4.5 9` shows several covers on one picture, whole, in the 3:4 profile grid and as a small tile. Every cover is checked for text that the grid cuts, text that is too small or too faint, and blur. `film.json` and `motion.json` can also describe a cover that the film does not show.

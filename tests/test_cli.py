@@ -15,6 +15,7 @@ from reelskit.cli.app import main
 from reelskit.delivery.loop import Loop
 from reelskit.delivery.picture_check import Part, allowed_parts
 from reelskit.delivery.profiles import PLATFORMS
+from reelskit.delivery.text_frame import TextFrame
 from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import Event, EventLog
@@ -22,6 +23,7 @@ from reelskit.motion.render import LengthReport
 from reelskit.project import workspace
 from reelskit.sound.loudness import NoSoundTrackError
 from reelskit.sound.meter import Moment, NoLoudnessError, SoundLevels
+from reelskit.standards import LAYOUT_SIZE
 from support import scene, tiny_font, touch
 
 
@@ -125,11 +127,15 @@ class CommandTests(unittest.TestCase):
             touch(Path("reel/data/reel.json"), json.dumps(reel).encode())
             if motion is not None:
                 touch(Path("reel/data/motion.json"), json.dumps(motion).encode())
-            for command, engine in (("render", "render"), ("cover", "still"), ("frames", "contact_sheet")):
+            for command, engine in (
+                ("render", "render.render"),
+                ("cover", "text_frames.text_frames"),
+                ("frames", "render.contact_sheet"),
+            ):
                 options = ("--at", "1") if command == "cover" else ()
                 with (
                     self.subTest(message=message, command=command),
-                    mock.patch(f"reelskit.motion.render.{engine}") as draw,
+                    mock.patch(f"reelskit.motion.{engine}") as draw,
                     contextlib.redirect_stderr(io.StringIO()) as errors,
                 ):
                     self.assertEqual(main([command, "reel", *options]), 2)
@@ -188,9 +194,8 @@ class CommandTests(unittest.TestCase):
                 code, failure = (0, "") if command == "check" else (2, "[FAIL] drawn\n")
                 with (
                     self.subTest(allowed=allowed, command=command),
-                    mock.patch.multiple(
-                        "reelskit.motion.render", **dict.fromkeys(("render", "still", "contact_sheet"), refuse)
-                    ),
+                    mock.patch.multiple("reelskit.motion.render", render=refuse, contact_sheet=refuse),
+                    mock.patch("reelskit.motion.text_frames.text_frames", refuse),
                     contextlib.redirect_stdout(io.StringIO()) as output,
                     contextlib.redirect_stderr(io.StringIO()) as errors,
                 ):
@@ -339,9 +344,13 @@ class CommandTests(unittest.TestCase):
         page = touch(project / "film" / "index.html").as_posix()
         touch(project / "data" / "motion.json", json.dumps({"page": page, "duration": 4}).encode())
         touch(project / "video" / "broken.mp4")
-        for name, output in (("render", 2), ("still", 3)):
-            engine = mock.patch(f"reelskit.motion.render.{name}", side_effect=lambda *a, at=output, **_: touch(a[at]))
-            self.enterContext(engine)
+        frame = TextFrame(Path("a.png"), Path("a.png"), Path("a.png"), *LAYOUT_SIZE)
+        for function, engine in (
+            ("motion.render.render", mock.Mock(side_effect=lambda *a, **_: touch(a[2]))),
+            ("motion.text_frames.text_frames", mock.Mock(return_value=[frame])),
+            ("project.cover_check.edge_width", mock.Mock(return_value=None)),
+        ):
+            self.enterContext(mock.patch(f"reelskit.{function}", engine))
         self.enterContext(mock.patch("reelskit.delivery.stills.export", side_effect=lambda _, out: touch(out)))
         return str(project)
 

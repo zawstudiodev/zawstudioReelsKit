@@ -103,6 +103,20 @@ class FilmValidationTests(unittest.TestCase):
                     self.assertEqual(validate_film(film_spec(scenes=[scene(text=text, size=100)]), self.root), [])
                     self.assert_reported(film_spec(scenes=[scene(text=text + "i", size=100)]), "left edge at 120 px")
 
+    def test_cover_is_checked_like_a_scene_and_shared_problems_are_named_once(self) -> None:
+        self.assertEqual(validate_film(film_spec(cover={"text": "A"}), self.root), [])
+        wide, low = {"text": "X" * 60, "size": 120}, {"text": "A", "y": 1900}
+        texts = film_spec(cover={"texts": [wide, low]}, background="red")
+        starts = "invalid background color: red", "the cover, text 2: y is 1900", "the cover, text 1: left edge"
+        problems = validate_film(texts, self.root)
+        for start, problem in zip((*starts, "the cover, text 1: right edge"), problems, strict=True):
+            self.assertTrue(problem.startswith(start), problems)
+
+    def test_composition_draws_its_cover_itself(self) -> None:
+        page = touch(self.root / "index.html").name
+        spec = film_spec(composition=page, provider="hyperframes", scenes=[], cover={"text": "A"})
+        self.assert_reported(spec, "cover: not used with a composition, choose a moment of the film for its cover")
+
     def test_text_size_out_of_range_is_named(self) -> None:
         for size in (-20, 0, MIN_TEXT_SIZE - 1, MAX_TEXT_SIZE + 1, 5000):
             with self.subTest(size=size):

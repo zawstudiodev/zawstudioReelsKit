@@ -11,6 +11,8 @@ from itertools import batched
 from pathlib import Path
 from typing import BinaryIO
 
+from reelskit.standards import REGULAR_WEIGHT
+
 MAX_TABLE_BYTES = 16 * 1024 * 1024
 MAX_LISTED = 10
 _COLLECTION = b"ttcf"
@@ -37,10 +39,12 @@ class Font:
     """Characters of a font. ``glyph`` returns 0, the empty box, for a code point that the font does not have.
 
     ``advances`` holds the width of each glyph as a part of the font size. All later glyphs are as wide as the last.
+    ``weight`` is 400 for a regular font and 700 for a bold one, as in CSS.
     """
 
     glyph: GlyphLookup
     advances: Sequence[float] = ()
+    weight: int = REGULAR_WEIGHT
 
     def missing(self, text: str) -> list[str]:
         """Return the characters that would become boxes, each once. Accents can be separate or part of the letter."""
@@ -183,12 +187,21 @@ def _lookup(table: bytes) -> GlyphLookup:
     return read(table[best:])
 
 
+def _weight(file: BinaryIO, tables: Tables) -> int:
+    """Return the weight class. A font without this table counts as regular."""
+    try:
+        weight: int = struct.unpack_from(">H", _read(file, *tables[b"OS/2"]), 4)[0]
+    except KeyError, FontError, struct.error:
+        return REGULAR_WEIGHT
+    return weight
+
+
 def load_font(path: Path) -> Font:
     """Read the characters of a font file and their widths. The other tables, which hold the shapes, are not loaded."""
     try:
         with path.open("rb") as file:
             tables = _tables(file)
-            return Font(_lookup(_character_table(file, tables)), _advances(file, tables))
+            return Font(_lookup(_character_table(file, tables)), _advances(file, tables), _weight(file, tables))
     except OSError as error:
         raise FontError(f"cannot be opened: {error.strerror}") from None
     except struct.error:

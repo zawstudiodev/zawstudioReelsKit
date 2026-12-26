@@ -16,7 +16,7 @@ class MotionSpec:
 
     ``width`` and ``height`` are the layout of the page, not the output size. ``shutter`` is the exposed fraction of
     each frame. ``allow_network`` lists the addresses outside the film and ``allow_folders`` the folders outside the
-    project that the page may use.
+    project that the page may use. ``cover`` is a page of its own for the cover picture, which the film does not show.
     """
 
     page: str
@@ -30,6 +30,7 @@ class MotionSpec:
     audio_lufs: float = TARGET_LUFS
     allow_network: tuple[str, ...] = ()
     allow_folders: tuple[str, ...] = ()
+    cover: str | None = None
 
     @property
     def frames(self) -> int:
@@ -63,10 +64,12 @@ def problems(spec: MotionSpec, root: Path) -> list[str]:
         found.append(f"motion.json: duration must be from {MIN_DURATION_S} to {MAX_DURATION_S} seconds")
     if not MIN_LUFS <= spec.audio_lufs <= MAX_LUFS:
         found.append(f"motion.json: audio_lufs must be from {MIN_LUFS:g} to {MAX_LUFS:g}, not {spec.audio_lufs:g}")
-    for source in (spec.page, spec.score):
+    for source in (spec.page, spec.score, spec.cover):
         if source is not None and not (root / source).is_file():
             found.append(f"motion.json: missing file {source}")
     found += address_problems(spec.allow_network)
     if spec.score is not None and Path(spec.score).suffix.lower() != ".py":
         found.append(f"motion.json: score must be a Python file with a compose() function, not {spec.score}")
-    return found + access.problems(root, spec.page, spec.allow_folders)
+    for page in filter(None, (spec.page, spec.cover)):
+        found += access.problems(root, page, spec.allow_folders)
+    return list(dict.fromkeys(found))

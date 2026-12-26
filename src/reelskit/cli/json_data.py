@@ -8,6 +8,7 @@ from pathlib import Path
 from reelskit.delivery.advice import Advice
 from reelskit.delivery.profiles import PLATFORMS, Size
 from reelskit.delivery.settings import Settings, engine_file, read_json
+from reelskit.project.cover_check import Cover
 from reelskit.schema import SpecError
 from reelskit.standards import LAYOUT_SIZE, SAFE_MARGIN
 
@@ -32,6 +33,25 @@ def render_settings(settings: Settings) -> dict[str, object]:
 def recommendation(advice: Advice) -> dict[str, object]:
     reasons = {"fps_reason": advice.fps_reason, "size_reason": advice.size_reason}
     return {"fps": advice.fps, **_size(advice.size), **reasons}
+
+
+def cover(number: int, cover: Cover) -> dict[str, object]:
+    """Describe one cover with its texts. ``at_s`` is null for the cover that the film file describes."""
+    texts = [
+        {
+            "text": text.text,
+            "size_px": round(text.size, 1),
+            "readable_in_grid": cover.is_readable(text),
+            "contrast": round(contrast.ratio, 2) if contrast else None,
+        }
+        for text, contrast in zip(cover.frame.texts, cover.contrasts, strict=True)
+    ]
+    return {
+        "number": number,
+        "at_s": cover.at_s,
+        "texts": texts,
+        "edge_width_px": cover.edge_width and round(cover.edge_width, 1),
+    }
 
 
 def _safe_area(platform: object) -> dict[str, int] | None:

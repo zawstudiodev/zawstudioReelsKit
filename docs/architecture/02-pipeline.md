@@ -28,7 +28,8 @@ flowchart LR
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
-| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
+| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG [cover](#cover) at the output size, and the part that a 3:4 profile grid shows |
+| `reels cover <folder> --at 1.2 4.5 9` | publishing | shows several covers side by side, also as a small tile of a profile grid, and checks each of them |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
 | `reels review <folder>` | review | saves one HTML page with the finished film, its scenes and a field for notes, which you can send to a client |
@@ -191,6 +192,52 @@ does not name WebP, checked on 2026-12-25.
 A GIF of a film with flat brand colors shows them at most 2 of 255 levels away from the film.
 Footage uses up most of the 256 colors, so a small logo over it can look different. Choose `--format webp` then.
 
+## Cover
+
+`reels cover <folder> --at 2.5` saves one sharp frame of the film as `out/cover.png`. `--grid` also saves the 3:4 part that a profile grid shows as `out/cover.grid.png`.
+
+With several moments, `reels cover <folder> --at 1.2 4.5 9` saves one picture, `out/covers.png`, to compare them. Each cover has a column with three rows:
+the whole cover, its 3:4 part, and the same part as a small tile next to gray tiles of other films. It takes up to six covers.
+Then save the best one with its own moment. A list of moments takes every number after `--at`, so write the folder before it.
+
+Every cover is checked. A finding is a `[WARN]`, because a cover can be good without passing every rule, and the picture is always saved:
+
+| Finding | Limit |
+|---|---|
+| a text that the 3:4 grid cuts | the middle 1080 x 1440 px stay visible, which is y 240 to 1680 px, see [research](../research.md#5-cover-in-the-profile-grid) |
+| no text that can be read in the grid | the largest text needs 83 px or more, which is 11 pt in a tile that is a third of the screen |
+| weak contrast between the letters and what is right next to them | 4.5:1, or 3:1 for large text |
+| soft edges, from motion or a small source | edges up to 10 px wide in a 1080 px wide picture |
+
+- **Text size:** 11 pt is the smallest size in the [typography guidelines of Apple](https://developer.apple.com/design/human-interface-guidelines/typography) for iPhone and iPad.
+  A film is taken as 432 points wide on a phone, as in the [flashing check](08-ui-ux.md#what-counts-as-a-flash), so a tile is 144 points wide. A small line under a readable title gives no warning.
+- **Contrast:** both limits come from [WCAG 2.2, success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), where large text has 24 px, or 18.5 px in bold.
+  A text that can be read in the tile is judged by its size there, every other text by its size on the full screen.
+  The kit draws the moment again with black and with white letters, so it knows every pixel of a letter. A plate, a shadow or a photo counts as it looks right next to the letters, and the weakest letter counts.
+- **Sharpness:** this limit is our own and not a rule of a platform. Sharp films gave edges of 4 to 6 px with the `blurdetect` filter of ffmpeg, and a blur of 3 to 5 px made them wider than 10 px.
+
+Both guidelines were read on 2026-12-26. Text that a page draws on a canvas, and text inside a picture or a video, is not found. A `composition` does not name its texts, so only its sharpness is checked.
+
+### A cover of its own
+
+A cover can show something that is not in the film. Describe it in the film file, then `reels cover <folder>` without `--at` saves it. Every comparison shows it as the last one.
+
+A text film has a `cover` in `film.json`. It has the fields of a [scene](#datafilmjson) without `start` and `end`, and it is drawn without fades:
+
+```json
+"cover": { "text": "Three mistakes\non every website", "size": 110, "place": "middle" }
+```
+
+An animated film names another HTML page with `cover` in `motion.json`. The kit takes a picture of it at second 0, so this is all the script it needs:
+
+```html
+<script>
+  window.film = { duration: 1, ready: document.fonts.ready, seek() {} };
+</script>
+```
+
+`reels check` checks a cover like the film: its files, characters, margins and allowed folders. A changed `cover` counts as a change of the film file, so a finished film can be reported as older than its project.
+
 ## `data/reel.json`
 
 | Field | Required | Rule |
@@ -267,6 +314,7 @@ The warning shows an example that you can copy. Its times may differ by 0.2 s fr
 | `audio_lufs` | no | from −70 to −5, default −14 |
 | `allow_network` | no | list of addresses outside the film that the page may use, such as `["https://example.com"]`, default none, see [network access](11-security-privacy.md#network-access-of-a-film-page) |
 | `allow_folders` | no | list of folders outside the project that the page may read, paths from the folder where you run `reels`, see [what a film page can read](11-security-privacy.md#what-a-film-page-can-read) |
+| `cover` | no | HTML page for a [cover of its own](#a-cover-of-its-own), which the film does not show |
 
 When a project has both files, `reels render` uses `motion.json`. `reels cover` and `reels frames` do the same.
 A new project has it, so delete `data/motion.json` to make a film from `film.json`.
@@ -308,6 +356,7 @@ A composition is drawn by [HyperFrames](03-providers.md#hyperframes-optional-tes
 | `voice`, `music` | no | a voice with music under it, instead of `audio`, see [below](#a-voice-with-music) |
 | `duck_db` | no | how much the music is lowered while the voice speaks, from 0 to 40 dB, default 12 |
 | `captions` | no | the lines of a `captions.json` shown over the film, see [captions of a text film](#captions-of-a-text-film) |
+| `cover` | no | a [cover of its own](#a-cover-of-its-own), which the film does not show |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 
 Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand theme](09-store-assets.md#brand-theme), such as `"background": "brand.paper"`.

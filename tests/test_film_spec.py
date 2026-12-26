@@ -127,6 +127,35 @@ class TextsTests(unittest.TestCase):
         self.assertEqual(shown, [(80, 600, 1.5), (192, 576, 1.2), (192, 1720, 1.2)])
 
 
+class CoverTests(unittest.TestCase):
+    def test_film_of_the_cover_shows_only_the_cover(self) -> None:
+        sound = {"file": "a.wav"}
+        words = {"file": "captions.json"}
+        texts = [{"text": "A", "fade_s": 1}, {"text": "B", "color": "#FF0000"}]
+        for cover, colors in (({"text": "A", "fade_s": 1}, ["#FFFFFF"]), ({"texts": texts}, ["#FFFFFF", "#FF0000"])):
+            with self.subTest(cover=cover):
+                film = film_spec(cover=cover, voice=sound, music=sound, duck_db=6, captions=words).cover_film
+                assert film is not None
+                self.assertEqual([block.color for block in film.blocks.values()], colors)
+                self.assertEqual({block.fade_s for block in film.blocks.values()}, {0})
+                self.assertEqual((film.sounds, film.duck_db, film.captions, film.cover), ({}, None, None, None))
+                self.assertIn(0, film.scenes[0].frames(film.fps))
+
+    def test_film_without_a_cover_has_no_film_of_it(self) -> None:
+        self.assertIsNone(film_spec().cover_film)
+
+    def test_cover_has_the_places_of_the_platform_and_no_times(self) -> None:
+        cover = film_spec(cover={"text": "A", "size": 100, "place": "top"}).cover
+        assert cover is not None
+        self.assertEqual(cover.top, 288)
+        for times in ({"start": 1}, {"end": 2}):
+            with self.subTest(times), self.assertRaisesRegex(SpecError, "film.json: cover: start and end are not used"):
+                film_spec(cover={"text": "A"} | times)
+        tall = {"text": "\n".join("A" * 9), "size": 100, "place": "top"}
+        with self.assertRaisesRegex(SpecError, "film.json: the cover: the text is 1080 px high"):
+            film_spec(cover=tall)
+
+
 class PlaceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.data = Path(self.enterContext(tempfile.TemporaryDirectory()))

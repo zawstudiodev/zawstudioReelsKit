@@ -119,6 +119,20 @@ QUOTED = (
     ("theme.skipped", "theme.json: skipped the type {}, which reels does not use: background.hero"),
     ("text.outside", '"{}" leaves the safe area by 30 px at 1.5 s: its left edge is at 100 px, the limit is 130 px'),
     ("text.not_checked", "the safe area was not checked: {}"),
+    (
+        "cover.cut_text",
+        'a 3:4 profile grid cuts the text "{}" by 90 px at the top, the grid shows only y 240 to 1680 px',
+    ),
+    (
+        "cover.cut_text",
+        'cover 2: a 3:4 profile grid cuts the text "{}" by 9 px at the left, the grid shows only x 0 to 9 px',
+    ),
+    (
+        "cover.small_text",
+        'no text can be read in a profile grid, its largest text "{}" is 64 px, a small tile needs 83 px',
+    ),
+    ("text.contrast", 'the text "{}" has a contrast of 1.9:1, #FFFFFF on #C8C8C8, it needs 3:1'),
+    ("text.contrast", 'cover 1: the text "{}" has a contrast of 1.9:1, #FFFFFF on #C8C8C8, it needs 3:1'),
 )
 NAMED = (
     ("file.missing", "{}: missing file music/song.wav"),
@@ -349,6 +363,8 @@ class RealMessagesTests(unittest.TestCase):
                 ({"motion": MOTION | {"duration": 6}}, ["film.length_differs", "project.valid"]),
                 ({"motion": MOTION | {"page": "reel/none.html"}}, ["file.missing"]),
                 ({"motion": MOTION | {"page": "page.html"}}, ["page.not_allowed"]),
+                ({"motion": MOTION | {"cover": "reel/none.html"}}, ["file.missing"]),
+                ({"motion": MOTION | {"cover": "page.html"}}, ["page.not_allowed"]),
                 ({"motion": MOTION | {"allow_folders": ["none"]}}, ["page.not_allowed"]),
                 ({"motion": MOTION | {"allow_network": ["example.com/a"]}}, ["page.network_address"]),
                 ({"motion": MOTION | {"allow_network": ["https://a.com"]}}, ["page.allowed", "project.valid"]),
@@ -382,6 +398,9 @@ class RealMessagesTests(unittest.TestCase):
                 ({"film": FILM | {"audio": {"file": "song.wav", "volume": 2}}}, ["audio.volume"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "start_s": -1}}}, ["audio.time"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "fade_in_s": 9}}}, ["audio.fades"]),
+                ({"film": FILM | {"cover": {"text": "A"}}}, ["project.valid"]),
+                ({"film": FILM | {"cover": {"text": "A", "end": 2}}}, ["cover.time"]),
+                ({"film": FILM | {"cover": {"text": " "}}}, ["scene.empty"]),
                 ({"film": FILM | {"provider": "none"}}, ["name.unknown"]),
                 ({"film": FILM | {"provider": "hyperframes"}}, ["composition.missing"]),
                 ({"film": FILM | {"composition": "reel/page.html"}}, ["composition.unused_fields"]),
@@ -406,14 +425,24 @@ class RealMessagesTests(unittest.TestCase):
             ({"logo": logo}, "logo.outside"),
             ({"logo": logo | {"w": 0}}, "logo.size"),
         ):
-            film = FILM | {"logo": "logo.png", "scenes": [scene(size=90, y=900) | changes]}
-            self.assert_check([({"film": film}, [code])])
+            only_scene = scene(size=90, y=900) | changes
+            self.assert_check([({"film": FILM | {"logo": "logo.png", "scenes": [only_scene]}}, [code])])
+            if code not in ("scene.time", "scene.fade"):
+                cover = {name: value for name, value in only_scene.items() if name not in ("start", "end")}
+                self.assert_check([({"film": FILM | {"logo": "logo.png", "cover": cover}}, [code])])
         overlap = FILM | {"scenes": [scene(size=90, y=900), scene(size=90, y=910)]}
         self.assert_check([({"film": overlap}, ["scene.overlap", "project.valid"])])
         self.write(film=FILM | {"scenes": [scene(logo=logo)]})
         self.assertEqual(self.codes("render", PROJECT), ["logo.missing", "logo.outside"])
         touch(Path("main.ttf"), b"not a font")
         self.assert_check([({"film": FILM}, ["font.not_checked", "project.valid"])])
+
+    def test_moments_of_a_cover(self) -> None:
+        self.write(film=FILM)
+        self.assertEqual(self.codes("cover", PROJECT), ["cover.no_moment"])
+        self.assertEqual(self.codes("cover", PROJECT, "--at", *"0123456"), ["cover.too_many"])
+        self.assertEqual(self.codes("cover", PROJECT, "--at", "0", "1", "--grid"), ["cover.too_many"])
+        self.assertEqual(self.codes("cover", PROJECT, "--at", "9"), ["moment.outside"])
 
     def test_captions(self) -> None:
         self.assertEqual(self.codes("captions", "none"), ["project.missing"])

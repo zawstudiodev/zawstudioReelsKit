@@ -231,6 +231,14 @@ class UsedAssetsTests(unittest.TestCase):
         self.write(PAGE, '<img src="logo.png">')
         self.assertEqual(self.files("film.json", composition=PAGE), ["reel/film/logo.png"])
 
+    def test_the_page_of_the_cover_is_read_too(self) -> None:
+        self.add("reel/film/face.png", "clips/sea.mp4", "fonts/a.ttf")
+        self.write(PAGE, "")
+        self.write("reel/film/cover.html", '<img src="face.png">')
+        self.assertEqual(self.files("motion.json", page=PAGE, cover="reel/film/cover.html"), ["reel/film/face.png"])
+        cover = {"text": "a", "font": "fonts/a.ttf", "clip": {"file": "clips/sea.mp4"}}
+        self.assertEqual(set(self.files("film.json", cover=cover)), {"clips/sea.mp4", "fonts/a.ttf"})
+
     def test_a_manifest_in_a_script_does_not_count_as_the_use_of_all_assets(self) -> None:
         self.add("work/assets/music/song.mp3")
         self.write("work/assets/manifest.json", '{"assets": [{"path": "music/song.mp3"}]}')

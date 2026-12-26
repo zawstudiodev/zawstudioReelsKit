@@ -57,6 +57,13 @@ class MotionSpecTests(unittest.TestCase):
         spec = MotionSpec("a.html", 4, score="s.py", width=1920, fps=29)
         self.assertEqual(len(problems(spec, self.root)), 4)
 
+    def test_page_of_the_cover_follows_the_rules_of_the_film_page(self) -> None:
+        touch(self.root / "a.html")
+        touch(self.root / "cover.html")
+        for cover, expected in (("cover.html", []), ("none.html", ["motion.json: missing file none.html"])):
+            with self.subTest(cover):
+                self.assertEqual(problems(self.load(page="a.html", duration=3, cover=cover), self.root), expected)
+
     def test_length_has_the_same_limit_as_a_text_film(self) -> None:
         touch(self.root / "a.html")
         message = "motion.json: duration must be from 3 to 180 seconds"

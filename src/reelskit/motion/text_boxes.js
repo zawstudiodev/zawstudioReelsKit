@@ -104,6 +104,17 @@ visible => {
     bottom: box.bottom - (d > 0 ? below : -above) * d,
   });
 
+  const looksOf = ({ fontSize, fontWeight }, opacity, { c, d }) => ({
+    size: parseFloat(fontSize) * Math.hypot(c, d),
+    weight: Number(fontWeight),
+    opacity,
+  });
+  const faintest = (a, b) => ({
+    size: Math.min(a.size, b.size),
+    weight: Math.min(a.weight, b.weight),
+    opacity: Math.min(a.opacity, b.opacity),
+  });
+
   const isSeen = ({ left, top, right, bottom }) => right - left >= 1 && bottom - top >= 1;
 
   const blockOf = (element) => {
@@ -132,11 +143,14 @@ visible => {
       const box = meet(isSeen(letters) ? letters : line, meet(overflow, inset));
       if (!isSeen(meet(box, frame))) continue;
       const block = blockOf(element);
-      blocks.set(block, blocks.has(block) ? join(blocks.get(block), box) : box);
+      const letterLook = looksOf(style, opacity, matrix);
+      const known = blocks.get(block);
+      blocks.set(block, known ? [join(known[0], box), faintest(known[1], letterLook)] : [box, letterLook]);
     }
   }
-  const boxes = Array.from(blocks, ([block, box]) => ({
+  const boxes = Array.from(blocks, ([block, [box, letterLook]]) => ({
     ...box,
+    ...letterLook,
     element: place(block),
     text: (block.innerText ?? block.textContent).replace(/\s+/g, ' ').trim(),
   }));
