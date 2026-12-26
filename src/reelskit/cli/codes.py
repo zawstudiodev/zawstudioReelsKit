@@ -34,7 +34,7 @@ CATALOGUE = (
     ),
     (
         "argument.no_answer",
-        r"^nothing was (removed|written), because nobody answered the question\. Add --yes to skip it$",
+        r"^nothing was (removed|written|downloaded), because nobody answered the question\. Add --yes to skip it$",
     ),
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
     (
@@ -200,6 +200,21 @@ CATALOGUE = (
             r"|the downloaded file .+, so nothing was saved)$"
         ),
     ),
+    ("stock.saved", r"^(photo|video) saved: (?P<file>[^\n]+)"),
+    ("stock.saved_earlier", r"^(photo|video) saved earlier: "),
+    ("stock.source", r"^source of the (photo|video): "),
+    ("stock.nothing_found", r"^Pexels found no (photos|clips) here, try other words or --orientation any$"),
+    ("stock.no_sheet", r"^ffmpeg not found in PATH, so there is no contact sheet$"),
+    ("stock.no_preview", r"^no preview of pexels-(photo|video)-\d+: "),
+    ("stock.wrong_id", r"^'.*' is not an ID from `reels stock search`, such as pexels-video-1234$"),
+    ("stock.unknown", r"^Pexels has no (photo|video) with the number \d+$"),
+    ("stock.key_refused", r"^Pexels did not accept the key, compare it with the one on \S+$"),
+    (
+        "stock.limit",
+        r"^Pexels accepts no more requests with this key for now, try again in an hour, see \S+$",
+    ),
+    ("stock.unreadable", r"^Pexels sent an answer that the kit cannot read$"),
+    ("stock.other_file", r" is there already without a link to Pexels in its entry, rename it first$"),
     (
         "logo.missing",
         rf"^{_FILE}(missing logo file: |(scenes use|scene \d+ shows) a logo, but the film has no logo file)",
@@ -677,6 +692,7 @@ CATALOGUE = (
     ("webhook.listening", r"^listening on http://"),
     ("webhook.not_local", r"^the receiver only binds to .+; use a proxy for external access$"),
     ("token.missing", r"^missing token\. "),
+    ("token.unusable", r"^the key for Pexels has a space or a letter that no key has, copy it again from \S+$"),
     ("token.short", r"^the token in \w+ is too short "),
     ("provider.unavailable", r"^provider \w+ is not available on this computer: "),
     ("chromium.missing", r"^Chromium is not installed\. "),

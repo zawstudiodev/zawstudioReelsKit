@@ -49,6 +49,7 @@ LICENSES = {
         License("SIL Open Font License 1.1", "https://openfontlicense.org/open-font-license-official-text/"),
         License("Apache License 2.0", "https://www.apache.org/licenses/LICENSE-2.0"),
         License("Ubuntu Font Licence 1.0", "https://canonical.com/legal/font-licence"),
+        License("Pexels License", "https://www.pexels.com/license/"),
         License(OWN_WORK),
     )
 }
@@ -73,6 +74,7 @@ _OTHERS = {
     r"\bofl\b|\bopen font licen[cs]e\b": "SIL Open Font License 1.1",
     r"\bapache\b(?:\W+(?:licen[cs]e|version|v))*\W*2(?:\.0)?\b": "Apache License 2.0",
     r"\bufl\b|\bubuntu font licen[cs]e\b": "Ubuntu Font Licence 1.0",
+    r"\bpexels licen[cs]e\b|\bpexels\.com/license\b": "Pexels License",
     r"^(?:my |our )?own(?: work\b.*)?$": OWN_WORK,
 }
 

@@ -18,6 +18,7 @@ work/
     manifest.json      list with licenses and sums
     brand/ fonts/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
+  stock/               contact sheets of stock searches
   analytics/           events.jsonl
 ```
 
@@ -59,6 +60,7 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 | `title` | optional; without it `reels credits` uses the file name |
 | `version` | optional; `reels fonts add` writes the version that the font names |
 | `license_file` | optional; the path of the license text next to the font, written by `reels fonts add` |
+| `author_link`, `downloaded` | optional; the page of the author and the day of the download, written by `reels stock add` |
 
 ## Adding a file
 
@@ -105,6 +107,41 @@ All letters: English, Polish, Bulgarian, Croatian, ...
   When `font-family` names several fonts, a character counts as missing only when none of their files has it.
 - **Letters from parts:** some fonts have `z` and a dot, but no `ż`. The two are then put together, and the dot often lands in the wrong place or on the next letter. A `[WARN]` names such letters, so look at a frame.
 - **Not checked, with a `[WARN]`:** a font that the page takes from the system, such as Georgia, a WOFF2 file, a font on another server and one that is written into the page. The fonts of a HyperFrames composition are not checked either.
+
+## Stock photos and clips
+
+`reels stock` finds free photos and clips in the library [Pexels](https://www.pexels.com) and saves them with everything that their license entry needs:
+
+```text
+reels stock search "coffee"
+reels stock search "coffee" --kind photo --orientation any --page 2
+reels stock add pexels-video-1234
+```
+
+```text
+[OK] video saved: work/assets/video/pexels-1234.mp4
+[OK] source of the video: Ada Nowak on www.pexels.com, 1080x1920, Pexels License, https://www.pexels.com/video/hot-coffee-1234/
+```
+
+- **Key:** the library needs one. Ask for it on [its API page](https://www.pexels.com/api/), it is free, and put it in `REELS_PEXELS_TOKEN`, see [access tokens](05-access-tokens.md). The key goes only to `api.pexels.com`.
+- **Terms:** the first command shows a summary of the terms with links to them and asks for a yes. Nothing is sent before that. `--yes` answers the question in a script, after you read them.
+  The answer is saved in `work/stock/terms.json`, and the command asks again when the kit knows newer terms.
+- **Search:** prints the ID, size, length, author and title of up to 15 results and saves a contact sheet in `work/stock/` with the same numbers. It looks for upright clips, `--kind` and `--orientation` change that.
+- **Add:** takes an ID or the address of a page on pexels.com. A clip is saved in the smallest size that fills 1080 x 1920 pixels, a photo in its original size.
+  The entry gets the title, the author, the page of the author, the link, the license and the day of the download. A file that is there already is not downloaded again.
+- **Requests:** a search sends one request to the API and loads the small previews, and `add` sends one request and loads the file. Nothing is repeated on its own, and no other command uses the library.
+- **Credits:** the license does not ask for a credit, but Pexels asks for one when possible. `reels credits` writes the author and the link.
+
+What the pages of the library said on 2026-12-26:
+
+| Page | Rules |
+|---|---|
+| [license](https://www.pexels.com/license/) and [terms](https://www.pexels.com/terms-of-service/), last changed on 2026-10-20 | free, also in paid work; no person in a bad light; no hint that a person or a brand recommends something; no sale or handing on of unchanged files; no logo or trademark |
+| [API](https://www.pexels.com/api/documentation/) | 200 requests an hour and 20,000 a month for a key; a link to Pexels next to the results |
+
+The license covers the picture itself. For an advertisement with a recognizable person, a brand or a work of art, check if you need their consent too.
+
+There is no search for sounds. [Freesound](https://freesound.org/docs/api/terms_of_use.html) allows free use of its API only for non-commercial purposes, so download a sound from its page yourself and write its license in the manifest.
 
 ## Renaming, replacing and deleting files
 
@@ -316,5 +353,6 @@ A cropped picture and a picture that is almost empty are not found, and two shad
 ## Licenses
 
 - Fonts: prefer the OFL, for example with `reels fonts add`. System fonts such as Arial and Calibri have a Microsoft license and must not reach the repository.
+- Photos and clips: `reels stock` writes the license of a file from Pexels. Follow it, because the kit cannot see how you use the picture.
 - Music and photos: you need the right to publish on the platforms. "Free to download" is not enough.
 - Client material: only with the client's consent and without personal data in the manifest.

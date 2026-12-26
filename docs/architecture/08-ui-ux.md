@@ -155,6 +155,8 @@ reels check work/projects/my-film --json
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `fonts add` | `family`, `fonts` with their entries of the manifest, `languages` whose letters are all in the font, `incomplete_languages` |
 | `fonts check` | `problems`, the missing characters |
+| `stock search` | `total` and `results` with `id`, `kind`, `title`, `author`, `link`, `width`, `height` and `seconds` |
+| `stock add` | `entry`, the new entry of the manifest |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
@@ -276,6 +278,18 @@ A new command needs no code for this, because every message that it prints with 
 | `font.unknown` | `no open font has the name 'Antom', look for its exact name on https://fonts.google.com` |
 | `font.other_saved` | `anton/ holds other content in Anton-Regular.ttf, add --replace` |
 | `font.unusable` | `the downloaded file Anton-Regular.ttf is damaged, so nothing was saved` |
+| `stock.saved` | `video saved: work/assets/video/pexels-1234.mp4` |
+| `stock.saved_earlier` | `video saved earlier: work/assets/video/pexels-1234.mp4` |
+| `stock.source` | `source of the video: Ada Nowak on www.pexels.com, 2160x3840, Pexels License, https://www.pexels.com/video/hot-coffee-1234/` |
+| `stock.nothing_found` | `Pexels found no clips here, try other words or --orientation any` |
+| `stock.no_sheet` | `ffmpeg not found in PATH, so there is no contact sheet` |
+| `stock.no_preview` | `no preview of pexels-video-1234: images.pexels.com answered with status 404 (Not Found)` |
+| `stock.wrong_id` | `` 'coffee' is not an ID from `reels stock search`, such as pexels-video-1234 `` |
+| `stock.unknown` | `Pexels has no video with the number 1234` |
+| `stock.key_refused` | `Pexels did not accept the key, compare it with the one on https://www.pexels.com/api/` |
+| `stock.limit` | `Pexels accepts no more requests with this key for now, try again in an hour, see https://www.pexels.com/api/` |
+| `stock.unreadable` | `Pexels sent an answer that the kit cannot read` |
+| `stock.other_file` | `video/pexels-1234.mp4 is there already without a link to Pexels in its entry, rename it first` |
 | `logo.missing` | `film.json: missing logo file: work/assets/brand/logo.png (put it in work/assets/brand)` |
 | `logo.size` | `film.json: scene 1: logo w is 0, it must be at least 1 px` |
 | `logo.outside` | `film.json: the logo in scene 1 leaves the frame: 400 px wide at x 900 and y 300, the frame is 1080 x 1920 px` |
@@ -473,6 +487,7 @@ A new command needs no code for this, because every message that it prints with 
 | `webhook.listening` | `listening on http://127.0.0.1:8787 (Ctrl+C to stop)` |
 | `webhook.not_local` | `the receiver only binds to 127.0.0.1, ::1; use a proxy for external access` |
 | `token.missing` | `missing token. Set the environment variable REELS_WEBHOOK_TOKEN. Never store tokens in files.` |
+| `token.unusable` | `the key for Pexels has a space or a letter that no key has, copy it again from https://www.pexels.com/api/` |
 | `token.short` | `the token in REELS_WEBHOOK_TOKEN is too short (minimum 16 characters)` |
 | `provider.unavailable` | `provider hyperframes is not available on this computer: install Node.js 22.19 or newer` |
 | `chromium.missing` | `Chromium is not installed. Run: playwright install chromium` |

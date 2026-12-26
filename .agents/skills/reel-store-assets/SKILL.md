@@ -2,7 +2,8 @@
 name: reel-store-assets
 description: >-
   Manages shared assets in work/assets (fonts, music, photos, video, logos, texts) and their manifest. Use when the user adds
-  a file to the project, needs a font, asks about a font or music license, wants to verify SHA-256 sums or asks where assets are stored.
+  a file to the project, needs a font or a free stock photo or clip, asks about a font or music license, wants to verify SHA-256
+  sums or asks where assets are stored.
 ---
 
 # Store assets
@@ -23,6 +24,10 @@ The whole `work/` folder is private. Details: `docs/architecture/09-store-assets
 
 For an open font run `reels fonts add "<name on fonts.google.com>"` instead. It downloads the font with the text of its license and fills in the entry.
 Tell the user the license and the line about Polish letters, and check the film with `reels fonts check work/projects/<slug>` when its texts are ready.
+
+For a free photo or clip use `reels stock search "<words in English>"`, show the user the contact sheet and run `reels stock add <id>` for the one that the user chooses.
+The first command needs an answer about the terms of the library. Show the terms and their links to the user, and add `--yes` only after the user agreed. Never answer for the user.
+Without `REELS_PEXELS_TOKEN` the command says where a key comes from. The user sets it, so never ask for it in the chat. Download only what the film needs.
 
 After you rename, move or delete a file, run `reels assets scan` again. The entry follows the content of the file and keeps its license, source, tags and id.
 Read every `[WARN]`: an entry without a file stays in the manifest, and only the user decides whether to delete it.

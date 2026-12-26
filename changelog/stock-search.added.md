@@ -1,0 +1,1 @@
+`reels stock search "coffee"` looks for free clips or photos on Pexels and saves a contact sheet of the results. `reels stock add <id>` downloads one of them and writes its author, link, license and date in the manifest.

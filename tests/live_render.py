@@ -42,6 +42,7 @@ from live_support import (
 )
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.picture_check import unexpected_parts
+from reelskit.delivery.picture_grid import save_grid
 from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, plan
 from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES
 from reelskit.delivery.timing import Span
@@ -2710,6 +2711,38 @@ class AssetReportTests(LiveTestCase):
         self.assertIn(
             f"[WARN] ffmpeg cannot read 1 of the pictures, so they were not compared: {brand}/damaged.png", output
         )
+
+
+class PictureGridTests(LiveTestCase):
+    def picture(self, name: str, color: str, size: str, pixels: str = "yuvj420p") -> Path:
+        source = ("-f", "lavfi", "-i", f"color={color}:s={size}:d=1")
+        run("ffmpeg", "-v", "error", *source, "-pix_fmt", pixels, "-frames:v", "1", "-update", "1", self.root / name)
+        return self.root / name
+
+    def test_pictures_of_any_shape_get_a_place_and_a_number(self) -> None:
+        pictures = {
+            1: self.picture("1.jpg", "red", "300x900"),
+            2: self.picture("2.jpg", "lime", "900x300"),
+            8: self.picture("8.jpg", "blue", "50x50"),
+            9: self.picture("9.png", "yellow", "501x500", "rgb24"),
+            10: self.picture("10.jpg", "white", "9x16", "gray"),
+        }
+        sheet, size = self.root / "sheet.jpg", (5 * 360 + 4 * 8, 360)
+        save_grid(pictures, sheet)
+        shown = probe(sheet)["video"]
+        self.assertEqual((shown["width"], shown["height"]), size)
+        pixels = raw_picture(sheet, 0, size, pixels="rgb24")
+        centers = [pixels[3 * (180 * size[0] + 368 * place + 180) :][:3] for place in range(5)]
+        colors = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (255, 255, 255)]
+        for center, color in zip(centers, colors, strict=True):
+            self.assertTrue(all(abs(a - b) < 16 for a, b in zip(center, color, strict=True)), [*map(tuple, centers)])
+        middle_bars = [pixels[3 * (22 * size[0] + 368 * place + 16)] > 200 for place in range(4)]
+        self.assertEqual(middle_bars, [False, True, True, True])
+
+    def test_one_picture_is_enough(self) -> None:
+        save_grid({1: self.picture("1.jpg", "red", "300x900")}, self.root / "sheet.jpg")
+        shown = probe(self.root / "sheet.jpg")["video"]
+        self.assertEqual((shown["width"], shown["height"]), (360, 360))
 
 
 class LoopTests(LiveTestCase):

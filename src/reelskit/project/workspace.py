@@ -10,6 +10,7 @@ WORK = Path("work")
 PROJECTS = WORK / "projects"
 ASSETS = WORK / "assets"
 THEME = ASSETS / "brand" / "theme.json"
+STOCK = WORK / "stock"
 EVENTS = WORK / "analytics" / "events.jsonl"
 
 
