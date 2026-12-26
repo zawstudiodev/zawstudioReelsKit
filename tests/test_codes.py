@@ -37,6 +37,7 @@ from reelskit.sound.loudness import NoSoundTrackError
 from support import ROOT, scene, tiny_font, touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+HAS_SOUND = all(importlib.util.find_spec(name) for name in ("numpy", "scipy"))
 ROW = re.compile(r"^\| `([a-z_.]+)` \| (.+) \|$", re.MULTILINE)
 PROJECT = Path("reel")
 FILM: dict[str, Any] = {
@@ -587,6 +588,7 @@ class RealMessagesTests(unittest.TestCase):
         self.codes("init", "other")
         self.assertEqual(self.codes("list", "--failed"), ["project.none", "project.not_checked"])
 
+    @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
     def test_beats(self) -> None:
         song = {"audio": {"file": "song.wav"}}
         scenes = {"scenes": [scene(end=1.9, size=90, y=900), scene(start=1.9, end=4, size=90, y=900)]}
