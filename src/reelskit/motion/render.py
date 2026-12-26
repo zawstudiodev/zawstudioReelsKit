@@ -22,6 +22,7 @@ from reelskit.delivery.timing import Span
 from reelskit.film.light_copy import is_preview
 from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.film.stabilize import SteadyReport
+from reelskit.motion.animations import AnimationReport, Animations, joined
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, SlowReport, shown_moments
 from reelskit.motion.cue_labels import strip_filter
@@ -213,13 +214,14 @@ def _capture(
     on_steady: SteadyReport | None = None,
     on_slow: SlowReport | None = None,
     inspect: Inspection[None] | None = None,
+    on_animations: AnimationReport | None = None,
     *,
     for_preview: bool = False,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
     The browser that draws the first frame reports the length of the page before it starts. The first browser without
-    frames left does the inspection, while the others still draw.
+    frames left does the inspection, while the others still draw. The animations are reported after the last frame.
     """
     from playwright.sync_api import sync_playwright
 
@@ -231,6 +233,7 @@ def _capture(
     inspections: queue.SimpleQueue[Inspection[None]] = queue.SimpleQueue()
     if inspect is not None:
         inspections.put(inspect)
+    animations: list[Animations] = []
     failures: list[Exception] = []
     stop = _Stop()
 
@@ -246,6 +249,7 @@ def _capture(
                         _encode_chunk(camera, chunk, spec, target, stop)
                 with contextlib.suppress(queue.Empty):
                     inspections.get_nowait()(camera)
+                animations.append(camera.animations())
                 camera.close()
         except KeyboardInterrupt:
             return
@@ -261,6 +265,8 @@ def _capture(
         if failures:
             _await_interrupt()
             raise MotionError(str(failures[0])) from failures[0]
+    if on_animations is not None:
+        on_animations(joined(animations))
     return targets
 
 
@@ -354,6 +360,7 @@ def render(
     on_slow: SlowReport | None = None,
     inspect: Inspection[None] | None = None,
     on_sound: SoundReport | None = None,
+    on_animations: AnimationReport | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
@@ -377,6 +384,7 @@ def render(
             on_steady,
             on_slow,
             inspect,
+            on_animations,
             for_preview=for_preview,
         )
         progress.start("joining", len(span.frames))
@@ -426,7 +434,13 @@ def read_cues(spec: MotionSpec, root: Path) -> tuple[Cue, ...]:
 
 
 def contact_sheet(
-    spec: MotionSpec, root: Path, times: list[float], out: Path, zones: Zones | None = None, columns: int = 6
+    spec: MotionSpec,
+    root: Path,
+    times: list[float],
+    out: Path,
+    zones: Zones | None = None,
+    columns: int = 6,
+    on_animations: AnimationReport | None = None,
 ) -> Path:
     """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded.
 
@@ -439,8 +453,10 @@ def contact_sheet(
     pictures = _clip_pictures(spec, root, 1.0, times, for_preview=True)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
-        shots, cues = [camera.shoot(time) for time in times], camera.cues()
+        shots, cues, animations = [camera.shoot(time) for time in times], camera.cues(), camera.animations()
         camera.close()
+    if on_animations is not None:
+        on_animations(animations)
     with work_folder() as folder:
         tiles = sheet_filter(len(times), zones, columns, strip_filter(cues, times, spec, folder))
         command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", tiles, "-frames:v", "1"]
