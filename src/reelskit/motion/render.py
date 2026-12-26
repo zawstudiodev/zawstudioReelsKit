@@ -19,6 +19,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
+from reelskit.film.light_copy import is_preview
 from reelskit.film.stabilize import SteadyReport
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, SlowReport, shown_moments
@@ -208,6 +209,8 @@ def _capture(
     on_steady: SteadyReport | None = None,
     on_slow: SlowReport | None = None,
     inspect: Inspection[None] | None = None,
+    *,
+    for_preview: bool = False,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
@@ -247,7 +250,7 @@ def _capture(
             stop.request()
 
     times = shown_moments(spec, frames)
-    pictures = _clip_pictures(spec, root, scale, times, stop.check, out, on_steady, on_slow)
+    pictures = _clip_pictures(spec, root, scale, times, stop.check, out, on_steady, on_slow, for_preview=for_preview)
     with serve(root, spec) as base, pictures as clips:
         url = _page_url(base, spec)
         _supervise([threading.Thread(target=work, args=(url,), daemon=True) for _ in range(workers)], stop)
@@ -280,6 +283,8 @@ def _clip_pictures(
     out: Path | None = None,
     on_steady: SteadyReport | None = None,
     on_slow: SlowReport | None = None,
+    *,
+    for_preview: bool = False,
 ) -> Iterator[ClipPictures]:
     """Pictures of the video clips. A film without clips creates no folder and starts no ffmpeg here."""
     with contextlib.ExitStack() as folders:
@@ -294,6 +299,7 @@ def _clip_pictures(
             out=out,
             on_steady=on_steady,
             on_slow=on_slow,
+            for_preview=for_preview,
         )
 
 
@@ -326,12 +332,24 @@ def render(
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
+    for_preview = is_preview(quality, span)
     span = span or Span(0, spec.frames, spec.fps)
     with replacing(out) as target, work_folder() as folder:
         audio = compose_score(spec, root, folder / "score.wav")
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
         segments = _capture(
-            spec, span.frames, root, folder, workers, size.scale, out, on_length, on_steady, on_slow, inspect
+            spec,
+            span.frames,
+            root,
+            folder,
+            workers,
+            size.scale,
+            out,
+            on_length,
+            on_steady,
+            on_slow,
+            inspect,
+            for_preview=for_preview,
         )
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
@@ -381,7 +399,7 @@ def contact_sheet(
     from playwright.sync_api import sync_playwright
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    pictures = _clip_pictures(spec, root, 1.0, times)
+    pictures = _clip_pictures(spec, root, 1.0, times, for_preview=True)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
         shots = [camera.shoot(time) for time in times]

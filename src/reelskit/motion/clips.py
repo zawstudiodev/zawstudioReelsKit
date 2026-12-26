@@ -20,6 +20,7 @@ from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
 from reelskit.film.clip_look import Look, look_at
 from reelskit.film.clip_speed import Pace, Ramp, read_pace, read_ramp, speed_steps
 from reelskit.film.cube import read_cube
+from reelskit.film.light_copy import Used, light_copies, seek
 from reelskit.film.stabilize import (
     FILTERS,
     Plan,
@@ -46,6 +47,7 @@ MOVES_FILE = "moves.trf"
 LUT_FILE = "look.cube"
 
 type SlowReport = Callable[[Sequence[str]], None]
+type Job = tuple[int, Cut, Recording]
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,8 +221,8 @@ def _rate(cut: Cut, recording: Recording) -> Fraction:
 
 
 def _opening(cut: Cut, recording: Recording, first: int) -> list[str]:
-    second = cut.start + first / _rate(cut, recording)
-    return ["-copyts", "-noaccurate_seek", "-ss", f"{second:.6f}", *video_input(cut.file)]
+    second = recording.start + cut.start + first / _rate(cut, recording)
+    return ["-copyts", *seek(second), *video_input(cut.file)]
 
 
 def _frame_rate(cut: Cut, recording: Recording, first: int) -> list[str]:
@@ -265,7 +267,12 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
     ]
 
 
-def _too_slow(jobs: Sequence[tuple[int, Cut, Recording]]) -> list[str]:
+def _used(cut: Cut, recording: Recording) -> Used:
+    first, last = cut.second(cut.pictures[0]), cut.second(cut.pictures[-1] + 1)
+    return Used(cut.file, min(recording.pixels), recording.start, first, last)
+
+
+def _too_slow(jobs: Sequence[Job]) -> list[str]:
     paces = [(cut.name, recording.pace) for _, cut, recording in jobs]
     return [f"{name}: {pace.shortage()}" for name, pace in paces if pace is not None and pace.lacks_pictures]
 
@@ -289,7 +296,7 @@ class ClipPictures:
 
     ``run`` starts ffmpeg in a folder, ``check`` raises when the user stops the render, and ``out`` is the film that
     will be saved. ``on_steady`` gets the plan of every stabilized clip, and ``on_slow`` a warning for every clip that
-    has too few pictures for its speed.
+    has too few pictures for its speed. A preview reads heavy clips from their light copies.
     """
 
     spec: MotionSpec
@@ -302,6 +309,7 @@ class ClipPictures:
     out: Path | None = None
     on_steady: SteadyReport | None = None
     on_slow: SlowReport | None = None
+    for_preview: bool = False
     _turn: threading.Lock = field(default_factory=threading.Lock)
     _address: Future[str] = field(default_factory=Future)
 
@@ -337,11 +345,13 @@ class ClipPictures:
         plans = self._plans(camera, jobs)
         cache = cache_folder(self.spec.page, self.root)
         folder = Path(self.open_folder(self.root / cache))
+        if self.for_preview:
+            jobs, plans = self._lightened(jobs, plans)
         for number, cut, recording in jobs:
             self._cut(cut, recording, recording.cover(*box), folder / str(number), plans.get(number))
         return f"/{quote((cache / folder.name).as_posix())}"
 
-    def _plans(self, camera: Camera, jobs: Sequence[tuple[int, Cut, Recording]]) -> dict[int, Plan]:
+    def _plans(self, camera: Camera, jobs: Sequence[Job]) -> dict[int, Plan]:
         """Plan the calm paths over the whole film, so that a preview and a still show the same picture as the film."""
         shaky = [(number, cut, recording) for number, cut, recording in jobs if cut.stabilize]
         if not shaky:
@@ -356,6 +366,15 @@ class ClipPictures:
         if self.on_steady is not None:
             self.on_steady([(cut.name, plans[number]) for number, cut, _ in shaky])
         return plans
+
+    def _lightened(self, jobs: Sequence[Job], plans: dict[int, Plan]) -> tuple[list[Job], dict[int, Plan]]:
+        """Read the pictures of heavy clips from their light copies, with calm paths that fit to the smaller ones."""
+        used = {number: _used(cut, recording) for number, cut, recording in jobs}
+        copies = light_copies(used.values(), self.root, self.run)
+        files = {number: copies[part] for number, part in used.items() if part in copies}
+        light = [(number, replace(cut, file=files.get(number, cut.file)), recording) for number, cut, recording in jobs]
+        fitting = {n: plan.scaled(used[n].shrinking) if n in files else plan for n, plan in plans.items()}
+        return light, fitting
 
     def _cut(
         self, cut: Cut, recording: Recording, size: tuple[int, int], target: Path, plan: Plan | None = None

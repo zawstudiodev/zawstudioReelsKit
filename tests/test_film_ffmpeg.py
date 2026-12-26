@@ -193,6 +193,35 @@ class SoundtrackTests(unittest.TestCase):
                 self.assertEqual([call.args[0] for call in mix.call_args_list], [tracks] if tracks else [])
 
 
+class LightCopyTests(unittest.TestCase):
+    """Only the choice between the clips and their light copies is tested, so nothing is read or drawn."""
+
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch("reelskit.film.clips.read_parts", return_value=[]))
+        self.lightened = self.enterContext(mock.patch("reelskit.film.clips.lightened", return_value=[]))
+        self.enterContext(mock.patch("reelskit.film.ffmpeg.soundtrack", side_effect=lambda *_: nullcontext()))
+        self.enterContext(mock.patch("reelskit.film.ffmpeg._run", side_effect=lambda *call: touch(call[3])))
+
+    def test_only_a_draft_and_a_part_of_the_film_use_light_copies(self) -> None:
+        for quality, span, count in (
+            ("standard", None, 0),
+            ("master", None, 0),
+            ("draft", None, 1),
+            ("master", Span(0, 30, 30), 1),
+        ):
+            self.lightened.reset_mock()
+            with self.subTest(quality=quality, span=span):
+                ffmpeg.render(film_spec(), self.root, self.root / "a.mp4", SIZES["1080p"], QUALITIES[quality], span)
+                self.assertEqual(self.lightened.call_count, count)
+
+    def test_review_sheet_uses_light_copies_and_a_cover_does_not(self) -> None:
+        ffmpeg.still(film_spec(), self.root, Span(0, 1, 30), self.root / "cover.png", SIZES["1080p"])
+        self.lightened.assert_not_called()
+        ffmpeg.stills(film_spec(), self.root, [0], self.root / "stills")
+        self.lightened.assert_called_once()
+
+
 class CommandTests(unittest.TestCase):
     def test_encoding_settings_are_social_ready(self) -> None:
         command = " ".join(build_command(film_spec(), Path("out.mp4")))

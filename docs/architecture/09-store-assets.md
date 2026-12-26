@@ -19,6 +19,7 @@ work/
     brand/ fonts/ luts/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
   analytics/           events.jsonl
+  .cache/proxies/      light copies of heavy clips for previews, can be deleted at any time
   .cache/stabilize/    measured movement of shaky clips, can be deleted at any time
 ```
 

@@ -88,6 +88,7 @@ class SourceTests(ToolTestCase):
         plain = self.read(answer(PICTURE | {"color_space": "unknown", "color_transfer": "bt709"}, duration="3"))
         self.assertEqual((plain.matrix, plain.transfer, plain.primaries), (None, "bt709", None))
         self.assertEqual((plain.duration, plain.has_sound, plain.has_wide_colors), (3, False, False))
+        self.assertEqual((plain.start, self.read(answer(PICTURE, start_time="1.4", duration="6")).start), (0, 1.4))
 
     def test_phone_picture_on_its_side_is_measured_upright(self) -> None:
         for sides, upright in (
@@ -221,6 +222,21 @@ class StabilizeTests(unittest.TestCase):
         shot = steady.call_args.args[0]
         self.assertEqual((shot.frames, round(shot.per_second)), (483, 242))
         self.assertIn("fps=60:start_time=0", shot.frame_rate)
+
+    def test_preview_reads_heavy_clips_from_their_light_copies(self) -> None:
+        heavy, copy = source(size=(2160, 3840), start=1.4), Path("light.mkv")
+        items = [part(), part(video=heavy, from_s=3), replace(part(video=heavy), plan=STEADY)]
+        with mock.patch.object(
+            clips, "light_copies", side_effect=lambda used, *_: dict.fromkeys(used[1:], copy)
+        ) as made:
+            plain, late, steady = clips.lightened(items, Path("work"), 30)
+        self.assertEqual((plain, late.light, steady.light), (items[0], copy, copy))
+        self.assertEqual((late.plan, steady.plan), (None, STEADY.scaled(0.5)))
+        used = made.call_args.args[0][1]
+        self.assertEqual((used.lines, used.file_start, used.first, used.last), (2160, 1.4, 2, 5))
+        command = inputs([late])
+        self.assertEqual(command[command.index("-ss") + 1], "3.400000")
+        self.assertEqual(command[-2:], ["-i", "light.mkv"])
 
     def test_moves_and_luts_are_saved_under_the_number_of_the_clip(self) -> None:
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))

@@ -30,7 +30,9 @@ from live_support import (
     LiveTestCase,
     banded_clip,
     bright_rows,
+    in_4k,
     looked,
+    make_negative,
     numbered_clip,
     picture_distance,
     picture_likeness,
@@ -51,7 +53,7 @@ from reelskit.delivery.picture_check import unexpected_parts
 from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, plan
 from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES
 from reelskit.delivery.timing import Span
-from reelskit.film import ffmpeg, stabilize
+from reelskit.film import ffmpeg, light_copy, stabilize
 from reelskit.film.font import load_font
 from reelskit.film.spec import load_spec
 from reelskit.loopback import LoopbackServer
@@ -1591,6 +1593,37 @@ class ClipTests(LiveTestCase):
             shake.append(restlessness(self.render("--quality", "draft", "--size", "720p")[1]))
         self.assertLess(shake[1], shake[0] / 5, shake)
 
+    def test_only_a_preview_reads_the_light_copy_of_a_heavy_clip(self) -> None:
+        clip = in_4k(self.root / self.video("small.mp4", self.NUMBERS), "ciężki klip.mp4")
+        self.film({"start": 0, "end": 3, "clip": {"file": clip.relative_to(self.root).as_posix(), "from_s": 0.5}})
+        shown = list(range(15, 105))
+        self.assertEqual(self.numbers(self.render()[1]), shown)
+        cache = self.root / light_copy.CACHE
+        (copy,) = cache.glob("*.mkv")
+        make_negative(copy)
+        swapped = [255 - number for number in shown]
+        self.assertEqual(self.numbers(self.render()[1]), swapped)
+        standard, sheet = ("--quality", "standard", "--size", "720p"), self.project / "out/frames.png"
+        self.assertEqual(self.numbers(self.render(*standard, "--from", "1", "--to", "1.5")[1]), swapped[30:45])
+        self.assertEqual(self.numbers(self.render(*standard)[1]), shown)
+        self.reels("cover", self.project, "--at", "1")
+        self.assertEqual(self.numbers(self.project / "out/cover.png"), [shown[30]])
+        for expected in (swapped[30], shown[30]):
+            self.reels("frames", self.project, "--at", "1")
+            bars = raw_picture(sheet, 0, (8, 4), "360:640:0:0")[-8:]
+            self.assertEqual(sum((value > 128) << bit for bit, value in enumerate(bars)), expected)
+            self.reels("clean", "--cache", "--yes")
+            self.assertFalse(cache.exists())
+
+    def test_light_copy_of_a_shaky_clip_moves_like_the_clip(self) -> None:
+        clip = in_4k(shaky_clip(self.root / "work/assets/video/hand.mp4"), "hand 4k.mp4")
+        file = clip.relative_to(self.root).as_posix()
+        self.film({"start": 0, "end": 3, "clip": {"file": file, "stabilize": True}})
+        film = self.render()[1]
+        self.assertTrue(list((self.root / light_copy.CACHE).glob("*.mkv")))
+        self.reels("cover", self.project, "--at", "1", "--size", "720p")
+        self.assertLess(picture_distance((self.project / "out/cover.png", 0), (film, 1)), 2)
+
     def test_planned_zoom_leaves_no_empty_border(self) -> None:
         path = [(35 * math.sin(n * 1.9), 25 * math.sin(n * 2.3), 0.03 * math.sin(n * 1.3)) for n in range(31)]
         planned = stabilize.plan(movements(path), (540, 960), 30, 1)
@@ -2546,6 +2579,10 @@ class ClipFilmTests(LiveTestCase):
     def numbers(self, pixels: bytes) -> tuple[int | None, int | None]:
         return stripe_number(pixels[:STRIPES]), stripe_number(pixels[-STRIPES:])
 
+    def film_numbers(self, quality: str) -> list[int | None]:
+        self.reels("render", self.project, "--quality", quality, "--size", "720p", "--workers", "2")
+        return list(map(stripe_number, raw_pictures(self.project / "out/clips.mp4", (STRIPES, 1))))
+
     def test_look_changes_only_the_clip(self) -> None:
         clip = banded_clip(self.assets / "skóra.mp4", BANDS).relative_to(self.root).as_posix()
         cube_file(self.assets / "cold look.cube", cold, 5)
@@ -2643,6 +2680,21 @@ class ClipFilmTests(LiveTestCase):
         self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", cover)
         self.assertLess(picture_distance((cover, 0), (self.project / "out/clips.mp4", 1)), 2)
         self.assertEqual(len(list((self.root / stabilize.CACHE).iterdir())), 1)
+
+    def test_heavy_clip_is_read_from_its_light_copy_only_in_a_preview(self) -> None:
+        in_4k(numbered_clip(self.assets / "small.mp4", 3), "phone.mp4")
+        self.write_film("phone.mp4", 3)
+        shown = list(range(90))
+        self.assertEqual(self.film_numbers("draft"), shown)
+        (copy,) = (self.root / light_copy.CACHE).glob("*.mkv")
+        make_negative(copy)
+        self.assertEqual(self.film_numbers("draft"), [255 - number for number in shown])
+        self.assertEqual(self.film_numbers("standard"), shown)
+        cover, sheet = self.root / "cover.png", self.root / "sheet.png"
+        self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", cover)
+        self.reels("frames", self.project, "--at", "1", "--out", sheet)
+        self.assertEqual(stripe_number(raw_picture(cover, 0, (STRIPES, 4))[:STRIPES]), 30)
+        self.assertEqual(stripe_number(raw_picture(sheet, 0, (STRIPES, 4), "360:640:0:0")[:STRIPES]), 255 - 30)
 
     def test_unusable_clips_are_explained(self) -> None:
         numbered_clip(self.assets / "numbers.mp4", 2)

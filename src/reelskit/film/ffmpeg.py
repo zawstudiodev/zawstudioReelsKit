@@ -18,6 +18,7 @@ from reelskit.film import clips
 from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clips import Part
 from reelskit.film.ducking import film_sound
+from reelskit.film.light_copy import is_preview
 from reelskit.film.soundtrack import Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
 from reelskit.work_folder import work_folder
@@ -194,13 +195,14 @@ def _work(spec: FilmSpec, frames: range) -> list[float]:
     return list(accumulate((1 + BOX_WORK * share for share in shares), initial=0.0))
 
 
-def _read_parts(spec: FilmSpec, root: Path) -> list[Part]:
-    return clips.steadied(clips.read_parts(spec, root), root, spec.fps)
+def _read_parts(spec: FilmSpec, root: Path, *, for_preview: bool = False) -> list[Part]:
+    parts = clips.steadied(clips.read_parts(spec, root), root, spec.fps)
+    return clips.lightened(parts, root, spec.fps) if for_preview else parts
 
 
 def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
     spec = with_captions(spec, root)
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, for_preview=is_preview(quality, span))
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
         frames = span.frames if span else range(round(spec.duration_s * spec.fps))
         progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
@@ -228,9 +230,9 @@ def _with_graph_file(command: list[str], folder: Path) -> list[str]:
 
 
 def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
-    """Save chosen frames, sorted and without duplicates, as PNG files of the layout size."""
+    """Save chosen frames for a review sheet, sorted and without duplicates, as PNG files of the layout size."""
     spec, folder = with_captions(spec, root), folder.resolve()
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, for_preview=True)
     _run(spec, root, build_stills_command(spec, frames, folder, parts), folder, parts)
     return sorted(folder.glob("*.png"))
 

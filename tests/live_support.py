@@ -144,6 +144,23 @@ def shaky_clip(file: Path) -> Path:
     return file
 
 
+def in_4k(clip: Path, name: str) -> Path:
+    """Enlarge a vertical clip, so that it is heavy and shows the same pictures."""
+    file = clip.with_name(name)
+    enlarged = ("-vf", "scale=2160:3840:flags=neighbor", "-c:v", "libx264", "-preset", "ultrafast")
+    made = run("ffmpeg", "-v", "error", "-y", "-i", clip, *enlarged, file)
+    assert made.returncode == 0, made.stderr
+    return file
+
+
+def make_negative(file: Path) -> None:
+    """Swap black and white in a video, so that a film shows whether it was read."""
+    original = file.rename(file.with_name(f"original{file.suffix}"))
+    made = run("ffmpeg", "-v", "error", "-copyts", "-i", original, "-vf", "negate", "-c:v", "libx264", file)
+    assert made.returncode == 0, made.stderr
+    original.unlink()
+
+
 def restlessness(film: Path) -> float:
     """Return how much a pixel changes from picture to picture, on average."""
     pictures = raw_pictures(film, (108, 192))

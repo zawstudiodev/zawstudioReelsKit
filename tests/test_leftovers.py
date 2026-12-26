@@ -103,6 +103,16 @@ class PlacesTests(LeftoversCase):
         with self.assertRaisesRegex(FileNotFoundError, "^no such folder: films$"):
             self.states(Path("films"))
 
+    def test_cache_for_previews_has_only_the_files_of_the_kit(self) -> None:
+        proxies, moves = Path("work/.cache/proxies"), Path("work/.cache/stabilize")
+        saved = [touch(proxies / "0a1b-0-10.mkv", bytes(9)), touch(proxies / "0a1b.sha256"), touch(moves / "0a1b.trf")]
+        touch(proxies / "own.mov")
+        touch(moves / "own.txt")
+        stopped = left_behind(proxies, ".reels-1")
+        found = self.find()
+        self.assertEqual({item.path: item.bytes for item in found.cache}, dict(zip(saved, (9, 1, 1), strict=True)))
+        self.assertEqual([item.path for item in found.leftovers], [stopped])
+
     def test_links_are_not_followed(self) -> None:
         touch(REEL / "data/reel.json", bytes(10))
         touch(left_behind(Path("elsewhere")) / "film.mp4", bytes(5000))
@@ -174,6 +184,16 @@ class DeleteTests(LeftoversCase):
         self.assertTrue(second.is_dir())
         self.assertTrue(leftovers.delete(second))
         self.assertEqual(list(REEL.iterdir()), [])
+
+    def test_file_of_the_cache_goes_and_the_files_of_a_person_stay(self) -> None:
+        proxies = Path("work/.cache/proxies")
+        copy, own = touch(proxies / "0a1b-0-10.mkv"), touch(proxies / "own.mov")
+        self.assertTrue(leftovers.forget(copy))
+        self.assertFalse(leftovers.forget(copy))
+        self.assertTrue(own.is_file())
+        own.unlink()
+        self.assertTrue(leftovers.forget(touch(copy)))
+        self.assertFalse(proxies.parent.exists())
 
     def test_state_is_read_again(self) -> None:
         with work_folder() as used:

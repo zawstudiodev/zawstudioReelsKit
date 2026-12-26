@@ -29,7 +29,7 @@ The first source that names a value wins:
 3. `fps` and `resolution` in `reel.json`,
 4. the recommendation, when the value is `auto`.
 
-The quality comes from the flag, `quality` in `reel.json`, [`reels.toml`](#your-own-defaults) or is `standard`. `--quality draft` renders at 720p unless you also give `--size`. The render prints every value with its source.
+The quality comes from the flag, `quality` in `reel.json`, [`reels.toml`](#your-own-defaults) or is `standard`. `--quality draft` renders at 720p unless you also give `--size`, and reads 4K clips from [light copies](02-pipeline.md#light-copies-of-heavy-clips). The render prints every value with its source.
 The clips in `video/` are read only when the recommendation is needed, so a render with `--fps` and `--size` skips them.
 
 ## Your own defaults

@@ -13,6 +13,7 @@ from reelskit.delivery.video_input import is_turned, video_input
 from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
 from reelskit.film.clip_look import Look, look_at, look_problems, lut_problems
 from reelskit.film.clip_speed import Pace, read_pace, sound_graph, speed_steps
+from reelskit.film.light_copy import Used, light_copies, seek
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
 from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
@@ -36,7 +37,7 @@ _ENTRIES = (
 class Source:
     """Facts about a video file. A color tag is None when the file does not state it.
 
-    ``size`` is the stored one, and a ``turned`` picture is shown upright.
+    ``size`` is the stored one, and a ``turned`` picture is shown upright. ``start`` is the time stamp of its beginning.
     """
 
     file: Path
@@ -47,6 +48,7 @@ class Source:
     transfer: str | None = None
     has_sound: bool = False
     turned: bool = False
+    start: float = 0.0
 
     @property
     def upright_size(self) -> tuple[int, int]:
@@ -66,7 +68,7 @@ class Part:
     """The part of a video that one scene shows, with the frames of the film that it fills.
 
     ``plan`` moves the pictures against the shake, ``pace`` is there for a clip with its own speed, and ``look`` changes
-    the colors.
+    the colors. A preview reads the pictures of a heavy clip from its ``light`` copy.
     """
 
     clip: Clip
@@ -75,6 +77,7 @@ class Part:
     plan: Plan | None = None
     pace: Pace | None = None
     look: Look = field(default_factory=Look)
+    light: Path | None = None
 
 
 def _ask(file: Path, *arguments: str) -> str:
@@ -119,6 +122,7 @@ def read_source(file: Path) -> Source:
         transfer=_stated(picture.get("color_transfer")),
         has_sound=any(item["codec_type"] == "audio" for item in streams),
         turned=is_turned(picture),
+        start=float(answer["format"].get("start_time", 0)),
     )
 
 
@@ -148,9 +152,12 @@ def inputs(parts: Sequence[Part]) -> list[str]:
     """Open each video a moment before its part. The files stay in their places, because a filter cannot open them."""
     arguments: list[str] = []
     for part in parts:
-        if start := _opened_at(part.clip):
+        start = _opened_at(part.clip)
+        if part.light:
+            arguments += seek(part.source.start + start)
+        elif start:
             arguments += ["-noaccurate_seek", "-ss", f"{start:.6f}"]
-        arguments += video_input(part.source.file)
+        arguments += video_input(part.light or part.source.file)
     return arguments
 
 
@@ -188,6 +195,30 @@ def _steadied(part: Part, root: Path, fps: int) -> Part:
 def steadied(parts: Sequence[Part], root: Path, fps: int) -> list[Part]:
     """Plan a calm path for every clip that asks for it."""
     return [_steadied(part, root, fps) for part in parts]
+
+
+def _used(part: Part, fps: int) -> Used:
+    source, clip = part.source, part.clip
+    last = clip.from_s + clip.ramp.position(len(part.frames) / fps)
+    return Used(source.file, min(source.size), source.start, _opened_at(clip), last)
+
+
+def _make_copy(arguments: list[str], folder: Path) -> None:
+    progress.start("light copies")
+    _run(arguments, folder)
+
+
+def lightened(parts: Sequence[Part], root: Path, fps: int) -> list[Part]:
+    """Let a preview read the pictures of every heavy clip from its light copy.
+
+    The plan for a calm path is made before that from the clip itself, so the film shows the same path.
+    """
+    used = [_used(part, fps) for part in parts]
+    copies = light_copies(used, root, _make_copy)
+    return [
+        replace(part, light=copies[one], plan=part.plan and part.plan.scaled(one.shrinking)) if one in copies else part
+        for part, one in zip(parts, used, strict=True)
+    ]
 
 
 def _moves_file(number: int) -> str:

@@ -384,7 +384,11 @@ class RealMessagesTests(unittest.TestCase):
             self.assertEqual(self.codes("clean"), ["clean.not_deleted"])
             with mock.patch("reelskit.project.leftovers.remove", side_effect=PermissionError(13, "in use")):
                 self.assertEqual(self.codes("clean", "--yes"), ["clean.failed"])
-            self.assertEqual(self.codes("clean", "--yes"), ["clean.deleted"])
+            touch(Path("work/.cache/proxies/0a1b-0-10.mkv"))
+            self.assertEqual(self.codes("clean", "--cache"), ["clean.not_deleted"])
+            self.assertEqual(self.codes("clean", "--cache", "--yes"), ["clean.deleted"])
+            touch(Path("work/.cache/proxies/0a1b-0-10.mkv"))
+            self.assertEqual(self.codes("clean", "--cache", "--yes"), ["clean.deleted"])
 
     def test_margins(self) -> None:
         wide = {"name": "wide", "x": 100, "width": 900}

@@ -14,6 +14,7 @@ from pathlib import Path
 from reelskit.delivery.freshness import RESULTS
 from reelskit.delivery.loop_preview import is_loop_preview
 from reelskit.delivery.preview_image import FORMATS
+from reelskit.film import light_copy, stabilize
 from reelskit.motion.access import CACHE
 from reelskit.project import workspace
 from reelskit.project.overview import is_project
@@ -21,6 +22,7 @@ from reelskit.project.results import project_name, results_folder
 from reelskit.work_folder import MARKER, PREFIX, State, is_link, remove, state
 
 FLASHING = "-flashing"
+SAVED = {light_copy.CACHE: ("*.mkv", "*.sha256"), stabilize.CACHE: ("*.trf",)}
 PREVIEWS = tuple(f".preview{ending}" for ending in (".mp4", *(kind.endings[0] for kind in FORMATS.values())))
 _SHEET = re.compile(r"frames(\.\d+x\d+)?\.png|wave\.png")
 
@@ -57,6 +59,7 @@ class Found:
     leftovers: tuple[Leftover, ...]
     projects: tuple[Kept, ...]
     assets: Item | None
+    cache: tuple[Item, ...] = ()
 
 
 def _tree(top: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
@@ -154,19 +157,35 @@ def _read_project(project: Path, scale: _Scale, work_folders: list[Path]) -> Kep
     return Kept(project_name(project), project, sizes["sources"], sizes["results"], tuple(previews))
 
 
+def _in_cache() -> Iterator[Path]:
+    """Yield the files that a render saves for the next one. A file with another name can belong to a person."""
+    found = (file for folder, names in SAVED.items() for name in names for file in folder.glob(name))
+    yield from (file for file in found if file.is_file() and not is_link(file))
+
+
 def find(home: Path, others: Iterable[Path] = ()) -> Found:
-    """Look in the temp folder of the system, in the projects of ``home`` and in ``others``. Nothing is changed."""
+    """Look in the temp folder of the system, the cache, the projects of ``home`` and ``others``. Nothing is changed."""
     scale = _Scale()
-    folders = [*_in_temp(), *(folder for other in others for folder in _in_folder(other))]
-    places = sorted(home.iterdir()) if home.is_dir() else []
-    projects = tuple(_read_project(place, scale, folders) for place in places if is_project(place))
+    places = [*(folder for folder in SAVED if folder.is_dir()), *others]
+    folders = [*_in_temp(), *(folder for place in places for folder in _in_folder(place))]
+    entries = sorted(home.iterdir()) if home.is_dir() else []
+    projects = tuple(_read_project(entry, scale, folders) for entry in entries if is_project(entry))
     unique = {Path(os.path.abspath(folder)): folder for folder in folders}.values()
     items = [(scale.weigh(folder), state(folder)) for folder in unique]
     return Found(
         tuple(Leftover(item.path, item.bytes, item.changed_at, found) for item, found in items),
         projects,
         scale.weigh(workspace.ASSETS) if workspace.ASSETS.is_dir() else None,
+        tuple(map(scale.weigh, _in_cache())),
     )
+
+
+def _remove_empty(folder: Path) -> None:
+    """Delete a folder in a cache, and then the cache, when nothing is left in them."""
+    if folder.parent.name == CACHE:
+        with suppress(OSError):
+            folder.rmdir()
+            folder.parent.rmdir()
 
 
 def delete(folder: Path) -> bool:
@@ -182,8 +201,15 @@ def delete(folder: Path) -> bool:
         if folder.exists():
             raise
         return False
-    if folder.parent.parent.name == CACHE:
-        with suppress(OSError):
-            folder.parent.rmdir()
-            folder.parent.parent.rmdir()
+    _remove_empty(folder.parent)
+    return True
+
+
+def forget(file: Path) -> bool:
+    """Delete a file from the cache. Return False when another program was faster."""
+    try:
+        file.unlink()
+    except FileNotFoundError:
+        return False
+    _remove_empty(file.parent)
     return True
