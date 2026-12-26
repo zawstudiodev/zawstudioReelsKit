@@ -1,4 +1,4 @@
-import { styleCaptions } from './caption-styles.js';
+import { checkOptions, styleCaptions } from './caption-styles.js';
 
 export { captionStyles } from './caption-styles.js';
 export * from './easing.js';
@@ -141,7 +141,8 @@ function timedWords(node, { text, words: timed }) {
   });
 }
 
-export function captions(parent, list, options) {
+export function captions(parent, list, options = {}) {
+  checkOptions(options);
   const blocks = list.map((caption) => {
     const node = el(parent, 'p.caption');
     return { ...caption, node, words: (caption.words?.length ? timedWords : words)(node, caption) };

@@ -1,3 +1,4 @@
+import base64
 import contextlib
 import itertools
 import json
@@ -513,7 +514,24 @@ WRONG_CAPTION_OPTIONS = {
     "{ style: 'toString' }": "captions(): there is no style 'toString', use minimal, karaoke, pop, box, typewriter",
     "{ style: 'pop', accent: 'FF3B30' }": "captions(): accent must be a color of CSS such as '#FF3B30', not FF3B30",
     "{ accent: 16 }": "captions(): accent must be a color of CSS such as '#FF3B30', not 16",
+    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent",
+    "'pop'": "captions(): the options must be an object such as { style: 'pop' }, not pop",
+    "null": "captions(): the options must be an object such as { style: 'pop' }, not null",
 }
+TYPED_CAPTIONS = ((54, "TERAZ TAŃSZA DOSTAWA DO TWOJEGO DOMU"), (64, "teraz żółw Łódź Twojego Wóz film Każdy WAWA"))
+TYPED_WORDS = """(() => {
+  document.body.innerHTML = '<div id="stage" style="position: absolute; width: 1080px; height: 1920px"></div>';
+  const stage = document.getElementById('stage');
+  const show = captions(stage, [{ start: 0, end: 3, text: 'TEXT' }], { style: 'typewriter' });
+  stage.querySelector('.caption').style.font = "SIZEpx 'Archivo'";
+  return Array.from({ length: 90 }, (_, frame) => {
+    show(frame / 30);
+    return Array.from(stage.querySelectorAll('.word'), (word) => {
+      const { left, top, width } = word.getBoundingClientRect();
+      return [left, top, width].join(' ');
+    }).join(', ');
+  });
+})()"""
 TIMELINE_FILM = """
 import { captions, createFilm, sequence } from 'motion';
 
@@ -2007,6 +2025,16 @@ class MotionFilmTests(LiveTestCase):
                 with self.subTest(style=style):
                     self.assertEqual([len(found) for found in pictures.values()], [1] * len(moments))
                     self.assertEqual(len(set.union(*pictures.values())), different)
+
+    def test_words_of_the_typewriter_keep_their_place_while_they_are_typed(self) -> None:
+        font = base64.b64encode(caption_styles.FONT.read_bytes()).decode()
+        load = f"new FontFace('Archivo', 'url(data:font/ttf;base64,{font})').load()"
+        with easing_curves.library_page() as page:
+            self.assertTrue(easing_curves.evaluate(page, f"{load}.then((font) => document.fonts.add(font).size)"))
+            for size, text in TYPED_CAPTIONS:
+                places = easing_curves.evaluate(page, TYPED_WORDS.replace("SIZE", str(size)).replace("TEXT", text))
+                with self.subTest(text=text):
+                    self.assertEqual(len(set(places)), 1, "a word moves or jumps to another line")
 
     def test_captions_without_a_style_look_as_before(self) -> None:
         with easing_curves.library_page() as page:

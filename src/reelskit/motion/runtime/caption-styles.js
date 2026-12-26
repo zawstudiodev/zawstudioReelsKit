@@ -15,17 +15,22 @@ function popUp({ word, from }, t) {
 }
 
 function cutIntoLetters(item) {
-  item.letters = Array.from(graphemes.segment(item.word.textContent), ({ segment }) => segment);
+  const text = item.word.textContent;
+  item.letters = Array.from(graphemes.segment(text), ({ segment }) => segment);
   item.word.textContent = '';
-  item.typed = el(item.word, 'span.typed');
-  item.untyped = el(item.word, 'span.untyped');
+  const cell = el(item.word, 'span');
+  cell.style.cssText = 'display: inline-grid; text-align: start';
+  const whole = el(cell, 'span');
+  whole.textContent = text;
+  whole.style.cssText = 'grid-area: 1 / 1; visibility: hidden';
+  item.typed = el(cell, 'span.typed');
+  item.typed.style.gridArea = '1 / 1';
 }
 
-function type({ from, to, letters, typed, untyped }, t) {
+function type({ from, to, letters, typed }, t) {
   const pace = Math.min(LETTER_S, (to - from) / letters.length);
   const count = t < from ? 0 : t >= to ? letters.length : Math.min(letters.length, Math.floor((t - from) / pace) + 1);
   typed.textContent = letters.slice(0, count).join('');
-  untyped.textContent = letters.slice(count).join('');
   const still = t - from - pace * (count - 1);
   typed.classList.toggle('caret', t >= from && t < to && still % BLINK_S < BLINK_S / 2);
 }
@@ -38,6 +43,7 @@ export const captionStyles = {
   typewriter: { prepare: cutIntoLetters, draw: type },
 };
 
+const optionNames = ['style', 'accent'];
 const names = Object.keys(captionStyles);
 const every = `:where(${names.map((name) => `.caption-${name}`).join(', ')})`;
 const LOOK = `<style class="caption-look">
@@ -64,21 +70,29 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
 :where(.caption-box .now)::before {
   content: ''; position: absolute; inset: 0 -0.14em; z-index: -1; border-radius: 0.2em; background: var(--caption-accent);
 }
-:where(.caption-typewriter .untyped) { visibility: hidden }
 :where(.caption-typewriter .caret)::after {
   content: ''; position: absolute; width: 0.1em; height: 1em; margin: 0.17em 0 0 0.08em; background: var(--caption-accent);
 }
 </style>`;
 
-function mistake(style, accent) {
+function mistake(options) {
+  if (options === null || typeof options !== 'object') {
+    return `the options must be an object such as { style: 'pop' }, not ${options}`;
+  }
+  const unknown = Object.keys(options).find((name) => !optionNames.includes(name));
+  if (unknown !== undefined) return `there is no option '${unknown}', use ${optionNames.join(', ')}`;
+  const { style, accent } = options;
   if (style !== undefined && !names.includes(style)) return `there is no style '${style}', use ${names.join(', ')}`;
   if (accent === undefined || (typeof accent === 'string' && CSS.supports('color', accent))) return '';
   return `accent must be a color of CSS such as '#FF3B30', not ${accent}`;
 }
 
-export function styleCaptions(blocks, { style, accent } = {}) {
-  const wrong = mistake(style, accent);
+export function checkOptions(options) {
+  const wrong = mistake(options);
   if (wrong) throw new Error(`captions(): ${wrong}`);
+}
+
+export function styleCaptions(blocks, { style, accent }) {
   for (const { node } of accent ? blocks : []) node.style.setProperty('--caption-accent', accent);
   if (!style) return () => {};
   if (!document.querySelector('style.caption-look')) document.head.insertAdjacentHTML('afterbegin', LOOK);
