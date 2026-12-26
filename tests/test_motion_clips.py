@@ -346,6 +346,7 @@ class PrepareTests(unittest.TestCase):
         for transfer, reason, expected in (
             (None, "Invalid data", r"^cannot cut .+ into pictures: Invalid data"),
             ("smpte2084", "No such filter: 'zscale'", "has HDR or wide colors, and this ffmpeg has no zscale to"),
+            ("smpte2084", "[Parsed_zscale_3] code 3074: no path between colorspaces", " has colors that ffmpeg cannot"),
             ("smpte2084", "Invalid data", r"^cannot cut .+ into pictures: Invalid data"),
         ):
             self.recording = Recording(1080, 1920, transfer=transfer)
