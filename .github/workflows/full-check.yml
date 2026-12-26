@@ -1,0 +1,14 @@
+name: Full check
+
+on:
+  push:
+    branches: ["ci/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  live:
+    uses: ./.github/workflows/live-tests.yml
