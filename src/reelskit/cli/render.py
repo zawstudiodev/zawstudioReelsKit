@@ -10,7 +10,7 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import checks, console, json_data, safe_area, versions
+from reelskit.cli import animations, checks, console, json_data, safe_area, versions
 from reelskit.cli.arguments import Commands, positive
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import measure_or_explain, print_loudness, print_report, warn_about_peak
@@ -155,7 +155,16 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
 
     def job() -> Path:
         return motion_render.render(
-            spec, root, out, size=size, quality=quality, workers=workers, span=span, on_length=warn, inspect=inspect
+            spec,
+            root,
+            out,
+            size=size,
+            quality=quality,
+            workers=workers,
+            span=span,
+            on_length=warn,
+            inspect=inspect,
+            on_animations=animations.report,
         )
 
     _logged(args, "motion", settings, span, job)
@@ -251,7 +260,7 @@ def _motion_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float
     checks.require_renderable(spec)
     platform = resolve(args.project_dir, Choice(spec.fps, "1080p")).platform
     zones = platform.zones if args.zones else None
-    motion_render.contact_sheet(spec, Path.cwd(), times, out, zones)
+    motion_render.contact_sheet(spec, Path.cwd(), times, out, zones, on_animations=animations.report)
     return times
 
 
