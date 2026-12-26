@@ -165,6 +165,11 @@ def _colors(source: Source) -> list[str]:
     return [*linear, *mapping, "zscale=t=bt709:r=full", "format=gbrp", "format=rgb24"]
 
 
+def video_colors(source: Source) -> list[str]:
+    """Return the filters that give a video the colors of a film. Usual colors stay as they are and only get tags."""
+    return _color_tags(source) + (_colors(source) if source.has_wide_colors else [])
+
+
 def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     """Scale to the whole frame and cut off the rest, or show the whole picture inside the frame."""
     width, height = size
@@ -229,6 +234,15 @@ def _missing_filters() -> list[str]:
     return [name for name in COLOR_FILTERS if f" {name} " not in result.stdout]
 
 
+def color_problems(name: str, source: Source) -> list[str]:
+    if not source.has_wide_colors or not (missing := _missing_filters()):
+        return []
+    return [
+        f"the clip {name} has HDR or wide colors, and this ffmpeg has no {' and '.join(missing)} to convert "
+        "them. Install a full build of ffmpeg or save the clip with BT.709 colors"
+    ]
+
+
 def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list[str]:
     """Compare a scene with its video. One frame may be missing, because a file rarely ends at a full second."""
     problems: list[str] = []
@@ -240,12 +254,7 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
         )
     if clip.volume and not source.has_sound:
         problems.append(f"the clip {clip.file} has no sound, set its volume to 0")
-    if source.has_wide_colors and (missing := _missing_filters()):
-        problems.append(
-            f"the clip {clip.file} has HDR or wide colors, and this ffmpeg has no {' and '.join(missing)} to convert "
-            "them. Install a full build of ffmpeg or save the clip with BT.709 colors"
-        )
-    return problems
+    return problems + color_problems(clip.file, source)
 
 
 def clip_problems(spec: FilmSpec, root: Path) -> list[str]:

@@ -358,6 +358,29 @@ A new command needs no code for this, because every message that it prints with 
 | `beats.nothing_to_move` | `Nothing to move, work/projects/my-film/data/film.json stays as it is` |
 | `beats.plan_only` | `This is only a plan. Add --yes to write it to work/projects/my-film/data/film.json` |
 | `beats.moved` | `new times saved in work/projects/my-film/data/film.json, the old file is film.backup-1.json` |
+| `cuts.missing` | `no work/projects/my-film/data/cuts.json, write there which parts of a recording stay, for example {"cuts": [{"file": "video/talk.mp4", "from": 0, "to": 4.5}]}` |
+| `cuts.wrong_value` | `cuts.json: cuts item 2: to must be after from (4.5 s), not 3` |
+| `cuts.no_recording` | `cuts.json: cuts item 1: there is no recording video/talk.mp4. Put it in work/projects/my-film/video or correct the path, which starts in the project` |
+| `cuts.which_recording` | `name a recording with --file, work/projects/my-film/video has oven.mov and talk.mp4` |
+| `cuts.too_long` | `cuts.json: cuts item 1: to is 14.2 s, but video/talk.mp4 ends at 12.000 s` |
+| `cuts.other_file` | `` work/projects/my-film/video/cut-01.mp4 is not a clip from `reels cut`, so it stays as it is. Choose another --out `` |
+| `cuts.own_clip` | `cuts.json names work/projects/my-film/video/cut-01.mp4, the file that this command saves. Choose another --out, or another recording in the list` |
+| `cuts.older_clip` | `` cut-01.mp4 was made from an older cuts.json: run `reels cut work/projects/my-film` `` |
+| `cuts.shapes` | `the recordings have different shapes, so each one fills 1080x1920 and loses its edges` |
+| `cuts.options` | `--margin can only be used with --remove-silence` |
+| `cuts.no_sound` | `video/oven.mov has no sound, so its parts stay as they are` |
+| `cuts.all_quiet` | `every part of the list is quiet, so nothing would stay. Choose a lower --threshold` |
+| `cuts.no_pauses` | `no pause of 0.6 s or more to take out, so no list was written. If you hear one, raise the limit with --threshold` |
+| `cuts.list_copy` | `copy of the old cut list saved: work/projects/my-film/data/cuts.backup-1.json` |
+| `cuts.pauses_removed` | `42.0 s -> 31.5 s, 14 cuts saved: work/projects/my-film/data/cuts.json` |
+| `cuts.next` | `` Read the list and change what you like. `reels cut` without --remove-silence makes the clip. `` |
+| `cuts.zoom` | `` Add --zoom-cuts to every `reels cut` of this project, because a cut without it has no zoom. `` |
+| `cuts.failed` | `the cut of talk.mp4 at 3.5 s failed: Error while decoding` |
+| `cuts.saved` | `clip of 31.5 s from 15 parts saved: work/projects/my-film/video/cut-01.mp4` |
+| `cuts.captions_moved` | `12 captions moved to the times of the clip: work/projects/my-film/data/captions.json` |
+| `cuts.captions_copy` | `copy of the old captions saved: work/projects/my-film/data/captions.backup-1.json` |
+| `cuts.captions_kept` | `work/projects/my-film/data/captions.json was not changed, because no recording has captions of its own. If its times belong to a recording, copy it to work/projects/my-film/video/talk.captions.json and cut again` |
+| `cuts.captions_text` | `talk.srt has no word times. These captions lost a part of their time and keep their whole text, compare them with the clip: 2, 3` |
 | `wave.place` | `1. 0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change` |
 | `wave.no_changes` | `` scene changes are unknown, because my-film.mp4 is missing: render the film with `reels render` to compare the hits with them `` |
 | `wave.no_sound` | `the film has no sound to show: motion.json has no score, a Python file with compose()` |
