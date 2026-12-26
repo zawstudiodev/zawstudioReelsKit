@@ -35,6 +35,7 @@ _READY = """limit => Promise.race([
   new Promise((resolve) => setTimeout(resolve, limit, false)),
 ])"""
 _DRAW_CLIPS = _READY.replace("window.film.ready", "window.filmClips.draw()")
+_STABLE_PAGE = Path(__file__).with_name("stable.js").read_text(encoding="utf-8")
 _BROWSER_ARGS = ["--ignore-gpu-blocklist", "--force-color-profile=srgb"]
 _WINDOWS_GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu"]
 
@@ -130,6 +131,7 @@ class Camera:
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
         self._page.on("requestfailed", lambda request: self.errors.append(f"{request.url}: {request.failure}"))
         self._page.add_init_script(_WATCH_ERRORS)
+        self._page.add_init_script(_STABLE_PAGE)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
         self._open_requests: set[Any] = set()
@@ -189,9 +191,12 @@ class Camera:
         return self._network.problem() or errors
 
     def _seek(self, time: float) -> None:
-        """Show one moment. Only Chrome itself can stop a page that never answers, so it gets the time limit."""
+        """Show one moment. Only Chrome itself can stop a page that never answers, so it gets the time limit.
+
+        The numbers of ``Math.random`` start again from the moment, so they do not depend on the frames before it.
+        """
         player = "window.filmClips" if self._plays_clips else "window.film"
-        command = {"expression": f"void {player}.seek({time})", "timeout": SEEK_TIMEOUT_MS}
+        command = {"expression": f"filmRandom({time}); void {player}.seek({time})", "timeout": SEEK_TIMEOUT_MS}
         try:
             failure = self._session.send("Runtime.evaluate", command).get("exceptionDetails")
         except Exception as error:

@@ -10,6 +10,7 @@ from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
 from reelskit.cli.overview import record_check
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
+from reelskit.motion.lint import look_at_page
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
 from reelskit.project.config import check_project, warnings
@@ -44,10 +45,12 @@ def _init(args: argparse.Namespace) -> int:
 
 def _check(args: argparse.Namespace) -> int:
     problems = check_project(args.project_dir)
+    notes = [] if problems else warnings(args.project_dir)
     motion = args.project_dir / "data" / "motion.json"
     if not problems and motion.is_file():
-        name_access(load_spec(motion))
-    notes = [] if problems else warnings(args.project_dir)
+        spec = load_spec(motion)
+        name_access(spec)
+        notes += map(str, look_at_page(spec, Path.cwd()).findings)
     for note in notes:
         console.warning(note)
     if args.beats and not problems:

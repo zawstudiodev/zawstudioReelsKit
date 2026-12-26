@@ -28,6 +28,7 @@ Goal: a film where everything has weight, depth and a reason to move.
 2. Name one main movement per scene. Everything else supports it and is smaller.
 3. Write each scene as a **pure function of time**. Forbidden: `Date.now`, `Math.random`, `requestAnimationFrame`, CSS transitions
    and CSS animations. Use `random(seed)` for randomness and `wobble(t, seed)` for camera drift.
+   `reels lint work/projects/<slug>` names every such call with its file and line. Correct them all before you go on.
 4. Compose movement from ready blocks:
 
    | Block | Use |
@@ -70,7 +71,7 @@ Goal: a film where everything has weight, depth and a reason to move.
 
 | Symptom | Cause |
 |---|---|
-| frames jump at random | a scene remembers state from the previous frame |
+| frames jump at random | a scene remembers state from the previous frame, or uses a call that `reels lint` finds |
 | it looks like a slideshow | only text moves while the background and camera stand still |
 | it looks cheap | everything has the same speed and the same entrance |
 | missing font or photo | the file was not loaded before `createFilm` |

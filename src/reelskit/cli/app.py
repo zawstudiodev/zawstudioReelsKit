@@ -15,6 +15,7 @@ from reelskit.cli import (
     delivery,
     flashing,
     integrations,
+    lint,
     loop,
     overview,
     preview_image,
@@ -31,6 +32,7 @@ from reelskit.cli.json_output import Parser, print_json, take_option
 
 COMMAND_GROUPS = (
     project,
+    lint,
     overview,
     delivery,
     captions,

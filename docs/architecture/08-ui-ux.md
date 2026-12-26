@@ -139,6 +139,7 @@ reels check work/projects/my-film --json
 | `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, and `safe_area` with the edges in layout pixels |
 | `check --deep` | also `texts_outside` with `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
+| `lint` | `film_file`, `files` that were read, `libraries` that were not, and `findings` with `file`, `line`, `rule`, `code` and `advice` |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
@@ -194,6 +195,10 @@ A new command needs no code for this, because every message that it prints with 
 | `page.not_captured` | `the browser cannot capture 1.5 s of the film: Target closed` |
 | `page.not_allowed` | `motion.json: allow_folders cannot open ../other: there is no such folder where reels runs` |
 | `page.network_address` | `motion.json: allow_network item 1 must be only a scheme and a host, such as https://example.com, not https://example.com/page` |
+| `page.unstable` | `work/projects/my-film/film/film.js:12: Math.random does not belong to a moment of the film, use random(seed) from motion.js` |
+| `page.stable` | `no code that gives unstable frames in 3 files` |
+| `page.libraries` | `libraries are not checked, the page loads work/projects/my-film/film/vendor/three.module.js` |
+| `page.text_film` | `film.json describes a text film, so there is no page code to check.` |
 | `page.allowed` | `motion.json allows the film page to use https://example.com` |
 | `score.failed` | `score.py, line 12: NameError: name 'note' is not defined` |
 | `score.no_compose` | `score.py has no compose() function` |
