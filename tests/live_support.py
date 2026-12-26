@@ -145,9 +145,12 @@ def bright_rows(file: Path, moment: float) -> dict[int, tuple[int, int]]:
     return {number: (row.find(1), row.rfind(1)) for number, row in enumerate(rows) if 1 in row}
 
 
-def picture_distance(first: tuple[Path, float], second: tuple[Path, float]) -> float:
-    """Return the mean difference between two moments of two films, from 0 to 255."""
-    pictures = (raw_picture(file, moment, (90, 160)) for file, moment in (first, second))
+def picture_distance(first: tuple[Path, float], second: tuple[Path, float], pixels: str = "gray") -> float:
+    """Return the mean difference between two moments of two films, from 0 to 255.
+
+    Films with different color tags need ``rgb24``: for ``gray``, ffmpeg 6.1 copies the brightness and ignores the tags.
+    """
+    pictures = (raw_picture(file, moment, (90, 160), pixels=pixels) for file, moment in (first, second))
     return statistics.fmean(abs(a - b) for a, b in zip(*pictures, strict=True))
 
 
