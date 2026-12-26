@@ -4,16 +4,19 @@ import json
 import shutil
 import subprocess
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from reelskit.delivery.video_input import video_input
+from reelskit import progress
+from reelskit.delivery.video_input import is_turned, video_input
+from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
-from reelskit.standards import HD_MIN_WIDTH, HDR_PEAK_NITS, HDR_WHITE_NITS, SD_MAX_LINES
+from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
+from reelskit.sound.in_place import IN_PLACE
+from reelskit.standards import HD_MIN_WIDTH, SD_MAX_LINES
 
-HDR_TRANSFERS = frozenset({"smpte2084", "arib-std-b67"})
 WIDE_PRIMARIES = frozenset({"bt2020", "smpte431", "smpte432"})
 COLOR_FILTERS = ("zscale", "tonemap")
 PROGRAMS = ("ffmpeg", "ffprobe")
@@ -23,13 +26,16 @@ MEASURABLE_S = 0.5
 _UNSTATED = frozenset({"unknown", "unspecified", "reserved"})
 _ENTRIES = (
     "stream=codec_type,width,height,color_space,color_transfer,color_primaries,start_time,duration"
-    ":stream_disposition=attached_pic:format=start_time,duration"
+    ":stream_disposition=attached_pic:stream_side_data=rotation:format=start_time,duration"
 )
 
 
 @dataclass(frozen=True, slots=True)
 class Source:
-    """Facts about a video file. A color tag is None when the file does not state it."""
+    """Facts about a video file. A color tag is None when the file does not state it.
+
+    ``size`` is the stored one, and a ``turned`` picture is shown upright.
+    """
 
     file: Path
     size: tuple[int, int]
@@ -38,6 +44,11 @@ class Source:
     primaries: str | None = None
     transfer: str | None = None
     has_sound: bool = False
+    turned: bool = False
+
+    @property
+    def upright_size(self) -> tuple[int, int]:
+        return self.size[::-1] if self.turned else self.size
 
     @property
     def is_hdr(self) -> bool:
@@ -50,11 +61,15 @@ class Source:
 
 @dataclass(frozen=True, slots=True)
 class Part:
-    """The part of a video that one scene shows, with the frames of the film that it fills."""
+    """The part of a video that one scene shows, with the frames of the film that it fills.
+
+    ``plan`` moves the pictures against the shake.
+    """
 
     clip: Clip
     source: Source
     frames: range
+    plan: Plan | None = None
 
 
 def _ask(file: Path, *arguments: str) -> str:
@@ -98,6 +113,7 @@ def read_source(file: Path) -> Source:
         primaries=_stated(picture.get("color_primaries")),
         transfer=_stated(picture.get("color_transfer")),
         has_sound=any(item["codec_type"] == "audio" for item in streams),
+        turned=is_turned(picture),
     )
 
 
@@ -127,18 +143,57 @@ def inputs(parts: Sequence[Part]) -> list[str]:
     return arguments
 
 
-def _timing(part: Part, fps: int) -> list[str]:
-    """Fill every frame of the scene, and hold the last picture when the video ends a moment too early.
+def _frame_rate(part: Part, fps: int) -> list[str]:
+    """Pick the picture of every film frame.
 
     The shift by a fifth of a frame keeps the choice of pictures even where a file rounds its times, as MKV does.
     """
     shift = FRAME_SHIFT / fps - (part.clip.from_s - _opened_at(part.clip))
+    return [f"setpts=PTS{shift:+.6f}/TB", f"fps={fps}:start_time=0"]
+
+
+def _run(arguments: list[str], folder: Path) -> None:
+    command = ["ffmpeg", "-y", "-v", "error", *arguments]
+    result = subprocess.run(
+        command, cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed: {result.stderr[-400:]}")
+
+
+def _steadied(part: Part, root: Path, fps: int) -> Part:
+    asked = strength(part.clip.stabilize)
+    if not asked or not part.frames:
+        return part
+    progress.start("stabilizing")
+    source, pictures = part.source, _frame_rate(part, fps)
+    shot = Shot(source.file, inputs([part]), pictures, source.upright_size, len(part.frames), fps)
+    return replace(part, plan=steady(shot, asked, root, _run))
+
+
+def steadied(parts: Sequence[Part], root: Path, fps: int) -> list[Part]:
+    """Plan a calm path for every clip that asks for it."""
+    return [_steadied(part, root, fps) for part in parts]
+
+
+def _moves_file(number: int) -> str:
+    return f"clip{number}.trf"
+
+
+def save_moves(parts: Sequence[Part], folder: Path) -> None:
+    """Write the planned moves into the folder where ffmpeg runs."""
+    for number, part in enumerate(parts):
+        if part.plan is not None:
+            part.plan.save(folder / _moves_file(number))
+
+
+def _place(frames: range) -> list[str]:
+    """Fill every frame of the scene, and hold the last picture when the video ends a moment too early."""
     return [
-        f"setpts=PTS{shift:+.6f}/TB",
-        f"fps={fps}:start_time=0",
+        "format=rgb24",
         "tpad=stop=-1:stop_mode=clone",
-        f"trim=end_frame={len(part.frames)}",
-        f"setpts=PTS+{part.frames.start}",
+        f"trim=end_frame={len(frames)}",
+        f"setpts=PTS+{frames.start}",
     ]
 
 
@@ -156,15 +211,6 @@ def _color_tags(source: Source) -> list[str]:
     return [f"setparams={':'.join(missing)}"] if missing else []
 
 
-def _colors(source: Source) -> list[str]:
-    """Convert to the BT.709 colors of the film. Tone mapping darkens only the highlights of an HDR video."""
-    if not source.has_wide_colors:
-        return ["format=rgb24"]
-    linear = ["format=yuv444p10le", f"zscale=t=linear:npl={HDR_WHITE_NITS}", "format=gbrpf32le", "zscale=p=bt709"]
-    mapping = [f"tonemap=mobius:peak={HDR_PEAK_NITS / HDR_WHITE_NITS:.4f}"] if source.is_hdr else []
-    return [*linear, *mapping, "zscale=t=bt709:r=full", "format=gbrp", "format=rgb24"]
-
-
 def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     """Scale to the whole frame and cut off the rest, or show the whole picture inside the frame."""
     width, height = size
@@ -174,19 +220,21 @@ def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     return [scale, f"crop={width}:{height}"] if fit == "cover" else [scale]
 
 
+def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
+    source = part.source
+    conversion = to_bt709(is_hdr=source.is_hdr) if source.has_wide_colors else []
+    return ClipChain(
+        frame_rate=_frame_rate(part, fps),
+        colors=[*_color_tags(source), *conversion],
+        stabilize=transform(_moves_file(number)) if part.plan is not None else (),
+        fit=_fit(part.clip.fit, size),
+    )
+
+
 def chains(parts: Sequence[Part], first_input: int, size: tuple[int, int], fps: int) -> list[str]:
     """Return the filters that turn each video into RGB pictures at the size, frame rate and time of its scene."""
     return [
-        f"[{first_input + index}:V:0]"
-        + ",".join(
-            [
-                *_timing(part, fps),
-                *_color_tags(part.source),
-                *_fit(part.clip.fit, size),
-                *_colors(part.source),
-            ]
-        )
-        + f"[clip{index}]"
+        f"[{first_input + index}:V:0]{_treatment(part, size, fps, index)},{','.join(_place(part.frames))}[clip{index}]"
         for index, part in enumerate(parts)
     ]
 
@@ -203,7 +251,7 @@ def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
     """
     length = len(part.frames) / fps
     whole = max(length, MEASURABLE_S)
-    filters = f"aresample={SAMPLE_RATE}:async=1:first_pts=0,aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
+    filters = f"{IN_PLACE},aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
     cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{length:.6f}", *video_input(part.source.file)]
     save_sound([*cut, "-map", "0:a:0", "-af", filters], out)
     try:
@@ -223,10 +271,10 @@ def _missing_programs() -> list[str]:
     return [name for name in PROGRAMS if shutil.which(name) is None]
 
 
-def _missing_filters() -> list[str]:
+def _missing_filters(names: Sequence[str]) -> list[str]:
     command = ["ffmpeg", "-hide_banner", "-filters"]
     result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
-    return [name for name in COLOR_FILTERS if f" {name} " not in result.stdout]
+    return [name for name in names if f" {name} " not in result.stdout]
 
 
 def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list[str]:
@@ -240,11 +288,13 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
         )
     if clip.volume and not source.has_sound:
         problems.append(f"the clip {clip.file} has no sound, set its volume to 0")
-    if source.has_wide_colors and (missing := _missing_filters()):
+    if source.has_wide_colors and (missing := _missing_filters(COLOR_FILTERS)):
         problems.append(
             f"the clip {clip.file} has HDR or wide colors, and this ffmpeg has no {' and '.join(missing)} to convert "
             "them. Install a full build of ffmpeg or save the clip with BT.709 colors"
         )
+    if strength(clip.stabilize) and (missing := _missing_filters(FILTERS)):
+        problems.append(without_filters(f"the clip {clip.file}", missing))
     return problems
 
 
