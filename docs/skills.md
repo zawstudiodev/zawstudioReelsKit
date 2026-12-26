@@ -20,6 +20,7 @@ The skills come with the repository, not with the installed package. `reels skil
 | Music and effects | [`reel-sound-design`](../.agents/skills/reel-sound-design/SKILL.md) | `film/score.py`, −14 LUFS |
 | Render settings | [`reel-render-settings`](../.agents/skills/reel-render-settings/SKILL.md) | fps, size and quality with a reason |
 | Editor's review | [`reel-quality-review`](../.agents/skills/reel-quality-review/SKILL.md) | list of flaws with times and fixes |
+| Another language | [`reel-localisation`](../.agents/skills/reel-localisation/SKILL.md) | table of texts, a second film for a native speaker to check |
 | Assets | [`reel-store-assets`](../.agents/skills/reel-store-assets/SKILL.md) | manifest entry with a matching sum |
 | CI checks | [`reel-ci-runner`](../.agents/skills/reel-ci-runner/SKILL.md) | `reels ci` result |
 | Publishing | [`reel-publish-copy`](../.agents/skills/reel-publish-copy/SKILL.md) | caption and hashtags (draft) |
@@ -29,6 +30,7 @@ The skills come with the repository, not with the installed package. `reels skil
 1. Follow the dependencies: brief, opening line, hook and pace, storyboard, sound, animation and transitions, layout, captions, render settings, render, review, CI, copy.
 2. The user approves each stage before the next one starts.
 3. The result of one skill is the input of the next. Do not repeat work.
+4. A version in another language starts when the first film is approved.
 
 ## Adding a skill
 
