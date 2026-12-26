@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import astuple, dataclass
 from itertools import chain
 
-from reelskit.standards import HDR_PEAK_NITS, HDR_WHITE_NITS
+from reelskit.standards import HDR_KEPT_SHARE, HDR_PEAK_NITS, HDR_WHITE_NITS
 
 type Filters = Sequence[str]
 
@@ -34,7 +34,11 @@ class ClipChain:
 
 
 def to_bt709(*, is_hdr: bool) -> list[str]:
-    """Convert HDR or wide colors to RGB with BT.709 colors. Tone mapping darkens only the highlights of HDR."""
+    """Convert HDR or wide colors to RGB with BT.709 colors. Tone mapping darkens only the highlights of HDR.
+
+    ``desat=0`` is needed because ffmpeg 8 desaturates in another way than ffmpeg 6, so a clip would change its colors.
+    """
     linear = ["format=yuv444p10le", f"zscale=t=linear:npl={HDR_WHITE_NITS}", "format=gbrpf32le", "zscale=p=bt709"]
-    mapping = [f"tonemap=mobius:peak={HDR_PEAK_NITS / HDR_WHITE_NITS:.4f}"] if is_hdr else []
+    peak = HDR_PEAK_NITS / HDR_WHITE_NITS
+    mapping = [f"tonemap=mobius:param={HDR_KEPT_SHARE}:desat=0:peak={peak:.4f}"] if is_hdr else []
     return [*linear, *mapping, "zscale=t=bt709:r=full", "format=gbrp"]
