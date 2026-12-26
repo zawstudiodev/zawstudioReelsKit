@@ -28,6 +28,8 @@ class ReleaseCheckTests(unittest.TestCase):
         touch(self.root / "pyproject.toml", b'[project]\nversion = "1.2.0"\n')
         touch(self.root / "src/reelskit/__init__.py", b'__version__ = "1.2.0"\n')
         touch(self.root / "CHANGELOG.md", CHANGELOG.encode())
+        touch(self.root / "README.md", b"- 1 [agent skills](docs/skills.md) for every reel\n")
+        touch(self.root / ".agents/skills/reel-brief/SKILL.md")
 
     def test_matching_versions_pass(self) -> None:
         self.assertEqual(release_check.problems("v1.2.0", self.root), [])
@@ -54,6 +56,15 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertEqual(release_check.problems("v1.2.0", self.root), [])
         touch(self.root / "changelog/covers.added.md")
         self.assertIn("changelog/ still has changes", " ".join(release_check.problems("v1.2.0", self.root)))
+
+    def test_readme_with_an_old_number_of_skills_stops_the_release(self) -> None:
+        touch(self.root / ".agents/skills/reel-captions/SKILL.md")
+        problem = "README.md needs the text '2 [agent skills]', it has 1"
+        self.assertEqual(release_check.problems("v1.2.0", self.root), [problem])
+
+    def test_readme_without_the_number_of_skills_stops_the_release(self) -> None:
+        touch(self.root / "README.md", b"# Reels\n")
+        self.assertIn("it has no number", release_check.problems("v1.2.0", self.root)[0])
 
 
 if __name__ == "__main__":
