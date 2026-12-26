@@ -1,8 +1,9 @@
 ---
 name: reel-store-assets
 description: >-
-  Manages shared assets in work/assets (fonts, LUTs, music, photos, video, logos, texts) and their manifest. Use when the user adds
-  a file to the project, asks about a font, LUT or music license, wants to verify SHA-256 sums or asks where assets are stored.
+  Manages shared assets in work/assets (fonts, LUTs, music, photos, video, animations, logos, texts) and their manifest.
+  Use when the user adds a file to the project, asks about a font, LUT or music license, wants to verify SHA-256 sums or
+  asks where assets are stored.
 ---
 
 # Store assets
@@ -13,11 +14,11 @@ The whole `work/` folder is private. Details: `docs/architecture/09-store-assets
 
 ## Steps
 
-1. Choose the kind: `brand`, `font`, `lut`, `music`, `photo`, `video` or `copy`.
-2. Put the file in `brand/`, `fonts/`, `luts/`, `music/`, `photos/`, `video/` or `copy/`.
+1. Choose the kind: `animation`, `brand`, `font`, `lut`, `music`, `photo`, `video` or `copy`.
+2. Put the file in `animations/`, `brand/`, `fonts/`, `luts/`, `music/`, `photos/`, `video/` or `copy/`.
 3. Run `reels assets scan` to build the entries with SHA-256 sums. If it prints `[WARN] skipped`, move that file to the
    folder it names and scan again: a skipped file has no entry, so nothing checks its license.
-4. Fill in `license` (name and link) and `source` in the manifest. Fonts, LUTs, music, photos and video require a license.
+4. Fill in `license` (name and link) and `source` in the manifest. Animations, fonts, LUTs, music, photos and video require a license.
    Add `author` when the license asks for a credit, because `reels credits` writes it from there.
 5. Run `reels assets verify`. It must print `[OK]`.
 

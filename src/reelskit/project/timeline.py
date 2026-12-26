@@ -32,7 +32,9 @@ from reelskit.work_folder import work_folder
 SCENE_CHANGE_SCORE = 10
 SOUND_TYPES = FILE_TYPES[("music",)] | {".py"}
 CUE_LENGTH_S = 0.1
-PICTURE_TYPES = FILE_TYPES[("photos", "brand")] | FILE_TYPES[("fonts",)] | WEB_TYPES
+PICTURE_TYPES = WEB_TYPES.union(
+    *(FILE_TYPES[folders] for folders in (("photos", "brand"), ("fonts",), ("animations",)))
+)
 _CHANGE = re.compile(r"^lavfi\.scd\.time=(\S+)$", re.MULTILINE)
 
 

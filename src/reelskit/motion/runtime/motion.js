@@ -1,6 +1,7 @@
 import { followTime } from './animations.js';
 import { styleCaptions } from './caption-styles.js';
 import { film } from './film.js';
+import { loaded } from './loading.js';
 
 export { captionStyles } from './caption-styles.js';
 export * from './cues.js';
@@ -163,13 +164,14 @@ export function captions(parent, list, options) {
 }
 
 export { clip } from './clip.js';
+export { lottie } from './lottie.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   const moveAnimations = followTime(scenes);
   window.film = {
     ...film,
     duration,
-    ready,
+    ready: loaded(ready),
     seek(t) {
       const active = scenes.filter((scene) => t >= scene.from && t < scene.to);
       for (const scene of scenes) scene.root.style.display = active.includes(scene) ? 'block' : 'none';

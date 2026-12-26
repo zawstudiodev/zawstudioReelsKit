@@ -235,7 +235,8 @@ class AssetTests(unittest.TestCase):
             ("songs/a.mp3", ("music",)),
             ("pictures/a.png", ("photos", "brand")),
             ("clips/a.mov", ("video",)),
-            ("notes.txt", ("brand", "copy", "fonts", "luts", "music", "photos", "video")),
+            ("icons/a.lottie", ("animations",)),
+            ("notes.txt", ("animations", "brand", "copy", "fonts", "luts", "music", "photos", "video")),
         ):
             with self.subTest(name=name):
                 self.assertEqual(suggested_folders(Path(name)), folders)

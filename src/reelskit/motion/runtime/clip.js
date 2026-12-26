@@ -58,7 +58,7 @@ export function clip(
   };
 }
 
-const address = (file) => new URL(file.split('/').map(encodeURIComponent).join('/'), document.baseURI).pathname;
+export const address = (file) => new URL(file.split('/').map(encodeURIComponent).join('/'), document.baseURI).pathname;
 
 async function load(item, index) {
   if (item.frame !== frame || item.picture < 0 || item.picture === item.loaded) return;

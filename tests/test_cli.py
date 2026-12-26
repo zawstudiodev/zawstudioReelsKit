@@ -417,7 +417,7 @@ class CommandTests(unittest.TestCase):
         for name in ("loose.png", "pictures/a.txt", "photos/b.png", ".DS_Store"):
             touch(workspace.ASSETS / name)
         self.assertEqual(main(["assets", "scan"]), 0)
-        folders = "brand/, copy/, fonts/, luts/, music/, photos/ {} video/"
+        folders = "animations/, brand/, copy/, fonts/, luts/, music/, photos/ {} video/"
         self.assertEqual(
             self.errors.getvalue().splitlines(),
             [
