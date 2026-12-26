@@ -1242,6 +1242,35 @@ class TextFilmTests(PaletteTestCase):
         band = ",".join([f"bandpass=f={tone}:width_type=q:w=6"] * 3)
         return sound_levels(self.project / "out/text.mp4", band)
 
+    def test_short_music_repeats_on_a_bar_and_long_music_ends_with_the_film(self) -> None:
+        """The track has hits at 120 BPM and a bell after 8 s. Its bars take turns with a low and a high tone."""
+        hits = "0.5*sin(2*PI*3000*t)*exp(-40*mod(t,0.5))*lt(t,8)"
+        tones = "0.2*sin(2*PI*if(mod(floor(t/2),2),700,300)*t)*lt(t,8)"
+        bell = "0.6*sin(2*PI*6000*t)*exp(-5*(t-8))*gte(t,8)"
+        source = f"aevalsrc='{hits}+{tones}+{bell}':duration=10"
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, self.write("song.wav", ""))
+        rendered = {}
+        for fit, seconds, last in (("loop", 14, 13.5), ("ending", 5.2, 3.5)):
+            scenes = [{"start": 0, "end": seconds, "text": "Music", "size": 160, "y": 900}]
+            audio = {"file": "song.wav", "fit": fit}
+            film = self.film | {"duration_s": seconds, "scenes": scenes, "audio": audio}
+            self.write("work/projects/text/data/film.json", film)
+            rendered[fit] = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+            self.assertRegex(rendered[fit], r"\[OK\] loudness .*target -14")
+            hit, low, high = (self.tone_levels(tone) for tone in (3000, 300, 700))
+            starts = [step / 100 for step in range(1, len(hit)) if hit[step] > max(hit) - 9 >= hit[step - 1]]
+            with self.subTest(fit=fit):
+                for first, second in itertools.pairwise(starts):
+                    self.assertAlmostEqual(second - first, 0.5, delta=0.03)
+                self.assertAlmostEqual(starts[-1], last, delta=0.1)
+                bars = [low[round(second * 100)] > high[round(second * 100)] for second in starts[2::4]]
+                self.assertEqual(bars, [index % 2 != bars[0] for index in range(len(bars))])
+        self.assertRegex(rendered["loop"], r"audio: song\.wav goes back from \d+\.\d\d to \d\.\d\d s of the file at ")
+        self.assertRegex(rendered["ending"], r"audio: song\.wav .*jumps ahead from .*, ends together with the film")
+        bell_levels = self.tone_levels(6000)
+        self.assertAlmostEqual(bell_levels.index(max(bell_levels)) / 100, 4, delta=0.1)
+        self.assertLess(bell_levels[-3], max(bell_levels) - 15)
+
     def test_scene_changes_land_on_the_beats_of_the_music(self) -> None:
         clicks = "aevalsrc='0.5*sin(5500*t)*exp(-12*mod(t+0.4,0.6))':duration=12"
         run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", clicks, self.write("song.wav", ""))

@@ -408,9 +408,42 @@ The checks look at each text and name it, for example `scene 1, text 2`.
 | `start_s` | the second of the track at which the film starts, default 0 |
 | `volume` | above 0, at most 1; applied after `audio_lufs`, so 0.5 makes the film 6 dB quieter on purpose |
 | `fade_in_s`, `fade_out_s` | length of the fades, default 0 |
+| `fit` | `loop` or `ending`, only for music: see [music as long as the film](#music-as-long-as-the-film) |
 
-The track is cut to the film, measured with the same `ebur128` filter as the finished film, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence.
+The track is cut to the film, measured with the same `ebur128` filter as the finished film, and brought to `audio_lufs` with one constant gain when its peaks allow it. A shorter track ends in silence, unless `fit` repeats it.
 `reels check` reports a missing file and prints `[WARN]` when the track has no license in the nearest `manifest.json`.
+
+### Music as long as the film
+
+```json
+{ "audio": { "file": "work/assets/music/theme.mp3", "fit": "loop", "fade_out_s": 1.5 } }
+```
+
+A finished track is rarely as long as the film. `fit` makes it exactly as long, and works for `audio`, `music` and every sound in `tracks` with the role `music`:
+
+| `fit` | What happens | When to use it |
+|---|---|---|
+| none | the track stops with the film, or ends earlier in silence | the track is long enough, and `fade_out_s` hides its end |
+| `loop` | the music goes back to an earlier place as often as needed. A track that is long enough stays as it is | the track is shorter than the film. Add `fade_out_s`, because the music stops in the middle |
+| `ending` | the music jumps ahead once, so that its last note dies away with the last frame. A track that is too short also repeats a part | the film should end together with the music. Leave out `fade_out_s`, because it would hide the last note |
+
+With `ending` the music often starts some seconds after `start_s`, because the jump goes from bar to bar and between similar places, so it rarely removes exactly the right time.
+When a track is only a little too long, it simply starts later and has no join.
+
+`reels render` prints every join with its time in the film, so that you can listen to it there:
+
+```text
+audio: work/assets/music/theme.mp3 goes back from 15.99 to 8.00 s of the file at 16.0, 24.0, 32.0 and 40.0 s of the film
+```
+
+- **Place of a join:** the kit finds the beats like [`reels beats`](#databeatsjson) and compares the notes around every pair of bars. It joins the two that sound most alike, and prefers fewer joins.
+- **Crossfade:** it lasts 0.05 s and ends just before the first beat of the new bar.
+- **No clear beat:** music without a steady beat has no bars, so the crossfade is longer, up to 1.5 s, and the command prints `[WARN]` with the times.
+- **No similar places:** when even the best two places differ by more than 7.5 dB, the command prints `[WARN]`. Listen to these joins, or choose another track.
+  The limit comes from tests with music made by the kit: the same chords differed by at most 6.6 dB, and different ones by 8.5 dB or more.
+- **Limits:** the track needs at least 5 seconds of sound after `start_s`. For an `ending` it may last at most 10 minutes from there, because the kit has to read it up to its end.
+
+`reels wave` and `reels beats` use the same fitted music. The file itself never changes. `fit` needs the motion packages (`python -m pip install -e ".[motion]"`), also for a text film.
 
 ### A voice with music
 
@@ -458,10 +491,11 @@ For recordings without a picture, WCAG 2.2 asks for 20 dB at its highest level, 
 |---|---|
 | `file`, `start_s`, `volume`, `fade_in_s`, `fade_out_s` | as for `audio`, see [above](#your-own-music-or-voice) |
 | `role` | required: `voice`, `music` or `effect` |
+| `fit` | only for `music`: it then lasts from its start to the end of the film, see [above](#music-as-long-as-the-film) |
 | `at` | the second of the film at which the sound starts, default 0 |
 | `scene` | the `name` of a scene. `at` then counts from the first frame of this scene, and can be below 0 for a sound that starts before it |
 
-A sound with a `scene` moves with it: change `start` of the scene and nothing else. Every file plays once and does not repeat, and one file can be in the list several times.
+A sound with a `scene` moves with it: change `start` of the scene and nothing else. Every file plays once, unless it is music with `fit`, and one file can be in the list several times.
 `tracks` can be used next to `voice`, `music` and `audio`. These three start with the film, and `audio` counts as music, so it cannot be used together with a voice or music in `tracks`.
 
 - **Balance:** every used part is measured and brought to the loudness of its role, so it does not matter how loud the file was saved. Voices and effects are equally loud.
@@ -622,9 +656,10 @@ A sound shorter than 3 seconds has only the first two lines and a note. A file w
 
 `beats` are seconds of the film, so `start_s` and `at` of the track are already counted in. `bars` are the first beats of the bars.
 `start_s` only says from which second of the track the beats were counted, and `at` in which second of the film the track starts. A file that you write by hand may leave both out.
+Music with `fit` also gives `fit` and `fit_s`, the seconds that the fitted music lasts, because its joins depend on them.
 The music is `audio` in `film.json`, or `music` in a film with a voice, or the first music in `tracks`, or `score` in `motion.json`. For other music name a sound or film file, which counts from its own start: `reels beats <folder> song.mp3`.
-The command needs the motion packages (`python -m pip install -e ".[motion]"`), also for a text film. Run it again after you change the track, `start_s` or `at`.
-`--beats` and `--snap` print `[WARN]` when `film.json` names another file, another `start_s` or another start in the film than `data/beats.json`.
+The command needs the motion packages (`python -m pip install -e ".[motion]"`), also for a text film. Run it again after you change the track, `start_s`, `at` or `fit`, and with `fit` also after you change the length of the film.
+`--beats` and `--snap` print `[WARN]` when `film.json` names another file, another `start_s`, another start in the film or another `fit` than `data/beats.json`.
 
 - **Confidence** runs from 0 to 1 and says how well the sound repeats from beat to beat. Below 0.35 the command stops, saves nothing and says why,
   for example for speech, noise, silence or less than 5 s of sound. Music under a voice is usually refused too, so name the file with the music alone.
@@ -632,7 +667,7 @@ The command needs the motion packages (`python -m pip install -e ".[motion]"`), 
   The beats still fit the music, but there are twice or half as many as you count.
 - **Bars are a guess.** The command counts four beats and starts at the beat with the strongest bass. This is often wrong for music with the same kick on every beat.
   `--first-bar 1.5` names a second of the film in which a bar starts, and `--beats-per-bar 3` changes the count.
-- **A short track** does not repeat in the film. The command prints `[WARN]` with the length of the silence. A long track is used up to the end of the film.
+- **A short track** repeats only with [`fit`](#music-as-long-as-the-film). Without it the command prints `[WARN]` with the length of the silence. A long track is used up to the end of the film.
 
 ### Scene changes on the beat
 

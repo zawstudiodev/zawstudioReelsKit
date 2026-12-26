@@ -73,6 +73,12 @@ class ProblemTests(TrackCase):
         self.length.side_effect = ValueError("cannot read any sound from bell.wav")
         self.assertEqual(self.problems(track()), ["track 1: cannot read any sound from bell.wav"])
 
+    def test_only_music_can_be_fitted(self) -> None:
+        self.assertEqual(self.problems(track(role="music", fit="ending")), [])
+        for role in ("voice", "effect"):
+            problem = "track 2: fit repeats or shortens only music, remove it"
+            self.assertEqual(self.problems(track(), track(role=role, fit="loop")), [problem])
+
     def test_every_problem_is_reported_at_once(self) -> None:
         found = self.problems(track(at=9, file="none.wav"), track(scene="x", start_s=9))
         self.assertEqual([problem[:8] for problem in found], ["track 1:"] * 2 + ["track 2:"] * 2)

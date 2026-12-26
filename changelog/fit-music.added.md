@@ -1,0 +1,1 @@
+Music of a text film can be made as long as the film: `"fit": "loop"` repeats it between two bars that sound alike, and `"fit": "ending"` lets the film end with its last note. `reels render` prints the time of every join.

@@ -62,20 +62,25 @@ class Beats:
     confidence: float
 
 
-def read_mono(file: Path, start: float, seconds: float) -> Curve:
+def read_samples(file: Path, start: float, seconds: float, rate: int, channels: int) -> Curve:
     """Decode the part of a track that begins at ``start``, cut in the same way as in a render."""
     if not file.is_file():
         raise FileNotFoundError(f"the file does not exist: {file}")
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH. Install it and try again.")
     part = f"atrim=start={start:g}:duration={seconds:g},asetpts=PTS-STARTPTS"
-    command = ["ffmpeg", "-v", "error", *sound_input(file), "-vn", "-af", part, "-ac", "1", "-ar", str(RATE)]
+    command = ["ffmpeg", "-v", "error", *sound_input(file), "-vn", "-af", part, "-ac", str(channels)]
+    command += ["-ar", str(rate)]
     result = subprocess.run([*command, "-f", "f32le", "-"], capture_output=True, check=False)
     if result.returncode != 0:
         raise ValueError(f"cannot read any sound from {file.name}")
     if not result.stdout:
         raise ValueError(f"{file.name} has no sound after second {start:g}")
     return np.frombuffer(result.stdout, "<f4").astype(np.float64)
+
+
+def read_mono(file: Path, start: float, seconds: float) -> Curve:
+    return read_samples(file, start, seconds, RATE, 1)
 
 
 def halved(stereo: Curve) -> Curve:

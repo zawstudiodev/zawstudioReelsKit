@@ -37,6 +37,7 @@ from reelskit.sound.loudness import NoSoundTrackError
 from support import ROOT, scene, tiny_font, touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+HAS_SOUND = HAS_NUMPY and importlib.util.find_spec("scipy") is not None
 ROW = re.compile(r"^\| `([a-z_.]+)` \| (.+) \|$", re.MULTILINE)
 PROJECT = Path("reel")
 FILM: dict[str, Any] = {
@@ -123,6 +124,7 @@ QUOTED = (
     ("theme.skipped", "theme.json: skipped the type {}, which reels does not use: background.hero"),
     ("text.outside", '"{}" leaves the safe area by 30 px at 1.5 s: its left edge is at 100 px, the limit is 130 px'),
     ("text.not_checked", "the safe area was not checked: {}"),
+    ("fit.unknown", "film.json: audio: fit must be loop or ending, not '{}'"),
 )
 NAMED = (
     ("file.missing", "{}: missing file music/song.wav"),
@@ -136,6 +138,23 @@ NAMED = (
     ("footage.soft_crop", "{}: a full-screen vertical crop is enlarged 1.8 times and looks soft"),
     ("captions.encoding", "{} was read as Windows-1250. Check the special characters."),
     ("assets.path", "{}: asset path is not allowed: ../song.wav"),
+    ("fit.joins", "audio: {} goes back from 15.99 to 8.00 s of the file at 16.0 s of the film"),
+    ("fit.no_joins", "track 2: {} is long enough, so nothing repeats"),
+    (
+        "fit.no_beat",
+        "music: {} has no clear beat, so every join has a longer crossfade of 1.5 s: "
+        "listen to it at 19.2 s of the film",
+    ),
+    (
+        "fit.different",
+        "audio: no two places of {} sound alike, the best differ by 11 dB: "
+        "listen to it at 16.0 s of the film, or choose another track",
+    ),
+    ("fit.impossible", "cannot make {} 45 s long: it is silent"),
+    (
+        "fit.too_long",
+        "cannot find the ending of {}, it plays more than 600 s: raise start_s or save a shorter file",
+    ),
     ("assets.duplicate", "{}: duplicate id"),
     ("assets.kind", "{}: unknown kind 'melody'"),
     ("assets.license", "{}: missing license (required for music)"),
@@ -606,6 +625,36 @@ class RealMessagesTests(unittest.TestCase):
             soundtrack.cut(Audio("song.wav", start_s=9), 4, 4)
         self.assertEqual(identify(str(caught.exception))[0], "audio.time")
 
+    def test_fitted_music(self) -> None:
+        for name in ("song.wav", "voice.wav"):
+            touch(Path(name))
+        song, voice = {"file": "song.wav"}, {"file": "voice.wav"}
+        for changes, codes in (
+            ({"audio": song | {"fit": "repeat"}}, ["fit.unknown"]),
+            ({"tracks": [song | {"role": "music", "fit": "x"}]}, ["fit.unknown"]),
+            ({"voice": voice | {"fit": "loop"}}, ["fit.only_music"]),
+        ):
+            self.assert_check([({"film": FILM | changes}, codes)])
+        self.write(film=FILM | {"audio": song | {"fit": "loop"}})
+        with mock.patch("importlib.util.find_spec", return_value=None):
+            self.assertEqual(self.codes("render", PROJECT)[-1:], ["packages.missing"])
+
+    @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
+    def test_music_that_cannot_be_fitted(self) -> None:
+        import numpy as np
+
+        from reelskit.film.fit import fit_sound
+
+        for seconds, fit, code in ((0.5, "loop", "fit.impossible"), (601, "ending", "fit.too_long")):
+            sound = np.ones(round(seconds * 48000) * 2)
+            with (
+                self.subTest(code),
+                mock.patch("reelskit.sound.beats.read_samples", return_value=sound),
+                self.assertRaises(ValueError) as caught,
+            ):
+                fit_sound(Audio("song.wav", fit=fit), Path(), 20)
+            self.assertEqual(identify(str(caught.exception))[0], code)
+
     def test_list(self) -> None:
         self.assertEqual(self.codes("list"), ["project.none"])
         project = workspace.PROJECTS / "reel"
@@ -633,7 +682,7 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("beats", PROJECT, "--snap", "--limit", "0"), ["argument.invalid"])
         self.assertEqual(self.codes("check", PROJECT, "--beats"), ["beats.missing"])
         self.write(film=FILM | scenes | song)
-        found = beats.Found(beats.BeatFile("song.wav", 60, (1, 2, 3), (1,)), 0, beats.Music("song.wav"), 0.5, 1)
+        found = beats.Found(beats.BeatFile("song.wav", 60, (1, 2, 3), (1,), 0), 0, beats.Music("song.wav"), 0.5, 1)
         with mock.patch("reelskit.project.beats.find", return_value=found):
             self.assertEqual(self.codes("beats", PROJECT), ["beats.music_short", "beats.bars_guessed", "beats.saved"])
         self.assertIn("beats.near", self.codes("check", PROJECT, "--beats"))
@@ -643,6 +692,8 @@ class RealMessagesTests(unittest.TestCase):
         self.write(film=FILM | scenes | {"audio": {"file": "other.wav"}})
         self.assertEqual(self.codes("beats", PROJECT, "--snap"), ["beats.other_music", "beats.plan_only"])
         self.write(film=FILM | scenes | {"tracks": [{"file": "song.wav", "role": "music", "at": 1}]})
+        self.assertEqual(self.codes("beats", PROJECT, "--snap"), ["beats.other_music", "beats.plan_only"])
+        self.write(film=FILM | scenes | {"audio": {"file": "song.wav", "fit": "loop"}})
         self.assertEqual(self.codes("beats", PROJECT, "--snap"), ["beats.other_music", "beats.plan_only"])
         self.write(film=None, motion=MOTION)
         self.assertEqual(self.codes("beats", PROJECT, "--snap"), ["beats.no_scenes"])

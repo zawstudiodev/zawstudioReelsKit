@@ -279,6 +279,14 @@ class FilmValidationTests(unittest.TestCase):
                 else:
                     self.assert_reported(film_spec(**film), problem)
 
+    def test_only_music_can_be_fitted(self) -> None:
+        sound = {"file": touch(self.root / "song.wav").name}
+        fitted = sound | {"fit": "loop"}
+        for film in ({"audio": fitted}, {"voice": sound, "music": fitted}):
+            self.assertEqual(validate_film(film_spec(**film), self.root), [])
+        problem = "voice: fit repeats or shortens only music, remove it"
+        self.assertEqual(validate_film(film_spec(voice=fitted, music=sound), self.root), [problem])
+
     def test_duck_db_needs_both_sounds_and_a_fitting_value(self) -> None:
         sound = {"file": touch(self.root / "song.wav").name}
         both = {"voice": sound, "music": sound}

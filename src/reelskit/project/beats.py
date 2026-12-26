@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 from dataclasses import asdict, dataclass, replace
 from itertools import pairwise
@@ -11,10 +10,10 @@ from typing import TYPE_CHECKING
 
 from reelskit.delivery import settings
 from reelskit.delivery.timing import require_moment
+from reelskit.film.fit import fit_sound, require_packages
 from reelskit.film.spec import MUSIC, Audio, load_spec
 from reelskit.film.tracks import start_of
 from reelskit.motion import spec as motion
-from reelskit.motion.render import packages_fix
 from reelskit.motion.score import run_score
 from reelskit.project.config import film_length
 from reelskit.schema import build, read_object
@@ -25,7 +24,6 @@ if TYPE_CHECKING:
 FILE_NAME = "beats.json"
 BEATS_PER_BAR = 4
 CONTEXT_S = 30.0
-PACKAGES = ("numpy", "scipy")
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,7 +31,8 @@ class BeatFile:
     """Content of ``beats.json``. ``bars`` holds the first beat of every bar.
 
     ``start_s`` is the first second of the track that the film played then, and ``at`` is the second of the film when it
-    started. A file written by hand may leave them out.
+    started. ``fit_s`` is the length that the ``fit`` of the film gave to the music. A file written by hand may leave
+    them out.
     """
 
     file: str
@@ -42,6 +41,8 @@ class BeatFile:
     bars: tuple[float, ...]
     start_s: float | None = None
     at: float = 0
+    fit: str | None = None
+    fit_s: float | None = None
 
     def __post_init__(self) -> None:
         if not self.beats:
@@ -52,11 +53,16 @@ class BeatFile:
 
 @dataclass(frozen=True, slots=True)
 class Music:
-    """A sound file, or the score of an animated film. The film starts it at ``at`` and skips its first ``start_s``."""
+    """A sound file, or the score of an animated film. The film starts it at ``at`` and skips its first ``start_s``.
+
+    The film repeats or shortens it to ``fit_s`` seconds when it has a ``fit``.
+    """
 
     file: str
     start_s: float = 0
     at: float = 0
+    fit: str | None = None
+    fit_s: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,8 +88,17 @@ def load(project_dir: Path) -> BeatFile:
 
 
 def save(project_dir: Path, content: BeatFile) -> None:
-    text = json.dumps(asdict(content), ensure_ascii=False, indent=2)
+    values = {name: value for name, value in asdict(content).items() if value is not None}
+    text = json.dumps(values, ensure_ascii=False, indent=2)
     path_of(project_dir).write_text(text + "\n", encoding="utf-8")
+
+
+def _played(project_dir: Path, audio: Audio, at: float = 0) -> Music:
+    """Describe a sound of a text film. Its fitted length is unknown while the film has no valid length."""
+    length = film_length(project_dir) if audio.fit else None
+    return Music(
+        Path(audio.file).as_posix(), audio.start_s, at, audio.fit, None if length is None else round(length - at, 3)
+    )
 
 
 def _music_track(project_dir: Path, path: Path) -> Music | None:
@@ -94,7 +109,7 @@ def _music_track(project_dir: Path, path: Path) -> Music | None:
         return None
     if track.scene is not None:
         spec = replace(spec, fps=settings.resolve(project_dir, settings.Choice()).fps)
-    return Music(Path(track.file).as_posix(), track.start_s, start_of(track, spec))
+    return _played(project_dir, track, start_of(track, spec))
 
 
 def film_music(project_dir: Path) -> Music | None:
@@ -109,8 +124,7 @@ def film_music(project_dir: Path) -> Music | None:
     field = "music" if film.get("music") else "audio"
     if not film.get(field):
         return _music_track(project_dir, path) if film.get("tracks") else None
-    audio = build(Audio, film[field], f"{path.name}: {field}")
-    return Music(Path(audio.file).as_posix(), audio.start_s)
+    return _played(project_dir, build(Audio, film[field], f"{path.name}: {field}"))
 
 
 def _choose_music(project_dir: Path, file: Path | None) -> Music:
@@ -137,12 +151,23 @@ def _score_sound(name: str) -> Curve:
         raise ValueError(f"compose() in {name} returns no usable sound: {error}") from None
 
 
+def _fitted_sound(music: Music) -> Curve | None:
+    """Return music that the film repeats or shortens. Other music is heard longer, also after the end of the film."""
+    from reelskit.sound.beats import halved
+
+    if music.fit_s is None or music.fit_s <= 0:
+        return None
+    sound, plan = fit_sound(Audio(music.file, music.start_s, fit=music.fit), Path.cwd(), music.fit_s)
+    return halved(sound) if plan.times or plan.start else None
+
+
 def _listen(music: Music, seconds: float) -> Curve:
     from reelskit.sound.beats import RATE, read_mono
 
     if Path(music.file).suffix.lower() == ".py":
         return _score_sound(music.file)[: round(seconds * RATE)]
-    return read_mono(Path(music.file), music.start_s, seconds)
+    fitted = _fitted_sound(music)
+    return read_mono(Path(music.file), music.start_s, seconds) if fitted is None else fitted
 
 
 def _bars(found: Beats, first_bar: float | None, per_bar: int) -> tuple[float, ...]:
@@ -156,16 +181,11 @@ def _bars(found: Beats, first_bar: float | None, per_bar: int) -> tuple[float, .
     return found.times[first % per_bar :: per_bar]
 
 
-def _require_packages() -> None:
-    if missing := [name for name in PACKAGES if importlib.util.find_spec(name) is None]:
-        raise RuntimeError(f"missing packages: {', '.join(missing)}. Run: {packages_fix()}")
-
-
 def find(
     project_dir: Path, file: Path | None = None, first_bar: float | None = None, per_bar: int = BEATS_PER_BAR
 ) -> Found:
     """Find the beats of a film. For a short film, the detector also hears what the track plays after its end."""
-    _require_packages()
+    require_packages()
     from reelskit.sound.beats import RATE, NoBeatError, find_beats
 
     length = film_length(project_dir)
@@ -187,6 +207,6 @@ def find(
     )
     if not beats:
         raise NoBeatError(f"{music.file}: the first beat comes after the end of the film ({length:g} s)")
-    content = BeatFile(music.file, round(found.bpm, 2), beats, bars, music.start_s, music.at)
+    content = BeatFile(music.file, round(found.bpm, 2), beats, bars, music.start_s, music.at, music.fit, music.fit_s)
     seconds = round(min(played, len(sound) / RATE), 1)
     return Found(content, found.confidence, music, seconds, round(played - seconds, 1))

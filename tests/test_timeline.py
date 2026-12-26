@@ -171,6 +171,16 @@ class TimelineTests(unittest.TestCase):
                 self.assertIn("older than the project", timeline.sound_source)
                 self.assertIn("[0:a:0]volume=1[aout]", self.ffmpeg.call_args.args)
 
+    def test_sound_of_a_text_film_has_its_fitted_music(self) -> None:
+        spec, played = film_spec(audio={"file": "song.wav", "fit": "loop"}), film_spec(audio={"file": "fitted.wav"})
+        with (
+            mock.patch("reelskit.project.timeline.fitted", return_value=nullcontext((played, ()))) as fitted,
+            mock.patch("reelskit.project.timeline.soundtrack", return_value=nullcontext(None)) as soundtrack,
+        ):
+            self.read(spec)
+        fitted.assert_called_once_with(spec, Path.cwd())
+        soundtrack.assert_called_once_with(played, Path.cwd(), [])
+
     def test_every_text_and_the_own_captions_of_a_text_film_are_shown(self) -> None:
         spoken = [Caption(1, 2, "Zażółć")]
         captions.save(PROJECT / "data/captions.json", [Caption(3, 4, "another file")])

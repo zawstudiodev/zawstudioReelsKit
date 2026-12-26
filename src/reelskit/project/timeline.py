@@ -14,6 +14,7 @@ from reelskit.delivery.runner import require_ffmpeg, run_ffmpeg
 from reelskit.delivery.video_input import sound_input, video_input
 from reelskit.film import clips
 from reelskit.film.ffmpeg import soundtrack
+from reelskit.film.fit import fitted
 from reelskit.film.soundtrack import has_sound, tone
 from reelskit.film.spec import FilmSpec
 from reelskit.motion.render import compose_score, packages_fix
@@ -79,7 +80,7 @@ def _project_sound(spec: MotionSpec | FilmSpec, root: Path, target: Path) -> Pat
             return compose_score(spec, root, target) or target
         except ModuleNotFoundError as error:
             raise RuntimeError(f"missing package: {error.name}. Run: {packages_fix()}") from None
-    with soundtrack(spec, root, clips.read_parts(spec, root)) as track:
+    with fitted(spec, root) as (played, _), soundtrack(played, root, clips.read_parts(played, root)) as track:
         if track is None:
             source, graph = [], ";".join(tone(spec.duration_s, spec.audio_lufs))
         else:

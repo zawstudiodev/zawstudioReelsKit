@@ -12,6 +12,7 @@ from reelskit.film.spec import MUSIC, FilmSpec, SoundTrack
 from reelskit.film.tracks import start_of
 
 AUDIBLE_CUT_S = 0.05
+FIT_NEEDS_MUSIC = "fit repeats or shortens only music, remove it"
 
 
 def _name_problems(spec: FilmSpec) -> list[str]:
@@ -63,6 +64,8 @@ def track_problems(spec: FilmSpec, root: Path) -> list[str]:
     can_read = shutil.which("ffprobe") is not None
     for number, track in enumerate(spec.tracks, start=1):
         found = _time_problems(track, spec)
+        if track.fit and track.role != MUSIC:
+            found.append(FIT_NEEDS_MUSIC)
         if not (root / track.file).is_file():
             found.append(f"missing {track.role} file: {track.file} (put it in work/assets/music)")
         elif can_read:

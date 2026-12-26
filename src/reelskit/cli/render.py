@@ -12,6 +12,7 @@ from pathlib import Path
 from reelskit import progress
 from reelskit.cli import checks, console, json_data, safe_area, versions
 from reelskit.cli.arguments import Commands, positive
+from reelskit.cli.fit import show_fit
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import explain_quiet, measure_or_explain, print_loudness, print_report, warn_about_peak
 from reelskit.delivery.file_type import require_type
@@ -23,6 +24,7 @@ from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.film.clip_voice import loud_clips
+from reelskit.film.fit import fitted
 from reelskit.film.providers import require_provider
 from reelskit.film.soundtrack import has_sound
 from reelskit.film.tracks import voice_over_music
@@ -199,9 +201,11 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     _warn_about_length(args.project_dir, spec.fps)
 
     def job() -> Path:
-        _report_voice(spec, root)
-        _warn_about_loud_clips(spec, root)
-        return provider.render(spec, root, out, settings.size, settings.quality, span)
+        with fitted(spec, root) as (played, music):
+            show_fit(music)
+            _report_voice(played, root)
+            _warn_about_loud_clips(played, root)
+            return provider.render(played, root, out, settings.size, settings.quality, span)
 
     _logged(args, provider.name, settings, span, job)
     return spec.expected_lufs if _measures_loudness(args) and has_sound(out) else None

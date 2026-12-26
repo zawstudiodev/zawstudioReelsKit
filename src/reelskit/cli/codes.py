@@ -242,6 +242,44 @@ CATALOGUE = (
     ),
     ("audio.unreadable", rf"^({_FILE}track \d+: )?cannot read (any sound from|the length of) "),
     ("audio.silent", r"(^the chosen part of .+ is silent| has no sound after second \S+)$"),
+    ("fit.unknown", rf"^({_FIELD})?fit must be loop or ending, not '.*'$"),
+    ("fit.only_music", rf"^{_FILE}(voice|track \d+): fit repeats or shortens only music, remove it$"),
+    (
+        "fit.joins",
+        (
+            r"^(audio|music|track \d+): .+ (goes back|jumps ahead) from \S+ to \S+ s of the file (at|every) .+ s "
+            r"of the film(, ends together with the film)?$"
+        ),
+    ),
+    (
+        "fit.no_joins",
+        r"^(audio|music|track \d+): .+ (is long enough, so nothing repeats|ends together with the film)$",
+    ),
+    (
+        "fit.no_beat",
+        (
+            r"^(audio|music|track \d+): .+ has no clear beat, so every join has a longer crossfade of \S+ s: "
+            r"listen to it .+ s of the film$"
+        ),
+    ),
+    (
+        "fit.different",
+        (
+            r"^(audio|music|track \d+): no two places of .+ sound alike, the best differ by \d+ dB: "
+            r"listen to it .+ s of the film, or choose another track$"
+        ),
+    ),
+    (
+        "fit.impossible",
+        (
+            r"^cannot make .+ \S+ s long: (it is silent|it has only \S+ s of sound, and fit needs at least \S+ s"
+            r"|it has no two places that a join could connect, choose another track or remove fit)$"
+        ),
+    ),
+    (
+        "fit.too_long",
+        r"^cannot find the ending of .+, it plays more than \d+ s: raise start_s or save a shorter file$",
+    ),
     ("footage.skipped", r" is left out of the recommendation: "),
     ("footage.unusable", r"^no clip can be used, "),
     ("footage.not_analysed", r"^[\w ]+ not found in PATH, so the footage cannot be analysed$"),
@@ -415,7 +453,8 @@ CATALOGUE = (
         "beats.other_music",
         (
             r"^beats\.json (is made from .+, but the film plays .+"
-            r"|counts .+, but (the film plays it from|it starts at) \S+ s)"
+            r"|counts .+, but (the film plays it (from \S+ s|without fit|with fit \w+( for \S+ s)?)"
+            r"|it starts at \S+ s))"
             r": run `reels beats .+` to use the music of the film$"
         ),
     ),

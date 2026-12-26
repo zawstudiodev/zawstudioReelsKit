@@ -141,7 +141,7 @@ reels check work/projects/my-film --json
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
-| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
+| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music, and with a `fit` also `fitted_music` with `music`, `file`, `fit`, `from_s` and `joins` with `at_s`, `leave_s` and `enter_s`. With `"loop": true` also `loop`, as below |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
@@ -150,7 +150,7 @@ reels check work/projects/my-film --json
 | `loop` | `loop` with `film`, `smooth`, and the results for `picture` and `sound` |
 | `loudness` | `file`, `loudness_lufs`, `target_lufs`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
-| `beats` | `music` with `file`, `from_s`, `to_s` and `at_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
+| `beats` | `music` with `file`, `from_s`, `to_s`, `at_s`, `fit` and `fit_s`, where `to_s` is null for music with a `fit`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
@@ -284,6 +284,14 @@ A new command needs no code for this, because every message that it prints with 
 | `audio.voice_level` | `voice is 12 dB above the music` |
 | `audio.unreadable` | `cannot read any sound from song.wav` |
 | `audio.silent` | `the chosen part of song.wav is silent` |
+| `fit.unknown` | `film.json: audio: fit must be loop or ending, not 'lopp'` |
+| `fit.only_music` | `film.json: track 2: fit repeats or shortens only music, remove it` |
+| `fit.joins` | `music: work/assets/music/song.wav goes back from 16.00 to 8.00 s of the file at 16.0, 24.0 and 32.0 s of the film` |
+| `fit.no_joins` | `music: work/assets/music/song.wav is long enough, so nothing repeats` |
+| `fit.no_beat` | `music: work/assets/music/song.wav has no clear beat, so every join has a longer crossfade of 1.5 s: listen to it at 19.2 and 35.5 s of the film` |
+| `fit.different` | `music: no two places of work/assets/music/song.wav sound alike, the best differ by 9 dB: listen to it at 16.0 s of the film, or choose another track` |
+| `fit.impossible` | `cannot make song.wav 45 s long: it has only 0.50 s of sound, and fit needs at least 5 s` |
+| `fit.too_long` | `cannot find the ending of song.wav, it plays more than 600 s: raise start_s or save a shorter file` |
 | `footage.skipped` | `footage/clip.mov is left out of the recommendation: the file is empty` |
 | `footage.unusable` | `no clip can be used, so the recommendation is the same as without footage` |
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |

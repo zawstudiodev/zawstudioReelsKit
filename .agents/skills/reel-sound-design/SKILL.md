@@ -39,6 +39,7 @@ Goal: music that leads the edit and effects that give the picture weight. A cons
 - A text film (`film.json`) takes a finished track through its `audio` field. `reels check` warns when the track has no license entry.
 - A voice and music for a text film stay two files, in the fields `voice` and `music`. The kit lowers the music by `duck_db` (default 12) while the voice speaks. Do not mix them beforehand.
 - Several sounds of a text film go into `tracks`, each with a `role` (`voice`, `music` or `effect`) and its start `at` in seconds. Give a scene a `name` and an effect the same `scene`, and the effect moves with the scene. `volume` sets the balance.
+- Music of a text film that is shorter than the film gets `"fit": "loop"` with a `fade_out_s`. `"fit": "ending"` ends the film with the last note, so leave out `fade_out_s`. `reels render` prints the time of every join: ask the owner to listen to each of them.
 - For a finished track, `reels beats work/projects/<slug>` finds the tempo and saves the beats to `data/beats.json`. In a text film `--snap` shows how to move the scene changes to them, and `--yes` writes it.
 
 ## Checking

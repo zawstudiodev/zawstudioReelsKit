@@ -25,6 +25,12 @@ def _text_film(project_dir: Path) -> FilmSpec:
     return replace(spec, fps=resolve(project_dir, Choice()).fps)
 
 
+def _length(fit: str | None, seconds: float | None) -> str:
+    if fit is None:
+        return "without fit"
+    return f"with fit {fit}" + ("" if seconds is None else f" for {seconds:g} s")
+
+
 def _saved_beats(project_dir: Path) -> tuple[float, ...]:
     content, music = beats.load(project_dir), beats.film_music(project_dir)
     if music is None:
@@ -38,6 +44,9 @@ def _saved_beats(project_dir: Path) -> tuple[float, ...]:
     elif content.at != music.at:
         moved = f"counts {music.file} from second {content.at:g} of the film, but it starts at {music.at:g} s"
         console.warning(f"{beats.FILE_NAME} {moved}: {advice}")
+    elif content.start_s is not None and (content.fit, content.fit_s) != (music.fit, music.fit_s):
+        old, new = (_length(sound.fit, sound.fit_s) for sound in (content, music))
+        console.warning(f"{beats.FILE_NAME} counts {music.file} {old}, but the film plays it {new}: {advice}")
     return content.beats
 
 
@@ -109,9 +118,10 @@ def _find(args: argparse.Namespace) -> None:
     found = beats.find(args.project_dir, args.file, args.first_bar, per_bar)
     content, played = found.content, found.music
     end = played.start_s + found.seconds
-    music = {"file": content.file, "from_s": played.start_s, "to_s": end, "at_s": played.at}
+    music = {"file": content.file, "from_s": played.start_s, "to_s": None if played.fit else end, "at_s": played.at}
     start = f", starts at {played.at:g} s of the film" if played.at else ""
-    console.show(f"music: {content.file}, from {played.start_s:g} to {end:g} s{start}", music=music)
+    part = f"from {played.start_s:g} to {end:g} s" if played.fit is None else _length(played.fit, played.fit_s)
+    console.show(f"music: {content.file}, {part}{start}", music=music | {"fit": played.fit, "fit_s": played.fit_s})
     tempo = f"tempo: {content.bpm:.1f} BPM, confidence {found.confidence:.2f} on a scale from 0 to 1"
     console.show(tempo, tempo_bpm=content.bpm, confidence=found.confidence)
     console.provide(beats=content.beats, bars=content.bars)

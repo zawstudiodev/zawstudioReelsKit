@@ -4,6 +4,8 @@ import io
 import json
 import tempfile
 import unittest
+from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -150,6 +152,9 @@ class BeatFileTests(ProjectTestCase):
         self.assertEqual(beats.load(self.project), content)
         self.write("beats.json", agreed)
         self.assertIsNone(beats.load(self.project).start_s)
+        beats.save(self.project, replace(content, fit="loop", fit_s=8))
+        saved = json.loads(beats.path_of(self.project).read_text(encoding="utf-8"))
+        self.assertEqual(saved, agreed | {"start_s": 2.5, "at": 0, "fit": "loop", "fit_s": 8})
 
     def test_mistakes_in_the_file_are_explained(self) -> None:
         with self.assertRaisesRegex(FileNotFoundError, "find the beats first: reels beats "):
@@ -194,6 +199,21 @@ class BeatFileTests(ProjectTestCase):
                 self.assertEqual(beats.film_music(self.project), music)
         self.write("film.json", film | {"audio": {"file": "other.mp3"}, "tracks": [bell]})
         self.assertEqual(beats.film_music(self.project), Music("other.mp3"))
+
+    def test_fitted_music_lasts_to_the_end_of_the_film(self) -> None:
+        song = {"file": "song.mp3", "fit": "loop"}
+        film = {"duration_s": 8, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        film["scenes"] = [scene()]
+        for sounds, at, seconds in (
+            ({"audio": song}, 0, 8),
+            ({"music": song, "voice": {"file": "voice.wav"}}, 0, 8),
+            ({"tracks": [song | {"role": "music", "at": 1.5}]}, 1.5, 6.5),
+        ):
+            self.write("film.json", film | sounds)
+            with self.subTest(sounds.keys()):
+                self.assertEqual(beats.film_music(self.project), Music("song.mp3", 0, at, "loop", seconds))
+        self.write("film.json", {"audio": song})
+        self.assertEqual(beats.film_music(self.project), Music("song.mp3", fit="loop"))
 
 
 @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
@@ -250,6 +270,38 @@ class CommandTests(ProjectTestCase):
         self.read.return_value = self.song[: 6 * RATE]
         self.assertIn("[WARN] the music is 2.0 s shorter than the film and does not repeat", self.beats())
         self.assertLess(self.saved().beats[-1], 6.1)
+
+    def test_beats_of_fitted_music_go_on_after_a_join(self) -> None:
+        song = np.repeat(np.repeat(self.song[: 10 * RATE], 2), 2)
+        self.enterContext(mock.patch("reelskit.sound.beats.read_samples", return_value=song))
+        audio = {"file": "song.mp3", "fit": "loop"}
+        self.write("film.json", self.film | {"duration_s": 15, "audio": audio})
+        output = self.beats()
+        self.assertIn("music: song.mp3, with fit loop for 15 s", output)
+        self.assertNotIn("does not repeat", output)
+        content = self.saved()
+        self.assertEqual((content.fit, content.fit_s), ("loop", 15))
+        self.assertGreater(content.beats[-1], 13.9)
+        for first, second in pairwise(content.beats):
+            self.assertAlmostEqual(second - first, 0.5, delta=0.05)
+        self.read.assert_not_called()
+
+    def test_beats_of_another_fit_are_reported(self) -> None:
+        self.enterContext(mock.patch("reelskit.sound.beats.read_samples", return_value=np.repeat(self.song, 4)))
+        audio = {"file": "song.mp3", "start_s": 4}
+        self.beats()
+        for film, message in (
+            ({}, None),
+            ({"audio": audio | {"fit": "loop"}}, "song.mp3 without fit, but the film plays it with fit loop for 8 s"),
+        ):
+            self.write("film.json", self.film | film)
+            with self.subTest(film):
+                self.assertEqual("beats.json counts" in self.beats("--snap"), message is not None)
+                self.assertIn(message or "", self.beats("--snap"))
+        self.beats()
+        self.write("film.json", self.film | {"duration_s": 9, "audio": audio | {"fit": "loop"}})
+        moved = "song.mp3 with fit loop for 8 s, but the film plays it with fit loop for 9 s: run `reels beats "
+        self.assertIn(moved, self.beats("--snap"))
 
     def test_beats_of_a_later_track_are_seconds_of_the_film(self) -> None:
         track = {"file": "song.mp3", "role": "music", "at": 1.25}

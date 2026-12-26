@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -18,6 +19,7 @@ from reelskit.delivery.picture_check import Part, allowed_parts
 from reelskit.delivery.profiles import PLATFORMS
 from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
+from reelskit.film.spec import Audio, load_spec
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion.render import LengthReport
 from reelskit.project import workspace
@@ -532,6 +534,18 @@ class RenderEventTests(unittest.TestCase):
         self.assertEqual(self.job.call_args.args[-1], Span(30, 90, 30))
         details = events[-1]["properties"]
         self.assertEqual((details["preview"], details["from"], details["to"]), (True, 1, 3))
+
+    def test_music_is_fitted_before_the_film_is_drawn(self) -> None:
+        spec = load_spec(self.data / "film.json")
+        played, music = replace(spec, audio=Audio("fitted.wav")), (mock.sentinel.music,)
+        with (
+            mock.patch("reelskit.cli.render.fitted", return_value=contextlib.nullcontext((played, music))) as fitted,
+            mock.patch("reelskit.cli.render.show_fit") as shown,
+        ):
+            self.render(lambda *arguments: touch(arguments[2]))
+        fitted.assert_called_once_with(spec, Path.cwd())
+        shown.assert_called_once_with(music)
+        self.assertEqual(self.job.call_args.args[0], played)
 
     def test_checks_are_the_last_stage_of_a_whole_film(self) -> None:
         for options, expected in (((), 1), (("--from", "1", "--to", "3"), 0)):
