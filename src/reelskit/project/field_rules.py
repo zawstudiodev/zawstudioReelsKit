@@ -12,6 +12,7 @@ from typing import Any
 from reelskit.delivery import picture_check
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
 from reelskit.film.clip_fill import FILLS
+from reelskit.film.clip_look import Correction
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
 from reelskit.film.spec import (
@@ -37,8 +38,11 @@ from reelskit.standards import (
     DUCK_DB,
     FRAME_RATES,
     LAYOUT_SIZE,
+    MAX_COLOR_GAIN,
+    MAX_CONTRAST,
     MAX_DUCK_DB,
     MAX_DURATION_S,
+    MAX_EXPOSURE_STOPS,
     MAX_LINE_HEIGHT,
     MAX_LUFS,
     MAX_TEXT_SIZE,
@@ -74,6 +78,7 @@ _RAMP: Schema = {
     "items": {"type": "array", "items": [_SECONDS, _SPEED], "minItems": 2, "maxItems": 2},
 }
 _LOUDNESS = {"minimum": MIN_LUFS, "maximum": MAX_LUFS}
+_COLOR_GAIN = {"minimum": 1 / MAX_COLOR_GAIN, "maximum": MAX_COLOR_GAIN}
 
 
 def _about(text: str, *limits: Mapping[str, Any], **keywords: Any) -> Schema:
@@ -155,6 +160,8 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "audio_lufs": _about("Older name of target_lufs.", _LOUDNESS),
         "allow_network": _about("Addresses outside the film that the page may use, such as https://example.com."),
         "allow_folders": _about(f"Folders outside the project that the page may read, each a {_RUN_FOLDER}."),
+        "lut": _about(f"LUT that changes the colors of every clip, a .cube file, {_RUN_FOLDER}."),
+        "corrections": _about("Color corrections, one for each video file. reels match finds them."),
         "params": _about("Values that can change from film to film, such as a price. Each has a type and a default."),
     },
     FilmSpec: {
@@ -181,6 +188,8 @@ FIELDS: dict[type, dict[str, Schema]] = {
             maximum=MAX_DUCK_DB,
         ),
         "tracks": _about("Sounds that start at their own times: voices, music and effects."),
+        "lut": _about(f"LUT that changes the colors of every clip, a .cube file, {_RUN_FOLDER}."),
+        "corrections": _about("Color corrections, one for each video file. reels match finds them."),
         "composition": _about(f"index.html of a HyperFrames project, {_RUN_FOLDER}.", _ending("html")),
         "params": _about("Values that can change from film to film, such as a price. Each has a type and a default."),
     },
@@ -259,6 +268,16 @@ FIELDS: dict[type, dict[str, Schema]] = {
         ),
         "fill_image": _about(f"Picture behind the video, {_RUN_FOLDER}."),
         "y": _about("Top of the video in px, only with the fit contain. Without it the video is in the middle.", _DOWN),
+        "lut": _about(f"LUT of this clip instead of the one of the film, {_RUN_FOLDER}. An empty text leaves it out."),
+    },
+    Correction: {
+        "file": _about(f"Video file whose clips get this correction, {_RUN_FOLDER}."),
+        "exposure": _about(
+            "Change of the light in stops. 1 doubles it.", minimum=-MAX_EXPOSURE_STOPS, maximum=MAX_EXPOSURE_STOPS
+        ),
+        "contrast": _about("Contrast. 1 changes nothing.", minimum=1 / MAX_CONTRAST, maximum=MAX_CONTRAST),
+        "red": _about("Multiplies the red light. 1 changes nothing.", _COLOR_GAIN),
+        "blue": _about("Multiplies the blue light. 1 changes nothing.", _COLOR_GAIN),
     },
     Audio: {
         "file": _about(f"Sound file, {_RUN_FOLDER}."),

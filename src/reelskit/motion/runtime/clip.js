@@ -19,7 +19,7 @@ function wrongSpeed(speed) {
   return inOrder ? '' : 'the seconds of the speed points must be 0 or more and grow from point to point';
 }
 
-function mistake(file, { at, from, duration, speed, stabilize }) {
+function mistake(file, { at, from, duration, speed, stabilize, lut }) {
   if (typeof file !== 'string' || !file) return 'the second value must be the path of a video file';
   if (!Number.isFinite(at)) return 'at must be a number of seconds';
   if (!Number.isFinite(from) || from < 0) return 'from must be a number of seconds, 0 or more';
@@ -28,6 +28,7 @@ function mistake(file, { at, from, duration, speed, stabilize }) {
   if (speedMistake) return speedMistake;
   const strength = typeof stabilize === 'boolean' ? Number(stabilize) : stabilize;
   if (!Number.isFinite(strength) || strength < 0 || strength > 1) return 'stabilize must be true, false or a number from 0 to 1';
+  if (lut !== null && typeof lut !== 'string') return 'lut must be the path of a .cube file';
   return fps ? 'create it before the film starts, not inside update' : '';
 }
 
@@ -39,14 +40,18 @@ function choose(item, elapsed, length) {
   if (shown) item.wanted.add(item.picture);
 }
 
-export function clip(parent, file, { at = 0, from = 0, duration = Infinity, speed = 1, stabilize = false } = {}) {
-  const wrong = mistake(file, { at, from, duration, speed, stabilize });
+export function clip(
+  parent,
+  file,
+  { at = 0, from = 0, duration = Infinity, speed = 1, stabilize = false, lut = null } = {},
+) {
+  const wrong = mistake(file, { at, from, duration, speed, stabilize, lut });
   if (wrong) throw new Error(`clip("${file}"): ${wrong}`);
   if (!clips.length) document.head.insertAdjacentHTML('afterbegin', STYLE);
   const node = el(parent, 'img.clip');
   node.decoding = 'sync';
   node.style.display = 'none';
-  const item = { node, file, from, speed, stabilize, wanted: new Set(), frame, picture: -1, loaded: -1 };
+  const item = { node, file, from, speed, stabilize, lut, wanted: new Set(), frame, picture: -1, loaded: -1 };
   clips.push(item);
   return (t) => {
     if (item.frame !== frame) choose(item, (t - at) * fps + SLACK, duration * fps);
@@ -72,12 +77,13 @@ window.filmClips = {
     return clips.length > 0;
   },
   list: () =>
-    clips.map(({ file, from, speed, stabilize, wanted }) => ({
+    clips.map(({ file, from, speed, stabilize, lut, wanted }) => ({
       name: `clip("${file}")`,
       path: address(file),
       from,
       speed,
       stabilize,
+      lut: lut && address(lut),
       pictures: [...wanted],
     })),
   open(path) {

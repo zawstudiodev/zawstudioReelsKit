@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.profiles import RATIOS, VERTICAL
+from reelskit.film.clip_look import Correction
 from reelskit.film.validation import validate_film
 from reelskit.motion.spec import MotionSpec, load_spec, problems
 from reelskit.project.config import warnings
-from support import ROOT, film_spec, scene, touch
+from support import ROOT, cube_file, film_spec, scene, touch
 
 
 class MotionSpecTests(unittest.TestCase):
@@ -110,6 +111,21 @@ class MotionSpecTests(unittest.TestCase):
         self.assertEqual(
             problems(MotionSpec("a.html", 3, score="song.mp3"), self.root),
             ["motion.json: score must be a Python file with a compose() function, not song.mp3"],
+        )
+
+    def test_look_of_the_clips_is_read_and_checked(self) -> None:
+        for name in ("a.html", "a.mp4"):
+            touch(self.root / name)
+        cube_file(self.root / "warm.cube")
+        spec = self.load(page="a.html", duration=3, lut="warm.cube", corrections=[{"file": "a.mp4", "red": 1.1}])
+        self.assertEqual((spec.lut, spec.corrections), ("warm.cube", (Correction("a.mp4", red=1.1),)))
+        self.assertEqual(problems(spec, self.root), [])
+        self.assertEqual(
+            problems(MotionSpec("a.html", 3, lut="b.cube", corrections=(Correction("b.mp4"),)), self.root),
+            [
+                "motion.json: corrections: missing file b.mp4",
+                "motion.json: missing LUT file: b.cube (put it in work/assets/luts)",
+            ],
         )
 
     def test_folder_that_the_page_cannot_get_is_reported(self) -> None:

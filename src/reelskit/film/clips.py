@@ -4,7 +4,7 @@ import json
 import shutil
 import subprocess
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +12,7 @@ from reelskit import progress
 from reelskit.delivery.video_input import is_turned, video_input
 from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
 from reelskit.film.clip_fill import background, blur_size, on_background
+from reelskit.film.clip_look import Look, look_at, look_problems, lut_problems
 from reelskit.film.clip_speed import Pace, read_pace, sound_graph, speed_steps
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
@@ -49,7 +50,8 @@ class Source(VideoColors):
 class Part:
     """The part of a video that one scene shows, with the frames of the film that it fills.
 
-    ``plan`` moves the pictures against the shake, and ``pace`` is there for a clip with its own speed.
+    ``plan`` moves the pictures against the shake, ``pace`` is there for a clip with its own speed, and ``look`` changes
+    the colors.
     """
 
     clip: Clip
@@ -57,6 +59,7 @@ class Part:
     frames: range
     plan: Plan | None = None
     pace: Pace | None = None
+    look: Look = field(default_factory=Look)
 
 
 def _ask(file: Path, *arguments: str) -> str:
@@ -98,9 +101,10 @@ def read_source(file: Path) -> Source:
     )
 
 
-def _part(clip: Clip, frames: range, root: Path, fps: int) -> Part:
+def _part(spec: FilmSpec, clip: Clip, frames: range, root: Path) -> Part:
     source = read_source((root / clip.file).resolve())
-    return Part(clip, source, frames, pace=read_pace(clip.ramp, source.file, fps, len(frames) / fps))
+    pace = read_pace(clip.ramp, source.file, spec.fps, len(frames) / spec.fps)
+    return Part(clip, source, frames, pace=pace, look=look_at(source.file, root, spec.corrections, spec.lut_of(clip)))
 
 
 def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
@@ -108,7 +112,7 @@ def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
     parts = [(scene.clip, scene.frames(spec.fps)) for scene in spec.scenes if scene.clip is not None]
     if parts and shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, a film with clips needs it")
-    return [_part(clip, frames, root, spec.fps) for clip, frames in parts]
+    return [_part(spec, clip, frames, root) for clip, frames in parts]
 
 
 def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
@@ -175,11 +179,16 @@ def _moves_file(number: int) -> str:
     return f"clip{number}.trf"
 
 
-def save_moves(parts: Sequence[Part], folder: Path) -> None:
-    """Write the planned moves into the folder where ffmpeg runs."""
+def _lut_file(number: int) -> str:
+    return f"clip{number}.cube"
+
+
+def save_files(parts: Sequence[Part], folder: Path) -> None:
+    """Write the planned moves and the LUTs into the folder where ffmpeg runs."""
     for number, part in enumerate(parts):
         if part.plan is not None:
             part.plan.save(folder / _moves_file(number))
+        part.look.save(folder / _lut_file(number))
 
 
 def _place(frames: range) -> list[str]:
@@ -220,6 +229,11 @@ def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[st
     return [on_background(clip, picture, background(clip, cover, size, fps, number), number)]
 
 
+def still_filters(source: Source, size: tuple[int, int]) -> str:
+    """Return the filters for one whole picture inside the size, in the colors that the look of a clip gets."""
+    return ",".join([*video_colors(source), *_fit("contain", size), "setsar=1", "format=rgb24"])
+
+
 def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
     scale, is_stabilized = _placed(part.clip, size)[0], part.plan is not None
     pictures, speed = speed_steps(part.pace, _frame_rate(part, fps), scale, is_stabilized=is_stabilized)
@@ -228,6 +242,7 @@ def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> Clip
         colors=video_colors(part.source),
         stabilize=transform(_moves_file(number)) if is_stabilized else (),
         speed=speed,
+        look=part.look.steps(_lut_file(number)),
         fit=_filled(part.clip, size, fps, number),
     )
 
@@ -316,7 +331,7 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
 
 def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
     """Return what stops a clip from filling its scene. Without ffmpeg only the presence of the files is checked."""
-    problems: list[str] = []
+    problems = look_problems(root, spec.corrections, spec.lut)
     can_read = not _missing_programs()
     for index, scene in enumerate(spec.scenes, start=1):
         if scene.clip is None:
@@ -331,6 +346,7 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
             except ValueError as error:
                 found = [str(error)]
         found += scene.clip.problems(root, spec.size[1])
+        found += lut_problems(root, scene.clip.lut)
         problems += [f"scene {index}: {problem}" for problem in found]
     return problems
 

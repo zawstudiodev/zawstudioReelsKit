@@ -11,6 +11,7 @@ from reelskit.delivery.profiles import PLATFORMS, VERTICAL, Platform, Ratio, rat
 from reelskit.delivery.settings import default_for, own_ratio, read_json
 from reelskit.delivery.timing import first_frame
 from reelskit.film.clip_fill import Fill
+from reelskit.film.clip_look import Correction
 from reelskit.film.clip_speed import Ramp, read_ramp
 from reelskit.film.layout import Position, TextBlock, grown, place_problem, placed, require_known
 from reelskit.film.ratios import Change
@@ -62,7 +63,8 @@ class Logo:
 class Clip(Fill):
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
-    ``stabilize`` is true, false or a strength. ``speed`` is a number or a list of points.
+    ``stabilize`` is true, false or a strength. ``speed`` is a number or a list of points. ``lut`` replaces the one of
+    the film, and an empty text leaves it out.
     """
 
     file: str
@@ -71,6 +73,7 @@ class Clip(Fill):
     volume: float = 0
     stabilize: object = False
     speed: object = 1
+    lut: str | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -253,6 +256,8 @@ class FilmSpec(TargetFields):
     duck_db: float | None = None
     composition: str | None = None
     tracks: tuple[SoundTrack, ...] = ()
+    lut: str | None = None
+    corrections: tuple[Correction, ...] = ()
     params: Mapping[str, params.Value] = field(default_factory=dict)
 
     @property
@@ -268,10 +273,14 @@ class FilmSpec(TargetFields):
 
     @property
     def recordings(self) -> list[str]:
-        """Own video, picture and sound files that the film shows or plays."""
+        """Own video, picture and sound files that the film shows or plays, and the LUTs of its clips."""
         clips = [scene.clip for scene in self.scenes if scene.clip]
         shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
-        return [*shown, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
+        luts = filter(None, map(self.lut_of, clips))
+        return [*shown, *(sound.file for sound in (*self.sounds.values(), *self.tracks)), *luts]
+
+    def lut_of(self, clip: Clip) -> str | None:
+        return self.lut if clip.lut is None else clip.lut
 
     @property
     def volume_db(self) -> float:

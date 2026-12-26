@@ -474,6 +474,37 @@ CATALOGUE = (
     ),
     ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),
     ("clip.fill_image", r"^cannot read the fill image .+, save it as PNG$"),
+    (
+        "look.missing_lut",
+        (
+            rf"(^{_FILE}(scene \d+: )?missing LUT file: .+ \(put it in work/assets/luts\)"
+            r"|: there is no file .+\. Put the LUT there or correct the path, which starts at the folder of "
+            r"the film page)$"
+        ),
+    ),
+    (
+        "look.unreadable_lut",
+        (
+            r"(^|: )cannot use the LUT .+\. Export it again as a 3D LUT in the \.cube format for BT\.709 "
+            r"\(Rec\.709\) video$"
+        ),
+    ),
+    ("look.repeated_clip", rf"^{_FILE}corrections: .+ is there \d+ times, keep one$"),
+    (
+        "look.setting",
+        (
+            rf"^({_FIELD})?(exposure must be from \S+ to \S+ stops"
+            r"|(contrast|red|blue) must be from \S+ to \S+, and 1 changes nothing)$"
+        ),
+    ),
+    ("match.found", r": exposure [+-][\d.]+ stops, contrast [\d.]+, red [\d.]+, blue [\d.]+$"),
+    ("match.limit", r"^the clips differ too much for a simple correction, which stops at the limit of [\w, ]+$"),
+    ("match.not_measured", r" is too dark or too bright to measure its colors$"),
+    ("match.columns", r"^from left to right: "),
+    ("match.saved", r"^correction saved in (?P<file>.+), the old file is \S.*$"),
+    ("match.use_lut", r'^To use the LUT in the film, write "lut": ".+" into .+$'),
+    ("match.nothing_to_do", r"^name another clip with --to or a LUT with --lut$"),
+    ("match.own_page", r"^the clips of this film are in its HTML file, so film\.json cannot change their colors$"),
     ("recommend.reason", r"^\d+ fps: "),
     ("recommend.choose", r"^To choose yourself: "),
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),

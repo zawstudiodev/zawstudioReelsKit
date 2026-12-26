@@ -216,6 +216,17 @@ class PlaceTests(unittest.TestCase):
         clip = {"file": "clip.mp4", "fit": "contain", "fill": "image", "fill_image": "wall.jpg"}
         self.assertEqual(film_spec(scenes=[scene(clip=clip)]).recordings, ["clip.mp4", "wall.jpg"])
 
+    def test_every_clip_has_the_lut_of_the_film_or_its_own(self) -> None:
+        clips = [{"file": "clip.mp4"} | changes for changes in ({}, {"lut": "own.cube"}, {"lut": ""})]
+        spec = film_spec(scenes=[scene(clip=clip) for clip in clips], lut="film.cube")
+        self.assertEqual([spec.lut_of(item.clip) for item in spec.scenes if item.clip], ["film.cube", "own.cube", ""])
+        self.assertEqual(spec.recordings, ["clip.mp4", "clip.mp4", "clip.mp4", "film.cube", "own.cube"])
+        self.assertEqual(film_spec(lut="film.cube").recordings, [])
+
+    def test_wrong_correction_is_named(self) -> None:
+        with self.assertRaisesRegex(ValueError, "corrections item 2: contrast must be from 0.5 to 2"):
+            film_spec(corrections=[{"file": "a.mp4"}, {"file": "b.mp4", "contrast": 9}])
+
 
 if __name__ == "__main__":
     unittest.main()

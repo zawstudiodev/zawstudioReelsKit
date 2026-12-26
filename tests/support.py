@@ -5,8 +5,8 @@ import json
 import struct
 import sys
 import unittest
-from collections.abc import Mapping, Sequence
-from itertools import pairwise
+from collections.abc import Callable, Mapping, Sequence
+from itertools import pairwise, product
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -99,6 +99,14 @@ def left_behind(parent: Path, name: str = "reels-render-1") -> Path:
         own_name = folder.name
     touch(parent / name / MARKER, text.replace(own_name, name).encode())
     return parent / name
+
+
+def cube_file(path: Path, change: Callable[..., Sequence[float]] = lambda *color: color, size: int = 2) -> Path:
+    """Write a LUT that gives every color from 0 to 1 what ``change(red, green, blue)`` returns."""
+    steps = [step / (size - 1) for step in range(size)]
+    colors = (change(red, green, blue) for blue, green, red in product(steps, repeat=3))
+    rows = [" ".join(f"{value:.6f}" for value in color) for color in colors]
+    return touch(path, "\n".join([f"LUT_3D_SIZE {size}", *rows]).encode())
 
 
 def link(path: Path, target: Path) -> None:

@@ -13,6 +13,7 @@ from unittest import mock
 from urllib.parse import quote
 
 from reelskit.delivery.video_input import video_input
+from reelskit.film.clip_look import Correction, Look
 from reelskit.film.clip_speed import Pace, read_ramp
 from reelskit.film.stabilize import Plan
 from reelskit.motion import clips
@@ -20,10 +21,11 @@ from reelskit.motion.access import OUTSIDE, Access, film_access
 from reelskit.motion.camera import MotionError
 from reelskit.motion.clips import ClipPictures, Cut, Recording
 from reelskit.motion.spec import MotionSpec
-from support import link, touch
+from support import cube_file, link, touch
 
 PAGE = "work/projects/demo/film/index.html"
 CACHE = "work/projects/demo/.cache/clips"
+SPEC = MotionSpec(PAGE, 3)
 Usage = namedtuple("Usage", "total used free")
 
 
@@ -34,7 +36,7 @@ def cut(**changes: Any) -> Cut:
 
 def page_clip(**changes: Any) -> dict[str, Any]:
     clip = {"name": 'clip("../assets/a.mp4")', "path": "/work/projects/demo/assets/a.mp4", "from": 1, "speed": 2}
-    return clip | {"stabilize": False, "pictures": [2, 0, 1]} | changes
+    return clip | {"stabilize": False, "lut": None, "pictures": [2, 0, 1]} | changes
 
 
 def answer(stream: dict[str, Any], **file: str) -> dict[str, Any]:
@@ -137,25 +139,59 @@ class FileTests(unittest.TestCase):
     def test_address_of_the_page_becomes_a_file(self) -> None:
         file = touch(self.root / "work/50% C#/zdjęcie 1.mp4")
         clip = page_clip(path="/work/50%25%20C%23/zdj%C4%99cie%201.mp4")
-        found = clips.read_cut(clip, self.access(PAGE, "work/50% C#"), 30)
+        found = clips.read_cut(clip, self.access(PAGE, "work/50% C#"), SPEC)
         self.assertEqual(found.file, file.resolve())
         self.assertEqual((found.start, found.ramp, found.pictures), (1, read_ramp(2), (0, 1, 2)))
 
     def test_clip_follows_the_folder_rules_of_the_page(self) -> None:
         touch(self.root / "work/projects/client/video 1.mp4")
         with self.assertRaises(MotionError) as error:
-            clips.read_cut(page_clip(path="/work/projects/client/video%201.mp4"), self.access(), 30)
+            clips.read_cut(page_clip(path="/work/projects/client/video%201.mp4"), self.access(), SPEC)
         message = f'cannot load work/projects/client/video 1.mp4 of clip("../assets/a.mp4"): {OUTSIDE}'
         self.assertEqual(str(error.exception), message)
 
     def test_missing_clip_is_named(self) -> None:
         with self.assertRaises(MotionError) as error:
-            clips.read_cut(page_clip(), self.access(), 30)
+            clips.read_cut(page_clip(), self.access(), SPEC)
         self.assertEqual(
             str(error.exception),
             'clip("../assets/a.mp4"): there is no file work/projects/demo/assets/a.mp4. '
             "Put the video there or correct the path, which starts at the folder of the film page",
         )
+
+    def test_clip_has_the_look_of_the_film_or_its_own_lut(self) -> None:
+        for name in ("work/projects/demo/assets/a.mp4", "work/assets/video/b.mp4"):
+            touch(self.root / name)
+        film, own = (cube_file(self.root.resolve() / "work/assets/luts" / name) for name in ("film.cube", "own 1.cube"))
+        correction = Correction("work/projects/demo/assets/a.mp4", 1)
+        spec = MotionSpec(PAGE, 3, lut="work/assets/luts/film.cube", corrections=(correction,))
+        address = "/work/assets/luts/own%201.cube"
+        for lut, expected in ((None, film), (address, own), ("", None)):
+            with self.subTest(lut=lut):
+                found = clips.read_cut(page_clip(lut=lut), self.access(), spec)
+                self.assertEqual(found.look, Look(correction, expected))
+        other = clips.read_cut(page_clip(path="/work/assets/video/b.mp4", lut=""), self.access(), spec)
+        self.assertEqual(other.look, Look())
+
+    def test_wrong_lut_of_a_clip_is_named(self) -> None:
+        for name in (
+            "work/projects/demo/assets/a.mp4",
+            "work/projects/demo/assets/x.cube",
+            "work/projects/client/b.cube",
+        ):
+            touch(self.root / name)
+        for address, message in (
+            (
+                "/work/projects/demo/assets/none.cube",
+                ": there is no file work/projects/demo/assets/none.cube. Put the LUT",
+            ),
+            ("/work/projects/demo/assets/x.cube", ": cannot use the LUT x.cube: line 1 is unknown: x"),
+            ("/work/projects/client/b.cube", OUTSIDE),
+        ):
+            with self.subTest(address=address), self.assertRaises(MotionError) as error:
+                clips.read_cut(page_clip(lut=address), self.access(), SPEC)
+            self.assertIn('clip("../assets/a.mp4")', str(error.exception))
+            self.assertIn(message, str(error.exception))
 
     def test_file_outside_the_folder_of_reels_is_refused(self) -> None:
         outside = Path(self.enterContext(tempfile.TemporaryDirectory())) / "private.mp4"
@@ -166,7 +202,7 @@ class FileTests(unittest.TestCase):
             paths += [f"/..%5C{outside.parent.name}%5Cprivate.mp4", f"/%5C%5Clocalhost%5C{drive}$%5C{quote(rest[1:])}"]
         for path in paths:
             with self.subTest(path=path), self.assertRaises(MotionError):
-                clips.read_cut(page_clip(path=path), self.access(), 30)
+                clips.read_cut(page_clip(path=path), self.access(), SPEC)
 
     def test_unusable_file_is_explained(self) -> None:
         empty = json.dumps({"streams": [], "format": {}})
@@ -282,6 +318,14 @@ class ArgumentTests(unittest.TestCase):
         filters = " ".join(clips.cut_arguments(cut(stabilize=1), recording, (1080, 1920), run, Path("out")))
         self.assertEqual(sorted(names, key=filters.index), list(names))
 
+    def test_look_comes_after_the_speed_and_before_the_size(self) -> None:
+        look = Look(Correction("a.mp4", 0.5), Path("warm.cube"))
+        recording = Recording(1080, 1920, pace=Pace(read_ramp([[0, 1], [1, 4]]), Fraction(60), 30))
+        arguments = clips.cut_arguments(cut(look=look), recording, (1080, 1920), range(3), Path("out"))
+        names = (",fps=30:round=up:", "scale=in_color_matrix=bt709:", "lutrgb=", "lut3d=look.cube:", "scale=1080:1920:")
+        filters = arguments[arguments.index("-vf") + 1]
+        self.assertEqual(sorted(names, key=filters.index), list(names))
+
     def test_only_hdr_is_tone_mapped(self) -> None:
         for transfer, expected in (("arib-std-b67", True), ("smpte2084", True), ("bt709", False)):
             with self.subTest(transfer=transfer):
@@ -356,6 +400,20 @@ class PrepareTests(unittest.TestCase):
                 self.assertEqual(self.commands, [])
             else:
                 pictures.prepare(self.camera)
+
+    def test_lut_lies_where_ffmpeg_runs_and_is_never_replaced(self) -> None:
+        lut = cube_file(self.root / "work/projects/demo/assets/warm.cube")
+        self.camera.list_clips.return_value = [page_clip(lut="/work/projects/demo/assets/warm.cube"), page_clip()]
+        with self.assertRaisesRegex(ValueError, "Choose another --out"):
+            self.pictures(out=lut).prepare(self.camera)
+        found: list[bool] = []
+
+        def cut_run(arguments: list[str], folder: Path) -> None:
+            found.append((folder / clips.LUT_FILE).is_file())
+            self.run_ffmpeg(arguments, folder)
+
+        self.pictures(run=cut_run).prepare(self.camera)
+        self.assertEqual(found, [True, False])
 
     def stabilized(self, *shown: int, whole_film: Sequence[int], **changes: Any) -> mock.Mock:
         """Prepare a film with a shaky clip and return the replaced measurement."""

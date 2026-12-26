@@ -31,6 +31,7 @@ flowchart LR
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
+| `reels match <folder> <clip> --to <clip>` | colors | corrects light, contrast and white balance of a clip so that it fits another one, and saves a picture with before and after, see [Colors of the clips](#colors-of-the-clips) |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
@@ -69,7 +70,7 @@ All JSON files are UTF-8. A BOM, the hidden mark that Windows PowerShell 5.1 and
 is accepted in the files below and in `manifest.json`. The kit saves its files without it.
 In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, which every command refuses.
 
-`--out` saves the result somewhere else: `render` and `loop` need a name that ends with `.mp4`, `frames` and `wave` one that ends with `.png`, `cover` one that ends with `.png`, `.jpg` or `.jpeg`,
+`--out` saves the result somewhere else: `render` and `loop` need a name that ends with `.mp4`, `frames` and `wave` one that ends with `.png`, `cover` and `match` one that ends with `.png`, `.jpg` or `.jpeg`,
 `preview-image` one that ends like its format, `review` one that ends with `.html`, and `credits` one that ends with `.txt`.
 Another name or a folder stops the command before any work starts.
 
@@ -458,6 +459,8 @@ Platforms with the same film share one file on the disk when the file system all
 | `samples` | no | shots per frame averaged into motion blur, default from the quality |
 | `shutter` | no | fraction of the frame with an open shutter, from 0 to 1 |
 | `target_lufs` | no | [loudness](#loudness-target) of the finished film, from −70 to −5; `audio_lufs` is its older name and still works |
+| `lut` | no | `.cube` file that changes the colors of every `clip()`, path from the folder where you run `reels`, see [Colors of the clips](#colors-of-the-clips) |
+| `corrections` | no | list of color corrections, one for each video file, see [Colors of the clips](#colors-of-the-clips) |
 | `allow_network` | no | list of addresses outside the film that the page may use, such as `["https://example.com"]`, default none, see [network access](11-security-privacy.md#network-access-of-a-film-page) |
 | `allow_folders` | no | list of folders outside the project that the page may read, paths from the folder where you run `reels`, see [what a film page can read](11-security-privacy.md#what-a-film-page-can-read) |
 | `params` | no | values that a command can change, such as a name or a price, see [parameters](#parameters) |
@@ -647,6 +650,8 @@ A composition is drawn by [HyperFrames](03-providers.md#hyperframes-optional-tes
 | `duck_db` | no | how much the music is lowered while the voice speaks, from 0 to 40 dB, default 12 |
 | `tracks` | no | several sounds that start at their own times, see [below](#several-sounds-at-their-own-times) |
 | `captions` | no | the lines of a `captions.json` shown over the film, see [captions of a text film](#captions-of-a-text-film) |
+| `lut` | no | `.cube` file that changes the colors of all clips, see [Colors of the clips](#colors-of-the-clips) |
+| `corrections` | no | list of color corrections, one for each video file, see [Colors of the clips](#colors-of-the-clips) |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 | `params` | no | as in `motion.json`, see [parameters](#parameters); not with a `composition` |
 
@@ -933,6 +938,7 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 | `fill` | only with `contain`: what fills the [space around the video](#space-around-a-wide-clip): `blur`, `color`, `gradient` or `image` |
 | `fill_color`, `fill_end_color` | `#RRGGBB` for `color` and `gradient`, by default from the brand theme |
 | `fill_image` | the picture for `image`, path from the repository root |
+| `lut` | `.cube` file for this clip instead of the `lut` of the film; `""` leaves it out, see [Colors of the clips](#colors-of-the-clips) |
 
 The video changes only on the frames of the film, whatever its own frame rate is. The picture stands upright, as the phone recorded it.
 Its sound follows its own time stamps, also when the frame rate changes or the microphone runs a little faster than the camera, so a long clip stays in sync to the end.
@@ -955,7 +961,8 @@ A quiet recording is raised together with its noise. The render stops when the u
 | HDR or wide colors, and an ffmpeg without the filters that convert them | `[FAIL]` |
 | a `y` outside the frame, a missing `fill_image`, or a field that the chosen `fill` does not use | `[FAIL]` |
 | `stabilize`, and an ffmpeg without `vidstabdetect` and `vidstabtransform` | `[FAIL]` |
-| no license in the nearest `manifest.json` | `[WARN]` |
+| a missing or unusable `.cube` file, and a correction for a missing video | `[FAIL]` |
+| no license for a video or a LUT in the nearest `manifest.json` | `[WARN]` |
 | no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
 
 ```text
@@ -1039,6 +1046,49 @@ Before the first point and after the last one the speed stays the same. In an an
 - **Sound.** Where the speed stays the same, the sound plays at that speed with its own pitch. It is silent while the speed changes, and then goes on in sync with the picture.
 - **Length.** A fast part uses up more of the video. `reels check` says when the clip ends before its scene.
 - **Render time.** Inventing the pictures for one second of a film in 1080 x 1920 took about 8 seconds in a test.
+
+#### Colors of the clips
+
+Clips from two phones or two times of the day rarely have the same colors. `reels match` compares two of them and corrects the first one:
+
+```text
+reels match work/projects/my-film work/assets/video/shop.mp4 --to work/assets/video/street.mp4
+
+work/assets/video/shop.mp4: exposure +0.68 stops, contrast 1.19, red 0.85, blue 1.3
+[OK] saved the comparison: work/projects/my-film/out/match.png
+from left to right: work/assets/video/shop.mp4 as it is, shop.mp4 with its correction, work/assets/video/street.mp4 as it is
+[OK] correction saved in work/projects/my-film/data/film.json, the old file is film.backup-1.json
+```
+
+**Look at `out/match.png` before the render.** It shows three moments of the clip before and after, next to the other clip. The command compares the average light and colors,
+so it works for clips that show something alike. A close-up of a red wall cannot match a street.
+
+The command writes into `film.json`, or into `motion.json` of an animated film. A LUT, a file with a table of colors that gives a film its look, comes from you:
+
+```json
+{
+  "lut": "work/assets/luts/warm.cube",
+  "corrections": [
+    { "file": "work/assets/video/shop.mp4", "exposure": 0.68, "contrast": 1.19, "red": 0.85, "blue": 1.3 }
+  ]
+}
+```
+
+| Value of a correction | Meaning | Range |
+|---|---|---|
+| `file` | the video. All scenes and every `clip()` with this file get the correction | |
+| `exposure` | light in stops, so 1 doubles it | from -3 to 3, default 0 |
+| `contrast` | above 1 light and dark move apart, below 1 they come closer; middle gray stays | from 0.5 to 2, default 1 |
+| `red`, `blue` | more or less light of this color for the white balance; green stays | from 0.25 to 4, default 1 |
+
+- **Only the clips change.** Texts, boxes, logos and the background keep their exact colors.
+- **Order.** The correction comes first and the LUT second, so the clips already fit together when the LUT gives all of them the same look.
+- **Bright places.** A correction that would push them above white bends there instead, so light skin and clouds keep their detail.
+- **Limits.** `reels match` never corrects more than 2 stops, contrast 1.4 and 1.6 for red and blue. It prints `[WARN]` when the clips differ more. You can write stronger values yourself.
+- **Try a LUT.** `reels match <folder> <clip> --lut <file>` saves the picture with before and after and changes no film file.
+- **Which LUT.** A 3D table in the `.cube` format, for normal video with BT.709 (Rec.709) colors. One for log recordings, such as S-Log3 or V-Log, fits only a clip recorded in that format.
+  Put it in `work/assets/luts/` and write its license into the [manifest](09-store-assets.md#manifest), as for a font.
+- **Animated films.** `clip(parent, file, { lut: '../assets/warm.cube' })` gives one clip its own LUT, and `lut: ''` none.
 
 ### Captions of a text film
 

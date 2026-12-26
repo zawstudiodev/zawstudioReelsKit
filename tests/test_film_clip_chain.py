@@ -9,11 +9,14 @@ class ClipChainTests(unittest.TestCase):
     def test_treatments_follow_one_order_however_they_are_given(self) -> None:
         chain = ClipChain(
             fit=["scale=9:16", "crop=9:16"],
+            look=["lut3d=warm.cube"],
             stabilize=["vidstabtransform"],
+            speed=["minterpolate"],
             frame_rate=["setpts=PTS", "fps=30"],
             colors=["zscale=p=bt709"],
         )
-        self.assertEqual(str(chain), "setpts=PTS,fps=30,zscale=p=bt709,vidstabtransform,scale=9:16,crop=9:16")
+        order = "setpts=PTS,fps=30,zscale=p=bt709,vidstabtransform,minterpolate,lut3d=warm.cube,scale=9:16,crop=9:16"
+        self.assertEqual(str(chain), order)
 
     def test_missing_treatment_leaves_no_filter(self) -> None:
         self.assertEqual(str(ClipChain(["fps=30"])), "fps=30")

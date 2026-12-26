@@ -256,6 +256,8 @@ NAMED = (
         "Look at the clip in the film, a calmer recording gives a steadier picture",
     ),
     ("clip.stabilized", "{}: stabilized, zoom 8%"),
+    ("match.found", "{}: exposure -0.5 stops, contrast 1.2, red 0.9, blue 1.1"),
+    ("match.not_measured", "{} is too dark or too bright to measure its colors"),
     ("beats.none", "{}: no clear beat, the sound has no hits that stand out"),
     ("versions.film_missing", "{} is missing, --remove 3 deletes its description"),
     ("versions.film_changed", "{} is not the saved film any more, another program changed it"),
@@ -340,6 +342,8 @@ class CatalogueTests(unittest.TestCase):
             ("clip of 3.2 s from 1 part saved: video/cut-01.mp4", "video/cut-01.mp4"),
             ("2 captions moved to the times of the clip: data/captions.json", "data/captions.json"),
             ("copy of the old captions saved: data/captions.backup-1.json", "data/captions.backup-1.json"),
+            ("correction saved in data/film.json, the old file is film.backup-1.json", "data/film.json"),
+            ("saved the comparison: out/match.png", "out/match.png"),
             ("saved as version 2, the same film is in out/reel.mp4", "out/reel.mp4"),
             ("9 values imported to work/assets/brand/theme.json", "work/assets/brand/theme.json"),
             ("cannot replace out/film.mp4: close the program that has it open", None),
@@ -517,6 +521,10 @@ class RealMessagesTests(unittest.TestCase):
                 ({"motion": MOTION | {"samples": 0, "shutter": 2}}, ["setting.motion_blur"] * 2),
                 ({"motion": MOTION | {"audio_lufs": 0}}, ["setting.loudness"]),
                 ({"motion": MOTION | {"audio_lufs": -16, "target_lufs": -16}}, ["setting.loudness"]),
+                ({"motion": MOTION | {"lut": "none.cube"}}, ["look.missing_lut"]),
+                ({"motion": MOTION | {"lut": "song.wav"}}, ["look.unreadable_lut"]),
+                ({"motion": MOTION | {"corrections": [{"file": "none.mp4"}]}}, ["file.missing"]),
+                ({"motion": MOTION | {"corrections": [{"file": "a.mp4", "contrast": 3}]}}, ["look.setting"]),
             )
         )
 
@@ -583,6 +591,12 @@ class RealMessagesTests(unittest.TestCase):
                 ({"film": FILM | {"audio": {"file": "song.wav", "volume": 2}}}, ["audio.volume"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "start_s": -1}}}, ["audio.time"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "fade_in_s": 9}}}, ["audio.fades"]),
+                ({"film": FILM | {"lut": "none.cube"}}, ["look.missing_lut"]),
+                ({"film": FILM | {"lut": "song.wav"}}, ["look.unreadable_lut"]),
+                ({"film": FILM | {"corrections": [{"file": "song.wav"}] * 2}}, ["look.repeated_clip"]),
+                ({"film": FILM | {"corrections": [{"file": "none.mp4"}]}}, ["file.missing"]),
+                ({"film": FILM | {"corrections": [{"file": "song.wav", "exposure": 4}]}}, ["look.setting"]),
+                ({"film": FILM | {"corrections": [{"file": "song.wav", "blue": 0}]}}, ["look.setting"]),
                 ({"film": FILM | {"provider": "none"}}, ["name.unknown"]),
                 ({"film": FILM | {"provider": "hyperframes"}}, ["composition.missing"]),
                 ({"film": FILM | {"composition": "reel/page.html"}}, ["composition.unused_fields"]),
@@ -773,6 +787,13 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("assets", "verify"), ["assets.changed"])
         touch(root / "music" / "one.wav", b"1")
         self.assertEqual(self.codes("assets", "verify"), ["assets.valid"])
+
+    def test_colors_of_clips(self) -> None:
+        self.write(film=FILM)
+        self.assertEqual(self.codes("match", PROJECT, "sea.mp4"), ["match.nothing_to_do"])
+        self.assertEqual(self.codes("match", PROJECT, "sea.mp4", "--lut", "warm.cube"), ["file.missing"])
+        self.write(film={"duration_s": 4, "composition": "page.html"})
+        self.assertEqual(self.codes("match", PROJECT, "sea.mp4", "--to", "shop.mp4"), ["match.own_page"])
 
     def test_skills(self) -> None:
         self.assertEqual(self.codes("skills", "list"), ["skills.no_repository"])

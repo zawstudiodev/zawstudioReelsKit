@@ -6,6 +6,7 @@ from pathlib import Path
 
 from reelskit.delivery.profiles import VERTICAL, Ratio, ratio_of
 from reelskit.delivery.settings import own_ratio, read_json
+from reelskit.film.clip_look import Correction, look_problems
 from reelskit.motion import access
 from reelskit.motion.network import address_problems
 from reelskit.project import params, theme
@@ -21,7 +22,7 @@ class MotionSpec(TargetFields):
     ``width`` and ``height`` are the layout of the page for the chosen ratio, not the output size, and a file can name
     only the vertical one. ``shutter`` is the exposed fraction of each frame. ``allow_network`` lists the addresses
     outside the film and ``allow_folders`` the folders outside the project that the page may use. ``params`` holds the
-    finished values of the parameters.
+    finished values of the parameters. ``lut`` changes the colors of every ``clip()`` without a LUT of its own.
     """
 
     page: str
@@ -36,6 +37,8 @@ class MotionSpec(TargetFields):
     audio_lufs: float | None = None
     allow_network: tuple[str, ...] = ()
     allow_folders: tuple[str, ...] = ()
+    lut: str | None = None
+    corrections: tuple[Correction, ...] = ()
     params: Mapping[str, params.Value] = field(default_factory=dict)
 
     @property
@@ -84,4 +87,5 @@ def problems(spec: MotionSpec, root: Path) -> list[str]:
     found += address_problems(spec.allow_network)
     if spec.score is not None and Path(spec.score).suffix.lower() != ".py":
         found.append(f"motion.json: score must be a Python file with a compose() function, not {spec.score}")
+    found += [f"motion.json: {problem}" for problem in look_problems(root, spec.corrections, spec.lut)]
     return found + access.problems(root, spec.page, spec.allow_folders)
