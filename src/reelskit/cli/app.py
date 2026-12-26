@@ -25,6 +25,7 @@ from reelskit.cli import (
     review,
     theme,
     versions,
+    voice,
     wave,
 )
 from reelskit.cli import credits as film_credits
@@ -37,6 +38,7 @@ COMMAND_GROUPS = (
     captions,
     beats,
     cut,
+    voice,
     render,
     versions,
     loop,

@@ -20,6 +20,9 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | review page that sends or loads something | no address in the page, a Content Security Policy that allows only its own script and style by hash | `delivery/review_page.py` |
 | commands for an agent or a terminal hidden in the notes of a client | size and type limits, control and invisible characters removed, every line printed as a quote, also when it is longer than the terminal | `project/notes.py` |
 | voice recording that leaves the computer | the speech model runs on this computer, only the model itself is downloaded, and only after a yes; no sign-in and no usage data are sent | `sound/speech_model.py` |
+| script that leaves the computer | the voice is made on this computer, only the model is downloaded, and only after a yes | `sound/voice.py` |
+| changed voice model | every file has a fixed address and a SHA-256 in the kit, a file with another one is deleted | `sound/voice_model.py`, `download.py` |
+| voice of a real person copied without consent | only the voices that come with a model, no field for a sample | `project/script.py` |
 | changed speech model | a name stands for one fixed commit of the published files | `sound/speech_model.py` |
 | committed recordings or secrets | ignored `out/`, `*.mp4`, `*.wav`, `cookies.txt`, `.env` | `.gitignore` |
 | unwanted publishing | no publishing code, consent required by the skills | `AGENTS.md` |

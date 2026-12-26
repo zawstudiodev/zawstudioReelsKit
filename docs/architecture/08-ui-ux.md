@@ -155,6 +155,7 @@ reels check work/projects/my-film --json
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
+| `voice` | `scenes` with `name`, `file`, `line` (a checksum of the text and the voice), `length`, `start`, `words` and `scene_length`, null when nothing limits it; `--list` gives `models` with `name`, `license`, `megabytes` and `voices` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
@@ -380,6 +381,23 @@ A new command needs no code for this, because every message that it prints with 
 | `cuts.captions_copy` | `copy of the old captions saved: work/projects/my-film/data/captions.backup-1.json` |
 | `cuts.captions_kept` | `work/projects/my-film/data/captions.json was not changed, because no recording has captions of its own. If its times belong to a recording, copy it to work/projects/my-film/video/talk.captions.json and cut again` |
 | `cuts.captions_text` | `talk.srt has no word times. These captions lost a part of their time and keep their whole text, compare them with the clip: 2, 3` |
+| `voice.no_script` | `no work/projects/my-film/data/script.json, write there what the voice says, for example {"language": "en", "scenes": [{"name": "hook", "text": "Three mistakes in every reel.", "scene": 1}]}` |
+| `voice.wrong_value` | `script.json: kokoro does not speak 'pl', it knows: en, es, fr, hi, it, pt` |
+| `voice.wrong_scene` | `script.json: hook: scene must be from 1 to 4, as in film.json, not 5` |
+| `voice.no_project` | `name the project folder with data/script.json, or add --list to see the voices` |
+| `voice.other_file` | `work/projects/my-film/assets/voice/hook.wav is not a file from reels voice, so it stays as it is. Rename or remove it` |
+| `voice.refused` | `Nothing was downloaded. Answer y or add --yes to load the voice model.` |
+| `voice.downloaded` | `kokoro-v1.0.onnx of the voice model kokoro downloaded` |
+| `voice.wrong_download` | `kokoro-v1.0.onnx is not the published file of the voice model kokoro, so it was deleted` |
+| `voice.no_model` | `the voice model kokoro is not on this computer yet, reels voice can download it` |
+| `voice.ready` | `the voice of hook is ready: 2.261 s` |
+| `voice.stopped` | `chatterbox stops after 39 s of speech, divide the text into more scenes` |
+| `voice.no_word_times` | `chatterbox does not tell when it says a word, so voice.json has no word times` |
+| `voice.too_long` | `the voice of hook takes 3.845 s and its scene 2 s: take out about 6 of 12 words, or let the scene end at 6.9 s` |
+| `voice.late` | `the voice of offer starts 1.845 s late, because the voice before it still speaks` |
+| `voice.saved` | `voice of the whole film saved: work/projects/my-film/assets/voice/voice-over.wav` |
+| `voice.not_played` | `The film does not play the voice yet, add to film.json: "voice": {"file": "work/projects/my-film/assets/voice/voice-over.wav"}` |
+| `voice.captions_saved` | `9 captions with the words of the script saved: work/projects/my-film/data/captions.json` |
 | `wave.place` | `1. 0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change` |
 | `wave.no_changes` | `` scene changes are unknown, because my-film.mp4 is missing: render the film with `reels render` to compare the hits with them `` |
 | `wave.no_sound` | `the film has no sound to show: motion.json has no score, a Python file with compose()` |
@@ -468,6 +486,7 @@ A new command needs no code for this, because every message that it prints with 
 | `credits.incomplete` | `` Song needs its author for CC BY 4.0: write the name in the `author` field of its entry in work/assets/manifest.json `` |
 | `credits.license_terms` | `work/assets/music/song.wav: CC BY-NC 4.0 does not allow commercial use, such as an advert or a film for a client` |
 | `credits.file_changed` | `` work/assets/music/song.wav: the file changed after the last scan, so its entry in work/assets/manifest.json and this credit may belong to another file. Check the title, author, source and license there, then run `reels assets scan` `` |
+| `download.failed` | `raw.githubusercontent.com answered with status 503 (Service Unavailable)` |
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |
@@ -495,6 +514,7 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
+| `doctor.voice` | `voice: missing kokoro-onnx for a voice-over from a script, optional` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |

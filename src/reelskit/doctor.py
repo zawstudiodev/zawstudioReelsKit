@@ -14,7 +14,7 @@ from reelskit.film.hyperframes import INSTALL, PROGRAM
 from reelskit.motion.camera import CHROMIUM_FIX, NOT_INSTALLED
 from reelskit.motion.render import PACKAGES, packages_fix
 from reelskit.project import workspace
-from reelskit.sound import speech_filter, speech_model
+from reelskit.sound import speech_filter, speech_model, voice_model
 
 PYTHON_FIX = {
     "win32": "winget install Python.Python.3.14",
@@ -128,6 +128,14 @@ def check_whisper_filter() -> Finding:
     return Finding("whisper filter", not problem, problem or "found, with word times", fix, optional=True)
 
 
+def check_voice() -> Finding:
+    """Look for the package of the usual model. The others have their own extras."""
+    model = voice_model.MODELS[voice_model.DEFAULT]
+    missing = ", ".join(voice_model.missing_packages(model))
+    message = f"missing {missing} for a voice-over from a script" if missing else "kokoro-onnx is installed"
+    return Finding("voice", not missing, message, packages_fix(model.extra), optional=True)
+
+
 def examine(root: Path) -> list[Finding]:
     system = sys.platform if sys.platform in FFMPEG_FIX else "linux"
     return [
@@ -139,6 +147,7 @@ def examine(root: Path) -> list[Finding]:
         check_hyperframes(),
         check_speech(),
         check_whisper_filter(),
+        check_voice(),
     ]
 
 

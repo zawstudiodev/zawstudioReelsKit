@@ -1,0 +1,1 @@
+`reels voice` reads the script in `data/script.json` aloud with a speech model on your computer, one file for each scene. It says which scene is too short for its text, marks the files as made by AI and can write captions with the exact time of every word.

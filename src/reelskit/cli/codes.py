@@ -443,6 +443,52 @@ CATALOGUE = (
             r"with the clip: \d+(, \d+)*( and \d+ more)?$"
         ),
     ),
+    ("voice.no_script", r"^no .+, write there what the voice says, for example \{.+\}$"),
+    (
+        "voice.wrong_value",
+        (
+            rf"^({_FIELD})?(unknown voice (model )?'.*'(, use| for '.*', use) one of: .+"
+            r"|\w+ does not speak '.*', it knows: .+|speed must be from \S+ to \S+, not \S+"
+            r"|\w+ has only its own speed, so leave out speed|scenes is empty, add at least one scene"
+            r"|the name \S+ is used twice, every scene needs its own"
+            r"|name must have only a-z, 0-9 and single hyphens and not be .+, not '.*'|seed must be 0 or more, not \S+"
+            r"|scene already gives the time, so leave out start and end|end works only together with start)$"
+        ),
+    ),
+    (
+        "voice.wrong_scene",
+        (
+            rf"^{_JSON}[a-z0-9-]+: (scene needs a film\.json with scenes, give start and end instead"
+            r"|scene must be from 1 to \d+, as in film\.json, not \S+"
+            r"|starts before the scene above it, write them in their order)$"
+        ),
+    ),
+    ("voice.no_project", r"^name the project folder with data/script\.json, or add --list to see the voices$"),
+    ("voice.other_file", r" is not a file from reels voice, so it stays as it is\. Rename or remove it$"),
+    ("voice.refused", r"^Nothing was downloaded\. Answer y or add --yes to load the voice model\.$"),
+    ("voice.downloaded", r"^\S+ of the voice model \w+ downloaded$"),
+    ("voice.wrong_download", r"^\S+ is not the published file of the voice model \w+, so it was deleted$"),
+    ("voice.no_model", r"^the voice model \w+ is not on this computer yet, reels voice can download it$"),
+    ("voice.ready", r"^the voice of \S+ (is ready|has not changed): \S+ s$"),
+    ("voice.stopped", r"^\w+ stops after \d+ s of speech, divide the text into more scenes$"),
+    ("voice.no_word_times", r"^\w+ does not tell when it says a word, so voice\.json has no word times$"),
+    (
+        "voice.too_long",
+        (
+            r"^the voice of \S+ takes \S+ s and its scene \S+ s: take out about \d+ of \d+ words, or let the scene end "
+            r"at \S+ s$"
+        ),
+    ),
+    ("voice.late", r"^the voice of \S+ starts \S+ s late, because the voice before it still speaks$"),
+    ("voice.saved", r"^voice of the whole film saved: (?P<file>[^\n]+)"),
+    (
+        "voice.not_played",
+        (
+            r'^The film does not play the voice yet, (add to film\.json: "voice": \{"file": ".+"\}'
+            r"|load .+ with for_score\(\) in its score)$"
+        ),
+    ),
+    ("voice.captions_saved", r"^\d+ captions with the words of the script saved: (?P<file>[^\n]+)"),
     (
         "wave.place",
         (
@@ -690,6 +736,14 @@ CATALOGUE = (
             r"program that uses it|the file changed after the last scan, so its entry in .+)$"
         ),
     ),
+    (
+        "download.failed",
+        (
+            r"^(refused to download over an address without https: .+|\S+ answered with status \d+ \(.*\)"
+            r"|no answer from \S+: .+|the file on \S+ is larger than \d+ MB, so it was refused"
+            r"|the download from \S+ stopped(: .+| before its end))$"
+        ),
+    ),
     ("skills.valid", r"^\d+ skills$"),
     ("skills.copied", r"^copied: (?P<file>[^\n]+)"),
     ("skills.not_needed", r"^\w+ reads \.agents/skills directly, "),
@@ -717,6 +771,7 @@ CATALOGUE = (
     ("doctor.hyperframes", r"^hyperframes: "),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
+    ("doctor.voice", r"^voice: "),
     ("doctor.engines", r"^ready engines: "),
     ("ci.result", r"^CI: "),
     ("ci.check", r"^(tests|compile|skills|projects|assets|privacy): "),

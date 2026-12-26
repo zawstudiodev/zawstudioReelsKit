@@ -24,6 +24,7 @@ flowchart LR
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
+| `reels voice <folder>` | sound | reads the script in [`data/script.json`](#datascriptjson) aloud with a speech model on your computer, one file per scene, and names the scenes that are too short for their text |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
@@ -914,6 +915,86 @@ Fields that the kit does not know, such as `speaker`, stay in the file, although
 The kit does not hear who speaks. `Anna:` does not stop it either, because a sentence can start in the same way: "Remember: check the chain".
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
+
+## `data/script.json`
+
+A local speech model can read your script aloud, one sound file for each scene. The text never leaves the computer.
+
+```sh
+python -m pip install -e ".[voice]"
+reels voice work/projects/launch --captions
+```
+
+```json
+{
+  "language": "en",
+  "voice": "af_heart",
+  "scenes": [
+    { "name": "hook", "text": "Three mistakes in every reel.", "scene": 1 },
+    { "name": "offer", "text": "Write to us today.", "scene": 2 }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `language` | code of two letters; `reels voice --list` shows what each model speaks |
+| `scenes` | the scenes in the order of the film, each with `name` and `text` |
+| `model` | `kokoro` (default) or `chatterbox` |
+| `voice` | a voice of the model for this language; without it the first one of the list |
+| `speed` | from 0.5 to 2, default 1; only with `kokoro` |
+| `scenes[].scene` | number of the scene in `film.json`, counted from 1. The voice starts with it and should end before it does |
+| `scenes[].start`, `end` | seconds of the film, instead of `scene`. An animated film needs them, because its scenes are only in its page |
+| `scenes[].seed` | a whole number, default 0. `chatterbox` speaks differently with every number, so change it when a scene sounds wrong |
+
+A scene without a time starts 0.3 s after the voice before it. Two voices never speak at once: the later one waits, with a `[WARN]`.
+
+```text
+[OK] the voice of hook is ready: 1.9 s
+[OK] the voice of offer is ready: 2.6 s
+scene  starts at  voice  scene length  file
+-----  ---------  -----  ------------  ----------------------
+hook   0:00.000   1.9 s  2 s           assets/voice/hook.wav
+offer  0:02.000   2.6 s  2 s           assets/voice/offer.wav
+[WARN] the voice of offer takes 2.6 s and its scene 2 s: take out about 1 of 4 words, or let the scene end at 4.6 s
+[OK] voice of the whole film saved: work/projects/launch/assets/voice/voice-over.wav
+```
+
+The command changes neither your text nor the film. It writes these files:
+
+| File | Content |
+|---|---|
+| `assets/voice/<name>.wav` | the voice of one scene |
+| `assets/voice/voice-over.wav` | all of them at their times in the film |
+| `assets/voice/manifest.json` | marks every file as made by AI, with the model and its voice, see [the manifest](09-store-assets.md#manifest) |
+| `data/voice.json` | length and start of every scene, and the time of every word from the start of its file |
+| `data/captions.json` | only with `--captions`: your words, exactly as you wrote them, with the time at which the voice says them. Older captions are kept as a copy |
+
+- **Text film:** add `"voice": { "file": "work/projects/launch/assets/voice/voice-over.wav" }` to `film.json`. [Music](#a-voice-with-music) then gets quieter under it.
+- **Animated film:** `for_score(path)` from `reelskit.sound.voice` returns the voice for the `compose()` function in `score.py`: `bus.add(for_score(path), 0)`.
+- **A changed scene is spoken again, the others stay.** A file that somebody else put in the folder under the same name is never replaced.
+- **Numbers and names** are read as the model knows them. When it says one wrong, write it in the script as it sounds, for example `twenty twenty-seven`.
+- `reels check` compares the script with the scenes of the film.
+
+### Speech models
+
+| `model` | Extra | Languages | Download | License |
+|---|---|---|---|---|
+| `kokoro`: [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) with [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | `voice` | en, es, fr, hi, it, pt | 354 MB | Apache 2.0, the package MIT |
+| `chatterbox`: [Chatterbox Multilingual](https://github.com/resemble-ai/chatterbox) | `voice-chatterbox` | 18 languages, Polish too | 3207 MB, and several packages with PyTorch | MIT |
+
+A model is downloaded once, after you answer `y` or add `--yes`. The question names the size, the address and the license. The kit compares the checksum of
+every file and keeps it in the cache folder of your system, under `zawstudioReelsKit/voices`. After that the command works without the internet.
+Both models run on the processor.
+
+- **Kokoro** is small and faster than real time on a usual computer. It gives the time of every word by itself. It has no Polish voice.
+  Its package installs `phonemizer` and eSpeak NG, which have the GPL 3.0 license. The kit only calls them and does not contain them.
+- **Chatterbox** needed about 3 minutes for one sentence without a graphics card. Its authors no longer develop it. It says at most about 40 s per scene and hides an
+  inaudible watermark in every sound. It does not know when it says a word, so `--captions` also needs the [`speech` extra](#captions-from-a-recording).
+- **Polish:** no model is recommended yet. The Polish of Chatterbox works in the kit, but no person has compared its quality. Listen to the whole voice before you use it.
+- **No copy of a person.** The kit uses only the voices that come with a model. It has no field for a sample of somebody's voice.
+
+Licenses, sizes and languages were checked on 2026-12-26.
 
 ## `data/timeline.json`
 

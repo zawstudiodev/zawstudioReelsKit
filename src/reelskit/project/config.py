@@ -14,7 +14,7 @@ from reelskit.film.providers import get_provider
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, theme
+from reelskit.project import captions, cut_list, script, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
@@ -154,10 +154,19 @@ def _cut_list_problems(path: Path) -> list[str]:
     return []
 
 
+def _script_problems(path: Path) -> list[str]:
+    script.slots(path.parents[1], script.load(path.parents[1]))
+    return []
+
+
 def _engine_problems(data: Path) -> list[str]:
-    """Check each engine, the captions and the cut list. A text film already reports the captions that it shows."""
+    """Check each engine and the other files. A text film already reports the captions that it shows."""
     problems: list[str] = []
-    others = {captions.FILE_NAME: _captions_problems, cut_list.FILE_NAME: _cut_list_problems}
+    others = {
+        captions.FILE_NAME: _captions_problems,
+        cut_list.FILE_NAME: _cut_list_problems,
+        script.FILE_NAME: _script_problems,
+    }
     for name, find in (ENGINES | others).items():
         if (data / name).is_file():
             try:

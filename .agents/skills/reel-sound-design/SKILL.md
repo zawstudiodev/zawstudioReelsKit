@@ -38,6 +38,8 @@ Goal: music that leads the edit and effects that give the picture weight. A cons
 - Use only your own composition or a track with a confirmed license. Do not copy trending melodies.
 - A text film (`film.json`) takes a finished track through its `audio` field. `reels check` warns when the track has no license entry.
 - A voice and music for a text film stay two files, in the fields `voice` and `music`. The kit lowers the music by `duck_db` (default 12) while the voice speaks. Do not mix them beforehand.
+- A voice-over does not need a studio: `reels voice work/projects/<slug>` reads `data/script.json` aloud on this computer, one file per scene. Follow its advice when a scene is too short: take words out first, make the scene longer second. A missing model is a large download, so ask the user first.
+- An AI voice stays marked as one in `assets/voice/manifest.json`. Never imitate a real person, also when the user asks for it. For Polish no model is tested yet, so let the user listen before the film uses the voice.
 - For a finished track, `reels beats work/projects/<slug>` finds the tempo and saves the beats to `data/beats.json`. In a text film `--snap` shows how to move the scene changes to them, and `--yes` writes it.
 
 ## Checking

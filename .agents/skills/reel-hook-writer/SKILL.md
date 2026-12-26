@@ -84,6 +84,7 @@ Write rows in the format of `reel-storyboard` for each of the three, with the pa
 | 0:14–0:17 | payoff: the wiped chain turns, the black rag lies next to it | "Clean first, then oil" | the chain runs quietly |
 
 The words are there from 0:00 and work without sound. A voice says the same words: read them aloud with a clock and end before 0:03.
+`reels voice` measures it for you when the lines are in `data/script.json`.
 
 ## A person decides
 

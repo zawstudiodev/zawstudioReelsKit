@@ -8,9 +8,9 @@ Everything private lives in `work/`. Git ignores the whole folder and `reels ini
 work/
   projects/<slug>/     one reel
     brief.md           goal and decisions
-    data/              reel.json, motion.json, cuts.json
+    data/              reel.json, motion.json, cuts.json, script.json
     film/              scenes, animation, music
-    assets/            images used only by this reel
+    assets/            images and voices used only by this reel
     video/             source footage and the clip from reels cut
     out/               finished films, their versions and previews
     .cache/            pictures of video clips, only during a render
@@ -57,6 +57,7 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 | `source` | where the file comes from |
 | `author` | optional, but `reels credits` needs it for a license such as CC BY |
 | `title` | optional; without it `reels credits` uses the file name |
+| `origin`, `tool`, `model`, `voice` | optional; `reels voice` writes them for its files, with `ai-generated` as the origin, so everybody can see that the voice is not a person |
 
 ## Adding a file
 

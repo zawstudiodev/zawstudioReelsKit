@@ -14,6 +14,8 @@ Text first, timing second. Captions are only as good as the text behind them.
 1. **Transcribe.** `reels captions work/projects/<slug> --from-audio <file> --language en` finds the words on this computer and saves
    them with their times. `reels doctor` says if the speech model can run. A missing model is a large download, so ask the user
    first, and add `--yes` only after their answer. Treat the result as a draft.
+   For a voice that `reels voice` makes from `data/script.json`, use `reels voice work/projects/<slug> --captions` instead: the
+   words are those of the script with exact times, so go on with step 7.
 2. **Correct the text** to match what was really said. Remove fillers such as "um", unless they matter for the rhythm.
 3. **Pronunciation.** Write numbers, abbreviations and names the way they are spoken, e.g. "240" as "two hundred forty", so that the alignment works.
 4. **Align.** Every word gets a start time. Check low-confidence words by hand. After step 1 correct the words in

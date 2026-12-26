@@ -9,6 +9,8 @@ The project requires **Python 3.14**. The core has no external dependencies.
 | Development tools (`dev` extra) | `ruff>=0.15`, `mypy>=1.19` |
 | Animation and sound (`motion` extra) | `numpy`, `scipy`, `playwright` |
 | Captions from a recording (`speech` extra) | `faster-whisper` |
+| Voice-over from a script (`voice` extra) | `kokoro-onnx` |
+| Voice-over in more languages (`voice-chatterbox` extra) | `chatterbox-tts`, `setuptools` below 82 |
 | Lint and format | `ruff check .`, `ruff format --check .` |
 | Types | `mypy` in strict mode for `src` and `tests` |
 | All checks | `reels ci` |

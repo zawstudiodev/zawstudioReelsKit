@@ -70,6 +70,15 @@ class SpeechTests(unittest.TestCase):
         with mock.patch("shutil.which", return_value=None):
             self.assertIn("without ffmpeg", doctor.check_whisper_filter().message)
 
+    def test_voice_over_is_optional_too(self) -> None:
+        with mock.patch("importlib.util.find_spec", return_value=None):
+            finding = doctor.check_voice()
+        self.assertEqual((finding.ok, finding.optional), (False, True))
+        self.assertIn("missing kokoro-onnx for a voice-over", finding.message)
+        self.assertIn("[voice]", finding.fix)
+        with mock.patch("importlib.util.find_spec"):
+            self.assertTrue(doctor.check_voice().ok)
+
 
 class EnvironmentTests(unittest.TestCase):
     def test_missing_packages_are_named_and_block_the_browser_check(self) -> None:

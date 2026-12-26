@@ -25,6 +25,8 @@ dev = ["ruff>=0.15", "mypy>=1.19"]
 ci = ["actionlint-py>=1.7", "coverage>=7.10", "pip-audit>=2.9", "shellcheck-py>=0.11", "zizmor>=1.16"]
 motion = ["numpy>=2.3", "scipy>=1.17", "playwright>=1.55"]
 speech = ["faster-whisper>=1.2.1"]
+voice = ["kokoro-onnx>=0.7.0"]
+voice-chatterbox = ["chatterbox-tts>=0.1.7", "setuptools<82"]
 
 [project.scripts]
 reels = "reelskit.cli.app:main"
@@ -48,7 +50,7 @@ strict = true
 files = ["src", "tests", "scripts", "examples"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "playwright.*", "faster_whisper.*", "huggingface_hub.*"]
+module = ["scipy.*", "playwright.*", "faster_whisper.*", "huggingface_hub.*", "kokoro_onnx.*", "chatterbox.*", "torch.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
