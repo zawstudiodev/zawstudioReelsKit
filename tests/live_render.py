@@ -28,7 +28,9 @@ from live_support import (
     STOPPED_COMMAND,
     STRIPES,
     LiveTestCase,
+    banded_clip,
     bright_rows,
+    looked,
     numbered_clip,
     picture_distance,
     picture_likeness,
@@ -63,7 +65,7 @@ from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
 from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
-from support import ROOT, load_script, movements
+from support import ROOT, cube_file, load_script, movements
 from test_motion_timeline import MISTAKES, SEQUENCES
 
 easing_curves = load_script("easing_curves")
@@ -510,6 +512,14 @@ REVEAL_LETTERS = """async (delays) => {
   });
 }"""
 SPEED_RAMP = ((0.5, 1), (1, 2), (1.5, 2), (2, 0.5))
+SKIN = ("#C29682", "#735244")
+BANDS = (*SKIN, "#808080", "#F5F5F5")
+LOOK = {"exposure": 1, "contrast": 1.2, "red": 1.1, "blue": 0.9}
+BAND_POINTS = [(60, 240 + 480 * row) for row in range(len(BANDS))]
+BRAND_STYLE = """
+#stage::after { content: ''; position: absolute; left: 130px; top: 200px; width: 300px; height: 200px;
+  background: #2563EB; z-index: 9; }
+"""
 CLIP_FILM = """
 import { clip, createFilm, el } from 'motion';
 
@@ -552,6 +562,16 @@ REFUSED_BY_THE_PAGE = """() => new Promise((resolve) => {
   document.addEventListener('securitypolicyviolation', (event) => resolve(event.effectiveDirective));
   fetch('http://127.0.0.1:9/', { method: 'POST', body: 'notes' }).then(() => resolve('sent'), () => {});
 })"""
+
+
+def warm(red: float, green: float, blue: float) -> tuple[float, float, float]:
+    """Change colors only by sums, because a LUT holds such a change exactly."""
+    return 0.9 * red + 0.05 * green + 0.05, 0.9 * green + 0.05, 0.7 * blue + 0.1
+
+
+def cold(red: float, green: float, blue: float) -> tuple[float, float, float]:
+    blue, green, red = warm(blue, green, red)
+    return red, green, blue
 
 
 class ExampleTests(LiveTestCase):
@@ -1522,6 +1542,29 @@ class ClipTests(LiveTestCase):
                 with self.subTest(clip=clip, expected=name, shown=color):
                     distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(name[1:]), strict=True))
                     self.assertLessEqual(distance, PaletteTestCase.TOLERANCE)
+
+    def test_look_changes_only_the_clip_and_never_cuts_off_skin(self) -> None:
+        clip = banded_clip(self.root / "work/assets/video/skóra.mp4", BANDS).relative_to(self.root).as_posix()
+        luts = {name: f"work/assets/luts/{name} look.cube" for name in ("warm", "cold")}
+        cube_file(self.root / luts["warm"], warm, 5)
+        cube_file(self.root / luts["cold"], cold, 5)
+        logo = self.write("work/assets/brand/logo.png", "")
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=0x00C853:s=200x100", "-frames:v", "1", logo)
+        brand: dict[str, Any] = {"text": "I", "size": 1000, "y": 700, "color": "#FF0055", "fade_s": 0}
+        brand |= {"logo": {"x": 600, "y": 200, "w": 200}}
+        brand |= {"boxes": [{"x": 130, "y": 200, "w": 300, "h": 200, "color": "#2563EB"}]}
+        clips: tuple[dict[str, str], ...] = ({}, {"lut": luts["cold"]}, {"lut": ""})
+        scenes = [{"start": index, "end": index + 1, "clip": {"file": clip} | own} for index, own in enumerate(clips)]
+        options = {"lut": luts["warm"], "corrections": [{"file": clip} | LOOK]}
+        self.film(*[scene | brand for scene in scenes], logo=logo.relative_to(self.root).as_posix(), **options)
+        film = self.render()[1]
+        for index, change in enumerate((warm, cold, None)):
+            with self.subTest(scene=index):
+                marks = shown_colors(film, index + 0.5, [(540, 1300), (700, 250), (280, 300)])
+                self.assert_colors(marks, map(bytes.fromhex, ("FF0055", "00C853", "2563EB")))
+                bands = shown_colors(film, index + 0.5, BAND_POINTS)
+                self.assert_colors(bands, looked(BANDS, LOOK, change))
+                self.assertTrue(all(5 < value < 250 for color in bands[: len(SKIN)] for value in color), bands)
 
     def test_shaky_clip_is_steady_and_measured_once(self) -> None:
         file = shaky_clip(self.root / "work/assets/video/drżące ujęcie.mp4").relative_to(self.root).as_posix()
@@ -2502,6 +2545,35 @@ class ClipFilmTests(LiveTestCase):
 
     def numbers(self, pixels: bytes) -> tuple[int | None, int | None]:
         return stripe_number(pixels[:STRIPES]), stripe_number(pixels[-STRIPES:])
+
+    def test_look_changes_only_the_clip(self) -> None:
+        clip = banded_clip(self.assets / "skóra.mp4", BANDS).relative_to(self.root).as_posix()
+        cube_file(self.assets / "cold look.cube", cold, 5)
+        lut = cube_file(self.root / "work/assets/luts/warm.cube", warm, 5).relative_to(self.root).as_posix()
+        self.write("work/projects/clips/film/style.css", BRAND_STYLE)
+        cover = self.root / "cover.png"
+        for options, change in (("{}", warm), ("{ lut: '../assets/cold look.cube' }", cold), ("{ lut: '' }", None)):
+            self.write_film("skóra.mp4", 3, options)
+            motion = {"page": "work/projects/clips/film/index.html", "duration": 3, "lut": lut}
+            motion |= {"corrections": [{"file": clip} | LOOK]}
+            self.write("work/projects/clips/data/motion.json", motion)
+            self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", cover)
+            with self.subTest(options=options):
+                self.assert_colors(shown_colors(cover, 0, [(280, 300)]), [bytes.fromhex("2563EB")])
+                self.assert_colors(shown_colors(cover, 0, BAND_POINTS), looked(BANDS, LOOK, change))
+
+    def test_match_makes_two_clips_look_alike(self) -> None:
+        first, second = self.assets / "a.mp4", self.assets / "b.mp4"
+        banded_clip(first, BANDS)
+        darker = [f"{name}='maxval*{part}*pow(val/maxval,0.9)'" for name, part in (("r", 0.75), ("g", 0.7), ("b", 0.8))]
+        banded_clip(second, BANDS, change=f"lutrgb={':'.join(darker)}")
+        self.write_film("b.mp4", 3)
+        self.assertNotIn("[WARN]", self.reels("match", self.project, second, "--to", first))
+        cover = self.root / "cover.png"
+        self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", cover)
+        shown, wanted = shown_colors(cover, 0, BAND_POINTS), [bytes.fromhex(band[1:]) for band in BANDS]
+        self.assert_colors(shown[:3], wanted[:3])
+        self.assert_colors(shown[3:], wanted[3:], 24)
 
     def test_frame_100_is_the_same_in_every_command_and_with_any_number_of_workers(self) -> None:
         numbered_clip(self.assets / "numbers.mp4", 4)

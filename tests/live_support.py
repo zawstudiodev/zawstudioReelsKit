@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 from array import array
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
@@ -100,6 +100,38 @@ def ramped_seconds(points: Sequence[tuple[float, float]], frames: int) -> list[f
 
     steps = (speed((step + 0.5) * tiny) * tiny for step in range((frames - 1) * 200))
     return list(accumulate(steps, initial=0.0))[::200]
+
+
+def banded_clip(file: Path, colors: Sequence[str], seconds: float = 3, change: str = "null") -> Path:
+    """Make a clip with a band for each color from the top to the bottom. ``change`` is a filter for its RGB values."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    height = 1280 // len(colors)
+    bands = [f"drawbox=y={height * row}:h={height}:color={color}:t=fill" for row, color in enumerate(colors)]
+    tags = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+    filters = ",".join([*bands, change, "scale=out_color_matrix=bt709:out_range=tv", "format=yuv420p", tags])
+    source = f"color=black:s=720x1280:r=30:d={seconds},format=rgb24"
+    encoder = ("-c:v", "libx264", "-crf", "8", "-preset", "veryfast")
+    made = run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-vf", filters, *encoder, file)
+    assert made.returncode == 0, made.stderr
+    return file
+
+
+def looked(
+    colors: Iterable[str], correction: Mapping[str, float], change: Callable[..., Iterable[float]] | None
+) -> list[list[float]]:
+    """Return the RGB values of colors after a correction and a LUT, counted without the filters of the kit."""
+    middle, shown = 0.18 ** (1 / 2.2), []
+    for color in colors:
+        values = []
+        for value, gain in zip(bytes.fromhex(color[1:]), (correction["red"], 1, correction["blue"]), strict=True):
+            light = (2 ** correction["exposure"] * gain) ** (1 / 2.2)
+            new, white = (middle * (part * light / middle) ** correction["contrast"] for part in (value / 255, 1))
+            if white > 1 and new > 0.8:
+                over, most = (new - 0.8) / 0.2, (white - 0.8) / 0.2
+                new = 0.8 + 0.2 * over * (1 + over / most**2) / (1 + over)
+            values.append(new)
+        shown.append([255 * value for value in (change(*values) if change else values)])
+    return shown
 
 
 def shaky_clip(file: Path) -> Path:
@@ -194,6 +226,14 @@ class LiveTestCase(unittest.TestCase):
         self.assertEqual(result.returncode, code, output)
         self.assertNotIn("Traceback", output)
         return output
+
+    def assert_colors(
+        self, shown: Iterable[Sequence[int]], expected: Iterable[Sequence[float]], tolerance: int = 4
+    ) -> None:
+        """Compare RGB values. One step of 8-bit YUV with a limited range is up to two levels."""
+        for color, wanted in zip(shown, expected, strict=True):
+            distance = max(abs(a - b) for a, b in zip(color, wanted, strict=True))
+            self.assertLessEqual(distance, tolerance, (color, list(wanted)))
 
     def old_film(self, project: Path) -> Path:
         return touch(project / "out" / f"{project.name}.mp4", b"old film")

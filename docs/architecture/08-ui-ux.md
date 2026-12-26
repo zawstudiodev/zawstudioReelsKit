@@ -151,6 +151,7 @@ reels check work/projects/my-film --json
 | `loudness` | `file`, `loudness_lufs`, `target_lufs`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
 | `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
+| `match` | `correction` with `file`, `exposure`, `contrast`, `red` and `blue`, when there is a clip with `--to` |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
@@ -300,6 +301,18 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.no_space` | `the pictures of the video clips can take 2.5 GB, but only 1.0 GB are free. Free some space or render a shorter part` |
 | `clip.not_checked` | `film.json: ffprobe not found in PATH, so the length, sound and colors of the clips were not checked` |
 | `clip.setting` | `film.json: scenes item 1: clip: volume must be from 0 (no sound) to 1 (full)` |
+| `look.missing_lut` | `film.json: missing LUT file: work/assets/luts/warm.cube (put it in work/assets/luts)` |
+| `look.unreadable_lut` | `film.json: cannot use the LUT warm.cube: it has 100 colors, but a LUT of the size 17 needs 4913. Export it again as a 3D LUT in the .cube format for BT.709 (Rec.709) video` |
+| `look.repeated_clip` | `film.json: corrections: work/assets/video/shop.mp4 is there 2 times, keep one` |
+| `look.setting` | `film.json: corrections item 1: exposure must be from -3 to 3 stops` |
+| `match.found` | `work/assets/video/shop.mp4: exposure +0.68 stops, contrast 1.19, red 0.85, blue 1.3` |
+| `match.limit` | `the clips differ too much for a simple correction, which stops at the limit of exposure, blue` |
+| `match.not_measured` | `work/assets/video/shop.mp4 is too dark or too bright to measure its colors` |
+| `match.columns` | `from left to right: shop.mp4 as it is, shop.mp4 with its correction, street.mp4 as it is` |
+| `match.saved` | `correction saved in work/projects/my-film/data/film.json, the old file is film.backup-1.json` |
+| `match.use_lut` | `To use the LUT in the film, write "lut": "work/assets/luts/warm.cube" into work/projects/my-film/data/film.json` |
+| `match.nothing_to_do` | `name another clip with --to or a LUT with --lut` |
+| `match.own_page` | `the clips of this film are in its HTML file, so film.json cannot change their colors` |
 | `recommend.reason` | `30 fps: it is the safe choice for most reels.\n1080p: it is sharp on a phone and every platform accepts it.` |
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |
@@ -432,7 +445,7 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.entry_removed` | `removed the old entry of music/song.wav (license: CC0), another entry has this file now` |
 | `assets.not_found` | `the scan did not find music/song.wav, and no new file has the same content. Its entry stays in manifest.json (license: CC0): put the file back or delete the entry` |
 | `assets.wrong_folder` | `skipped song.wav, move it to music/` |
-| `assets.no_entry` | `1 file has no entry, because the scan reads only brand/, copy/, fonts/, music/, photos/ and video/` |
+| `assets.no_entry` | `1 file has no entry, because the scan reads only brand/, copy/, fonts/, luts/, music/, photos/ and video/` |
 | `assets.path` | `asset path is not allowed: ../song.wav` |
 | `assets.duplicate` | `song: duplicate id` |
 | `assets.kind` | `song: unknown kind 'melody'` |

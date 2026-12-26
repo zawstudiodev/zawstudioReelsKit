@@ -17,7 +17,9 @@ from urllib.parse import quote, unquote
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.video_input import is_turned, video_input
 from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
+from reelskit.film.clip_look import Look, look_at
 from reelskit.film.clip_speed import Pace, Ramp, read_pace, read_ramp, speed_steps
+from reelskit.film.cube import read_cube
 from reelskit.film.stabilize import (
     FILTERS,
     Plan,
@@ -41,6 +43,7 @@ EARLY_FRAMES = 0.1
 RUN_GAP_S = 1.0
 WAIT_S = 0.1
 MOVES_FILE = "moves.trf"
+LUT_FILE = "look.cube"
 
 type SlowReport = Callable[[Sequence[str]], None]
 
@@ -76,7 +79,7 @@ class Recording:
 class Cut:
     """Pictures of one clip that the film shows. Number ``n`` is the second ``n / fps`` of the clip in the film.
 
-    ``stabilize`` is the strength against the shake, or 0.
+    ``stabilize`` is the strength against the shake, or 0. ``look`` changes the colors.
     """
 
     name: str
@@ -86,6 +89,7 @@ class Cut:
     fps: int
     pictures: tuple[int, ...]
     stabilize: float = 0.0
+    look: Look = field(default_factory=Look)
 
     def second(self, picture: int) -> float:
         return self.start + self.ramp.position(picture / self.fps)
@@ -114,18 +118,35 @@ def cache_folder(page: str, root: Path) -> Path:
     return (project_folder(root, page) or Path(page).parent) / CACHE / "clips"
 
 
-def read_cut(clip: dict[str, Any], access: Access, fps: int) -> Cut:
-    """Find the video of a clip. It follows the same rules as the files that the browser loads for the page."""
-    path = unquote(clip["path"]).lstrip("/")
+def _find(clip: dict[str, Any], address: str, kind: str, access: Access) -> Path:
+    """Find a file of a clip. It follows the same rules as the files that the browser loads for the page."""
+    path = unquote(address).lstrip("/")
     try:
-        file = access.find(clip["path"])
+        return access.find(address)
     except Refused as reason:
         raise MotionError(f"cannot load {path} of {clip['name']}: {reason}") from None
     except FileNotFoundError:
-        advice = "Put the video there or correct the path, which starts at the folder of the film page"
+        advice = f"Put the {kind} there or correct the path, which starts at the folder of the film page"
         raise MotionError(f"{clip['name']}: there is no file {path}. {advice}") from None
-    pictures = tuple(sorted(clip["pictures"]))
-    return Cut(clip["name"], file, clip["from"], read_ramp(clip["speed"]), fps, pictures, strength(clip["stabilize"]))
+
+
+def _own_lut(clip: dict[str, Any], address: str, access: Access) -> Path:
+    file = _find(clip, address, "LUT", access)
+    try:
+        read_cube(file)
+    except ValueError as error:
+        raise MotionError(f"{clip['name']}: {error}") from None
+    return file
+
+
+def read_cut(clip: dict[str, Any], access: Access, spec: MotionSpec) -> Cut:
+    """Find the files of a clip and read its settings."""
+    file, own = _find(clip, clip["path"], "video", access), clip["lut"]
+    look = look_at(file, access.root, spec.corrections, spec.lut if own is None else None)
+    if own:
+        look = replace(look, lut=_own_lut(clip, own, access))
+    pictures, steady = tuple(sorted(clip["pictures"])), strength(clip["stabilize"])
+    return Cut(clip["name"], file, clip["from"], read_ramp(clip["speed"]), spec.fps, pictures, steady, look)
 
 
 def _facts(answer: dict[str, Any]) -> Recording:
@@ -222,8 +243,9 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
 
     Without the exact flags the scaler rounds differently from run to run.
     """
-    guess = ":in_color_matrix=bt709" if recording.matrix in ("", "unknown") and min(size) >= HD_LINES else ""
-    scale, first = f"scale={size[0]}:{size[1]}{guess}:{EXACT}", _first_read(recording, run)
+    guess = "bt709" if recording.matrix in ("", "unknown") and min(size) >= HD_LINES else ""
+    matrix = f":in_color_matrix={guess}" if guess else ""
+    scale, first = f"scale={size[0]}:{size[1]}{matrix}:{EXACT}", _first_read(recording, run)
     every = _frame_rate(cut, recording, first)
     pictures, speed = speed_steps(recording.pace, every, scale, run.start, is_stabilized=bool(cut.stabilize))
     treatment = ClipChain(
@@ -231,6 +253,7 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
         colors=to_bt709(is_hdr=True) if recording.is_hdr else (),
         stabilize=transform(MOVES_FILE) if cut.stabilize else (),
         speed=speed,
+        look=cut.look.steps(LUT_FILE, guess),
         fit=[scale, "setsar=1"],
     )
     jpeg = f"scale=out_color_matrix=bt601:out_range=pc:{EXACT},format=yuvj444p"
@@ -298,9 +321,9 @@ class ClipPictures:
 
     def _cut_all(self, camera: Camera) -> str:
         access = film_access(self.root, self.spec.page, self.spec.allow_folders)
-        cuts = [read_cut(clip, access, self.spec.fps) for clip in camera.list_clips(self.times)]
+        cuts = [read_cut(clip, access, self.spec) for clip in camera.list_clips(self.times)]
         if self.out is not None:
-            require_unused(self.out, [cut.file for cut in cuts])
+            require_unused(self.out, [file for cut in cuts for file in (cut.file, cut.look.lut) if file])
         jobs = [(number, cut, read_recording(cut)) for number, cut in enumerate(cuts) if cut.pictures]
         for _, cut, recording in jobs:
             require_length(cut, recording)
@@ -338,6 +361,7 @@ class ClipPictures:
         self, cut: Cut, recording: Recording, size: tuple[int, int], target: Path, plan: Plan | None = None
     ) -> None:
         target.mkdir()
+        cut.look.save(target / LUT_FILE)
         try:
             for run in cut.runs():
                 if plan is not None:

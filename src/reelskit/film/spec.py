@@ -9,6 +9,7 @@ from typing import Any
 from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
+from reelskit.film.clip_look import Correction
 from reelskit.film.clip_speed import Ramp, read_ramp
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.film.stabilize import strength
@@ -57,7 +58,8 @@ class Logo:
 class Clip:
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
-    ``stabilize`` is true, false or a strength. ``speed`` is a number or a list of points.
+    ``stabilize`` is true, false or a strength. ``speed`` is a number or a list of points. ``lut`` replaces the one of
+    the film, and an empty text leaves it out.
     """
 
     file: str
@@ -66,6 +68,7 @@ class Clip:
     volume: float = 0
     stabilize: object = False
     speed: object = 1
+    lut: str | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -195,6 +198,8 @@ class FilmSpec:
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
+    lut: str | None = None
+    corrections: tuple[Correction, ...] = ()
 
     @property
     def sounds(self) -> dict[str, Audio]:
@@ -204,9 +209,13 @@ class FilmSpec:
 
     @property
     def recordings(self) -> list[str]:
-        """Own video and sound files that the film shows or plays."""
-        clips = [scene.clip.file for scene in self.scenes if scene.clip]
-        return [*clips, *(sound.file for sound in self.sounds.values())]
+        """Own video and sound files that the film shows or plays, and the LUTs of its clips."""
+        clips = [scene.clip for scene in self.scenes if scene.clip]
+        luts = filter(None, map(self.lut_of, clips))
+        return [*(clip.file for clip in clips), *(sound.file for sound in self.sounds.values()), *luts]
+
+    def lut_of(self, clip: Clip) -> str | None:
+        return self.lut if clip.lut is None else clip.lut
 
     @property
     def expected_lufs(self) -> float:

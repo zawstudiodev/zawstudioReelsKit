@@ -11,6 +11,7 @@ from unittest import mock
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film import clips
+from reelskit.film.clip_look import Correction, Look
 from reelskit.film.clip_speed import Pace
 from reelskit.film.clips import (
     Part,
@@ -27,7 +28,7 @@ from reelskit.film.spec import Clip, FilmSpec
 from reelskit.film.stabilize import Plan
 from reelskit.film.validation import validate_film
 from reelskit.sound.loudness import Loudness
-from support import FONT, film_spec, touch
+from support import FONT, cube_file, film_spec, touch
 
 CLIP = "work/assets/video/clip.mp4"
 PICTURE = {"codec_type": "video", "width": 1920, "height": 1080, "disposition": {"attached_pic": 0}}
@@ -182,6 +183,14 @@ class PictureTests(unittest.TestCase):
         names = (",tonemap=", ",scale=w=", ",minterpolate=fps=30,", ",crop=", ",tpad=stop=-1")
         self.assertEqual(sorted(names, key=graph.index), list(names))
 
+    def test_look_comes_after_the_speed_and_before_the_size(self) -> None:
+        look = Look(Correction(CLIP, 0.5), Path("warm.cube"))
+        item = replace(fast_part(0.5, 30), source=source(transfer="arib-std-b67"), look=look)
+        graph = chains([part(), item], 0, (1080, 1920), 30)
+        self.assertNotIn("lut", graph[0])
+        names = (",tonemap=", ",minterpolate=fps=30,", ",format=gbrp16le,lutrgb=", ",lut3d=clip1.cube:", ",crop=")
+        self.assertEqual(sorted(names, key=graph[1].index), list(names))
+
     def test_only_hdr_is_tone_mapped(self) -> None:
         wide = self.chain(part(video=source(primaries="smpte432")))
         self.assertIn("zscale=p=bt709", wide)
@@ -213,10 +222,11 @@ class StabilizeTests(unittest.TestCase):
         self.assertEqual((shot.frames, round(shot.per_second)), (483, 242))
         self.assertIn("fps=60:start_time=0", shot.frame_rate)
 
-    def test_moves_are_saved_under_the_number_of_the_clip(self) -> None:
+    def test_moves_and_luts_are_saved_under_the_number_of_the_clip(self) -> None:
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        clips.save_moves([part(), replace(part(), plan=STEADY)], folder)
-        self.assertEqual([file.name for file in folder.iterdir()], ["clip1.trf"])
+        lut = cube_file(Path(self.enterContext(tempfile.TemporaryDirectory())) / "warm.cube")
+        clips.save_files([part(), replace(part(), plan=STEADY), replace(part(), look=Look(lut=lut))], folder)
+        self.assertEqual({file.name for file in folder.iterdir()}, {"clip1.trf", "clip2.cube"})
 
     def test_failure_of_ffmpeg_shows_its_message(self) -> None:
         failed = CompletedProcess([], 1, "", "no such file")
@@ -357,6 +367,31 @@ class ProblemTests(ToolTestCase):
         for value in (False, 0):
             self.answers = [answer(PICTURE | {"duration": "10"})]
             self.assertEqual(self.problems(clip_film(stabilize=value)), [])
+
+    def test_look_of_every_clip_is_read(self) -> None:
+        luts = [cube_file(self.root / name).name for name in ("a.cube", "b.cube")]
+        for name in ("sea.mp4", "shop.mp4"):
+            touch(self.root / name)
+        shown = [{"file": "sea.mp4"}, {"file": "shop.mp4", "lut": luts[1]}, {"file": "sea.mp4", "lut": ""}]
+        scenes = [{"start": index, "end": index + 1, "clip": clip} for index, clip in enumerate(shown)]
+        spec = film_spec(scenes=scenes, lut=luts[0], corrections=[{"file": "sea.mp4", "exposure": 1}])
+        self.answers = [answer(PICTURE | {"duration": "10"})] * 3
+        looks = [item.look for item in clips.read_parts(spec, self.root)]
+        sea = Correction("sea.mp4", 1)
+        self.assertEqual(looks, [Look(sea, self.root / "a.cube"), Look(None, self.root / "b.cube"), Look(sea)])
+
+    def test_wrong_look_is_named_also_without_ffmpeg(self) -> None:
+        self.which.return_value = None
+        spec = replace(clip_film(lut="none.cube"), lut="film.cube", corrections=(Correction("sea.mp4"),))
+        missing = "missing LUT file: {} (put it in work/assets/luts)"
+        self.assertEqual(
+            self.problems(spec),
+            [
+                "corrections: missing file sea.mp4",
+                missing.format("film.cube"),
+                f"scene 1: {missing.format('none.cube')}",
+            ],
+        )
 
     def test_wrong_strength_names_its_scene(self) -> None:
         with self.assertRaisesRegex(

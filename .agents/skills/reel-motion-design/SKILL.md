@@ -41,7 +41,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `split` and `reveal` | letters rising from a mask |
    | `sequence(parts)` | start and end of named parts, so one new length moves all later ones |
    | `stagger(count, { each, from })` | delays of a list, grid or letters from the start, end, center or in a random order |
-   | `clip(parent, file, { at, from, duration, speed, stabilize })` | a video inside the film, `stabilize: true` for a shaky one, `speed: [[0, 1], [1.2, 4]]` for a speed ramp, see `docs/architecture/03-providers.md` |
+   | `clip(parent, file, { at, from, duration, speed, stabilize, lut })` | a video inside the film, `stabilize: true` for a shaky one, `speed: [[0, 1], [1.2, 4]]` for a speed ramp, see `docs/architecture/03-providers.md` |
 
    Keep the parts in `data/timeline.json` when the score needs the same times, as `docs/architecture/02-pipeline.md` shows.
 

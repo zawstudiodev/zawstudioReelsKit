@@ -171,7 +171,7 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
     for scene_index, scene in enumerate(spec.scenes):
         for line_index, line in enumerate(line for block in scene.blocks for line in block.lines):
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
-    clips.save_moves(parts, folder)
+    clips.save_files(parts, folder)
 
 
 @contextmanager

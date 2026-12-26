@@ -48,7 +48,7 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
 - Clips: `film/clips.py` turns every video into RGB pictures at the size, the frame rate and the time of its scene, and `overlay` paints them above the background and below everything else.
   Each video is opened a moment before its part and cut by frame number, so the first picture is exact in the film, in a preview and in a cover.
   AVI files with B-frames start one or two pictures late, because AVI does not store when a picture is shown.
-- Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, stabilize, speed, fit.
+- Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, stabilize, speed, look, fit.
   The frame rate is first, so every later step works on the frames of the film. A new treatment is a field of its own at its place in this order.
 - Colors of clips: BT.601 and full range become BT.709. HDR (HLG and PQ) and wide colors such as Display P3 go through `zscale`, and `tonemap=mobius` darkens the highlights of HDR.
   White is 203 cd/m² and the brightest highlight 1000 cd/m², the reference levels of [Report ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408).
@@ -63,6 +63,9 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   The frame rate step then takes every picture of the file. `fps` picks the last picture that has begun, or `minterpolate` invents the missing ones after the clip has its final size.
   Where the clip has enough pictures, one of them moves exactly to every film frame, so `minterpolate` passes it on unchanged.
   The sound of every part with one speed goes through `atempo`, which keeps the pitch, and is faded for 0.02 s at the joins.
+- Look of clips: `film/clip_look.py` corrects the colors with `lutrgb` and applies a LUT with `lut3d`, in RGB with 16 bits, so smooth areas such as a sky get no steps.
+  Both come before the clip meets the text and the background. `film/cube.py` checks a LUT and gives ffmpeg a clean copy, so a damaged file stops the film in `reels check`.
+  `film/color_match.py` measures nine moments of both clips. On a logarithmic scale a correction is a line, so the spread and the mean of the colors in the two clips give its values.
 - Captions: the last layers, one `drawtext` per line with the same time limits and without a fade. The lines stand on a common baseline, so the text does not jump between captions.
   Boxes are filters of their own below all lines of the caption, so a box never covers the letters of the line above it.
 - Long films: Windows limits a command to 32,767 characters. A filter graph above 30,000 characters, or 120,000 on other systems, goes to ffmpeg in a file.
@@ -146,7 +149,7 @@ tween(t, 0.4, springs.snappy.settle, springs.snappy);
 
 ### Video clips in the film
 
-`clip(parent, file, { at, from, duration, speed, stabilize })` plays a video inside an animated film, for example a phone recording on a tilted card.
+`clip(parent, file, { at, from, duration, speed, stabilize, lut })` plays a video inside an animated film, for example a phone recording on a tilted card.
 A `<video>` element does not work here, because the browser decides on its own when a new picture of it is ready.
 
 ```js
@@ -166,6 +169,7 @@ createFilm({ duration: 6, scenes: [], always: play });
 | `duration` | how many seconds of the film the clip stays visible | as long as the film asks for it |
 | `speed` | `2` is twice as fast, `0.5` is [slow motion](02-pipeline.md#speed-ramps-and-slow-motion), and `[[0, 1], [1.2, 4]]` changes the speed from point to point. The seconds of the points count from `at` | `1` |
 | `stabilize` | `true` or a strength from 0 to 1 makes a [shaky recording](02-pipeline.md#shaky-recordings) steady | `false` |
+| `lut` | `.cube` file for the [colors of this clip](02-pipeline.md#colors-of-the-clips), path like `file`; `''` for none | `lut` in `motion.json` |
 
 Create clips before `createFilm`, and call the returned function in `update` or `always`. It depends only on the time that it gets,
 so `play(Math.min(t, 2))` freezes the picture after two seconds.

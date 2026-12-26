@@ -28,6 +28,7 @@ Goal: find the flaws before the viewer does. A render without errors is not yet 
 - [ ] Is anything cut off, covering text or outside x 130 to 950?
 - [ ] Is the text readable on a phone, at a width of 360 px?
 - [ ] Do any two neighbouring scenes look the same?
+- [ ] Do clips that follow each other have the same light and white balance? If not, `reels match work/projects/<slug> <clip> --to <clip>` corrects one. Open `out/match.png` and judge skin, white and shadows.
 - [ ] Do picture hits land within 2 frames of the beat?
 - [ ] Does every number, name and client work have a source?
 - [ ] Is there one clear call to action at the end, visible for at least 2 s?
