@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from reelskit import __version__
-from reelskit.cli import console
+from reelskit.cli import console, params
 from reelskit.cli.arguments import Commands, positive
 from reelskit.delivery.freshness import RESULTS
 from reelskit.delivery.output import replacing
@@ -23,7 +23,12 @@ RENDER_OPTIONS = ("provider", "fps", "size", "quality", "workers")
 
 
 def _wanted(args: argparse.Namespace, settings: Settings) -> bool:
-    """Tell whether this render makes a version. The project setting keeps only whole films in final quality."""
+    """Tell whether this render makes a version. The project setting keeps only whole films in final quality.
+
+    ``keep`` is None without ``--keep``, and False for a command that never makes versions.
+    """
+    if args.keep is False:
+        return False
     preview = args.start is not None or args.end is not None
     if args.keep:
         if preview:
@@ -41,6 +46,7 @@ def _render_settings(args: argparse.Namespace, path: Path, settings: Settings) -
     engine = "motion" if path.name == "motion.json" else args.provider or film_spec.load_spec(path).provider
     given = {name: getattr(args, name) for name in RENDER_OPTIONS}
     options = tuple(f"--{name} {value}" for name, value in given.items() if value is not None)
+    options += params.options(args.chosen)
     size = settings.size
     return RenderSettings(engine, settings.fps, size.name, size.width, size.height, settings.quality.name, options)
 

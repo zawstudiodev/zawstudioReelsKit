@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from reelskit.cli import json_output
@@ -74,6 +74,14 @@ def provide(**values: object) -> None:
     """Give structured values to the ``data`` of ``--json``. Without the option it does nothing."""
     if report := json_output.active():
         report.add_data(values)
+
+
+@contextlib.contextmanager
+def part() -> Iterator[Mapping[str, object]]:
+    """Collect what this block provides for ``--json``, for example the values of one film out of many."""
+    report = json_output.active()
+    with contextlib.nullcontext[Mapping[str, object]]({}) if report is None else report.part() as values:
+        yield values
 
 
 @contextlib.contextmanager

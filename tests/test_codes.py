@@ -69,6 +69,29 @@ QUOTED = (
     ("score.type", "motion.json: score must be a Python file with a compose() function, not {}"),
     ("name.unknown", "reel.json: unknown platform '{}'. Available: all, instagram, tiktok, youtube"),
     ("json.unknown_field", "reel.json: unknown fields: {}"),
+    ("param.definition", "film.json: params: the name '{}' must start with a letter and have only the letters A to Z"),
+    ("param.definition", "film.json: params: price: default must be a number such as 49 or 49.99, not '{}'"),
+    ("param.unknown", "--set price: there is no parameter '{}', did you mean price?"),
+    ("param.unknown", "film.json: scenes item 1: texts item 2: there is no parameter '{}', use one of: price"),
+    ("param.unknown", "--set x: there is no parameter '{}', because the project has no motion.json or film.json yet"),
+    ("param.repeated", "--set price: given more than once, keep one"),
+    ("param.value", "--set price: must be a number such as 49 or 49.99, not '{}'"),
+    ("param.value", "offer.json: price: must be true or false, not '{}'"),
+    ("param.unknown", "offers.csv, row 1, column prise: there is no parameter '{}', did you mean price?"),
+    ("param.value", "offers.csv, row 3, column price: must be a number such as 49 or 49.99, not '{}'"),
+    ("table.columns", "offers.csv: there is no column '{}', use one of: file, price"),
+    ("table.film_name", "offers.csv, row 3, column file: must have a letter or digit for the name of a film, not '{}'"),
+    (
+        "table.film_name",
+        "offers.csv, row 3, column file: '{}' cannot be the name of a film, Windows keeps it for a device",
+    ),
+    ("table.film", "offers.csv, row 3: film.json: {}"),
+    ("batch.not_saved", "the results were not saved: {}"),
+    (
+        "batch.other_table",
+        "this folder belongs to another table: {} holds the films of a.csv, not of b.csv. Rename one",
+    ),
+    ("batch.folder", "the films need a folder with the name of the table: {}. Rename reel.mp4.csv"),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
     ("composition.provider", "film.json: composition needs the provider 'hyperframes', not '{}'"),
     ("scene.time", "film.json: scenes item 1: scene '{}': start must be lower than end"),
@@ -360,6 +383,44 @@ class RealMessagesTests(unittest.TestCase):
                 ({"motion": MOTION | {"audio_lufs": 0}}, ["setting.loudness"]),
             )
         )
+
+    def test_parameters(self) -> None:
+        price = {"type": "number", "default": 39, "min": 0}
+        for rules in (
+            {"type": "date"},
+            {"default": -1},
+            {"default": "39"},
+            {"max": -1},
+            {"max_length": 9},
+            {"type": "text", "default": "", "min": None, "max_length": 0},
+            {"type": "text", "default": ""},
+        ):
+            film = MOTION | {"params": {"price": price | rules}}
+            self.assert_check([({"motion": film}, ["param.definition"])])
+        self.assert_check(
+            (
+                ({"motion": MOTION | {"params": {"the price": price}}}, ["param.definition"]),
+                ({"motion": MOTION | {"params": {"price": price, "Price": price}}}, ["param.definition"]),
+                ({"motion": MOTION | {"params": {"price": {"type": "number"}}}}, ["json.missing_field"]),
+                ({"film": FILM | {"params": {"price": price}}}, ["project.valid"]),
+                (
+                    {"film": FILM | {"params": {"price": price}, "scenes": [scene(texts=[{"text": "{prise}"}])]}},
+                    ["param.unknown"],
+                ),
+                (
+                    {"film": {"duration_s": 4, "composition": "reel/page.html", "params": {"price": price}}},
+                    ["composition.unused_fields"],
+                ),
+            )
+        )
+        self.write(motion=MOTION | {"params": {"price": price}}, film=None)
+        touch(Path("offer.json"), b'{"price": true, "Prise: a": 1, "!": 1}')
+        wrong = ["param.value", "param.unknown"]
+        self.assertEqual(self.codes("check", PROJECT, "--params", "offer.json"), [*wrong, "param.unknown"])
+        self.assertEqual(self.codes("render", PROJECT, "--set", "price=-1", "--set", "prise=1"), wrong)
+        self.assertEqual(self.codes("render", PROJECT, "--set", "price=1", "--set", "price=2"), ["param.repeated"])
+        self.write(motion=MOTION)
+        self.assertEqual(self.codes("render", PROJECT, "--set", "price=49"), ["param.unknown"])
 
     def test_text_film(self) -> None:
         touch(Path("song.wav"))

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from reelskit.film.providers import get_provider
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, theme
+from reelskit.project import captions, params, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
@@ -84,8 +85,8 @@ def margin_problems(config: dict[str, Any]) -> list[str]:
     return violations(elements) + covered(elements, settings.target_platform(config))
 
 
-def _motion_problems(path: Path) -> list[str]:
-    return motion.problems(motion.load_spec(path), Path.cwd())
+def _motion_problems(path: Path, given: params.Given) -> list[str]:
+    return motion.problems(motion.load_spec(path, given), Path.cwd())
 
 
 def _covered_captions(spec: film.FilmSpec, config: dict[str, Any]) -> list[str]:
@@ -93,8 +94,8 @@ def _covered_captions(spec: film.FilmSpec, config: dict[str, Any]) -> list[str]:
     return [] if settings.problems(config) else covered_captions(spec, Path.cwd(), settings.target_platform(config))
 
 
-def _film_problems(path: Path) -> list[str]:
-    spec = film.load_spec(path)
+def _film_problems(path: Path, given: params.Given) -> list[str]:
+    spec = film.load_spec(path, given)
     problems = validate_film(spec, Path.cwd())
     problems += _covered_captions(spec, settings.read_json(path.with_name("reel.json")))
     try:
@@ -148,10 +149,16 @@ def _captions_problems(path: Path) -> list[str]:
     return [f"{path.name}: {problem}" for problem in found]
 
 
-def _engine_problems(data: Path) -> list[str]:
+def _values_for(path: Path, given: params.Given) -> params.Given:
+    """Give the values only to the film that is rendered. Another film in the project keeps its defaults."""
+    return given if path == settings.engine_file(path.parents[1]) else params.NOTHING
+
+
+def _engine_problems(data: Path, given: params.Given) -> list[str]:
     """Check each engine and the captions. A text film already reports the captions that it shows."""
     problems: list[str] = []
-    for name, find in (ENGINES | {captions.FILE_NAME: _captions_problems}).items():
+    finders = {name: partial(find, given=_values_for(data / name, given)) for name, find in ENGINES.items()}
+    for name, find in (finders | {captions.FILE_NAME: _captions_problems}).items():
         if (data / name).is_file():
             try:
                 found = find(data / name)
@@ -191,10 +198,10 @@ def _film_notes(spec: film.FilmSpec) -> list[str]:
     return notes + [f"{file} has no license in an asset manifest, {advice}" for file in unlicensed]
 
 
-def warnings(project_dir: Path) -> list[str]:
+def warnings(project_dir: Path, given: params.Given = params.NOTHING) -> list[str]:
     """Return what a person should look at in a project without problems. It does not stop a render."""
     texts, path = (project_dir / "data" / name for name in (captions.FILE_NAME, "film.json"))
-    spec = film.load_spec(path) if path.is_file() else None
+    spec = film.load_spec(path, _values_for(path, given)) if path.is_file() else None
     if spec and spec.captions:
         texts = Path(spec.captions.file)
     items = captions.load(texts) if texts.is_file() else []
@@ -205,8 +212,8 @@ def warnings(project_dir: Path) -> list[str]:
     return notes + length_notes(project_dir, _written_fps(project_dir))
 
 
-def check_project(project_dir: Path) -> list[str]:
-    """Return every problem found in the project's configuration files."""
+def check_project(project_dir: Path, given: params.Given = params.NOTHING) -> list[str]:
+    """Return every problem found in the project's configuration files and in the values given for its film."""
     path = project_dir / "data" / "reel.json"
     if not path.exists():
         return [f"missing file: {path}"]
@@ -215,4 +222,5 @@ def check_project(project_dir: Path) -> list[str]:
     except SpecError as error:
         return error.problems
     problems = validate_config(config) or margin_problems(config)
-    return problems + _engine_problems(path.parent)
+    unused = [] if settings.engine_file(project_dir) else params.without_film(given)
+    return problems + _engine_problems(path.parent, given) + unused

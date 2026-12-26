@@ -15,6 +15,9 @@ _JSON = r'[^:"\n]+\.json: '
 _FILE = rf"({_JSON})?"
 _FIELD = rf"{_JSON}(\w+( (item )?\d+)*: )*"
 _KIND = r"(text|a (whole )?number|true or false|an object|a list( of [\w ]+)?)"
+_TABLE = r'[^:"\n]+'
+_ROW = rf"{_TABLE}, row \d+"
+_CELL = rf"{_ROW}, column[\w ]*"
 _CAPTION = rf"{_FILE}captions? \d+( to \d+)? \([^()]+\): "
 CATALOGUE = (
     ("command.stopped", r"^stopped by the user$"),
@@ -34,7 +37,7 @@ CATALOGUE = (
     ),
     (
         "argument.no_answer",
-        r"^nothing was (removed|written), because nobody answered the question\. Add --yes to skip it$",
+        r"^nothing was (removed|rendered|written), because nobody answered the question\. Add --yes to skip it$",
     ),
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
     (
@@ -92,6 +95,47 @@ CATALOGUE = (
             r"|describes version \d+|beats is empty|the times of beats and bars must grow)$"
         ),
     ),
+    ("param.value", rf"^(--set \w+|{_JSON}\w+|{_CELL}): must (be|have at most) .+, not .+$"),
+    (
+        "param.definition",
+        (
+            rf"^{_JSON}params: (the name '.*' must start with a letter and have only .+|\w+: (type must be one of: .+"
+            r"|(min and max work|max_length works) only with .+|max_length must be 1 or more"
+            r"|min must not be above max|default must (be|have) .+, not .+)"
+            r"|\w+ and \w+ differ only in the case of their letters, .+)$"
+        ),
+    ),
+    (
+        "param.unknown",
+        (
+            rf"^(--set[\w ]*: |{_JSON}([\w ]+(: texts item \d+)?: )?|{_CELL}: |{_TABLE}: )"
+            r"(there is no parameter '.*', .+|\S+ has no parameters, describe .+ in its params first)$"
+        ),
+    ),
+    ("param.repeated", r"^--set[\w ]*: given more than once, keep one$"),
+    (
+        "table.format",
+        (
+            rf"^{_TABLE}: (is not saved as UTF-8, save it again as CSV .+|line \d+: wrong quotation marks, .+"
+            r"|has no rows below the names of the columns)$"
+        ),
+    ),
+    (
+        "table.columns",
+        (
+            rf"^({_ROW}: (names no columns, .+|column \d+ has no name)|{_CELL}: is there more than once"
+            rf"|{_TABLE}: there is no column '.*', use one of: .+)$"
+        ),
+    ),
+    ("table.cells", rf"^{_ROW}: needs \d+ cells like row \d+, not \d+(\. Write a text .+)?$"),
+    (
+        "table.film_name",
+        (
+            rf"^({_CELL}: (must have a letter or digit for the name of a film, not .+|names the same film as row \d+"
+            rf"|'.*' cannot be the name of a film, .+)|{_ROW}: has the same values as row \d+)$"
+        ),
+    ),
+    ("table.film", rf"^{_ROW}: {_JSON}.+$"),
     ("project.created", r"^project created: (?P<file>[^\n]+)"),
     ("project.next_steps", r"^It already has a short sample film\. Next steps:"),
     ("project.exists", r"^project already exists: "),
@@ -296,6 +340,14 @@ CATALOGUE = (
     ("render.preview", r"^file size, picture and loudness are checked only for the whole film"),
     ("render.done", r"^rendered: (?P<file>[^\n]+)"),
     ("render.file_size", r"^file size .+ MB \("),
+    ("batch.films", rf"^{_TABLE}: \d+ of \d+ films are finished and did not change$"),
+    ("batch.film", r"^Film \d+ of \d+: row \d+, .+$"),
+    ("batch.nothing_rendered", r"^Nothing was rendered\.$"),
+    ("batch.not_ready", r"^\d+ of \d+ films are ready in .+, look at row \d+(, \d+)*$"),
+    ("batch.ready", r"^\d+ of \d+ films are ready in .+$"),
+    ("batch.not_saved", r"^the results were not saved: .+$"),
+    ("batch.other_table", r"^this folder belongs to another table: .+ holds the films of .+, not of .+$"),
+    ("batch.folder", r"^the films need a folder with the name of the table: .+$"),
     ("picture.none", r"^no unexpected black, frozen or silent parts$"),
     ("picture.part", r"^(black picture|frozen picture|silence) from \S+ s to \S+ s$"),
     ("picture.look", r"^look at each of these parts in the film\. To keep one, allow it in data/reel\.json: .+$"),

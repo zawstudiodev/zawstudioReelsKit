@@ -8,6 +8,7 @@ from reelskit import __version__
 from reelskit.cli import (
     agents,
     assets,
+    batch,
     beats,
     captions,
     console,
@@ -36,6 +37,7 @@ COMMAND_GROUPS = (
     captions,
     beats,
     render,
+    batch,
     versions,
     loop,
     flashing,

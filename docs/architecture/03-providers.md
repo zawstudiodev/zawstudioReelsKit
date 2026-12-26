@@ -88,6 +88,8 @@ flowchart LR
 - The animation library `motion/runtime/motion.js` is available to the page as `/@reelskit/motion.js`.
 - Its helpers `sequence` and `stagger` place named parts one after another and move a group in turn, see [`data/timeline.json`](02-pipeline.md#datatimelinejson).
 - The page gets the colors, fonts, sizes and logos of the [brand theme](09-store-assets.md#brand-theme) as CSS variables such as `--brand-accent`.
+- The page gets the [parameters](02-pipeline.md#parameters) of the film as `film.params`, for example `film.params.price`. They are there before its first script runs and stay there after `createFilm`.
+  Write a text with `textContent`, because a value can hold any signs, and `innerHTML` and the third argument of `el` read it as HTML.
 - `ready` is a promise that the film waits for before the first frame. When it does not finish within 30 s,
   the command stops and lists the requests that are still open. The same limit applies to loading the page.
 - `reelskit.sound` provides synthesis, buses, sidechain, a limiter and loudness measurement.
