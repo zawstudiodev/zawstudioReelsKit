@@ -150,6 +150,12 @@ Size    Last change  Preview
 ------  -----------  ------------------------------------------------------
 6.1 MB  9 days ago   work/projects/autumn-sale/out/autumn-sale.preview.mp4
 
+Saved to make previews faster. --cache deletes it, and it is made again when needed:
+Size      Files  Cache
+--------  -----  ---------------------
+148.2 MB  9      work/.cache/proxies
+212.0 kB  3      work/.cache/stabilize
+
 Nothing is deleted yet. To delete what stopped commands left (2 folders, 260.4 MB): `reels clean --yes`
 ```
 
@@ -159,6 +165,8 @@ Nothing is deleted yet. To delete what stopped commands left (2 folders, 260.4 M
   Folders of version 0.3.0 and older have no marker. They are only counted, and you delete them yourself.
 - **Previews.** The list has only names that the commands write: `<film>.preview.<type>`, `<film>.loop.mp4`, `<film>-flashing` next to its film, `frames.png` (also with a shape or parameters in its name) and `wave.png`.
   You can have given such a name to a file of your own, so look at it first. The command never deletes one.
+- **Cache.** `reels clean --cache --yes` also deletes the [light copies](#light-copies-of-heavy-clips) and the measured movement of [shaky recordings](#shaky-recordings).
+  No film changes by it. The next preview makes again what it needs, so it takes longer once.
 - **Running commands.** A command keeps its marker locked as long as it runs, so its folder has the state `in use` and stays, however old it is. The system frees the lock when the command ends in any way.
   Some network drives have no locks. The marker then stays empty, and the folder is never deleted.
   Only the computer that runs the command knows its lock. In a synchronized or shared folder, a temporary folder of another computer, or of this one before you renamed it, has the state `other computer` and stays.
@@ -169,11 +177,12 @@ Nothing is deleted yet. To delete what stopped commands left (2 folders, 260.4 M
 
 | Option | Result |
 |---|---|
-| `--older-than 7d` | only folders and previews in which nothing changed for this time: `12h`, `7d` or `2w` |
-| `--yes` | deletes the folders with the state `stopped` |
+| `--older-than 7d` | only folders, previews and files of the cache in which nothing changed for this time: `12h`, `7d` or `2w` |
+| `--cache` | also deletes the files that make previews faster |
+| `--yes` | deletes the folders with the state `stopped`, and with `--cache` these files |
 | `--projects-root <folder>` | projects in another folder, as in `reels init` |
 
-The exit code is `1` when a folder cannot be deleted, for example because another program has a file in it open. The other folders are deleted anyway.
+The exit code is `1` when something cannot be deleted, for example because another program has the file open. The rest is deleted anyway.
 
 ## Earlier versions of a film
 
@@ -1123,6 +1132,25 @@ The command writes into `film.json`, or into `motion.json` of an animated film. 
 - **Which LUT.** A 3D table in the `.cube` format, for normal video with BT.709 (Rec.709) colors. One for log recordings, such as S-Log3 or V-Log, fits only a clip recorded in that format.
   Put it in `work/assets/luts/` and write its license into the [manifest](09-store-assets.md#manifest), as for a font.
 - **Animated films.** `clip(parent, file, { lut: '../assets/warm.cube' })` gives one clip its own LUT, and `lut: ''` none.
+
+#### Light copies of heavy clips
+
+A 4K recording is slow to read, and every preview reads it again, also when only a text has changed. So the first preview saves a light copy, and the next ones read this copy.
+It works in text films and in animated films, and there is nothing to set:
+
+| Command | Reads |
+|---|---|
+| `reels render` with `--quality draft`, `--from` or `--to`, and `reels frames` | the light copy |
+| `reels render` of a whole film in `standard` or `master` quality, and `reels cover` | always the clip itself |
+
+- **Heavy** is a clip with more than 1080 pixels on its shorter side, such as 4K. Every other clip is read as it is.
+- **The copy** has 1080 pixels on the shorter side and the same pictures, times and colors, also in HDR. The sound always comes from the clip itself.
+  A wide clip that fills a vertical film is enlarged, so it looks softer in the preview than in the final film.
+- **Only what the film shows** is copied, in steps of 10 seconds. After a small change of `from_s` the same copy still fits, and a long recording does not need much space.
+- **A changed clip** gets a new copy, because the name of a copy is the SHA-256 of its clip.
+- **Time.** The first preview makes the copy, so it can take longer than before. In a test with 12 seconds of 4K HDR from one clip, a draft took 37 s without copies, 20 s when it made the copy, and 13 s after that.
+- **Place.** The copies are in `work/.cache/proxies`. The one of this test had 25 MB. [`reels clean --cache --yes`](#cleaning-up) deletes them, and you can delete the folder yourself at any time.
+- **No copy.** When a copy cannot be made, for example because the disk is full, the preview reads the clip itself.
 
 ### Captions of a text film
 

@@ -5,7 +5,8 @@ import tempfile
 import threading
 import unittest
 from collections import namedtuple
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from dataclasses import astuple
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from urllib.parse import quote
 from reelskit.delivery.video_input import video_input
 from reelskit.film.clip_look import Correction, Look
 from reelskit.film.clip_speed import Pace, read_ramp
+from reelskit.film.light_copy import Used
 from reelskit.film.stabilize import Plan
 from reelskit.motion import clips
 from reelskit.motion.access import OUTSIDE, Access, film_access
@@ -268,7 +270,8 @@ class ArgumentTests(unittest.TestCase):
     def test_every_run_counts_from_the_time_stamps_of_the_file(self) -> None:
         arguments = self.arguments(Recording(1080, 1920, start=1))
         filters = arguments[arguments.index("-vf") + 1]
-        self.assertEqual(arguments[arguments.index("-ss") + 1], "3.000000")
+        self.assertEqual(arguments[arguments.index("-ss") + 1], "4.000000")
+        self.assertIn("-seek_timestamp", arguments[: arguments.index("-i")])
         self.assertIn("-copyts", arguments)
         self.assertIn("setpts=PTS-3000000-3333,fps=30:round=up:start_time=1.000000,", filters)
         self.assertEqual(arguments[arguments.index("-frames:v") + 1], "30")
@@ -415,12 +418,14 @@ class PrepareTests(unittest.TestCase):
         self.pictures(run=cut_run).prepare(self.camera)
         self.assertEqual(found, [True, False])
 
-    def stabilized(self, *shown: int, whole_film: Sequence[int], **changes: Any) -> mock.Mock:
+    def stabilized(
+        self, *shown: int, whole_film: Sequence[int], size: tuple[int, int] = (1080, 1920), **changes: Any
+    ) -> mock.Mock:
         """Prepare a film with a shaky clip and return the replaced measurement."""
         self.camera.list_clips.side_effect = [
             [page_clip(stabilize=0.4, pictures=pictures), page_clip()] for pictures in (list(shown), list(whole_film))
         ]
-        self.recording = Recording(1080, 1920, pixels=(1080, 1920))
+        self.recording = Recording(*size, pixels=size)
         planned = Plan(tuple((float(n), 0.0, 0.0) for n in range(max(whole_film) + 1)), 0.9, 0.4, 0.4)
         with mock.patch.object(clips, "steady", return_value=planned) as steady:
             self.pictures(**changes).prepare(self.camera)
@@ -449,6 +454,40 @@ class PrepareTests(unittest.TestCase):
 
         self.stabilized(1, 2, 70, whole_film=range(80), run=cut_run)
         self.assertEqual([line.split()[:2] for line in saved], [["0", "1.0000"], ["0", "70.0000"], ["none"]])
+
+    def test_only_a_preview_reads_the_light_copy_of_a_heavy_clip(self) -> None:
+        self.recording = Recording(3840, 2160, start=1, pixels=(3840, 2160))
+        clip, copy = (self.root / "work/projects/demo/assets/a.mp4").resolve(), Path("light.mkv")
+        used: list[Used] = []
+
+        def copies(parts: Iterable[Used], *_: object) -> dict[Used, Path]:
+            used.extend(parts)
+            return dict.fromkeys(used, copy)
+
+        self.enterContext(mock.patch.object(clips, "light_copies", copies))
+        for for_preview, source in ((False, clip), (True, copy)):
+            with self.subTest(source=source):
+                self.assertEqual(used, [])
+                self.pictures(
+                    for_preview=for_preview,
+                    open_folder=lambda _, name=source.stem: self.open_folder(self.root / CACHE / name),
+                ).prepare(self.camera)
+                command = self.commands.pop()
+                self.assertEqual(command[command.index("-i") + 1], str(source))
+        ((path, lines, start, first, last),) = map(astuple, used)
+        self.assertEqual((path, lines, start, first, round(last, 6)), (clip, 2160, 1, 1, 1.2))
+
+    def test_calm_path_fits_to_the_light_copy(self) -> None:
+        saved: list[str] = []
+
+        def cut_run(arguments: list[str], folder: Path) -> None:
+            moves = folder / clips.MOVES_FILE
+            saved.append(moves.read_text(encoding="ascii").split()[1] if moves.exists() else "none")
+            self.run_ffmpeg(arguments, folder)
+
+        with mock.patch.object(clips, "light_copies", side_effect=lambda used, *_: dict.fromkeys(used, Path("a.mkv"))):
+            self.stabilized(70, whole_film=range(80), size=(2160, 3840), run=cut_run, for_preview=True)
+        self.assertEqual(saved, ["35.0000", "none"])
 
     def test_every_picture_of_a_shaky_clip_with_its_own_speed_is_measured(self) -> None:
         saved: list[str] = []

@@ -442,7 +442,7 @@ class EngineTests(unittest.TestCase):
 
     def test_animated_film_counts_the_joining_in_the_time_left(self) -> None:
         spec = MotionSpec(page="film/index.html", duration=2, fps=30, samples=16)
-        steps = {"read_cues": lambda *_: (), "_capture": lambda *_: [], "_run": self.finish}
+        steps = {"read_cues": lambda *_: (), "_capture": mock.Mock(return_value=[]), "_run": self.finish}
         replaced = {"_require_tools": mock.DEFAULT, **steps}
         with mock.patch.multiple(motion, **replaced):
             motion.render(spec, self.root, self.output[0], size=SIZES["720p"], quality=QUALITIES["draft"])

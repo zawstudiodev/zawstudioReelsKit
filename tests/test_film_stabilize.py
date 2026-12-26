@@ -128,6 +128,10 @@ class MovesFileTests(unittest.TestCase):
         )
         self.assertAlmostEqual(planned.zoom, 0.1111, places=4)
 
+    def test_plan_fits_to_a_smaller_copy_of_the_clip(self) -> None:
+        planned = Plan(((0.0, 0.0, 0.0), (3.0, -2.0, 0.01)), 0.9, 0.5, 0.4)
+        self.assertEqual(planned.scaled(0.5), Plan(((0.0, 0.0, 0.0), (1.5, -1.0, 0.01)), 0.9, 0.5, 0.4))
+
     def test_filter_applies_the_moves_as_they_are(self) -> None:
         *_, applied = transform("moves.trf")
         for option in ("input=moves.trf", "relative=0", "smoothing=0", "optzoom=0"):

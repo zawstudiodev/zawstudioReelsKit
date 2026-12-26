@@ -19,6 +19,7 @@ from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
 from reelskit.film.ducking import VOICE_LUFS, film_sound
+from reelskit.film.light_copy import is_preview
 from reelskit.film.soundtrack import SoundReport, Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
 from reelskit.film.tracks import film_mix
@@ -208,8 +209,9 @@ def _work(spec: FilmSpec, frames: range) -> list[float]:
     return list(accumulate((1 + BOX_WORK * share for share in shares), initial=0.0))
 
 
-def _read_parts(spec: FilmSpec, root: Path) -> list[Part]:
-    return clips.steadied(clips.read_parts(spec, root), root, spec.fps)
+def _read_parts(spec: FilmSpec, root: Path, *, for_preview: bool = False) -> list[Part]:
+    parts = clips.steadied(clips.read_parts(spec, root), root, spec.fps)
+    return clips.lightened(parts, root, spec.fps) if for_preview else parts
 
 
 def render(
@@ -222,7 +224,7 @@ def render(
     on_sound: SoundReport | None = None,
 ) -> Path:
     spec = with_captions(spec, root)
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, for_preview=is_preview(quality, span))
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
         if on_sound is not None:
             on_sound(track)
@@ -252,9 +254,9 @@ def _with_graph_file(command: list[str], folder: Path) -> list[str]:
 
 
 def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
-    """Save chosen frames, sorted and without duplicates, as PNG files of the layout size."""
+    """Save chosen frames for a review sheet, sorted and without duplicates, as PNG files of the layout size."""
     spec, folder = with_captions(spec, root), folder.resolve()
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, for_preview=True)
     _run(spec, root, build_stills_command(spec, frames, folder, parts), folder, parts)
     return sorted(folder.glob("*.png"))
 

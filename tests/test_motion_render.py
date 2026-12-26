@@ -3,10 +3,32 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
+from reelskit.delivery.profiles import QUALITIES
+from reelskit.delivery.timing import Span
+from reelskit.motion import render
 from reelskit.motion.render import FFMPEG, _segment_list
+from reelskit.motion.spec import MotionSpec
 
 FOLDER = "O'Neil zażółć gęślą"
+
+
+class LightCopyTests(unittest.TestCase):
+    def test_only_a_draft_and_a_part_of_the_film_use_light_copies(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("_require_tools", "read_cues", "compose_track"):
+            self.enterContext(mock.patch.object(render, name))
+        capture = self.enterContext(mock.patch.object(render, "_capture", side_effect=KeyboardInterrupt))
+        for quality, span, expected in (
+            ("standard", None, False),
+            ("master", None, False),
+            ("draft", None, True),
+            ("master", Span(0, 30, 30), True),
+        ):
+            with self.subTest(quality=quality, span=span), self.assertRaises(KeyboardInterrupt):
+                render.render(MotionSpec("a.html", 3), root, root / "a.mp4", quality=QUALITIES[quality], span=span)
+            self.assertEqual(capture.call_args.kwargs["for_preview"], expected)
 
 
 class SegmentListTests(unittest.TestCase):

@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import shutil
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from itertools import accumulate
 from pathlib import Path
@@ -70,6 +70,10 @@ class Plan:
     @property
     def zoom(self) -> float:
         return 1 / self.visible - 1
+
+    def scaled(self, factor: float) -> Plan:
+        """Return the same path for pictures of another size. The zoom stays, because it is a share of the picture."""
+        return replace(self, moves=tuple((x * factor, y * factor, angle) for x, y, angle in self.moves))
 
     def save(self, file: Path, first: int = 0) -> None:
         """Write the moves from one picture on for ``vidstabtransform``, one line for each picture."""

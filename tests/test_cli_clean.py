@@ -123,6 +123,27 @@ class CleanCommandTests(unittest.TestCase):
         with mock.patch(remove, side_effect=busy[0]):
             self.assertNotIn("[OK]", self.clean("--yes")[1])
 
+    def test_one_command_deletes_the_cache_for_previews(self) -> None:
+        proxies = Path("work/.cache/proxies")
+        for name, size in (("0a1b-0-10.mkv", 2_000_000), ("0a1b.sha256", 64)):
+            touch(proxies / name, bytes(size))
+        output = self.clean("--yes")[1]
+        self.assertRegex(output, r"--cache deletes it, .+:\n.+\n.+\n2\.0 MB +2 +work/\.cache/proxies\n")
+        self.assertTrue(output.endswith("\nThere is nothing to delete.\n"), output)
+        output = self.clean("--cache")[1]
+        self.assertIn("left and the cache (2 files, 2.0 MB): `reels clean --cache --yes`", output)
+        self.assertTrue(proxies.is_dir())
+        self.stopped(self.temp, size=1500)
+        self.assertIn("There is nothing to delete.", self.clean("--cache", "--older-than", "1h", "--yes")[1])
+        self.assertIn("[OK] deleted 1 folder and 2 files, 2.0 MB", self.clean("--cache", "--yes")[1])
+        self.assertFalse(proxies.exists())
+
+    def test_file_of_the_cache_that_another_program_holds_is_named(self) -> None:
+        copy = touch(Path("work/.cache/proxies/0a1b-0-10.mkv"))
+        with mock.patch("pathlib.Path.unlink", side_effect=PermissionError(13, "it is used by another program")):
+            code, _, errors = self.clean("--cache", "--yes")
+        self.assertEqual((code, errors), (1, f"[FAIL] cannot delete {copy}: it is used by another program\n"))
+
     def test_projects_and_previews_are_only_shown(self) -> None:
         touch(REEL / "data/reel.json", bytes(1100))
         touch(REEL / "out/reel.mp4", bytes(2200))
@@ -145,7 +166,7 @@ class CleanCommandTests(unittest.TestCase):
         self.assertEqual(states, {str(folder): "stopped", str(used): "in use"})
         self.assertEqual((before["deleted"], before["deleted_bytes"]), ([], 0))
         self.assertEqual((after["deleted"], after["deleted_bytes"]), ([str(folder)], 1500))
-        self.assertEqual((after["projects"], after["assets"]), ([], None))
+        self.assertEqual((after["projects"], after["assets"], after["cache"]), ([], None, []))
 
 
 if __name__ == "__main__":

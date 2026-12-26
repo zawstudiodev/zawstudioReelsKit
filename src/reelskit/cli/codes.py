@@ -195,10 +195,11 @@ CATALOGUE = (
     ("examples.missing", r"^no examples/ here: "),
     (
         "clean.not_deleted",
-        r"^Nothing is deleted yet\. To delete what stopped commands left \(.+\): `reels clean .*--yes`$",
+        r"^Nothing is deleted yet\. To delete what stopped commands left( and the cache)? "
+        r"\(.+\): `reels clean .*--yes`$",
     ),
     ("clean.nothing", r"^There is nothing to delete\.$"),
-    ("clean.deleted", r"^deleted \d+ folders?, \S+ [kMG]?B$"),
+    ("clean.deleted", r"^deleted \d+ (folders?|files?|folders? and \d+ files?), \S+ [kMG]?B$"),
     ("clean.failed", r"^cannot delete .+: .*$"),
     ("clean.folder_missing", r"^no such folder: .+$"),
     ("setting.format", rf"^{_FILE}format must be one of: .+$"),

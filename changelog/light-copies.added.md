@@ -1,0 +1,1 @@
+Previews read a 4K clip from a light copy, so the second draft, partial render or review sheet of a film is clearly faster. The final film always reads the clip itself, and `reels clean --cache --yes` deletes the copies.

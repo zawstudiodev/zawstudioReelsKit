@@ -62,9 +62,9 @@ def _older[T: Item](items: Sequence[T], age: Age | None) -> tuple[T, ...]:
 
 
 def _wanted(found: Found, age: Age | None) -> Found:
-    """Keep the leftovers and the previews that are old enough."""
-    projects = (replace(project, previews=_older(project.previews, age)) for project in found.projects)
-    return replace(found, leftovers=_older(found.leftovers, age), projects=tuple(projects))
+    """Keep the leftovers, the previews and the files of the cache that are old enough."""
+    projects = tuple(replace(project, previews=_older(project.previews, age)) for project in found.projects)
+    return replace(found, leftovers=_older(found.leftovers, age), projects=projects, cache=_older(found.cache, age))
 
 
 def _leftover_text(items: Sequence[Leftover]) -> str:
@@ -124,10 +124,20 @@ def _preview_text(previews: Sequence[Item]) -> str:
     )
 
 
+def _cache_text(cache: Sequence[Item]) -> str:
+    """Add up what earlier renders saved. The next render makes a missing file again."""
+    folders = dict.fromkeys(item.path.parent for item in cache)
+    groups = [(folder, [item for item in cache if item.path.parent == folder]) for folder in folders]
+    rows = [(_total(items), str(len(items)), folder.as_posix()) for folder, items in groups]
+    return "Saved to make previews faster. --cache deletes it, and it is made again when needed:\n" + (
+        console.table(("Size", "Files", "Cache"), rows)
+    )
+
+
 def _text(found: Found) -> str:
     previews = [item for kept in found.projects for item in kept.previews]
     parts = [_leftover_text(found.leftovers), _kept_text(found), *([_preview_text(previews)] if previews else [])]
-    return "\n\n".join(parts)
+    return "\n\n".join([*parts, *([_cache_text(found.cache)] if found.cache else [])])
 
 
 def _repeated(args: argparse.Namespace) -> str:
@@ -137,21 +147,31 @@ def _repeated(args: argparse.Namespace) -> str:
         parts.append(f"--projects-root {quoted(args.projects_root)}")
     if args.older_than:
         parts.append(f"--older-than {args.older_than.text}")
+    if args.cache:
+        parts.append("--cache")
     return " ".join([*parts, "--yes"])
 
 
-def _delete(items: Sequence[Leftover]) -> int:
-    """Delete one folder after the other, and name the ones that another program holds."""
+def _amount(items: Sequence[Item]) -> str:
+    """Say how many folders and files of the cache there are, and their size."""
+    folders = sum(isinstance(item, Leftover) for item in items)
+    files = len(items) - folders
+    counts = [_count(folders, "folder")] if folders or not files else []
+    return f"{' and '.join([*counts, *([_count(files, 'file')] if files else [])])}, {_total(items)}"
+
+
+def _delete(items: Sequence[Item]) -> int:
+    """Delete one item after the other, and name the ones that another program holds."""
     deleted, problems = [], []
     for item in items:
         try:
-            if leftovers.delete(item.path):
+            if (leftovers.delete if isinstance(item, Leftover) else leftovers.forget)(item.path):
                 deleted.append(item)
         except OSError as error:
             problems.append(f"cannot delete {item.path}: {error.strerror or error}")
     console.provide(deleted=[item.path for item in deleted], deleted_bytes=sum(item.bytes for item in deleted))
     if deleted or not problems:
-        console.success(f"deleted {_count(len(deleted), 'folder')}, {_total(deleted)}")
+        console.success(f"deleted {_amount(deleted)}")
     for problem in problems:
         console.failure(problem)
     return 1 if problems else 0
@@ -161,14 +181,15 @@ def _clean(args: argparse.Namespace) -> int:
     """Show everything first, also with ``--yes``."""
     found = _wanted(leftovers.find(args.projects_root, args.folder), args.older_than)
     stopped = _largest_first([item for item in found.leftovers if item.state is State.STOPPED])
-    values = {"leftovers": found.leftovers, "projects": found.projects, "assets": found.assets}
+    unwanted = [*stopped, *(found.cache if args.cache else ())]
+    values = {"leftovers": found.leftovers, "projects": found.projects, "assets": found.assets, "cache": found.cache}
     console.show(_text(found) + "\n", **values, deleted=[], deleted_bytes=0)
-    if not stopped:
+    if not unwanted:
         console.show("There is nothing to delete.")
     elif not args.yes:
-        size = f"{_count(len(stopped), 'folder')}, {_total(stopped)}"
-        console.show(f"Nothing is deleted yet. To delete what stopped commands left ({size}): `{_repeated(args)}`")
-    return _delete(stopped) if stopped and args.yes else 0
+        what = "what stopped commands left and the cache" if args.cache else "what stopped commands left"
+        console.show(f"Nothing is deleted yet. To delete {what} ({_amount(unwanted)}): `{_repeated(args)}`")
+    return _delete(unwanted) if unwanted and args.yes else 0
 
 
 def register(commands: Commands) -> None:
@@ -182,5 +203,10 @@ def register(commands: Commands) -> None:
     clean.add_argument(
         "--older-than", type=_age, metavar="AGE", help="only what did not change for this time, such as 12h, 7d or 2w"
     )
-    clean.add_argument("--yes", action="store_true", help="delete the folders with the state stopped")
+    clean.add_argument(
+        "--cache", action="store_true", help="also delete what makes previews faster, such as light copies of clips"
+    )
+    clean.add_argument(
+        "--yes", action="store_true", help="delete the folders with the state stopped, and with --cache the cache"
+    )
     clean.set_defaults(handler=_clean)

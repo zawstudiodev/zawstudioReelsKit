@@ -76,6 +76,9 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   The path is a Gaussian average over time, with a sigma of 0.7 s at strength 1. The automatic zoom of the filter is not used:
   it covers 99% of the pictures and does not count the rotation ([source of vid.stab 1.1.1](https://github.com/georgmartius/vid.stab/blob/v1.1.1/src/transform.c), checked on 2026-12-25), so a border could stay.
   The kit computes the zoom from the corners of every picture. The one-pass filter `deshake` does not replace a missing vid.stab, because it never zooms and fills empty borders with mirrored pixels.
+- Heavy clips: `film/light_copy.py` makes the [light copies](02-pipeline.md#light-copies-of-heavy-clips) for previews of both engines, before the chain above. A copy is H.264 in an MKV file and keeps the time stamps, the color tags and
+  10 bits of its clip, so `-seek_timestamp 1` opens the clip and its copy at the same picture and every later step stays the same. A key frame every 15 pictures makes the start of a part quick.
+  The calm path of a shaky clip is always measured in the clip itself and then scaled, so a preview moves like the final film.
 - Speed of clips: `film/clip_speed.py` turns the points into parts whose speed changes evenly, so the second of the video for every film frame is a formula, and `setpts` gets its inverse.
   The frame rate step then takes every picture of the file. `fps` picks the last picture that has begun, or `minterpolate` invents the missing ones after the clip has its final size.
   Where the clip has enough pictures, one of them moves exactly to every film frame, so `minterpolate` passes it on unchanged.
@@ -236,6 +239,7 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 - **Phone recordings.** The rotation, a variable frame rate and HDR (HLG and PQ) are handled in the same chain as [clips in text films](#ffmpeg-ready-tested). HDR becomes standard color with white at 203 cd/m²,
   the HDR Reference White of [Report ITU-R BT.2408-9](https://www.itu.int/pub/R-REP-BT.2408), section 2.1 (checked 2026-12-25), and so do wide colors such as Display P3. This needs an `ffmpeg` with the `zscale` filter.
 - **Shaky recordings.** `stabilize` plans the calm path over the whole film, also for a preview, a cover and a review sheet, so they show the same picture as the finished film.
+- **4K recordings.** A draft, a part of the film and a review sheet read a [light copy](02-pipeline.md#light-copies-of-heavy-clips). The final film and the cover always read the clip itself.
 - **Disk.** The pictures are JPEG files of high quality (`-q:v 2`, full color resolution), scaled down until they just cover the film, and never up.
   A very detailed picture of 1080×1920 took 1.9 MB in a test, and 4.7 MB as PNG. So one second at 30 fps needs up to about 60 MB,
   and a landscape clip about three times as much, because the sides outside the film are kept.
