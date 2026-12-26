@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import warnings
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 
@@ -17,7 +17,7 @@ class Cue:
 
 
 class CueWarning(UserWarning):
-    """A cue that nobody will hear. The film is made without it."""
+    """A cue that nobody will hear, or only a part of it. The film is made anyway."""
 
 
 def warn(message: str) -> None:
@@ -28,7 +28,10 @@ def moments(cues: Sequence[Cue]) -> str:
     return ", ".join(f"{round(cue.at, 3):g} s" for cue in cues)
 
 
-def warn_about_late(cues: Sequence[Cue], duration: float) -> None:
+def warn_about_late(cues: Sequence[Cue], duration: float, lead: Callable[[str], float]) -> None:
+    """Warn about cues after the film. ``lead`` tells how long a sound is heard before its cue, so it can end there."""
     for cue in cues:
-        if cue.at >= duration:
-            warn(f"the cue '{cue.sound}' at {moments([cue])} comes after the end of the film ({duration:g} s)")
+        begun = cue.at - lead(cue.sound) < duration
+        if cue.at > duration or not begun:
+            late = f"the cue '{cue.sound}' at {moments([cue])} comes after the end of the film ({duration:g} s)"
+            warn(f"{late}, only the start of its sound is heard" if begun else late)

@@ -44,7 +44,7 @@ def strip_filter(cues: Sequence[Cue], times: Sequence[float], spec: MotionSpec, 
 
     ffmpeg has to run in ``folder``, because the font and the texts are saved there.
     """
-    heard = [cue for cue in cues if cue.at < spec.duration]
+    heard = [cue for cue in cues if cue.at <= spec.duration]
     lines = {index: _lines(near) for index, near in _by_picture(heard, times).items()}
     if not lines:
         return ""

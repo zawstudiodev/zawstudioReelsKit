@@ -70,6 +70,15 @@ QUOTED = (
     ("score.type", "motion.json: score must be a Python file with a compose() function, not {}"),
     ("cue.unknown", "no effect has the name '{}', so its cue at 1.2 s, 3 s is not heard, did you mean 'whoosh'?"),
     ("cue.outside", "the cue '{}' at 9.5 s comes after the end of the film (8 s)"),
+    (
+        "cue.outside",
+        "the cue '{}' at 8.1 s comes after the end of the film (8 s), only the start of its sound is heard",
+    ),
+    (
+        "cue.too_early",
+        "the cue '{}' at 0 s is not heard, because its 1.5 s of sound end before the film starts, "
+        "move it to a later second",
+    ),
     ("cue.not_read", "the cues of the film page were not read, so the picture is without them: {}"),
     ("name.unknown", "reel.json: unknown platform '{}'. Available: all, instagram, tiktok, youtube"),
     ("json.unknown_field", "reel.json: unknown fields: {}"),
@@ -619,6 +628,7 @@ class RealMessagesTests(unittest.TestCase):
         with mock.patch(page, return_value=()):
             self.assertEqual(self.codes("wave", PROJECT), ["wave.no_sound"])
         touch(PROJECT / "score.py", b"def compose(): return [0.1]")
+        touch(Path(motion), b"<script>cue(1, 'bell')</script>")
         self.write(motion=MOTION | {"page": motion, "score": f"{PROJECT.as_posix()}/score.py"})
         with mock.patch(page, side_effect=MotionError("the film page did not start: bad scene")):
             self.assertEqual(self.codes("wave", PROJECT)[0], "cue.not_read")

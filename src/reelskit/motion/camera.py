@@ -252,8 +252,12 @@ class Camera:
         return length
 
     def cues(self) -> tuple[Cue, ...]:
-        """Return the sounds that the page asked for while it loaded, in the order of the film."""
-        cues = [Cue(**cue) for cue in self._page.evaluate("window.filmCues?.list() ?? []")]
+        """Return the sounds that the page asked for while it loaded, in the order of the film.
+
+        The times are often sums of lengths, so ``1.2 + 2 + 1.5`` must not come after the end of a film of 4.7 s.
+        """
+        found = self._page.evaluate("window.filmCues?.list() ?? []")
+        cues = [Cue(**cue | {"at": round(cue["at"], 6)}) for cue in found]
         return tuple(sorted(cues, key=lambda cue: cue.at))
 
     def ask(self, time: float, script: str, argument: Any = None) -> Any:

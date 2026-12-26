@@ -12,7 +12,7 @@ HAS_NUMPY = importlib.util.find_spec("numpy") is not None and importlib.util.fin
 if HAS_NUMPY:
     import numpy as np
 
-    from reelskit.sound.effects import EFFECT_LUFS, EFFECTS, play
+    from reelskit.sound.effects import EFFECT_LUFS, EFFECTS, lead, play
     from reelskit.sound.mix import Bus, loudness
     from reelskit.standards import EFFECT_PEAK_OVER_VOICE_DB
 
@@ -30,9 +30,12 @@ class EffectTests(unittest.TestCase):
         return bus.data
 
     def warnings_of(self, *names: str) -> list[str]:
+        return self.warnings_at(*(Cue(at, name) for at, name in enumerate(names, start=1)))
+
+    def warnings_at(self, *cues: Cue) -> list[str]:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            self.play(*(Cue(at, name) for at, name in enumerate(names, start=1)))
+            self.play(*cues)
         return [str(warning.message) for warning in caught]
 
     def loudest(self, sound: Audio) -> float:
@@ -75,6 +78,27 @@ class EffectTests(unittest.TestCase):
 
     def test_cue_at_the_start_loses_only_the_part_before_the_film(self) -> None:
         self.assertGreater(np.abs(self.play(Cue(0.1, "whoosh"))[: RATE // 2]).max(), 0)
+
+    def test_sound_that_ends_before_the_film_gives_a_warning(self) -> None:
+        self.assertEqual(np.abs(self.play(Cue(0, "riser"))).max(), 0)
+        self.assertEqual(
+            self.warnings_at(Cue(0, "riser"), Cue(1, "riser")),
+            [
+                "the cue 'riser' at 0 s is not heard, because its 1.5 s of sound end before the film starts, "
+                "move it to a later second"
+            ],
+        )
+        for name in EFFECTS.keys() - {"riser"}:
+            with self.subTest(name):
+                self.assertGreater(np.abs(self.play(Cue(0, name))).max(), 0)
+                self.assertEqual(self.warnings_at(Cue(0, name)), [])
+
+    def test_lead_is_the_time_that_a_sound_is_heard_before_its_cue(self) -> None:
+        for name in EFFECTS:
+            with self.subTest(name):
+                heard = np.flatnonzero(np.abs(self.play(Cue(2, name))).max(axis=1))
+                self.assertAlmostEqual(heard[0] / RATE, 2 - lead(name), delta=0.005)
+        self.assertEqual(lead("of my own"), 0)
 
     def test_unknown_name_gives_one_warning_with_similar_names(self) -> None:
         self.assertEqual(

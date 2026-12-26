@@ -103,6 +103,11 @@ class PageStartTests(unittest.TestCase):
         ]
         self.assertEqual(self.start().cues(), (Cue(1, "whoosh"), Cue(2.5, "bell", 0.5)))
 
+    def test_cue_at_a_sum_of_lengths_is_not_after_the_film(self) -> None:
+        self.assertGreater(1.1 + 2.2, 3.3)
+        self.page.evaluate.return_value = [{"at": 1.1 + 2.2, "sound": "riser", "strength": 1}]
+        self.assertEqual(self.start().cues(), (Cue(3.3, "riser"),))
+
     def test_browser_is_closed_after_every_failed_start(self) -> None:
         self.start()
         self.browser.close.assert_not_called()

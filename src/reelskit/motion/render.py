@@ -330,7 +330,10 @@ def _clip_pictures(
 
 def compose_score(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue] = ()) -> Path | None:
     """Save the sound of the film: its score, which can take the cues of the page, or the cues alone."""
-    warn_about_late(cues, spec.duration)
+    if cues:
+        from reelskit.sound.effects import lead
+
+        warn_about_late(cues, spec.duration, lead)
     if spec.score is None:
         return save_cue_sound(cues, spec, target)
     from reelskit.sound.mix import write_wav

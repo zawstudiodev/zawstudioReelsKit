@@ -290,6 +290,7 @@ When these are still too many, it shows only the middle of every scene, and from
 
 When the page of a `motion.json` film has [sound cues](#sound-cues), a white strip under every picture names the cues nearest to its moment, such as `whoosh 1.2 s`.
 A picture shows at most three lines, and `and 2 more` stands for the rest. With `--at`, a cue far from every picture is left out: `reels wave` shows all of them.
+An emoji in the name of a cue is an empty box there, because the labels are drawn with one font for texts.
 
 A text film is drawn with the same filters as its render, so texts, fades, boxes, the logo, clips and captions look as in the finished film. It needs only `ffmpeg`, and `ffprobe` for clips.
 A composition is drawn by [HyperFrames](03-providers.md#hyperframes-optional-tested). The sheet shows no compression, so look for that in the finished file.
@@ -961,7 +962,12 @@ def compose(cues):
 
 `play` adds the built-in effects. You can also read the cues yourself and use names of your own.
 A `compose()` without `cues` works as before. When the page has cues that such a score does not get, the render says so in a warning.
-A cue after the end of the film gives a warning too.
+A parameter `cues` with a default of its own keeps that default until the page has a cue.
+
+A `riser` or a `whoosh` can stand at the very end of the film, because it is heard before its cue. These cues give a warning:
+
+- one after the end of the film; the warning also says when the start of its sound is still heard,
+- a `riser` at 0, because its whole sound would come before the film.
 
 `reels frames` writes the cues [under its pictures](#review-sheet), and `reels wave` shows them in a row under the sound.
 
@@ -998,7 +1004,7 @@ The command reads the finished film `out/<name>.mp4` when it is up to date, and 
 
 A film is up to date when none of the files that [count for a short preview](#short-preview-as-gif-webp-or-apng) is newer. Sounds and Python files do not count for the picture,
 so a changed score alone keeps the scene changes. Pages, styles, scripts, pictures and fonts do not count for the sound, except in a composition.
-In a film with sound cues its pages, styles and scripts count for the sound too, because a cue can stand in them.
+In a film with sound cues, or with a score that takes them, its pages, styles and scripts count for the sound too, because a cue can stand in them.
 
 A hit is a sudden rise of the sound by at least 6 dB, for example a drum, a click or the first sound of a word. When one that is at least half as strong
 lands on the scene change, the change is right. A hit in the middle of a scene is shown and never marked. The time of a hit is known to 0.01 s, so this

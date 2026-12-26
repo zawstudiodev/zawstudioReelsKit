@@ -52,9 +52,12 @@ class StripTests(unittest.TestCase):
         self.assertTrue(line.endswith("…"), line)
 
     def test_film_without_cues_that_are_heard_has_no_strip(self) -> None:
-        for cues in ((), (Cue(10, "bell"),)):
+        for cues in ((), (Cue(10.1, "bell"),)):
             with self.subTest(cues=cues):
                 self.assertEqual(self.strip([1, 9.9], *cues), ("", {}))
+
+    def test_cue_at_the_last_moment_stands_under_the_last_picture(self) -> None:
+        self.assertEqual(self.strip([1, 9.9], Cue(10, "riser"))[1], {1: ["riser 10 s"]})
 
 
 if __name__ == "__main__":

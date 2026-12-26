@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields
 from pathlib import Path
 
@@ -75,7 +75,13 @@ def _outdated(film: Path, files: Iterable[Path]) -> str:
     return f"{film.name} is older than the project" if changed_file(files, film) else ""
 
 
-def _page_cues(spec: MotionSpec | FilmSpec, root: Path) -> tuple[Cue, ...]:
+def _use(files: Mapping[Path, str], kinds: Collection[str], word: str) -> bool:
+    """Tell whether a word stands in the code of a film, without running it."""
+    codes = (file for file, kind in files.items() if kind in kinds and file.is_file())
+    return any(re.search(rf"\b{word}\b", file.read_text(encoding="utf-8", errors="replace")) for file in codes)
+
+
+def _page_cues(spec: MotionSpec | FilmSpec, root: Path, files: Mapping[Path, str]) -> tuple[Cue, ...]:
     """Read the cues of a film page. A film with a score has a sound to show even when its page does not open."""
     if isinstance(spec, FilmSpec):
         return ()
@@ -84,15 +90,19 @@ def _page_cues(spec: MotionSpec | FilmSpec, root: Path) -> tuple[Cue, ...]:
     except MotionError as error:
         if spec.score is None:
             raise
-        warn(f"the cues of the film page were not read, so the picture is without them: {error}")
+        if _use(files, WEB_TYPES, "cue"):
+            warn(f"the cues of the film page were not read, so the picture is without them: {error}")
         return ()
 
 
-def _silent_types(spec: MotionSpec | FilmSpec, cues: Sequence[Cue]) -> frozenset[str]:
-    """Return the types of files that change only the picture. A page can also hold a whole sound track or cues."""
-    if isinstance(spec, FilmSpec) and spec.composition is not None:
-        return frozenset()
-    return PICTURE_TYPES - WEB_TYPES if cues else PICTURE_TYPES
+def _silent_types(spec: MotionSpec | FilmSpec, cues: Sequence[Cue], files: Mapping[Path, str]) -> frozenset[str]:
+    """Return the types of files that change only the picture. A page can also hold a whole sound track or cues.
+
+    A score that takes cues also counts without them, because the last one can have been removed since the render.
+    """
+    if isinstance(spec, FilmSpec):
+        return PICTURE_TYPES if spec.composition is None else frozenset()
+    return PICTURE_TYPES - WEB_TYPES if cues or _use(files, {".py"}, "cues") else PICTURE_TYPES
 
 
 def _project_sound(spec: MotionSpec | FilmSpec, root: Path, target: Path, cues: Sequence[Cue]) -> Path:
@@ -150,14 +160,20 @@ def _find_changes(spec: MotionSpec | FilmSpec, film: Path, reason: str) -> tuple
     return found_changes(film), f"found in the finished film {film.name}"
 
 
-def _texts(spec: MotionSpec | FilmSpec, root: Path, data: Path, cues: Sequence[Cue]) -> dict[str, list[Caption]]:
+def _cue_captions(cues: Sequence[Cue], duration: float) -> list[Caption]:
+    """Show every cue of the film. One at its last moment stands just before it, where its sound is heard."""
+    shown = [(min(cue.at, duration - CUE_LENGTH_S), cue.sound) for cue in cues if cue.at <= duration]
+    return [Caption(start, start + CUE_LENGTH_S, sound) for start, sound in shown]
+
+
+def _texts(spec: MotionSpec | FilmSpec, root: Path, data: Path, cues: Sequence[Caption]) -> dict[str, list[Caption]]:
     blocks = spec.blocks.values() if isinstance(spec, FilmSpec) else ()
     own = spec.captions if isinstance(spec, FilmSpec) else None
     file = root / own.file if own else data / captions.FILE_NAME
     texts = {
         "scenes": [Caption(block.start, block.end, block.text) for block in blocks],
         "captions": captions.load(file) if file.is_file() else [],
-        "cues": [Caption(cue.at, cue.at + CUE_LENGTH_S, cue.sound) for cue in cues],
+        "cues": list(cues),
     }
     return {name: found for name, found in texts.items() if found}
 
@@ -167,8 +183,8 @@ def read_timeline(project: Path, engine: Path, spec: MotionSpec | FilmSpec) -> T
     require_ffmpeg()
     root, film = Path.cwd(), finished_film(project)
     files = {file: file.suffix.lower() for file in inputs(project, root)}
-    cues = _page_cues(spec, root)
-    silent = _silent_types(spec, cues)
+    cues = _page_cues(spec, root, files)
+    silent = _silent_types(spec, cues, files)
     sound_reason = _outdated(film, (file for file, kind in files.items() if kind not in silent))
     picture_reason = _outdated(film, (file for file, kind in files.items() if kind not in SOUND_TYPES))
     _require_sound(spec, project, sound_reason, cues)
@@ -184,6 +200,6 @@ def read_timeline(project: Path, engine: Path, spec: MotionSpec | FilmSpec) -> T
         sound_source=sound_source,
         changes=None if changes is None else tuple(time for time in changes if 0 < time < duration),
         change_source=change_source,
-        texts=_texts(spec, root, engine.parent, cues),
+        texts=_texts(spec, root, engine.parent, _cue_captions(cues, duration)),
         beats=load_beats(beats) if beats.is_file() else Beats(),
     )

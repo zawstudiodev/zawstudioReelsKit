@@ -187,6 +187,7 @@ A new command needs no code for this, because every message that it prints with 
 | `program.failed` | `ffmpeg failed: Error opening output file` |
 | `cue.unknown` | `no effect has the name 'woosh', so its cue at 1.2 s is not heard, did you mean 'whoosh'?` |
 | `cue.outside` | `the cue 'bell' at 9 s comes after the end of the film (8 s)` |
+| `cue.too_early` | `the cue 'riser' at 0 s is not heard, because its 1.5 s of sound end before the film starts, move it to a later second` |
 | `cue.unused` | `the sounds of cue() in the film page are not heard, write compose(cues) in film/score.py to get them` |
 | `cue.not_read` | `the cues of the film page were not read, so the picture is without them: the film page did not start: scene is not defined` |
 | `page.blocked` | `the film page did not start: blocked https://example.com/a.css (save it next to the film page). Or allow it in motion.json with "allow_network": ["https://example.com"]` |

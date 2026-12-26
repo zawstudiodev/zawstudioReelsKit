@@ -42,7 +42,15 @@ CATALOGUE = (
         r"^((ffmpeg|ffprobe|hyperframes) failed(: |$)|ffmpeg cannot (make the small film|mix the voice) .+: ).*$",
     ),
     ("cue.unknown", r"^no effect has the name '.*', so its cue at .+ is not heard, .+$"),
-    ("cue.outside", r"^the cue '.*' at \S+ s comes after the end of the film \(\S+ s\)$"),
+    (
+        "cue.outside",
+        r"^the cue '.*' at \S+ s comes after the end of the film \(\S+ s\)(, only the start of its sound is heard)?$",
+    ),
+    (
+        "cue.too_early",
+        r"^the cue '.*' at \S+ s is not heard, because its \S+ s of sound end before the film starts, "
+        r"move it to a later second$",
+    ),
     ("cue.unused", r"^the sounds of cue\(\) in the film page are not heard, write compose\(cues\) in .+ to get them$"),
     ("cue.not_read", r"^the cues of the film page were not read, so the picture is without them: .*$"),
     (

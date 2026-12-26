@@ -1,6 +1,7 @@
 import importlib.util
 import tempfile
 import unittest
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,20 @@ class ScoreTests(unittest.TestCase):
             with self.subTest(code):
                 self.assertEqual(self.sound(Cue(1, "bell")), expected)
         self.assertFalse(load_score(self.file, "film/score.py").takes_cues)
+
+    def test_cues_of_its_own_stay_until_the_page_has_some(self) -> None:
+        touch(self.file, b"HITS = (0.5, 1)\ndef compose(cues=HITS): return cues")
+        self.assertEqual(self.sound(), (0.5, 1))
+        self.assertEqual(self.sound(Cue(1, "bell")), (Cue(1, "bell"),))
+        touch(self.file, b"def compose(cues): return cues")
+        self.assertEqual(self.sound(), ())
+
+    def test_collected_arguments_are_not_a_place_for_the_cues(self) -> None:
+        for code in ("def compose(*cues): return [cues]", "def compose(**cues): return [cues]"):
+            touch(self.file, code.encode())
+            with self.subTest(code):
+                self.assertFalse(load_score(self.file, "film/score.py").takes_cues)
+                self.assertFalse(self.sound(Cue(1, "bell"))[0])
 
     def test_every_mistake_in_the_score_is_explained(self) -> None:
         for code, message in (
@@ -85,6 +100,13 @@ class ScoreTests(unittest.TestCase):
         touch(self.file, b"def compose(cues): return [cue.at / 10 for cue in cues]")
         with self.assertWarnsRegex(CueWarning, r"^the cue 'boom' at 3 s comes after the end of the film \(3 s\)$"):
             self.assertEqual(compose_score(spec, self.file.parent, target, cues), target)
+
+    @unittest.skipUnless(HAS_SCIPY, "numpy and scipy are not installed")
+    def test_riser_to_the_end_of_the_film_gives_no_warning(self) -> None:
+        spec, target = MotionSpec("film.html", 3), self.file.with_name("score.wav")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", CueWarning)
+            self.assertEqual(compose_score(spec, self.file.parent, target, (Cue(3, "riser"),)), target)
 
 
 if __name__ == "__main__":

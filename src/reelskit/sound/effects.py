@@ -44,6 +44,11 @@ EFFECTS = {
 }
 
 
+def lead(name: str) -> float:
+    """Return how long before its cue a sound starts. A name that is not built in starts at its cue."""
+    return EFFECTS[name].lead if name in EFFECTS else 0
+
+
 def _levelled(effect: Effect) -> synth.Audio:
     """Make an effect as loud as the effects of a text film. A short one is limited by its peak."""
     sound = as_stereo(effect.make(np.random.default_rng(SEED)))
@@ -61,8 +66,15 @@ def _warn_about_unknown(name: str, cues: Sequence[Cue]) -> None:
     warn(f"no effect has the name '{name}', so its cue at {moments(cues)} is not heard, {hint}")
 
 
+def _warn_about_early(cue: Cue, length: float) -> None:
+    warn(
+        f"the cue '{cue.sound}' at {moments([cue])} is not heard, because its {length:.1f} s of sound end before the "
+        "film starts, move it to a later second"
+    )
+
+
 def play(bus: Bus, cues: Iterable[Cue], gain: float = 1) -> None:
-    """Mix the cues in. An unknown name gives a warning, and the other cues are still heard."""
+    """Mix the cues in. One that nobody can hear gives a warning, and the others are still heard."""
     by_name: dict[str, list[Cue]] = {}
     for cue in cues:
         by_name.setdefault(cue.sound, []).append(cue)
@@ -71,5 +83,9 @@ def play(bus: Bus, cues: Iterable[Cue], gain: float = 1) -> None:
             _warn_about_unknown(name, group)
             continue
         sound = _levelled(EFFECTS[name])
+        length = len(sound) / synth.SR
         for cue in group:
-            bus.add(sound, cue.at - EFFECTS[name].lead, gain * cue.strength)
+            start = cue.at - lead(name)
+            if round((start + length) * synth.SR) <= 0:
+                _warn_about_early(cue, length)
+            bus.add(sound, start, gain * cue.strength)
