@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from reelskit.agents.sync import RECORD_NAME, TARGETS
+from reelskit.agents.sync import RECORD_NAME
+from reelskit.agents.targets import TARGETS
 from reelskit.cli.app import main
 from reelskit.cli.codes import CATALOGUE, GENERAL, identify
 from reelskit.delivery import picture_check, preview_image
@@ -491,10 +492,10 @@ class RealMessagesTests(unittest.TestCase):
         touch(Path(".agents/skills/other/SKILL.md"), b"---\nname: demo\n---")
         self.assertEqual(self.codes("skills", "sync"), ["skills.name", "skills.no_description"])
         shutil.rmtree(".agents/skills/other")
-        for agent, folder in TARGETS.items():
-            code = "skills.not_needed" if folder is None else "skills.copied"
+        for agent, target in TARGETS.items():
+            code = "skills.copied" if target.folder else "skills.not_needed"
             self.assertEqual(self.codes("skills", "sync", "--agent", agent), [code])
-        folder = next(folder for folder in TARGETS.values() if folder is not None)
+        folder = TARGETS["claude-code"].reads
         touch(folder / RECORD_NAME)
         self.assertEqual(self.codes("skills", "sync"), ["skills.damaged_record"])
         (folder / RECORD_NAME).unlink()

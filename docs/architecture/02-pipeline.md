@@ -36,8 +36,9 @@ flowchart LR
 | `reels loudness <file>` | sound | measures loudness, true peak and loudness range, and names the loudest and quietest moments, see [Loudness report](#loudness-report) |
 | `reels wave <folder>` | sound | saves the sound with scene changes, captions, beats and places to check as `out/wave.png` |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
-| `reels skills list` | agents | shows the skills and header problems |
-| `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
+| `reels skills list` | agents | shows the skills, the folders that hold each one, copies that differ and header problems |
+| `reels skills sync --agent claude-code` | agents | copies the skills to the folder of a tool that does not read `.agents/skills/`, see [Agents](04-agents.md) |
+| `reels skills sync --detect` | agents | finds the agent tools of this computer and syncs each |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |

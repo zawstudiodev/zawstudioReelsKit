@@ -1,6 +1,6 @@
 # Skills: which one and when
 
-Skills live in `.agents/skills/<name>/SKILL.md`. Codex reads them directly. Claude Code gets copies from `reels skills sync --agent claude-code`.
+Skills live in `.agents/skills/<name>/SKILL.md`. Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Qwen Code and Windsurf read them directly. Claude Code and Cline get copies from `reels skills sync --detect`, see [Agents](architecture/04-agents.md).
 
 The skills come with the repository, not with the installed package. `reels skills list`, `reels skills sync` and `reels ci` work in the cloned folder and in any of its subfolders, and outside a clone they say so.
 
@@ -36,4 +36,4 @@ The skills come with the repository, not with the installed package. `reels skil
 2. Add a YAML header with a `name` equal to the folder and a `description` that says when to use the skill.
 3. Run `reels skills list`, then `reels ci`.
 4. Add a row to the table here and update the count in the README.
-5. If you use Claude Code, run `reels skills sync --agent claude-code`.
+5. If you use Claude Code or Cline, run `reels skills sync --detect`.

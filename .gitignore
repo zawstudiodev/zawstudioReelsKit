@@ -15,6 +15,7 @@ cookies.txt
 *.cookies
 .env
 .claude/skills/
+.cline/skills/
 node_modules/
 .vscode/
 .idea/

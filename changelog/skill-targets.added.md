@@ -1,0 +1,1 @@
+`reels skills sync` knows seven more agent tools: Cursor, Gemini CLI, GitHub Copilot, OpenCode, Qwen Code and Windsurf read `.agents/skills` themselves, and Cline gets copies. `--detect` finds the tools of this computer and syncs each, and `reels skills list` shows the folders that hold each skill.

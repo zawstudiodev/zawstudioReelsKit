@@ -7,9 +7,11 @@ flowchart TB
     subgraph Agents
         Codex[Codex]
         Claude[Claude Code]
+        Others[Other tools]
     end
     Skills[".agents/skills (source)"]
     Codex --> Skills
+    Others --> Skills
     Claude --> Copies[".claude/skills (copy)"]
     Skills -->|reels skills sync| Copies
     CLI["cli"] --> Project["project: config, margins, assets"]

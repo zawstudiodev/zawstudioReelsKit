@@ -5,15 +5,12 @@ import shutil
 from pathlib import Path
 from typing import NamedTuple
 
-from reelskit.agents.skills import discover
+from reelskit.agents.skills import SKILLS_DIR, Skill, discover
+from reelskit.agents.targets import TARGETS
 from reelskit.project.assets import safe_relative_path
 from reelskit.schema import SpecError
 
 RECORD_NAME = ".reels-sync.json"
-TARGETS: dict[str, Path | None] = {
-    "codex": None,
-    "claude-code": Path(".claude") / "skills",
-}
 
 
 class SyncResult(NamedTuple):
@@ -40,6 +37,25 @@ def _same_content(first: Path, second: Path) -> bool:
     return second.is_file() and first.read_bytes() == second.read_bytes()
 
 
+def _up_to_date(skill: Skill, target: Path) -> bool:
+    """Compare a copy with its source. A file that only the user added to the copy does not count."""
+    source, copy = skill.path.parent, target / skill.name
+    names = _files(source)
+    synced = {name.partition("/")[2] for name in _read_record(target) if name.startswith(f"{skill.name}/")}
+    return synced <= names and all(_same_content(source / name, copy / name) for name in names)
+
+
+def places(skill: Skill, root: Path) -> dict[str, bool]:
+    """Return the folders of the clone that hold this skill, and tell for each if it matches the source."""
+    copies = {target.folder for target in TARGETS.values() if target.folder}
+    found = {
+        folder.as_posix(): _up_to_date(skill, root / folder)
+        for folder in sorted(copies)
+        if (root / folder / skill.name).is_dir()
+    }
+    return {SKILLS_DIR.as_posix(): True, **found}
+
+
 def _remove(target: Path, name: str) -> None:
     """Delete one file and the folders that it leaves empty."""
     path = target / name
@@ -55,7 +71,7 @@ def sync(agent: str, root: Path) -> SyncResult:
     """Make the agent folder match ``.agents/skills`` and leave files that a sync did not create alone."""
     if agent not in TARGETS:
         raise ValueError(f"unknown agent '{agent}'. Available: {', '.join(sorted(TARGETS))}")
-    folder = TARGETS[agent]
+    folder = TARGETS[agent].folder
     if folder is None:
         return SyncResult([], [])
     skills, problems = discover(root)

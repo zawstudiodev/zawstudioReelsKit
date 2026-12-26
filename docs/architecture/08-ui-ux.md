@@ -157,7 +157,9 @@ reels check work/projects/my-film --json
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
-| `profiles`, `skills list` | their tables as objects |
+| `profiles` | its table as objects |
+| `skills list` | `skills` with `name`, `description`, `path` and `installed`, a list of places with `folder` and `up_to_date` |
+| `skills sync --detect` | `detected` with `agent` and `sign`, the command or folder that showed the tool |
 | `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
@@ -449,6 +451,9 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |
+| `skills.found` | `found gemini-cli: command gemini` |
+| `skills.none_found` | `no known agent tool was found on this computer. Name one with --agent` |
+| `skills.old_copy` | `copies in .claude/skills that differ from .agents/skills: 2. Run reels skills sync --agent claude-code` |
 | `skills.no_repository` | `reels skills list needs a clone of the repository, and there is no .agents/skills with src/reelskit in this folder or a folder above it` |
 | `skills.no_folder` | `missing folder .agents/skills` |
 | `skills.header` | `reel-brief: the file must start with a --- header` |
