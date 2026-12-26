@@ -65,7 +65,7 @@ CATALOGUE = (
         "name.unknown",
         (
             rf"^({_FIELD})?unknown (content|platform|quality|resolution|size|provider|agent|align"
-            r"|place) '.*'(\. Available: |, use one of: ).+$"
+            r"|place|block) '.*'(\. Available: |, use one of: ).+$"
         ),
     ),
     (
@@ -104,6 +104,13 @@ CATALOGUE = (
     ("project.none", r"^No (projects in .+\. Create one with .+|failed projects in \d+\.)$"),
     ("project.not_checked", r"^\d+ of them have no valid check, run `reels list` to see them\.$"),
     ("project.not_recorded", r"^the result is not saved for `reels list`: .*$"),
+    ("blocks.copied", r"^copied to .+: (nothing, it is all there|base\.css, .+|[\w, .-]+\.(css|js))$"),
+    (
+        "blocks.own_version",
+        r"^([^:]|:(?! ))+ has your own version of [\w, .-]+, it stays\. Delete a file to get the original again$",
+    ),
+    ("blocks.no_film", r"^no .+, ready scenes need a project with an animated film$"),
+    ("blocks.no_library", r'^([^:]|:(?! ))+ has no import map for the blocks, add one with \{ "imports": \{ .+ \} \}$'),
     ("examples.missing", r"^no examples/ here: "),
     ("setting.format", rf"^{_FILE}format must be 9:16$"),
     ("setting.fps", rf"^{_FILE}fps must be (one of: [\w, ]+|greater than 0)$"),

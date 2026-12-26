@@ -1,8 +1,9 @@
 import { createFilm, ease, el, fit, pose, reveal, split, spring, tween, wobble } from 'motion';
 
 const DURATION = 4;
+const stage = document.getElementById('stage');
 
-function title(stage) {
+function opening() {
   const root = el(stage, 'section.scene');
   const disc = el(root, 'div.disc');
   const text = el(root, 'h1.title', 'Your title');
@@ -24,4 +25,4 @@ function title(stage) {
   };
 }
 
-createFilm({ duration: DURATION, scenes: [title(document.getElementById('stage'))], ready: document.fonts.ready });
+createFilm({ duration: DURATION, scenes: [opening()], ready: document.fonts.ready });

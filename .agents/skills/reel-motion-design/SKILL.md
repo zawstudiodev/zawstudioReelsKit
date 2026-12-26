@@ -26,11 +26,13 @@ Goal: a film where everything has weight, depth and a reason to move.
 1. Take the time grid from `reel-hook-pacing`, and the colors and fonts from the brand. Do not choose your own.
    With `work/assets/brand/theme.json` write its variables, such as `var(--brand-accent)`, instead of the values.
 2. Name one main movement per scene. Everything else supports it and is smaller.
-3. Write each scene as a **pure function of time**. Forbidden: `Date.now`, `Math.random`, `requestAnimationFrame`, CSS transitions
+3. Look in the catalogue of ready scenes first: `reels blocks list` shows title, list, quote, before and after, price, counter, app screen, review, steps and ending.
+   Copy the ones that fit with `reels blocks add <name> work/projects/<slug>`, then change their source in `film/blocks/` so that the film does not look like a template. Replace every sample text with real words.
+4. Write each other scene as a **pure function of time**. Forbidden: `Date.now`, `Math.random`, `requestAnimationFrame`, CSS transitions
    and CSS animations. Use `random(seed)` for randomness and `wobble(t, seed)` for camera drift.
-4. Compose movement from ready blocks:
+5. Compose movement from ready functions:
 
-   | Block | Use |
+   | Function | Use |
    |---|---|
    | `tween(t, at, duration, ease.expoOut)` | entrance: fast start, soft landing |
    | `spring(t, at)` | an object with mass and a slight overshoot |
@@ -45,9 +47,9 @@ Goal: a film where everything has weight, depth and a reason to move.
 
    Keep the parts in `data/timeline.json` when the score needs the same times, as `docs/architecture/02-pipeline.md` shows.
 
-5. Build depth: background, middle and foreground move at different speeds. The camera never stops completely.
-6. Look at frames with `reels frames work/projects/<slug> --at 0.2 0.8 1.6` and fix problems before the render.
-7. Render with `reels render work/projects/<slug> --workers 6`.
+6. Build depth: background, middle and foreground move at different speeds. The camera never stops completely.
+7. Look at frames with `reels frames work/projects/<slug> --at 0.2 0.8 1.6` and fix problems before the render.
+8. Render with `reels render work/projects/<slug> --workers 6`.
 
 ## Rules
 

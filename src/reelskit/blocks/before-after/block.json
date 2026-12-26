@@ -1,0 +1,13 @@
+{
+  "about": "Two states of one thing. An edge sweeps from the first one to the second.",
+  "length": 4,
+  "picture_at": 2,
+  "settings": {
+    "before": { "about": "the first state", "sample": "How it was until now" },
+    "after": { "about": "the second state", "sample": "How it is today" },
+    "beforeLabel": { "about": "the label of the first state", "sample": "Before" },
+    "afterLabel": { "about": "the label of the second state", "sample": "After" },
+    "beforePicture": { "about": "a picture that fills the first state", "sample": "" },
+    "afterPicture": { "about": "a picture that fills the second state", "sample": "" }
+  }
+}

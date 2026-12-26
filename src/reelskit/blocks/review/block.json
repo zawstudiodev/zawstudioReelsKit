@@ -1,0 +1,11 @@
+{
+  "about": "A card with the review of a customer and its stars.",
+  "length": 5,
+  "picture_at": 3.5,
+  "settings": {
+    "text": { "about": "the review, exactly as it was written", "sample": "Paste the words of a customer here, exactly as they were written" },
+    "author": { "about": "who wrote it", "sample": "Name of the customer" },
+    "stars": { "about": "0 to 5, also 4.5", "sample": 5 },
+    "source": { "about": "where it was published", "sample": "Where the review is from" }
+  }
+}

@@ -504,6 +504,17 @@ class CheckTests(ThemeTestCase):
             [f"{place}: {written} {near}" for place, written in (places | {"data/film.json": "#FF3A30"}).items()],
         )
 
+    def test_second_value_of_a_variable_counts_only_without_a_first_one(self) -> None:
+        self.write_brand()
+        style = "a { color: var(--brand-accent, #FF3A30); fill: var( --brand-other , #FF3A30) }"
+        self.write("work/projects/reel/film/style.css", style.replace("fill", "top").replace("other", "paper"))
+        self.assertEqual(theme.notes(self.project, self.root), [])
+        self.write("work/projects/reel/film/style.css", style)
+        self.assertEqual(
+            theme.notes(self.project, self.root),
+            ["film/style.css: #FF3A30 is almost the brand color #FF3B30 (brand.accent), use that color"],
+        )
+
     def test_check_warns_and_still_passes(self) -> None:
         self.write_brand()
         self.write("work/projects/reel/film/style.css", "a { color: #FF3A30; background: var(--brand-acent) }")

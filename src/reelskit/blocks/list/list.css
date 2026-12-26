@@ -1,0 +1,4 @@
+.list-items { list-style: none; }
+.list-item { display: flex; align-items: center; gap: 0.5em; margin-top: 0.85em; font-size: max(38px, 0.68em); font-weight: 600; line-height: 1.2; }
+.list-mark { flex: none; width: 1.5em; height: 1.5em; fill: var(--lead); }
+.list-mark path { fill: none; stroke: var(--on-lead); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }

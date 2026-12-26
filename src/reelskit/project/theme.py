@@ -50,6 +50,7 @@ _ADD_THEME = f"{THEME.as_posix()}, add it or run `reels theme import <file>`"
 _COLOR = re.compile(r"(?<![\w&/#-])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![\w-])")
 _USED = re.compile(r"""(?:var|getPropertyValue)\(\s*["'`]?--brand-([\w-]+)["'`]?\s*\)""")
 _WRITTEN = re.compile(r"--brand-[\w-]*")
+_FALLBACK = re.compile(rf"var\(\s*({_VARIABLE}[\w-]+)\s*,[^()]*\)")
 _DECLARED = re.compile(r"""--brand-([\w-]+)(?:["'`]?\s*[:{]|["'`]\s*,)""")
 _SET_STYLE = """{
   const brand = new CSSStyleSheet();
@@ -301,11 +302,17 @@ def is_near(first: str, second: str) -> bool:
     )
 
 
+def _without_unused(text: str, theme: Theme) -> str:
+    """Leave out the second value of each brand variable that has a value, because the film never shows it."""
+    known = theme.variables()
+    return _FALLBACK.sub(lambda found: "" if found[1] in known else found[0], text)
+
+
 def _near_colors(text: str, theme: Theme) -> list[str]:
     """Name each color that is almost, but not exactly, a color of the brand."""
     brand = {str(token.value)[:_SOLID]: token for token in reversed(theme.tokens) if token.kind == COLOR}
     notes: list[str] = []
-    for written in dict.fromkeys(_COLOR.findall(text) if brand else []):
+    for written in dict.fromkeys(_COLOR.findall(_without_unused(text, theme)) if brand else []):
         color = full_hex(written)[:_SOLID]
         near = [] if color in brand else [known for known in brand if is_near(known, color)]
         if near:

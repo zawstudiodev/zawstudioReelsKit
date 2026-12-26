@@ -52,6 +52,7 @@ src/reelskit/
   film/            data/film.json: spec, validation, ffmpeg render, providers
   motion/          data/motion.json: spec, page server, camera, video clips, render, JS runtime
   sound/           synthesis, mixing, loudness
+  blocks/          source of the ready scenes that a project can copy
   agents/          skill discovery and copies
   integrations/    tokens, events, webhooks
 ```

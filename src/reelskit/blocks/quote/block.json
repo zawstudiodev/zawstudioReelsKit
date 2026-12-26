@@ -1,0 +1,10 @@
+{
+  "about": "A sentence of a person that appears word by word.",
+  "length": 4,
+  "picture_at": 3,
+  "settings": {
+    "text": { "about": "the words, exactly as they were said", "sample": "Put the real words of a real person here" },
+    "author": { "about": "who said it", "sample": "Name of the person" },
+    "role": { "about": "role, company or source", "sample": "Role and company" }
+  }
+}

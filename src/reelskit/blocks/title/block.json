@@ -1,0 +1,10 @@
+{
+  "about": "An opening line in very large letters.",
+  "length": 3,
+  "picture_at": 1.8,
+  "settings": {
+    "text": { "about": "the title, best 2 to 6 words", "sample": "Your title in a few words" },
+    "above": { "about": "a short line above it", "sample": "Topic of the film" },
+    "below": { "about": "a short line below it", "sample": "One line that explains it" }
+  }
+}

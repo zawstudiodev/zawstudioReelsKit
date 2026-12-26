@@ -1,0 +1,9 @@
+{
+  "about": "Points with check marks that come in one by one.",
+  "length": 5,
+  "picture_at": 4,
+  "settings": {
+    "items": { "about": "2 to 6 short points", "sample": ["The first point", "The second point", "The third point", "The fourth point"] },
+    "title": { "about": "the heading above the points", "sample": "What you get" }
+  }
+}

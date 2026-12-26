@@ -1,0 +1,10 @@
+{
+  "about": "A phone with a picture of your app, and a finger that taps it.",
+  "length": 5,
+  "picture_at": 2.6,
+  "settings": {
+    "text": { "about": "what the viewer sees, best 2 to 6 words", "sample": "Show one screen of your app" },
+    "picture": { "about": "a screenshot, best with the shape of a phone screen", "sample": "" },
+    "tap": { "about": "where the finger taps, as parts of the width and the height", "sample": [0.5, 0.75] }
+  }
+}

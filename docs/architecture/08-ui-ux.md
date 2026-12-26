@@ -152,6 +152,8 @@ reels check work/projects/my-film --json
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
 | `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
+| `blocks list` | `blocks` with `name`, `about`, `length_s`, `settings` and the path of the `preview` picture |
+| `blocks add` | `blocks` with the `name`, the `import` line and the `scene` call for the film script and its `from` and `to`; `duration_s` of the film with them |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
@@ -223,6 +225,10 @@ A new command needs no code for this, because every message that it prints with 
 | `project.none` | `` No projects in work/projects. Create one with `reels init my-first-film`, or open a terminal in the folder that holds work/. `` |
 | `project.not_checked` | `` 1 of them have no valid check, run `reels list` to see them. `` |
 | `project.not_recorded` | `` the result is not saved for `reels list`: cannot write work/analytics/events.jsonl: Permission denied `` |
+| `blocks.copied` | `copied to work/projects/my-film/film/blocks: base.css, base.js, quote.css, quote.js` |
+| `blocks.own_version` | `work/projects/my-film/film/blocks has your own version of quote.css, it stays. Delete a file to get the original again` |
+| `blocks.no_film` | `no work/projects/my-film/data/motion.json, ready scenes need a project with an animated film` |
+| `blocks.no_library` | `work/projects/my-film/film/index.html has no import map for the blocks, add one with { "imports": { "motion": "/@reelskit/motion.js" } }` |
 | `examples.missing` | `no examples/ here: they are in the main folder of a clone of the repository` |
 | `setting.format` | `reel.json: format must be 9:16` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |

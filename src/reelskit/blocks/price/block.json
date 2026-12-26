@@ -1,0 +1,11 @@
+{
+  "about": "An offer with its price on a large tag. The old price gets crossed out.",
+  "length": 4,
+  "picture_at": 3,
+  "settings": {
+    "name": { "about": "what the price is for", "sample": "Name of your offer" },
+    "price": { "about": "the price with its currency", "sample": "$49" },
+    "oldPrice": { "about": "the real price from before", "sample": "$79" },
+    "note": { "about": "what is included and until when", "sample": "Say what is included and how long the price lasts" }
+  }
+}

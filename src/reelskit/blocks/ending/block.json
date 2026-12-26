@@ -1,0 +1,11 @@
+{
+  "about": "The last scene: what the viewer should do next. It stays until the film ends.",
+  "length": 3,
+  "picture_at": 2.4,
+  "settings": {
+    "text": { "about": "the last line", "sample": "Say what comes next" },
+    "action": { "about": "the words on the button", "sample": "What to do now" },
+    "address": { "about": "an address or an account name", "sample": "your-address.example" },
+    "logo": { "about": "a logo file; without it the logo of the theme is used", "sample": "" }
+  }
+}

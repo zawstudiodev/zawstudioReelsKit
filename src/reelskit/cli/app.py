@@ -9,6 +9,7 @@ from reelskit.cli import (
     agents,
     assets,
     beats,
+    blocks,
     captions,
     console,
     cover,
@@ -31,6 +32,7 @@ from reelskit.cli.json_output import Parser, print_json, take_option
 
 COMMAND_GROUPS = (
     project,
+    blocks,
     overview,
     delivery,
     captions,

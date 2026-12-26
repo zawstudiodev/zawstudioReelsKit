@@ -1,0 +1,14 @@
+{
+  "about": "A number that counts up to its true value.",
+  "length": 4,
+  "picture_at": 3,
+  "settings": {
+    "value": { "about": "the number at the end, such as 1250 or 4.8", "sample": 1250 },
+    "label": { "about": "what the number counts", "sample": "What this number counts" },
+    "start": { "about": "the number at the start", "sample": 0 },
+    "before": { "about": "a sign before the number, such as $", "sample": "" },
+    "after": { "about": "a sign after the number, such as %", "sample": "+" },
+    "source": { "about": "where the number comes from", "sample": "Source of the number" },
+    "locale": { "about": "the language that writes the number", "sample": "en-US" }
+  }
+}

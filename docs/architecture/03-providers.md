@@ -90,6 +90,7 @@ flowchart LR
 - The page gets the colors, fonts, sizes and logos of the [brand theme](09-store-assets.md#brand-theme) as CSS variables such as `--brand-accent`.
 - `ready` is a promise that the film waits for before the first frame. When it does not finish within 30 s,
   the command stops and lists the requests that are still open. The same limit applies to loading the page.
+- `reels blocks` copies [ready scenes](#ready-scenes) such as a quote or a price into the project.
 - `reelskit.sound` provides synthesis, buses, sidechain, a limiter and loudness measurement.
 - The browser draws the page at the output size, and still frames skip the inner blur samples.
 - A file that the page cannot load stops the render, for example `cannot load missing.png (status 404)`.
@@ -132,6 +133,48 @@ tween(t, 0.4, springs.snappy.settle, springs.snappy);
 - A wrong value stops the film with the name of the function, for example `bezier(): x1 must be a number from 0 to 1, not 25`.
 - A live test compares `bezier`, `steps` and `linear` with the same CSS in Chromium. They must agree within 0.001.
 - The code is in `motion/runtime/easing.js`. After a change of a curve, draw the picture again with `python scripts/easing_curves.py`. A live test compares the picture with the code.
+
+### Ready scenes
+
+`reels blocks` holds ten ready scenes, called blocks. `add` copies their source into the project, so you can change everything in them, and a new version of the kit never changes a film that you already have.
+
+```sh
+reels blocks list
+reels blocks list quote price
+reels blocks add title quote ending work/projects/my-film
+```
+
+| `title` | `list` | `quote` | `before-after` | `price` |
+|---|---|---|---|---|
+| <img src="../../src/reelskit/blocks/title/preview.png" width="150" alt="A title in very large letters with a short line above and below it"> | <img src="../../src/reelskit/blocks/list/preview.png" width="150" alt="A heading and four points with check marks"> | <img src="../../src/reelskit/blocks/quote/preview.png" width="150" alt="A quote with a large quotation mark, the name and the role of its author"> | <img src="../../src/reelskit/blocks/before-after/preview.png" width="150" alt="A blue area with the words after slides over a gray area with the words before"> | <img src="../../src/reelskit/blocks/price/preview.png" width="150" alt="The name of an offer, a crossed out old price and the new price on a large tag"> |
+
+| `counter` | `app-screen` | `review` | `steps` | `ending` |
+|---|---|---|---|---|
+| <img src="../../src/reelskit/blocks/counter/preview.png" width="150" alt="A very large number with a line, its meaning and its source"> | <img src="../../src/reelskit/blocks/app-screen/preview.png" width="150" alt="A phone with an app screen and a finger on its button"> | <img src="../../src/reelskit/blocks/review/preview.png" width="150" alt="A white card with five stars, a review and the name of the customer"> | <img src="../../src/reelskit/blocks/steps/preview.png" width="150" alt="Four numbered steps, three of them done"> | <img src="../../src/reelskit/blocks/ending/preview.png" width="150" alt="A last line, a button and an address"> |
+
+`add` prints the lines for the film script. They start where the film ends today:
+
+```js
+import { quote } from './blocks/quote.js';
+
+createFilm({
+  duration: 8,
+  scenes: [
+    opening(),
+    quote(stage, { from: 4, to: 8, text: 'The words of a customer', author: 'Anna', tone: 'dark' }),
+  ],
+});
+```
+
+- `stage` is the element that holds the film, 1080 x 1920 px. A block fills it, and its texts stay inside the [safe area](13-render-settings.md#covered-zones) of every platform. Long texts get smaller, and a text that would get too small to read stops the film with a message.
+- `from` and `to` are seconds of the film. Without `to` a block lasts as long as `reels blocks list` says. The movements follow the length of the scene.
+- `tone` is `light`, `dark` or `accent`. Colors, fonts and the logo come from the [brand theme](09-store-assets.md#brand-theme): `ink`, `paper`, `accent`, `on-accent`, `highlight`, `font.title`, `font.text` and `logo`. The first lines of `blocks/base.css` hold the colors and fonts for a project without a theme.
+- The path of a picture or a logo starts at the folder of the film page, for example `shop.jpg` for `film/shop.jpg`.
+- The sample texts only say what to write. Use real numbers, prices, quotes and reviews.
+- The page needs the name `motion` in its import map, as the page of a new project has: `{ "imports": { "motion": "/@reelskit/motion.js" } }`.
+- `add` never replaces a file that you changed. Delete it to get the original again.
+
+A new block is a folder in `src/reelskit/blocks/` with `<name>.js`, `<name>.css` and `block.json`, which holds the description, the length, the sample texts and the moment of the preview. `python scripts/block_previews.py` draws the previews. A test compares the settings in the two files, and live tests check every block in a film and its preview.
 
 ### Video clips in the film
 

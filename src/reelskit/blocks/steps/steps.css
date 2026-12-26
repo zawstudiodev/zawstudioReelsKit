@@ -1,0 +1,9 @@
+.steps-items { margin-top: 0.7em; list-style: none; }
+.steps-item { position: relative; display: flex; align-items: flex-start; gap: 0.55em; padding-bottom: 0.85em; font-size: max(38px, 0.66em); font-weight: 600; line-height: 1.2; }
+.steps-item:last-child { padding-bottom: 0; }
+.steps-number { position: relative; z-index: 1; display: grid; flex: none; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: color-mix(in srgb, var(--front) 16%, var(--back)); font-weight: 800; }
+.steps-fill { position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--lead); }
+.steps-done { color: var(--on-lead); }
+.steps-text { padding-top: 0.3em; }
+.steps-line { position: absolute; left: 0.83em; top: 1.8em; bottom: 0; width: 0.14em; background: var(--lead); transform-origin: top; }
+.steps-item:last-child .steps-line { display: none; }

@@ -169,7 +169,7 @@ to a color of the brand but not equal, for example `#FF3A30 is almost the brand 
 The difference is measured in [OKLab](https://bottosson.github.io/posts/oklab/), where equal distances look equally large. The limit is 0.02, the smallest
 difference that people notice according to [CSS Color 4](https://www.w3.org/TR/css-color-4/) (read on 2026-12-25). Next to black this distance is large even
 for one step, so a color is also close when red, green and blue each differ by at most 3 of 255, such as `#010101` and `#000000`.
-Transparency does not count, and colors written as `rgb()` or by name are not read.
+Transparency does not count, and colors written as `rgb()` or by name are not read. The second value of `var()` does not count either while the theme gives the variable a value.
 
 The check also warns about a missing font or logo file, and about a `--brand-` variable without a value, because CSS ignores such a rule without an error.
 This works without `theme.json` too, for example in a project that was copied without it. A variable that the page sets itself or uses with a second value

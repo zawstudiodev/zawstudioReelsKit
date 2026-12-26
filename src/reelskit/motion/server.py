@@ -14,7 +14,7 @@ from reelskit.loopback import LoopbackServer
 from reelskit.motion.access import Access, Refused, film_access
 from reelskit.motion.spec import MotionSpec
 
-MIME_TYPES = {".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml"}
+MIME_TYPES = {".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml"}
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):

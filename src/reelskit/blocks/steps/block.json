@@ -1,0 +1,9 @@
+{
+  "about": "Numbered steps. A line goes from one to the next.",
+  "length": 6,
+  "picture_at": 3.6,
+  "settings": {
+    "items": { "about": "2 to 5 short steps", "sample": ["Do the first thing", "Do the second thing", "Do the third thing", "See the result"] },
+    "title": { "about": "the heading above the steps", "sample": "How it works" }
+  }
+}

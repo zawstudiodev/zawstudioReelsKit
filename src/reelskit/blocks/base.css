@@ -1,0 +1,24 @@
+:where(:root) {
+  --block-paper: var(--brand-paper, #f4f1ea);
+  --block-ink: var(--brand-ink, #14171f);
+  --block-accent: var(--brand-accent, #2f6fed);
+  --block-on-accent: var(--brand-on-accent, #ffffff);
+  --block-highlight: var(--brand-highlight, #ffc83d);
+  --block-font-title: var(--brand-font-title, system-ui, sans-serif);
+  --block-font-text: var(--brand-font-text, system-ui, sans-serif);
+}
+:where(.block, .block *) { box-sizing: border-box; margin: 0; padding: 0; }
+.block { position: absolute; inset: 0; overflow: hidden; background: var(--back); color: var(--front); font-family: var(--block-font-text); }
+.block-light { --back: var(--block-paper); --front: var(--block-ink); --lead: var(--block-accent); --on-lead: var(--block-on-accent); --shade: color-mix(in srgb, var(--lead) 11%, var(--back)); }
+.block-dark { --back: var(--block-ink); --front: var(--block-paper); --lead: var(--block-highlight); --on-lead: var(--block-ink); --shade: color-mix(in srgb, var(--front) 7%, var(--back)); }
+.block-accent { --back: var(--block-accent); --front: var(--block-on-accent); --lead: var(--block-highlight); --on-lead: var(--block-ink); --shade: color-mix(in srgb, var(--front) 10%, var(--back)); }
+.block-shape { position: absolute; width: 1100px; height: 1100px; border-radius: 50%; background: var(--shade); }
+.block-above { left: 470px; top: -480px; }
+.block-below { left: -480px; top: 1370px; }
+.block-area { position: absolute; z-index: 1; left: 130px; top: 288px; width: 820px; height: 960px; display: flex; align-items: center; }
+.block-content { position: relative; width: 100%; font-size: 100px; line-height: 1.1; }
+.block-heading { font-family: var(--block-font-title); font-size: 1em; font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; }
+.block-small { font-size: max(34px, 0.42em); line-height: 1.35; }
+.block-line { width: max-content; white-space: nowrap; }
+.block-word { display: inline-block; overflow: hidden; padding-bottom: 0.16em; margin-bottom: -0.16em; vertical-align: top; }
+.block-word > span { display: inline-block; }
