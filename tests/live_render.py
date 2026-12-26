@@ -12,6 +12,7 @@ import threading
 import time
 import unittest
 from base64 import b64decode
+from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from fractions import Fraction
@@ -58,7 +59,7 @@ from reelskit.project.sound_picture import ALERT, WIDTH
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
-from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
+from reelskit.standards import FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE
 from support import ROOT, load_script
 from test_motion_timeline import MISTAKES, SEQUENCES
 
@@ -1235,6 +1236,19 @@ class TextFilmTests(PaletteTestCase):
         for cut in cuts:
             self.assertLess(min(abs(beat - cut) for beat in heard), 1 / 30)
 
+    def test_beats_of_a_video_with_a_late_sound_are_where_the_film_has_them(self) -> None:
+        clicks = "aevalsrc='0.9*sin(6283*t)*lt(mod(t+0.25,0.5),0.02)':duration=8:sample_rate=48000"
+        inputs = ("-f", "lavfi", "-i", "color=gray:s=320x180:d=8", "-itsoffset", "0.78", "-f", "lavfi", "-i", clicks)
+        run("ffmpeg", "-v", "error", "-y", *inputs, self.write("song.mp4", ""))
+        film = self.film | {"duration_s": 6, "audio": {"file": "song.mp4"}}
+        self.write("work/projects/text/data/film.json", film)
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        for files in ((), (self.project / "out/text.mp4",)):
+            with self.subTest(files=files):
+                self.reels("beats", self.project, *files)
+                heard = json.loads((self.project / "data/beats.json").read_text(encoding="utf-8"))["beats"]
+                self.assertLess(min(abs(beat - 1.03) for beat in heard), 1 / 30)
+
     def test_short_and_silent_tracks_are_handled(self) -> None:
         self.track("song.wav", "anull", seconds=2)
         self.write("work/projects/text/data/film.json", self.film | {"audio": {"file": "song.wav"}})
@@ -1431,6 +1445,23 @@ class ClipTests(LiveTestCase):
         expected = [*range(15, 30), *[29] * 30, *range(60, 105)]
         self.assertEqual(self.numbers(self.render()[1]), expected)
 
+    def test_two_minutes_from_a_phone_stay_in_sync_to_the_last_second(self) -> None:
+        kept = "lt(n,900)+between(n,900,2399)*gt(mod(n,5),0)+gte(n,2400)*gt(mod(n,7),2)"
+        shown = [n for n in range(3600) if n < 900 or (n < 2400 and n % 5) or (n >= 2400 and n % 7 > 2)]
+        source = "color=black:s=144x256:r=30:d=120[out0];aevalsrc='0.5*sin(2764*t)*lt(mod(t,17),0.3)':d=120[out1]"
+        clock = ("-fps_mode", "vfr", "-bsf:a", "setts=ts=TS*1.002")
+        file = self.video("take.mp4", f"{self.NUMBERS},select='{kept}'", *clock, source=source)
+        self.assertNotEqual(*(probe(self.root / file)["video"][f"{name}_frame_rate"] for name in ("r", "avg")))
+        self.film({"start": 0, "end": 119.9, "clip": {"file": file, "volume": 1}})
+        film = self.render()[1]
+        expected = [shown[bisect_right(shown, frame) - 1] % 256 for frame in range(3597)]
+        self.assertEqual(self.numbers(film), expected)
+        log = run("ffmpeg", "-nostats", "-i", film, "-vn", "-af", "silencedetect=n=-30dB:d=1", "-f", "null", "-").stderr
+        beeps = [float(moment) for moment in re.findall(r"silence_end: (\S+)", log)]
+        for number, beep in enumerate(beeps, start=1):
+            self.assertAlmostEqual(beep, number * 17 * 1.002, delta=0.01)
+        self.assertEqual(len(beeps), 7)
+
     def test_every_kind_of_color_is_converted_to_bt709(self) -> None:
         bands = [f"drawbox=y={64 * row}:h=64:color={color}:t=fill" for row, color in enumerate(self.COLORS)]
         drawn = ",".join([*bands, "format=gbrp", "setparams=color_primaries=bt709:color_trc=bt709"])
@@ -1454,6 +1485,44 @@ class ClipTests(LiveTestCase):
                 with self.subTest(clip=clip, expected=name, shown=color):
                     distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(name[1:]), strict=True))
                     self.assertLessEqual(distance, PaletteTestCase.TOLERANCE)
+
+    def test_space_around_a_wide_clip_is_filled_in_four_ways(self) -> None:
+        bars = "geq=lum='if(bitand(255-N,pow(2,floor(X/40))),255,0)':cb=128:cr=128"
+        beeps = "aevalsrc='0.5*sin(18850*t)*between(mod(t,0.5),0.35,0.45)':d=3"
+        file = self.video("table.mp4", bars, source=f"color=black:s=320x180:r=30:d=3[out0];{beeps}[out1]")
+        wall = self.video("żółta ściana.png", "null", "-c:v", "png", "-frames:v", "1", source="color=#208040:s=400x300")
+        colors = {name: {"$type": "color", "$value": value} for name, value in (("a", "#FF3B30"), ("b", "#101018"))}
+        self.write("work/assets/brand/theme.json", colors)
+        fills = ({"fill": "color"}, {"fill": "gradient"}, {"fill": "image", "fill_image": wall}, {"fill": "blur"})
+        clips = [
+            {"file": file, "fit": "contain", "y": 640, "volume": 1, "from_s": index / 2} | fill
+            for index, fill in enumerate(fills)
+        ]
+        starts = (0, 0.8, 1.6, 2.4)
+        self.film(
+            *({"start": start, "end": start + 0.8, "clip": clip} for start, clip in zip(starts, clips, strict=True))
+        )
+        film = self.render()[1]
+        for moment, *expected in ((0, "#FF3B30", "#FF3B30"), (1, "#FF3B30", "#101018"), (2, "#208040", "#208040")):
+            for name, color in zip(expected, shown_colors(film, moment, ((540, 2), (540, 1917))), strict=True):
+                with self.subTest(moment=moment, expected=name, shown=color):
+                    distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(name[1:]), strict=True))
+                    self.assertLessEqual(distance, PaletteTestCase.TOLERANCE)
+        white = bright_rows(film, 0)
+        self.assertEqual(set(white.values()), {(0, 1079)})
+        self.assertAlmostEqual(min(white), 640, delta=2)
+        self.assertAlmostEqual(len(white), 1080 * 9 / 16, delta=2)
+        pictures = raw_pictures(film, (8, 48))
+        shown = [255 - sum((value > 128) << bit for bit, value in enumerate(picture[160:168])) for picture in pictures]
+        self.assertEqual(shown, [index * 15 + frame for index in range(4) for frame in range(24)])
+        around = b"".join(picture[: 15 * 8] + picture[32 * 8 :] for picture in pictures[72:])
+        self.assertAlmostEqual(max(around), 255 * FILL_BRIGHTNESS, delta=5)
+        edge = raw_picture(film, 2.5, (1080, 1), "iw:2:0:200")
+        self.assertGreater(sum(20 < value < 128 for value in edge), 60, "the picture around the clip is sharp")
+        beeping = [level > -40 for level in sound_levels(film, "highpass=f=1000")]
+        heard = [index / 100 for index, beep in enumerate(beeping) if beep and not beeping[index - 1]]
+        for start, beep in zip(starts, heard, strict=True):
+            self.assertAlmostEqual(beep, start + 0.35, delta=0.02)
 
     def talk(self, name: str, sound: str) -> str:
         """Make a gray clip of 4 s with sound."""
@@ -2435,7 +2504,7 @@ class ClipFilmTests(LiveTestCase):
                 run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-c:v", "libx264", hdr)
                 self.write_film(hdr.name)
                 self.reels("cover", self.project, "--at", "0.2", "--size", "720p", "--out", cover)
-                self.assertAlmostEqual(raw_picture(cover, 0, (1, 1))[0], 230, delta=12)
+                self.assertAlmostEqual(raw_picture(cover, 0, (1, 1), "1:1:iw/2:ih/2")[0], 230, delta=12)
 
     def test_unusable_clips_are_explained(self) -> None:
         numbered_clip(self.assets / "numbers.mp4", 2)
@@ -2801,6 +2870,27 @@ class FootageTests(LiveTestCase):
         output = self.reels("recommend", project)
         self.assertIn("doubled.mp4", output)
         self.assertIn("30 fps", output)
+
+    def test_only_a_clip_with_a_changing_frame_rate_gets_a_note(self) -> None:
+        self.reels("init", "clip")
+        project = self.root / "work/projects/clip"
+        for name, kept in (("steady.mp4", "1"), ("phone.mov", "lt(n,120)+gt(mod(n,5),1)")):
+            filters = ("-vf", f"select='{kept}'", "-fps_mode", "vfr")
+            run(
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=1080x1920:d=8",
+                *filters,
+                project / "video" / name,
+            )
+        output = self.reels("recommend", project)
+        self.assertIn("phone.mov: its frame rate changes around 25 fps, so the render converts it", output)
+        self.assertNotIn("steady.mp4: ", output)
+        self.assertRegex(output, r"fps +25 ")
 
     def test_damaged_clip_is_skipped_and_the_good_one_sets_the_fps(self) -> None:
         self.reels("init", "clip")

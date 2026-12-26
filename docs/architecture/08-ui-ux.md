@@ -282,6 +282,7 @@ A new command needs no code for this, because every message that it prints with 
 | `footage.unusable` | `no clip can be used, so the recommendation is the same as without footage` |
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |
 | `footage.few_frames` | `clip.mov: saved as 60 fps, but shows about 30 new frames/s` |
+| `footage.changing_rate` | `clip.mov: its frame rate changes around 30 fps, so the render converts it to the fps of the film and keeps the sound in place` |
 | `footage.soft_crop` | `clip.mov: a full-screen vertical crop is enlarged 1.8 times and looks soft` |
 | `clip.missing` | `film.json: scene 1: missing clip file: work/assets/video/shop.mp4 (put it in work/assets/video)` |
 | `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip` |
@@ -294,6 +295,8 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.no_space` | `the pictures of the video clips can take 2.5 GB, but only 1.0 GB are free. Free some space or render a shorter part` |
 | `clip.not_checked` | `film.json: ffprobe not found in PATH, so the length, sound and colors of the clips were not checked` |
 | `clip.setting` | `film.json: scenes item 1: clip: volume must be from 0 (no sound) to 1 (full)` |
+| `clip.place` | `film.json: scene 1: the y of the clip is 1800, it must be from 0 to 1720 px` |
+| `clip.fill_image` | `cannot read the fill image wall.jpg, save it as PNG` |
 | `recommend.reason` | `30 fps: it is the safe choice for most reels.\n1080p: it is sharp on a phone and every platform accepts it.` |
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |

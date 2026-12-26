@@ -75,7 +75,7 @@ CATALOGUE = (
             r"|: missing file |^there is no film .+, check the path$)"
         ),
     ),
-    ("file.unreadable", r"^cannot read (?!any sound from |the length of |the logo |all of ).+: .+$"),
+    ("file.unreadable", r"^cannot read (?!any sound from |the length of |the logo |the fill image |all of ).+: .+$"),
     ("file.system_error", r"^\[(Errno|WinError) \d+\] .*$"),
     ("file.removed", r"^removed: "),
     ("json.encoding", rf"^{_JSON}is not saved as UTF-8, "),
@@ -223,11 +223,12 @@ CATALOGUE = (
     ("footage.unusable", r"^no clip can be used, "),
     ("footage.not_analysed", r"^[\w ]+ not found in PATH, so the footage cannot be analysed$"),
     ("footage.few_frames", r": saved as \d+ fps, but shows about \d+ new frames/s\.?$"),
+    ("footage.changing_rate", r": its frame rate changes around \d+ fps, .+ keeps the sound in place\.?$"),
     ("footage.soft_crop", r": a full-screen vertical crop is enlarged \S+ times and looks soft\.?$"),
     (
         "clip.missing",
         (
-            rf"(^{_FILE}(scene \d+: )?missing clip file: .+ \(put it in work/assets/video\)"
+            rf"(^{_FILE}(scene \d+: )?missing (clip file|fill image): .+ \(put it in work/assets/(video|photos)\)"
             r"|: there is no file .+\. Put the video there or correct the path, which starts at the folder of "
             r"the film page)$"
         ),
@@ -276,9 +277,13 @@ CATALOGUE = (
         "clip.setting",
         (
             rf"^({_FIELD})?(from_s cannot be negative|fit must be .+, not .+"
-            r"|volume must be from 0 \(no sound\) to 1 \(full\))$"
+            r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
+            r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
+            r"|the fill \w+ needs fill_.+)$"
         ),
     ),
+    ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),
+    ("clip.fill_image", r"^cannot read the fill image .+, save it as PNG$"),
     ("recommend.reason", r"^\d+ fps: "),
     ("recommend.choose", r"^To choose yourself: "),
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),

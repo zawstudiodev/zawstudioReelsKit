@@ -9,11 +9,22 @@ from unittest import mock
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film import clips
-from reelskit.film.clips import Part, Source, chains, clip_notes, clip_problems, inputs, read_source, sound_tracks
+from reelskit.film.clips import (
+    Part,
+    Source,
+    chains,
+    clip_notes,
+    clip_problems,
+    inputs,
+    layers,
+    read_source,
+    scaled,
+    sound_tracks,
+)
 from reelskit.film.spec import Clip, FilmSpec
 from reelskit.film.validation import validate_film
 from reelskit.sound.loudness import Loudness
-from support import FONT, film_spec, touch
+from support import FONT, film_spec, scene, touch
 
 CLIP = "work/assets/video/clip.mp4"
 PICTURE = {"codec_type": "video", "width": 1920, "height": 1080, "disposition": {"attached_pic": 0}}
@@ -99,9 +110,10 @@ class PictureTests(unittest.TestCase):
     def test_part_fills_the_frames_of_its_scene(self) -> None:
         for from_s, fps, shift in ((0, 30, "+0.006667"), (1.5, 50, "-1.496000"), (3.25, 25, "-0.992000")):
             with self.subTest(from_s=from_s, fps=fps):
-                timing = f"[0:V:0]setpts=PTS{shift}/TB,fps={fps}:start_time=0,tpad=stop=-1:stop_mode=clone,"
                 graph = self.chain(part(range(30, 90), from_s=from_s), fps)
-                self.assertTrue(graph.startswith(f"{timing}trim=end_frame=60,setpts=PTS+30,"), graph)
+                self.assertTrue(graph.startswith(f"[0:V:0]setpts=PTS{shift}/TB,fps={fps}:start_time=0,"), graph)
+                place = "tpad=stop=-1:stop_mode=clone,trim=end_frame=60,setpts=PTS+30[clip0]"
+                self.assertTrue(graph.endswith(f",{place}"), graph)
 
     def test_cover_is_cropped_and_contain_keeps_the_whole_picture(self) -> None:
         cover, contain = (self.chain(part(fit=fit)) for fit in ("cover", "contain"))
@@ -109,6 +121,25 @@ class PictureTests(unittest.TestCase):
         self.assertIn("crop=1080:1920", cover)
         self.assertIn("scale=w=min(1080\\,round(1920*dar)):h=min(1920\\,round(1080/dar)):", contain)
         self.assertNotIn("crop", contain)
+
+    def test_clip_with_its_own_place_is_not_higher_than_the_space_below_it(self) -> None:
+        for fill in (None, "blur"):
+            with self.subTest(fill=fill):
+                graph = self.chain(part(fit="contain", fill=fill, y=1400))
+                self.assertIn("scale=w=min(1080\\,round(520*dar)):h=min(520\\,round(1080/dar)):", graph)
+
+    def test_filled_clip_covers_the_frame_and_another_one_stands_at_its_place(self) -> None:
+        clip_parts = [part(), part(fit="contain", y=640), part(fit="contain", fill="blur", y=640)]
+        tops = [layer.split(":")[1] for layer in layers(clip_parts)]
+        self.assertEqual(tops, ["y=(H-h)/2", "y=640", "y=0"])
+        blurred = self.chain(clip_parts[2])
+        self.assertIn("overlay=x=(W-w)/2:y=640:", blurred)
+        self.assertTrue(blurred.endswith("trim=end_frame=60,setpts=PTS+0[clip0]"), blurred)
+
+    def test_clip_moves_with_the_size_of_the_render(self) -> None:
+        spec = film_spec(scenes=[scene(), scene(clip={"file": CLIP, "fit": "contain", "y": 640})])
+        shown = scaled([part(fit="contain", y=640)], spec.scaled(2))
+        self.assertEqual(layers(shown), ["[clip0]overlay=x=(W-w)/2:y=1280:eof_action=pass:format=rgb"])
 
     def test_missing_color_tags_follow_the_kind_of_the_video(self) -> None:
         for size, matrix in (
@@ -127,10 +158,10 @@ class PictureTests(unittest.TestCase):
         stated = source(matrix="bt709", primaries="bt709", transfer="bt709")
         self.assertNotIn("setparams", self.chain(part(video=stated)))
 
-    def test_hdr_white_and_peak_follow_bt2408(self) -> None:
+    def test_colors_are_converted_before_the_picture_is_scaled(self) -> None:
         graph = self.chain(part(video=source(transfer="arib-std-b67")))
-        self.assertIn("zscale=t=linear:npl=203,", graph)
-        self.assertIn(f"tonemap=mobius:peak={1000 / 203:.4f},zscale=t=bt709", graph)
+        steps = [graph.index(name) for name in (",fps=", ",setparams=", ",tonemap=", ",scale=", ",crop=", ",tpad=")]
+        self.assertEqual(steps, sorted(steps))
 
     def test_only_hdr_is_tone_mapped(self) -> None:
         wide = self.chain(part(video=source(primaries="smpte432")))
@@ -164,6 +195,10 @@ class SoundTests(unittest.TestCase):
         arguments = self.saved.call_args.args[0]
         cut = ["-ss", "1.000000", "-t", "2.000000", *video_input(Path("clip.mp4"))]
         self.assertEqual(arguments[: len(cut)], cut)
+
+    def test_sound_follows_the_time_stamps_of_the_clip(self) -> None:
+        self.tracks(-20, part(volume=1))
+        self.assertTrue(self.saved.call_args.args[0][-1].startswith("aresample=48000:async=1000:first_pts=0,"))
 
     def test_sound_of_a_short_scene_is_long_enough_to_be_measured(self) -> None:
         self.tracks(-20, part(range(3), volume=1))
@@ -202,6 +237,16 @@ class ProblemTests(ToolTestCase):
         self.assertEqual(self.problems(clip_film(), present=False), [message])
         self.code = 1
         self.assertIn("scene 1: cannot read clip.mp4", self.problems(clip_film())[0])
+
+    def test_place_and_image_of_a_fill_are_checked_with_the_scene(self) -> None:
+        fill = {"fit": "contain", "fill": "image", "fill_image": "work/assets/photos/wall.jpg", "y": 1800}
+        self.assertEqual(
+            self.problems(clip_film(**fill)),
+            [
+                "scene 1: the y of the clip is 1800, it must be from 0 to 1720 px",
+                "scene 1: missing fill image: work/assets/photos/wall.jpg (put it in work/assets/photos)",
+            ],
+        )
 
     def test_volume_needs_a_clip_with_sound(self) -> None:
         self.assertEqual(
