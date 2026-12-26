@@ -3,7 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from reelskit.motion.access import HIDDEN, LINKED, OUTSIDE
 from reelskit.motion.render import _page_url
@@ -33,6 +34,46 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(page.read(), b"film")
         with urlopen(f"{base}/@reelskit/motion.js") as script:
             self.assertEqual(script.headers["Content-Type"], "text/javascript")
+
+    def test_part_of_a_file_is_served_for_a_range(self) -> None:
+        data = bytes(range(256)) * 4
+        touch(self.root / PROJECT / "clip.mp4", data[:1000])
+        clip = f"{self.enterContext(serve(self.root, self.spec))}/{PROJECT}/clip.mp4"
+        cases = {
+            "bytes=10-19": (10, 19),
+            "bytes=990-": (990, 999),
+            "bytes=-10": (990, 999),
+            "bytes=995-5000": (995, 999),
+            "bytes=-5000": (0, 999),
+        }
+        for header, (start, end) in cases.items():
+            with self.subTest(range=header), urlopen(Request(clip, headers={"Range": header})) as part:
+                self.assertEqual(part.status, 206)
+                self.assertEqual(part.read(), data[start : end + 1])
+                self.assertEqual(part.headers["Content-Range"], f"bytes {start}-{end}/1000")
+                self.assertEqual(part.headers["Content-Type"], "video/mp4")
+        with urlopen(clip) as whole:
+            self.assertEqual((whole.status, len(whole.read())), (200, 1000))
+            self.assertEqual(whole.headers["Accept-Ranges"], "bytes")
+
+    def test_range_outside_the_file_is_refused(self) -> None:
+        touch(self.root / PROJECT / "clip.mp4", b"x" * 1000)
+        clip = f"{self.enterContext(serve(self.root, self.spec))}/{PROJECT}/clip.mp4"
+        for header in ("bytes=1000-", "bytes=20-10", "bytes=-0"):
+            with self.subTest(range=header), self.assertRaises(HTTPError) as caught:
+                urlopen(Request(clip, headers={"Range": header}))
+            self.assertEqual(caught.exception.code, 416)
+            self.assertEqual(caught.exception.headers["Content-Range"], "bytes */1000")
+            caught.exception.close()
+
+    def test_file_with_a_slash_at_the_end_is_missing_with_or_without_a_range(self) -> None:
+        touch(self.root / PROJECT / "clip.mp4", b"x" * 1000)
+        clip = f"{self.enterContext(serve(self.root, self.spec))}/{PROJECT}/clip.mp4"
+        for headers in ({}, {"Range": "bytes=10-19"}):
+            with self.subTest(headers=headers), self.assertRaises(HTTPError) as caught:
+                urlopen(Request(f"{clip}/", headers=headers))
+            self.assertEqual(caught.exception.code, 404)
+            caught.exception.close()
 
     def test_page_opens_from_a_folder_with_any_name(self) -> None:
         base = self.enterContext(serve(self.root, self.spec))
