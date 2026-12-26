@@ -21,6 +21,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
+from reelskit.motion.animations import AnimationReport, Animations, joined
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.score import run_score
@@ -216,11 +217,12 @@ def _capture(
     out: Path,
     on_length: LengthReport | None = None,
     inspect: Inspection[None] | None = None,
+    on_animations: AnimationReport | None = None,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
     The browser that draws the first frame reports the length of the page before it starts. The first browser without
-    frames left does the inspection, while the others still draw.
+    frames left does the inspection, while the others still draw. The animations are reported after the last frame.
     """
     from playwright.sync_api import sync_playwright
 
@@ -232,6 +234,7 @@ def _capture(
     inspections: queue.SimpleQueue[Inspection[None]] = queue.SimpleQueue()
     if inspect is not None:
         inspections.put(inspect)
+    animations: list[Animations] = []
     failures: list[Exception] = []
     stop = _Stop()
 
@@ -247,6 +250,7 @@ def _capture(
                         _encode_chunk(camera, chunk, spec, target, stop)
                 with contextlib.suppress(queue.Empty):
                     inspections.get_nowait()(camera)
+                animations.append(camera.animations())
                 camera.close()
         except KeyboardInterrupt:
             return
@@ -261,6 +265,8 @@ def _capture(
         if failures:
             _await_interrupt()
             raise MotionError(str(failures[0])) from failures[0]
+    if on_animations is not None:
+        on_animations(joined(animations))
     return targets
 
 
@@ -342,6 +348,7 @@ def render(
     span: Span | None = None,
     on_length: LengthReport | None = None,
     inspect: Inspection[None] | None = None,
+    on_animations: AnimationReport | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
@@ -350,7 +357,9 @@ def render(
         folder = Path(temporary)
         audio = compose_score(spec, root, folder / "score.wav")
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
+        segments = _capture(
+            spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect, on_animations
+        )
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:
@@ -392,7 +401,13 @@ def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:
 
 
 def contact_sheet(
-    spec: MotionSpec, root: Path, times: list[float], out: Path, zones: Zones | None = None, columns: int = 6
+    spec: MotionSpec,
+    root: Path,
+    times: list[float],
+    out: Path,
+    zones: Zones | None = None,
+    columns: int = 6,
+    on_animations: AnimationReport | None = None,
 ) -> Path:
     """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded."""
     _require_tools()
@@ -403,7 +418,10 @@ def contact_sheet(
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
         shots = [camera.shoot(time) for time in times]
+        animations = camera.animations()
         camera.close()
+    if on_animations is not None:
+        on_animations(animations)
     tiles = sheet_filter(len(times), zones, columns)
     command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", tiles, "-frames:v", "1", str(out)]
     _run(command, b"".join(shots))

@@ -185,6 +185,29 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 But browsers do not have to support any codec, and the [Chromium of Playwright](https://playwright.dev/python/docs/browsers) has fewer of them than Google Chrome (checked 2026-12-25).
 The kit needs `ffmpeg` anyway, and `ffmpeg` treats codecs, rotation and HDR the same way on every computer and needs no extra library in the page.
 
+### CSS animations in the film
+
+`createFilm` moves the animations of the browser by the film time: `@keyframes` in the style of the page and `element.animate()` in its script.
+The browser clock stands still, so a frame is the same in every render, and motion blur works.
+
+```css
+@keyframes drop { from { transform: translateY(-200px); opacity: 0; } }
+.price { animation: drop 0.6s 0.3s both; }
+```
+
+- **Start.** An animation starts together with the scene whose `root` contains its element, here 0.3 s after the start of the scene.
+  An element outside every scene starts with the film. Delay, loops, direction, `playbackRate` and fill mode work as in a browser.
+- **Later in a scene.** Use `animation-delay`. A class that a script adds in the middle of a scene does not start the animation at that moment,
+  because the frames are drawn in any order and nothing remembers when the class came.
+- **Own control.** An animation that is already paused when the first frame is drawn stays under the control of the page. Move it in `update` with its `currentTime`.
+- **Transitions.** A CSS `transition` needs a past, so only its end is shown, and the command gives a warning with the names of the properties.
+  Use `tween()` or `@keyframes` for such a movement.
+- **Scroll.** A film does not scroll, so an animation with `scroll()` or `view()` as its timeline stops the command with the name of the animation and its element.
+- **Note.** `render` and `frames` print the names of the animations that they moved, once for the whole film.
+- **Not moved.** Animations inside a shadow root or an iframe and `<animate>` in an SVG stand at their start. An animated GIF does not follow the film time either, use `clip()` for it.
+- **Own page.** A page that sets `window.film` without `createFilm` moves its animations itself, with `animation.pause()` and `animation.currentTime`.
+- **Speed.** A page without such animations is drawn as fast as before. With 400 letters that move at the same time, one picture took 63 ms instead of 52 ms in a test.
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:
