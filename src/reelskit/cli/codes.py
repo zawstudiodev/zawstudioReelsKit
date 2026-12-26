@@ -97,6 +97,7 @@ CATALOGUE = (
     ("project.exists", r"^project already exists: "),
     ("project.missing", r"^(no such project|the project folder does not exist): "),
     ("project.slug", r"^a slug may contain only "),
+    ("project.no_answers", r"^no project was created, because nobody can answer the questions here\. Give .+$"),
     ("project.valid", r"^configuration and margins are valid$"),
     ("project.damaged", r"^the project .+ is damaged: .*$"),
     ("project.check_failed", r": [\w ]*in the last check, run `reels check .+`$"),

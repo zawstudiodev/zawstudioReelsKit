@@ -216,6 +216,7 @@ A new command needs no code for this, because every message that it prints with 
 | `project.exists` | `project already exists: work/projects/my-film` |
 | `project.missing` | `no such project: work/projects/my-film` |
 | `project.slug` | `` a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk` `` |
+| `project.no_answers` | `no project was created, because nobody can answer the questions here. Give the answers with --goal, --viewer, --message, --length, --platform, --next or in a JSON file with --brief` |
 | `project.valid` | `configuration and margins are valid` |
 | `project.damaged` | `the project my-film is damaged: missing file: data/reel.json` |
 | `project.check_failed` | `` my-film: 2 problems in the last check, run `reels check work/projects/my-film` `` |

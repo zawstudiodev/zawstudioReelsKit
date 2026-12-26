@@ -15,6 +15,7 @@ flowchart LR
 |---|---|---|
 | `reels doctor` | start | checks Python, ffmpeg, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
+| `reels init <slug> --ask` | start | asks six short questions first and writes the answers to `brief.md` and `data/reel.json`, see [Brief of a new film](#brief-of-a-new-film) |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
@@ -62,6 +63,44 @@ During a render one line shows the stage, the finished frames, the speed and the
 A clip, the sound, the voice and the music of a text film cannot be replaced: when `--out` names a file that the film uses, the render stops before it starts.
 After an error or Ctrl+C the hidden file is removed and the old film stays as it was, also with `--out`. A program that is ended by force or a power cut can leave the hidden file behind, and you can delete it.
 A write-protected film is refused before the render starts. The same happens on Windows when another program has the film open, but some players allow the render to start, and then the command reports the open film at the end and keeps it.
+
+## Brief of a new film
+
+`reels init <slug> --ask` asks six short questions, each with an example, and creates the project when you have answered. Enter leaves a question out.
+A length or a platform that the kit cannot use is asked again. Ctrl+C stops, and no project is created.
+
+| Question | Option | Line in `brief.md` | Field in `reel.json` |
+|---|---|---|---|
+| What is the goal of the film? | `--goal` | `Goal (reach / leads / portfolio)` | `brief.goal` |
+| Who is it for? | `--viewer` | `Viewer` | `brief.viewer` |
+| What is its main message, in one sentence? | `--message` | `Main idea in one sentence` | `brief.message` |
+| How many seconds should it last? | `--length`, from 3 to 180 | `Length (seconds)` | `duration_s` |
+| Where will you publish it? | `--platform` | `Platform` | `platform` |
+| What should the viewer do next? | `--next` | `What the viewer should do next` | `brief.next` |
+
+An agent or a script gives the answers with the options, or in a JSON file, and nobody is asked:
+
+```sh
+reels init spring-offer --goal leads --length 20 --platform instagram
+reels init spring-offer --brief answers.json
+```
+
+```json
+{
+  "goal": "leads",
+  "viewer": "people who say \"I have no time\"",
+  "message": "you can plan a small office in one day",
+  "length": 20,
+  "platform": "instagram",
+  "next": "book a visit"
+}
+```
+
+- Every answer can be left out. An option replaces the same answer of the file, and `--ask` asks only for what is still missing.
+- Without a terminal, for example in CI, in a pipe or with `--json`, `--ask` stops with an error that names the options, and no project is created.
+- An answer takes one line of `brief.md`, so line breaks in it become spaces.
+- The sample film keeps its own length. With another length in the brief, `reels check` warns until the film has [that length](#one-film-length) too.
+- Later changes belong in `brief.md`, which people and [skills](04-agents.md) read. No command reads `brief` in `reel.json`.
 
 ## List of projects
 
@@ -206,6 +245,7 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 | `duration_s` | yes | from 3 to 180 s |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
 | `lines` | no | list of texts, a note for you and your agent; no command reads it |
+| `brief` | no | `goal`, `viewer`, `message` and `next`, the [answers from the start](#brief-of-a-new-film) as texts; no command reads them |
 | `allowed_parts` | no | black, frozen or silent parts that belong in the film, see [below](#checks-after-a-render) |
 | `loudness_lufs` | no | a number that older versions wrote; no command reads it |
 

@@ -18,7 +18,7 @@ Read `work/projects/<slug>/brief.md`, or start with `reel-brief` when there is n
 | You need | Line in `brief.md` | When it is missing |
 |---|---|---|
 | promise | `Main idea in one sentence` | ask and wait |
-| audience and what they know already | add `- Audience:` | ask and wait |
+| audience and what they know already | `Viewer` | ask and wait |
 | proof: numbers, quotes and results with a source | add `- Proof:` | ask once, go on without it |
 
 A source says who counted or said it, and when. The owner's word is enough for opening hours, not for results.

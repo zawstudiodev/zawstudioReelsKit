@@ -16,6 +16,7 @@ from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
 from reelskit.project import captions, theme
 from reelskit.project.assets import has_license
+from reelskit.project.brief import Brief
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
 from reelskit.standards import FRAME_RATES, MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
@@ -28,7 +29,8 @@ PAGE_LENGTH = "the film page (duration in createFilm)"
 class ReelConfig:
     """Every field of ``reel.json``. ``validate_config`` checks the values of the fields typed ``object``.
 
-    No command reads ``lines``, a note with the texts of the film, or ``loudness_lufs``, which older versions wrote.
+    No command reads ``lines``, a note with the texts of the film, ``brief``, the answers from the start of the project,
+    or ``loudness_lufs``, which older versions wrote.
     """
 
     slug: str
@@ -44,6 +46,7 @@ class ReelConfig:
     loop: object = False
     lines: tuple[str, ...] = ()
     allowed_parts: tuple[Part, ...] = ()
+    brief: Brief | None = None
     loudness_lufs: float = field(default=TARGET_LUFS, metadata={OBSOLETE: True})
 
 

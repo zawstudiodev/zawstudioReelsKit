@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.profiles import AUTO
+from reelskit.project import brief
 from reelskit.project.config import default_config
 from reelskit.schema import read_object
 
@@ -15,14 +16,6 @@ FOLDERS = ("assets", "data", "film", "out", "video")
 PACKED_SAMPLE = Path("project") / "sample"
 CLONED_SAMPLE = Path("templates") / "project"
 _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-_BRIEF = """# Brief: {slug}
-
-- Goal (reach / leads / portfolio):
-- Length (seconds):
-- Tone:
-- Footage and materials you already have:
-- Main idea in one sentence:
-"""
 
 
 def sample_folder() -> Path:
@@ -50,13 +43,25 @@ def _write_json(path: Path, content: dict[str, Any]) -> None:
     path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str = "all") -> Path:
-    """Create a new reel project with a sample film that renders at once, and return its directory."""
+def new_folder(projects_root: Path, slug: str) -> Path:
+    """Return the folder of a project that does not exist yet."""
     if not _SLUG.match(slug):
         raise ValueError("a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk`")
     target = projects_root / slug
     if target.exists():
         raise FileExistsError(f"project already exists: {target}")
+    return target
+
+
+def scaffold(
+    projects_root: Path,
+    slug: str,
+    content: str = AUTO,
+    platform: str = "all",
+    answers: brief.Answers = brief.NO_ANSWERS,
+) -> Path:
+    """Create a new reel project with a sample film that renders at once, and return its directory."""
+    target = new_folder(projects_root, slug)
     sample = sample_folder()
     film = read_object(sample / "data" / "motion.json")
     for folder in FOLDERS:
@@ -65,6 +70,6 @@ def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str 
     page = f"{path_from_run_folder(target)}/film/index.html"
     _write_json(target / "data" / "motion.json", film | {"page": page})
     config = default_config(slug, content, platform) | {"duration_s": film["duration"]}
-    _write_json(target / "data" / "reel.json", config)
-    (target / "brief.md").write_text(_BRIEF.format(slug=slug), encoding="utf-8")
+    _write_json(target / "data" / "reel.json", config | brief.reel_fields(answers))
+    (target / "brief.md").write_text(brief.document(slug, answers), encoding="utf-8")
     return target

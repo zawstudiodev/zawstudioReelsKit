@@ -1,0 +1,1 @@
+`reels init <name> --ask` asks six short questions about the film and writes the answers to `brief.md` and `data/reel.json`. Agents give the same answers with options or in a JSON file, and nothing is asked without a terminal.
