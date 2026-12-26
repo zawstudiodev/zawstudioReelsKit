@@ -89,6 +89,8 @@ def _measured(measures: Measures) -> dict[str, float | None]:
     numbers = {
         "dark_percent": measures.dark,
         "bright_percent": measures.bright,
+        "brightest_percent": measures.brightest,
+        "tones_percent": measures.tones,
         "edge_px": measures.edge,
         "shake_percent": measures.shake,
         "speech_db": sound.speech if sound else None,

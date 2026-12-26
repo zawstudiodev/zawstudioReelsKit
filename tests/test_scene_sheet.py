@@ -16,7 +16,7 @@ from reelskit.project.scene_sheet import Layout, layout, save_sheets, shown_size
 from support import touch
 
 PICTURE = "#0A141E"
-CLEAR = Measures(dark=8, bright=75, edge=4.5, shake=0.2, sound=None)
+CLEAR = Measures(dark=8, bright=75, brightest=100, tones=60, edge=4.5, shake=0.2, sound=None)
 
 
 def recording(name: str, size: tuple[int, int] = (720, 1280)) -> Recording:

@@ -13,7 +13,10 @@ from reelskit.delivery.scenes import Scene
 from reelskit.sound.bands import Bands
 from reelskit.standards import (
     BLURRED_EDGE,
+    DARK_PAGE_TEXT_LIGHT,
+    DARK_PAGE_TONES,
     DARK_SCENE_LIGHT,
+    MIN_BACKGROUND_S,
     MIN_SPEECH_OVER_LOW_TONES_DB,
     MIN_SPEECH_OVER_NOISE_DB,
     QUIET_LOW_TONES_DB,
@@ -27,7 +30,7 @@ from reelskit.standards import (
 )
 
 GOOD, FAIR, POOR, NOT_GRADED = GRADES = ("good", "fair", "poor", "not graded")
-WORST = 3.0
+WORST, SLIGHT = 3.0, 0.5
 WORKERS = 4
 
 
@@ -75,14 +78,22 @@ def _flaw(slight: str, serious: str, fact: str, severity: float) -> list[Flaw]:
     return [Flaw(serious if severity >= 1 else slight, fact, min(severity, WORST))] if severity > 0 else []
 
 
+def _is_dark_page(measures: Measures) -> bool:
+    """Tell clear light text on a dark screen from a dark room with a lamp, where a camera sees many tones."""
+    light_text = measures.brightest >= DARK_PAGE_TEXT_LIGHT and measures.tones <= DARK_PAGE_TONES
+    return light_text and measures.edge is not None and measures.edge <= SOFT_EDGE
+
+
 def _light(measures: Measures) -> list[Flaw]:
-    """A white page in a screen recording looks like too much light, so a very bright picture is never poor."""
+    """A page in a screen recording can be white, or dark with light text. So neither of the two is ever poor."""
     severity = (DARK_SCENE_LIGHT - measures.bright) / (DARK_SCENE_LIGHT - TOO_DARK_SCENE_LIGHT)
+    if _is_dark_page(measures):
+        severity = min(severity, SLIGHT)
     if severity > 0:
         return _flaw("dark", "too dark", f"bright parts at {measures.bright:.0f} %", severity)
     if measures.dark < VERY_BRIGHT_SCENE_LIGHT:
         return []
-    return [Flaw("very bright", f"dark parts at {measures.dark:.0f} %", 0.5)]
+    return [Flaw("very bright", f"dark parts at {measures.dark:.0f} %", SLIGHT)]
 
 
 def _sharpness(measures: Measures) -> list[Flaw]:
@@ -99,9 +110,10 @@ def _steadiness(measures: Measures) -> list[Flaw]:
     return _flaw("unsteady", "shaky", f"moves by {measures.shake:.1f} % of the picture", severity)
 
 
-def _background(sound: Bands) -> list[Flaw]:
+def _background(sound: Bands, length: float) -> list[Flaw]:
+    """A very short scene has no quiet moments to compare with."""
     severity = 1 - (sound.speech - sound.noise) / MIN_SPEECH_OVER_NOISE_DB
-    if sound.speech < QUIET_SCENE_DB:
+    if sound.speech < QUIET_SCENE_DB or length < MIN_BACKGROUND_S:
         return []
     name = "loud background"
     return _flaw(name, name, f"quiet moments {sound.noise:.0f} dB, loud ones {sound.speech:.0f} dB", severity)
@@ -121,7 +133,8 @@ def grade(scene: Scene, measures: Measures | None) -> GradedScene:
         return GradedScene(scene, None)
     checks: Sequence[Callable[[Measures], list[Flaw]]] = (_light, _sharpness, _steadiness)
     picture = tuple(flaw for check in checks for flaw in check(measures))
-    sound = (*_wind(measures.sound), *_background(measures.sound)) if measures.sound else ()
+    length = scene.end - scene.start
+    sound = (*_wind(measures.sound), *_background(measures.sound, length)) if measures.sound else ()
     return GradedScene(scene, measures, picture, sound)
 
 

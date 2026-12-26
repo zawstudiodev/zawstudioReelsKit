@@ -16,7 +16,7 @@ from reelskit.film.clips import Source
 from reelskit.sound.bands import Bands
 
 VOICE = Bands(speech=-20, noise=-55, low=-60, deep=-80)
-CLEAR = Measures(dark=8, bright=75, edge=4.5, shake=0.2, sound=VOICE)
+CLEAR = Measures(dark=8, bright=75, brightest=100, tones=60, edge=4.5, shake=0.2, sound=VOICE)
 TALK = Recording(Source(Path("talk.mp4"), (720, 1280), 60.0, has_sound=True), (720, 1280), Fraction(30), 2)
 
 
@@ -38,6 +38,19 @@ class GradeTests(unittest.TestCase):
         summaries = {30: "good", 29: "fair: dark", 19: "fair: dark", 18: "poor: too dark", 0: "poor: too dark"}
         self.assertEqual({light: graded(bright=light).summary for light in summaries}, summaries)
         self.assertEqual(str(graded(bright=12.3).flaws[0]), "too dark (bright parts at 12 %)")
+
+    def test_clear_light_text_on_a_dark_screen_is_never_poor(self) -> None:
+        self.assertEqual((standards.DARK_PAGE_TEXT_LIGHT, standards.DARK_PAGE_TONES), (40, 40))
+        for light in (0, 12, 18, 29):
+            self.assertEqual(graded(dark=0, bright=light, brightest=40, tones=40).summary, "fair: dark")
+        self.assertEqual(graded(dark=12, bright=30, brightest=90, tones=20).grade, "good")
+
+    def test_dark_room_is_poor_also_with_a_lamp_in_it(self) -> None:
+        dark = {"dark": 1, "bright": 11, "brightest": 17, "tones": 39}
+        for changes in ({}, {"brightest": 39}, {"brightest": 100, "tones": 41}):
+            self.assertEqual(graded(**dark | changes).summary, "poor: too dark")
+        for edge, more in ((7.1, "soft"), (None, "no clear edges")):
+            self.assertEqual(graded(**dark | {"brightest": 100, "edge": edge}).summary, f"poor: too dark, {more}")
 
     def test_white_page_is_never_poor(self) -> None:
         self.assertEqual(standards.VERY_BRIGHT_SCENE_LIGHT, 60)
@@ -68,6 +81,12 @@ class GradeTests(unittest.TestCase):
         self.assertEqual(heard(speech=-46, noise=-46).grade, "good")
         self.assertEqual(str(heard(noise=-26).flaws[0]), "loud background (quiet moments -26 dB, loud ones -20 dB)")
 
+    def test_very_short_scene_has_no_background(self) -> None:
+        self.assertEqual(standards.MIN_BACKGROUND_S, 1)
+        steady = replace(CLEAR, sound=replace(VOICE, noise=-20))
+        summaries = {0.1: "good", 0.9: "good", 1: "fair: loud background"}
+        self.assertEqual({end: grade(Scene(1, "a.mp4", 0, end), steady).summary for end in summaries}, summaries)
+
     def test_wind_is_told_from_music(self) -> None:
         self.assertEqual((standards.MIN_SPEECH_OVER_LOW_TONES_DB, standards.QUIET_LOW_TONES_DB), (12, -50))
         self.assertEqual(standards.WIND_DEEP_TONES_DB, 20)
@@ -81,9 +100,8 @@ class GradeTests(unittest.TestCase):
         self.assertEqual(scene.summary, "fair: loud wind or rumble, loud background")
 
     def test_every_reason_has_a_number(self) -> None:
-        silent = Bands(speech=-20, noise=-20, low=-5, deep=-6)
         flaws = [
-            *grade(Scene(1, "a.mp4", 0, 4), Measures(dark=2, bright=9, edge=None, shake=3, sound=silent)).flaws,
+            *graded(bright=9, edge=None, shake=3, sound=Bands(speech=-20, noise=-20, low=-5, deep=-6)).flaws,
             *graded(dark=70, edge=8).flaws,
         ]
         self.assertEqual(len(flaws), 7)
