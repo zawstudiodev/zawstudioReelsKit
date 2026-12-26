@@ -111,6 +111,10 @@ class DrawingTests(CaptionTestCase):
         timed = Caption(0, 2, plain.text, (Word("First", 0), Word("words", 1.25)))
         self.assertEqual(self.layers(self.film([timed])), self.layers(self.film([plain])))
 
+    def test_marks_are_not_drawn(self) -> None:
+        plain, marked = Caption(0, 2, "First words"), Caption(0, 2, "*First* :fire: words")
+        self.assertEqual(self.layers(self.film([marked])), self.layers(self.film([plain])))
+
     def test_film_without_captions_stays_the_same(self) -> None:
         spec = film_spec()
         self.assertIs(with_captions(spec, self.root), spec)

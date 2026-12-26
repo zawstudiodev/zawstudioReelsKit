@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from reelskit.cli import caption_edit, console
+from reelskit.cli import caption_edit, caption_keywords, console
 from reelskit.cli.arguments import Commands
 from reelskit.project import caption_formats, captions
 from reelskit.project.config import caption_notes, film_length
@@ -18,23 +18,25 @@ def _captions(args: argparse.Namespace) -> int:
     if source is None and not target.is_file():
         command = f"reels captions {args.project_dir} <file>"
         raise FileNotFoundError(f"no {target}, import an SRT, WebVTT or ASS file first: {command}")
+    if caption_keywords.requested(args):
+        return caption_keywords.run(args, target)
     if caption_edit.requested(args):
         return caption_edit.run(args, target)
     problems: list[str] = []
     if source is None:
-        items = captions.load(target)
-        problems = captions.text_problems(items)
+        items = captions.load_marked(target)
     else:
         text, encoding = captions.decode(source.read_bytes())
         if encoding != "UTF-8":
             print(f"Note: {source.name} was read as {encoding}. Check the special characters.")
         items, problems = caption_formats.parse(text, source.suffix)
     console.provide(captions=len(items))
+    problems = problems or captions.text_problems(items)
     problems += captions.timing_problems(items, film_length(args.project_dir))
     for note in caption_notes(args.project_dir, items):
         console.warning(note)
     if source is not None and not problems:
-        if not args.replace and target.is_file() and captions.load(target) != items:
+        if not args.replace and target.is_file() and captions.load_marked(target) != items:
             raise FileExistsError(f"{target} holds other captions, add --replace to overwrite them")
         captions.save(target, items)
         return console.report([], f"{len(items)} captions imported to {target}")
@@ -49,4 +51,5 @@ def register(commands: Commands) -> None:
     )
     command.add_argument("--replace", action="store_true", help="overwrite other captions in data/captions.json")
     caption_edit.add_options(command)
+    caption_keywords.add_options(command)
     command.set_defaults(handler=_captions)

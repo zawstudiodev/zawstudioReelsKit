@@ -28,8 +28,13 @@ Text first, timing second. Captions are only as good as the text behind them.
    out `style` and write CSS for `.caption`, `.word` and `.word.spoken`. In a text film add `captions` with the path of the file
    to `film.json`. It shows whole captions without a highlight. When `reels check` names a caption that is too wide, put a line
    break in its text.
-8. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
-9. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
+8. **Key words.** Run `reels captions work/projects/<slug> --suggest-keywords` and show the user the table. Mark the words they
+   choose in `data/captions.json` as `*word*`, one or two in a caption, and leave captions without a clear key word alone.
+   `--mark-keywords` marks all suggestions at once, only when the user wants all of them. For an emoji write `:fire:` and
+   put a still `fire.svg` or `fire.png` in `assets/emoji/` of the project. Never take a picture without a license. Both marks
+   work in animated films, a text film shows the plain text.
+9. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
+10. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
 
 ## Styles
 
@@ -46,4 +51,5 @@ Text first, timing second. Captions are only as good as the text behind them.
 ## Report
 
 - Words with low timing confidence.
-- Any emoji you added. Use one or two per reel at most, only on key words.
+- The key words you marked.
+- Any emoji you added and where its picture comes from. Use one or two per reel at most, only on key words.

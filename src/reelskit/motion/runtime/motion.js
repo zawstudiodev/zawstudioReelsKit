@@ -1,3 +1,4 @@
+import { picturesReady, writeWords } from './caption-marks.js';
 import { styleCaptions } from './caption-styles.js';
 
 export { captionStyles } from './caption-styles.js';
@@ -113,38 +114,10 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
   });
 }
 
-function words(node, { start, end, text }) {
-  const spoken = [];
-  let at = start;
-  for (const part of text.split(/(\s+)/)) {
-    if (part.trim()) {
-      const word = el(node, 'span.word');
-      word.textContent = part;
-      spoken.push({ word, from: at });
-    } else {
-      node.append(part);
-    }
-    at += ((end - start) * part.length) / text.length;
-  }
-  return spoken;
-}
-
-function timedWords(node, { text, words: timed }) {
-  let rest = text;
-  return timed.map(({ text: part, start }) => {
-    const at = rest.indexOf(part);
-    node.append(rest.slice(0, at));
-    rest = rest.slice(at + part.length);
-    const word = el(node, 'span.word');
-    word.textContent = part;
-    return { word, from: start };
-  });
-}
-
 export function captions(parent, list, options) {
   const blocks = list.map((caption) => {
     const node = el(parent, 'p.caption');
-    return { ...caption, node, words: (caption.words?.length ? timedWords : words)(node, caption) };
+    return { ...caption, node, words: writeWords(node, caption) };
   });
   const draw = styleCaptions(blocks, options);
   return (t) => {
@@ -163,7 +136,7 @@ export { clip } from './clip.js';
 export function createFilm({ duration, scenes, always, ready }) {
   window.film = {
     duration,
-    ready,
+    ready: Promise.resolve(ready).then(picturesReady),
     seek(t) {
       for (const scene of scenes) {
         const active = t >= scene.from && t < scene.to;

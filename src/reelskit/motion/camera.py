@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
-from reelskit.project import theme
+from reelskit.project import caption_pictures, theme
 
 CHROMIUM_FIX = {"linux": "playwright install --with-deps chromium"}
 CHROMIUM_FIX |= dict.fromkeys(("win32", "darwin"), "playwright install chromium")
@@ -132,6 +132,8 @@ class Camera:
         self._page.add_init_script(_WATCH_ERRORS)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
+        if pictures := caption_pictures.page_script(Path.cwd(), spec.page):
+            self._page.add_init_script(pictures)
         self._open_requests: set[Any] = set()
         self._page.on("request", self._open_requests.add)
         self._page.on("requestfinished", self._open_requests.discard)

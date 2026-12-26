@@ -21,6 +21,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Any, override
 from unittest import mock
+from urllib.parse import quote
 
 from live_support import (
     DASH_LIST,
@@ -60,6 +61,7 @@ from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
 from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
 from support import ROOT, load_script
+from test_caption_marks import CASES
 from test_motion_timeline import MISTAKES, SEQUENCES
 
 easing_curves = load_script("easing_curves")
@@ -483,6 +485,11 @@ const show = Object.keys(captionStyles).map((style, i) =>
 );
 createFilm({ duration: 3, scenes: [], always: (t) => show.forEach((draw) => draw(t)), ready: document.fonts.ready });
 """
+CAPTION_MARKS_FILM = CAPTION_STYLES_FILM.replace(
+    "Każdy DŹWIĘK ma swoją chwilę, a najdłuższe zdanie mieści się w bezpiecznym polu",
+    ":fire: Każdy dostał *25 zł* rabatu na *Kraków*!",
+)
+GREEN_PICTURE = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'><path fill='#00ff00' d='M0 0h9v9H0z'/></svg>"
 CAPTION_STYLE_STAGE = """
 body { margin: 0; background: #7b8a99; }
 #stage { position: absolute; inset: 0; font: 700 64px sans-serif; }
@@ -493,6 +500,18 @@ DRAW_CAPTION = """(() => {
   const stage = document.getElementById('stage');
   window.show = captions(stage, [{ start: 0, end: 2, text: 'Twoją swoją moją', words }], OPTIONS);
 })()"""
+DRAW_MARKS = """(() => {
+  window.captionPictures = { fire: PICTURE };
+  document.body.innerHTML = '<div id="stage" style="position: relative; height: 700px; background: #7b8a99"></div>';
+  const words = ['Tylko', '25', 'zł', 'dziś!'].map((text, i) => ({ text, start: 0.2 + i * 0.5 }));
+  const text = 'Tylko *25 zł* :fire: *dziś*!';
+  window.show = captions(document.getElementById('stage'), [{ start: 0, end: 2.2, text, words }], OPTIONS);
+  createFilm({ duration: 3, scenes: [] });
+})()"""
+WRITTEN_MARKS = """
+<p class="caption"><span class="word spoken">Tylko</span> <span class="word key spoken">25</span>
+<span class="word key">zł</span> <span class="word emoji"><img></span> <span class="word key">dziś!</span></p>
+"""
 BOX_COLORS = """['#FF3B30', '#FFD400', '#FFFFFF', '#14120F', '#2447E6', '#7F7F7F', '#00C853'].map((accent) => {
   const pen = new OffscreenCanvas(1, 1).getContext('2d');
   const stage = el(document.body, 'div');
@@ -2031,6 +2050,71 @@ class MotionFilmTests(LiveTestCase):
             for options, message in WRONG_CAPTION_OPTIONS.items():
                 with self.subTest(options=options), self.assertRaisesRegex(Exception, re.escape(message)):
                     easing_curves.evaluate(page, DRAW_CAPTION.replace("OPTIONS", options))
+
+    def test_page_reads_the_marks_of_captions_like_the_kit(self) -> None:
+        read = "async (texts) => texts.map((await import('/@reelskit/caption-marks.js')).readMarks)"
+        with easing_curves.library_page() as page:
+            found = page.evaluate(read, list(CASES))
+        for (text, (shown, pictures, keys)), marks in zip(CASES.items(), found, strict=True):
+            with self.subTest(text):
+                words = [marks["shown"], *(marks["shown"][start:end] for start, end in marks["keys"])]
+                clean = [re.sub(r"[ \t]*\0", "", part).split() for part in words]
+                self.assertEqual((clean, marks["pictures"]), ([part.split() for part in (shown, *keys)], pictures))
+
+    def draw_marks(self, page: Any, options: str = "undefined", picture: str = GREEN_PICTURE) -> None:
+        address = json.dumps(f"data:image/svg+xml,{quote(picture)}")
+        easing_curves.evaluate(page, DRAW_MARKS.replace("PICTURE", address).replace("OPTIONS", options))
+        page.evaluate("window.film.ready")
+
+    def test_marks_of_captions_become_classes_and_pictures(self) -> None:
+        with easing_curves.library_page() as page:
+            self.draw_marks(page)
+            page.evaluate("window.show(0.8)")
+            html = re.sub(r"<img[^>]*>", "<img>", page.locator("#stage").inner_html())
+            self.assertEqual(html.split(), WRITTEN_MARKS.split())
+            page.evaluate("window.show(1.2)")
+            self.assertEqual(page.locator(".spoken").count(), 4, "the picture comes with the word before it")
+
+    def test_caption_styles_draw_marks_without_a_memory_of_earlier_frames(self) -> None:
+        moments = (0.1, 0.75, 1.25, 2.1)
+        with easing_curves.library_page() as page:
+            for style in easing_curves.evaluate(page, "Object.keys(captionStyles)"):
+                pictures: dict[float, set[bytes]] = {moment: set() for moment in moments}
+                for order in (moments, (2.1, 0.1, 1.25, 0.75)):
+                    self.draw_marks(page, f"{{ style: '{style}', accent: '#ff3b30' }}")
+                    for moment in order:
+                        page.evaluate("(t) => window.show(t)", moment)
+                        pictures[moment].add(page.locator("#stage").screenshot())
+                page.evaluate("window.show(0.1)")
+                color = page.locator(".key").first.evaluate("(node) => getComputedStyle(node).color")
+                with self.subTest(style=style):
+                    self.assertEqual([len(found) for found in pictures.values()], [1] * len(moments))
+                    self.assertEqual(color, "rgb(255, 59, 48)")
+
+    def test_missing_and_damaged_pictures_of_captions_are_explained(self) -> None:
+        with easing_curves.library_page() as page:
+            with self.assertRaisesRegex(Exception, r"no picture for :fire:, put fire\.svg in the folder assets/emoji"):
+                easing_curves.evaluate(page, DRAW_MARKS.replace("PICTURE", "''").replace("OPTIONS", "{}"))
+            with self.assertRaisesRegex(Exception, r"captions\(\): cannot show .+, it is not a picture"):
+                self.draw_marks(page, picture="not a drawing")
+
+    def test_pictures_of_captions_are_drawn_from_the_first_frame_by_every_worker(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        self.write("work/projects/motion/film/film.js", CAPTION_MARKS_FILM)
+        self.write("work/projects/motion/film/style.css", CAPTION_STYLE_STAGE)
+        self.assertIn("no picture for :fire:", self.reels("check", self.project, "--deep", code=2))
+        self.write("work/projects/motion/assets/emoji/Fire.svg", GREEN_PICTURE)
+        self.assertNotIn(" leaves the safe area ", self.reels("check", self.project, "--deep"))
+        films = [self.root / f"{workers}.mp4" for workers in (1, 2)]
+        for workers, film in enumerate(films, 1):
+            options = ("--quality", "draft", "--size", "720p", "--workers", str(workers), "--out", film)
+            self.reels("render", self.project, *options)
+        self.assertEqual(films[0].read_bytes(), films[1].read_bytes())
+        for moment in (0, 0.9, 1.5, 2.1, 2.7):
+            pixels = raw_picture(films[0], moment, (90, 160), pixels="rgb24")
+            green = sum(g > 180 and max(r, b) < 90 for r, g, b in itertools.batched(pixels, 3, strict=True))
+            with self.subTest(moment=moment):
+                self.assertGreater(green, 5)
 
     def test_picture_of_the_caption_styles_matches_the_code(self) -> None:
         now = self.root / "now.png"

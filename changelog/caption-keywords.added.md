@@ -1,0 +1,1 @@
+Captions of animated films highlight key words written as `*word*` and show pictures written as `:fire:`. `reels captions <folder> --suggest-keywords` finds numbers, names and words in capital letters, and `--mark-keywords` marks them.

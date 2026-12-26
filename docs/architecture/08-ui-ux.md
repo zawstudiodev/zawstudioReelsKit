@@ -155,6 +155,7 @@ reels check work/projects/my-film --json
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
+| `captions` with `--suggest-keywords` or `--mark-keywords` | `keywords` with `caption`, `time`, `words` and `reason` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
@@ -346,6 +347,11 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.unchanged` | `nothing to change in work/projects/my-film/data/captions.json` |
 | `captions.changed` | `4 of 12 captions changed in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
 | `captions.shown` | `12 captions became 9, only shown and not saved` |
+| `captions.no_picture` | `captions.json: caption 2: no picture for :fire:, put fire.svg, fire.png or fire.webp in work/projects/my-film/assets/emoji or in work/assets/photos/emoji` |
+| `captions.left_out` | `captions.json: a text film shows no pictures in its captions, so it leaves out :fire:` |
+| `captions.no_key_words` | `no key words to suggest in work/projects/my-film/data/captions.json` |
+| `captions.suggested` | `5 key words suggested, nothing was saved` |
+| `captions.marked` | `5 key words marked in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
 | `beats.saved` | `32 beats and 8 first beats of bars saved in work/projects/my-film/data/beats.json` |
 | `beats.bars_guessed` | `bars: a guess with 4 beats in each, --first-bar <second> corrects it` |
 | `beats.music_short` | `the music is 2.5 s shorter than the film and does not repeat` |

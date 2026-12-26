@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from itertools import batched, groupby
 
+from reelskit.project.caption_marks import plain_words
 from reelskit.project.captions import Caption, Word, parse_srt, read_time
 
 type Line = tuple[int, str]
@@ -80,8 +81,10 @@ def _cue_text(line: Line, start: float, payload: str) -> tuple[str, tuple[Word, 
         if time is None:
             raise ValueError(_problem(line, f"cannot read the word time <{tag}> in the caption"))
         pieces.append((time, html.unescape(piece)))
-    words = tuple(Word(word, time) for time, piece in pieces for word in piece.split())
-    return _tidy("".join(piece for _, piece in pieces)), words if timed else ()
+    text = _tidy("".join(piece for _, piece in pieces))
+    timed_words = [(word, time) for time, piece in pieces for word in piece.split()] if timed else []
+    shown = plain_words(text, [word for word, _ in timed_words])
+    return text, tuple(Word(word, time) for word, (_, time) in zip(shown, timed_words, strict=True) if word)
 
 
 def _read_block(block: list[Line]) -> Caption | None:

@@ -11,6 +11,8 @@ from reelskit.project.captions import (
     Word,
     decode,
     font_problems,
+    load,
+    load_marked,
     parse_srt,
     reading_problems,
     text_problems,
@@ -129,6 +131,21 @@ class TextTests(unittest.TestCase):
                 problem = "caption 1 (0:00.000 to 0:01.000): words must hold every word of the text in the same order"
                 self.assertEqual(text_problems([caption]), [] if fits else [problem])
 
+    def test_marks_belong_to_the_text_and_not_to_its_words(self) -> None:
+        text = "Only *25 zł* :fire: today"
+        for texts, problem in (
+            (("Only", "25", "zł", "today"), None),
+            (("Only", "*25", "zł*", "today"), "in the same order, without the marks * and :name:"),
+            (("Only", "25", "zł", ":fire:", "today"), "in the same order, without the marks * and :name:"),
+            (("Only", "25", "today"), "in the same order"),
+        ):
+            with self.subTest(texts=texts):
+                problems = text_problems([Caption(0, 1, text, tuple(Word(word, 0) for word in texts))])
+                self.assertEqual([found.endswith(problem or "") for found in problems], [True] if problem else [])
+
+    def test_caption_with_only_a_picture_has_no_text(self) -> None:
+        self.assertEqual(text_problems([Caption(0, 1, ":fire:")]), ["caption 1 (0:00.000 to 0:01.000): has no text"])
+
 
 class ReadingTests(unittest.TestCase):
     def test_long_text_in_a_short_time_is_reported(self) -> None:
@@ -230,6 +247,33 @@ class CommandTests(unittest.TestCase):
                 self.target.write_text(json.dumps({"captions": [caption]}), encoding="utf-8")
                 self.assertEqual(self.captions(), 1 if problem else 0)
                 self.assertIn(problem or "", self.errors.getvalue())
+
+    def test_marks_are_kept_in_the_file_and_left_out_everywhere_else(self) -> None:
+        self.assertEqual(self.captions("00:00:00,000 --> 00:00:02,000\nOnly *today*\n"), 0)
+        self.assertEqual(load_marked(self.target), [Caption(0, 2, "Only *today*")])
+        self.assertEqual(load(self.target), [Caption(0, 2, "Only today")])
+        self.assertEqual(self.captions("00:00:00,000 --> 00:00:02,000\nOnly today\n"), 2)
+        self.assertIn("holds other captions, add --replace", self.errors.getvalue())
+
+    def test_words_with_times_lose_their_marks_in_the_import(self) -> None:
+        cue = "Save <00:00:00.500>*50% <00:00:01.000>today* <00:00:01.200>:fire:"
+        source = touch(Path("words.vtt"), f"WEBVTT\n\n00:00.000 --> 00:02.000\n{cue}\n".encode())
+        self.assertEqual(main(["captions", str(self.project), str(source)]), 0)
+        words = (Word("Save", 0), Word("50%", 0.5), Word("today", 1))
+        self.assertEqual(load_marked(self.target), [Caption(0, 2, "Save *50% today* :fire:", words)])
+        self.assertEqual(self.captions(), 0)
+
+    def test_caption_with_only_a_picture_is_not_imported(self) -> None:
+        self.assertEqual(self.captions("00:00:00,000 --> 00:00:02,000\n:fire:\n"), 1)
+        self.assertIn("caption 1 (0:00.000 to 0:02.000): has no text", self.errors.getvalue())
+        self.assertFalse(self.target.exists())
+
+    def test_marks_do_not_count_as_characters_to_read(self) -> None:
+        touch(self.project / "assets/emoji/fire.svg")
+        text = f"*{'a' * 20}* :fire:"
+        self.target.write_text(json.dumps({"captions": [{"start": 0, "end": 1, "text": text}]}), encoding="utf-8")
+        self.assertEqual(self.captions(), 0)
+        self.assertNotIn("characters in", self.errors.getvalue())
 
     def test_problems_stop_the_import(self) -> None:
         self.assertEqual(self.captions(SRT.replace("00:00:04,250", "00:00:44,250")), 1)

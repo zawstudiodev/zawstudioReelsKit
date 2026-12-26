@@ -14,7 +14,7 @@ from reelskit.film.providers import get_provider
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, theme
+from reelskit.project import caption_pictures, captions, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
@@ -143,8 +143,10 @@ def _written_fps(project_dir: Path) -> int:
 
 
 def _captions_problems(path: Path) -> list[str]:
-    items = captions.load(path)
+    items = captions.load_marked(path)
     found = captions.text_problems(items) + captions.timing_problems(items, film_length(path.parents[1]))
+    if path.with_name("motion.json").is_file():
+        found += caption_pictures.problems(items, Path.cwd(), path.parents[1])
     return [f"{path.name}: {problem}" for problem in found]
 
 
@@ -162,7 +164,7 @@ def _engine_problems(data: Path) -> list[str]:
 
 
 def caption_notes(project_dir: Path, items: list[captions.Caption]) -> list[str]:
-    """Return captions that are too short to read, and characters that the fonts of the film do not have."""
+    """Return captions that are too short to read, and characters or pictures that the film cannot show."""
     root, path = Path.cwd(), settings.engine_file(project_dir)
     spec = settings.read_json(path) if path else {}
     style = spec.get("captions")
@@ -171,7 +173,9 @@ def caption_notes(project_dir: Path, items: list[captions.Caption]) -> list[str]
     page, font = map(str, theme.apply(named, root).values())
     files = font_files(page, root) if page else [font] if (root / font).is_file() else []
     files += theme.font_files(root) if page and files else []
-    return captions.reading_problems(items) + captions.font_problems(items, root, files)
+    shown = captions.without_marks(items)
+    notes = captions.reading_problems(shown) + captions.font_problems(shown, root, files)
+    return notes + (caption_pictures.left_out(items) if path and path.name == "film.json" else [])
 
 
 def _film_file_notes(project_dir: Path) -> list[str]:
@@ -197,7 +201,7 @@ def warnings(project_dir: Path) -> list[str]:
     spec = film.load_spec(path) if path.is_file() else None
     if spec and spec.captions:
         texts = Path(spec.captions.file)
-    items = captions.load(texts) if texts.is_file() else []
+    items = captions.load_marked(texts) if texts.is_file() else []
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
     notes += _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:

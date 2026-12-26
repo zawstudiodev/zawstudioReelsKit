@@ -21,6 +21,13 @@ function cutIntoLetters(item) {
   item.untyped = el(item.word, 'span.untyped');
 }
 
+function takeTurn(picture) {
+  const { host } = picture;
+  if (host) host.to = picture.from = host.from + Math.min(LETTER_S * host.letters.length, (host.to - host.from) / 2);
+}
+
+const show = ({ word, from }, t) => (word.style.visibility = t < from ? 'hidden' : '');
+
 function type({ from, to, letters, typed, untyped }, t) {
   const pace = Math.min(LETTER_S, (to - from) / letters.length);
   const count = t < from ? 0 : t >= to ? letters.length : Math.min(letters.length, Math.floor((t - from) / pace) + 1);
@@ -35,7 +42,10 @@ export const captionStyles = {
   karaoke: { prepare: ({ word }) => (word.dataset.text = word.textContent), draw: sing },
   pop: { draw: popUp },
   box: {},
-  typewriter: { prepare: cutIntoLetters, draw: type },
+  typewriter: {
+    prepare: (item) => (item.isPicture ? takeTurn : cutIntoLetters)(item),
+    draw: (item, t) => (item.isPicture ? show : type)(item, t),
+  },
 };
 
 const names = Object.keys(captionStyles);
@@ -48,10 +58,12 @@ ${every} {
   -webkit-text-stroke: 0.16em #14120f; paint-order: stroke fill;
   text-shadow: 0.25em 0.25em transparent, -0.25em -0.25em transparent;
 }
+${every} :where(.key) { color: var(--caption-accent) }
 ${every} :where(.word) { position: relative; display: inline-block; max-width: 100%; overflow-wrap: anywhere }
 :where(.caption-minimal) {
   font-size: 56px; -webkit-text-stroke: 0.06em rgb(20 18 15 / 0.7); text-shadow: 0 0.04em 0.3em rgb(20 18 15 / 0.7);
 }
+:where(.caption-karaoke .key) { font-size: 1.15em; line-height: 1 }
 :where(.caption-karaoke .word)::after {
   content: attr(data-text); position: absolute; inset: 0; color: var(--caption-accent);
   clip-path: inset(-1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em) -1em -0.1em);
@@ -61,7 +73,7 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
 :where(.caption-box .now) {
   color: oklch(from var(--caption-accent) clamp(0, (0.66 / l - 1) * infinity, 1) 0 0); -webkit-text-stroke: 0;
 }
-:where(.caption-box .now)::before {
+:where(.caption-box .now:not(.emoji))::before {
   content: ''; position: absolute; inset: 0 -0.14em; z-index: -1; border-radius: 0.2em; background: var(--caption-accent);
 }
 :where(.caption-typewriter .untyped) { visibility: hidden }
@@ -83,9 +95,8 @@ export function styleCaptions(blocks, { style, accent } = {}) {
   if (!style) return () => {};
   if (!document.querySelector('style.caption-look')) document.head.insertAdjacentHTML('afterbegin', LOOK);
   const { prepare, draw } = captionStyles[style];
-  for (const { node, words, end } of blocks) {
+  for (const { node, words } of blocks) {
     node.classList.add(`caption-${style}`);
-    words.forEach((item, i) => (item.to = words[i + 1]?.from ?? end));
     if (prepare) words.forEach(prepare);
   }
   return ({ words }, t) => {

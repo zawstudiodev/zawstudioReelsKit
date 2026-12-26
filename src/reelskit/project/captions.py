@@ -3,12 +3,13 @@ from __future__ import annotations
 import codecs
 import json
 import re
-from collections.abc import Iterator
-from dataclasses import asdict, dataclass
+from collections.abc import Iterable, Iterator
+from dataclasses import asdict, dataclass, replace
 from itertools import pairwise
 from pathlib import Path
 
 from reelskit.film.font import FontError, describe, load_font
+from reelskit.project.caption_marks import has_sign, plain
 from reelskit.schema import build, read_object
 from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
 
@@ -100,8 +101,8 @@ def parse_srt(text: str) -> tuple[list[Caption], list[str]]:
 
 
 def _words_fit(caption: Caption) -> bool:
-    """Tell if the words make up the text in their order. Only spaces and line breaks may stand between them."""
-    rest = caption.text.lstrip()
+    """Tell if the words make up the text in their order. Only spaces, line breaks and marks may stand between them."""
+    rest = plain(caption.text).lstrip()
     for word in caption.words:
         if not word.text or not rest.startswith(word.text):
             return False
@@ -112,10 +113,13 @@ def _words_fit(caption: Caption) -> bool:
 def text_problems(captions: list[Caption]) -> list[str]:
     problems: list[str] = []
     for number, caption in enumerate(captions, start=1):
-        if not caption.text.strip():
+        if not plain(caption.text).strip():
             problems.append(f"{_label(number, caption)}: has no text")
         elif not _words_fit(caption):
-            problems.append(f"{_label(number, caption)}: words must hold every word of the text in the same order")
+            marks = ", without the marks * and :name:" if any(has_sign(word.text) for word in caption.words) else ""
+            problems.append(
+                f"{_label(number, caption)}: words must hold every word of the text in the same order{marks}"
+            )
     return problems
 
 
@@ -206,8 +210,18 @@ def font_problems(captions: list[Caption], root: Path, files: list[str]) -> list
     return [describe(" and ".join(files), list(missing), place)]
 
 
-def load(path: Path) -> list[Caption]:
+def load_marked(path: Path) -> list[Caption]:
+    """Read the captions as they are written, with the marks of ``caption_marks`` in their texts."""
     return list(build(CaptionFile, read_object(path), path.name).captions)
+
+
+def without_marks(captions: Iterable[Caption]) -> list[Caption]:
+    return [replace(caption, text=plain(caption.text)) for caption in captions]
+
+
+def load(path: Path) -> list[Caption]:
+    """Read the captions as people see them, for a text film, an export and everything else that shows their texts."""
+    return without_marks(load_marked(path))
 
 
 def save(path: Path, captions: list[Caption]) -> None:

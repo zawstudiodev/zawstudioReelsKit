@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import unquote
 
-from reelskit.project import theme
+from reelskit.project import caption_pictures, theme
 from reelskit.project.assets import FILE_TYPES, MANIFEST_NAME
 from reelskit.project.workspace import THEME
 from reelskit.schema import SpecError, read_object
@@ -112,12 +112,15 @@ def _texts(source: Path, root: Path, look: theme.Theme) -> list[str]:
         code = _COMMENT.sub(" ", content)
         if source.suffix.lower() != ".css":
             code = _LINE_END.sub(_without_comment, code)
-        return [*map(_path, _names(code)), *(f"/{file}" for file in look.page_files(code))]
+        files = [f"/{file}" for file in look.page_files(code)]
+        return [*map(_path, _names(code)), *files, *caption_pictures.named_files(code, source, root)]
     try:
         if source.suffix.lower() == ".json":
             data = json.loads(content)
             texts = list(_strings(data))
-            return [*texts, *theme.film_files(data, root, look), *look.page_files("\n".join(texts))]
+            written = "\n".join(texts)
+            pictures = caption_pictures.named_files(written, source, root)
+            return [*texts, *theme.film_files(data, root, look), *look.page_files(written), *pictures]
         constants = [node.value for node in ast.walk(ast.parse(content)) if isinstance(node, ast.Constant)]
         return [value for value in constants if isinstance(value, str)]
     except (SyntaxError, ValueError) as error:

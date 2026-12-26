@@ -22,6 +22,7 @@ flowchart LR
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
+| `reels captions <folder> --suggest-keywords` | captions | shows the numbers, names and words in capital letters to [mark as key words](#key-words-and-pictures); `--mark-keywords` writes the marks |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
@@ -719,7 +720,7 @@ A WebVTT file can hold word times, for example `First <00:00:01.250>words`. They
 { "start": 0.5, "end": 2, "text": "First words", "words": [{ "text": "First", "start": 0.5 }, { "text": "words", "start": 1.25 }] }
 ```
 
-The words together give the whole text. Each one starts during the caption and not before the previous word. When you change the text, change `words` too
+The words together give the whole text, without the [marks](#key-words-and-pictures) of key words and pictures. Each one starts during the caption and not before the previous word. When you change the text, change `words` too
 or remove the field.
 
 | Problem | Result |
@@ -728,6 +729,7 @@ or remove the field.
 | a caption without text, or one in `captions.json` that starts before 0 | `[FAIL]` |
 | text without a time, an unreadable time, a missing empty line | `[FAIL]`, nothing is imported |
 | words that differ from the text, or start in the wrong order or outside their caption | `[FAIL]`, nothing is imported |
+| no file for a picture such as `:fire:` in an animated film | `[FAIL]` in `reels check`, the import continues |
 | more than 20 characters per second, 17 when the text has Polish letters | `[WARN]`, the import continues |
 | characters that the fonts of the film do not have | `[WARN]`, the import continues |
 
@@ -790,6 +792,44 @@ const show = captions(stage, file.captions, { style: 'pop', accent: '#FF3B30' })
 
 The code is in `motion/runtime/caption-styles.js`. After a change of a style, draw the picture again with `python scripts/caption_styles.py`. A live test compares
 the picture with the code.
+
+### Key words and pictures
+
+Two marks in the `text` of a caption say what stands out. They are never shown and `captions()` reads them with every style and without one:
+
+```json
+{ "start": 0.5, "end": 2, "text": "Save *50%* today :fire:" }
+```
+
+| Mark | What the page gets | How the ready styles draw it |
+|---|---|---|
+| `*50%*`, one word or a phrase such as `*Black Friday*` | `span.word.key` for each word | in the accent color; `karaoke` makes it 15% larger, because there every word gets the accent |
+| `:fire:` | `span.word.emoji` with the picture `fire.svg`, `fire.png` or `fire.webp` | as high as the text, without the box of `box` |
+
+- **Pictures** are your own files. Put them in `assets/emoji/` of the project, or in `work/assets/photos/emoji/` for all projects, where they need
+  a [license](09-store-assets.md#manifest). A picture of the project replaces a shared one with the same name, and `.svg` goes before `.png` and `.webp`.
+  The kit brings none. Two free sets, checked on 2026-12-26, are [Noto Emoji](https://github.com/googlefonts/noto-emoji#license) (Apache License 2.0)
+  and [Twemoji](https://github.com/twitter/twemoji#license) (CC BY 4.0, name the authors).
+- Write `:fire:` instead of a real emoji. Each system draws an emoji with its own font, a file looks the same on all of them.
+- Use still pictures. An animated one follows the clock of the browser and not the film, so its frames differ between two renders.
+- A picture appears together with the word before it, or with the first word when it opens the caption. A caption needs at least one word.
+- `words` hold the plain words, `"text": "50%"` and not `"*50%*"`.
+- A star or colon that is not such a mark stays as it is, for example in `2*3`, `10:30:45` and `**new**`.
+- Your own CSS changes both, for example `.caption .key { color: #00C853 }` and `.caption .emoji img { height: 2em }`.
+- A text film shows the text without the marks, because it draws a whole caption with one color and only with the letters of its font. `reels check` names the pictures that it leaves out.
+- The reading time, the font check and everything outside the film use the text without marks.
+
+`reels captions` finds words that are worth a mark:
+
+```sh
+reels captions work/projects/launch --suggest-keywords
+reels captions work/projects/launch --mark-keywords
+```
+
+`--suggest-keywords` prints a table and saves nothing. `--mark-keywords` writes the same marks to `data/captions.json` and keeps the old file as a backup.
+Both look for numbers with their unit or currency, names inside a sentence, and words in capital letters. They skip a caption that has a key word already.
+It is a guess from the way the words are written, so a polite "You" of another language or a German noun can count as a name. Read the table, mark one or two
+words in a caption, and delete the stars that you do not want.
 
 ### Shift, stretch and merge
 

@@ -28,7 +28,7 @@ class PageStartTests(unittest.TestCase):
         self.page = self.browser.new_page.return_value
 
     def start(self) -> None:
-        spec = mock.Mock(width=1080, height=1920, allow_network=())
+        spec = MotionSpec("film/index.html", 3)
         Camera(self.playwright, "http://127.0.0.1:5000/film/index.html", spec)
 
     def emit(self, event: str, value: object) -> None:

@@ -29,7 +29,8 @@ CATALOGUE = (
             r"^(--(provider|workers|yes) works only with .+|--limit and --yes work only together with --snap"
             r"|--version works alone or with --note, .+|--keep saves only the whole film, .+|--(from"
             r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
-            r"|--replace belongs to an import: .+)$"
+            r"|--replace belongs to an import: .+|key words come from saved captions: .+"
+            r"|--suggest-keywords and --mark-keywords work alone: .+)$"
         ),
     ),
     (
@@ -335,7 +336,7 @@ CATALOGUE = (
     (
         "captions.words",
         (
-            rf"^{_CAPTION}(words must hold every word of the text in the same order"
+            rf"^{_CAPTION}(words must hold every word of the text in the same order(, without the marks .+)?"
             r"|the word '.*' must start from \S+ and before \S+, not at \S+)$"
         ),
     ),
@@ -364,6 +365,11 @@ CATALOGUE = (
         r"^\d+( captions became \d+| of \d+ captions changed) in (?P<file>.+), the old version is in \S.*$",
     ),
     ("captions.shown", r"^\d+( captions became \d+| of \d+ captions changed), only shown and not saved$"),
+    ("captions.no_picture", rf"^{_FILE}caption \d+: no picture for :[\w-]+:, put .+$"),
+    ("captions.left_out", rf"^{_FILE}a text film shows no pictures in its captions, so it leaves out :.+:$"),
+    ("captions.no_key_words", r"^no key words to suggest in .+$"),
+    ("captions.suggested", r"^\d+ key words suggested, nothing was saved$"),
+    ("captions.marked", r"^\d+ key words marked in (?P<file>.+), the old version is in \S.*$"),
     ("beats.saved", r"^\d+ beats and \d+ first beats of bars saved in (?P<file>.+)$"),
     ("beats.bars_guessed", r"^bars: a guess with \d+ beats in each, --first-bar <second> corrects it$"),
     ("beats.music_short", r"^the music is \S+ s shorter than the film and does not repeat$"),

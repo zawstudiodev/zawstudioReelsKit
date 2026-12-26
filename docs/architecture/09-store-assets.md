@@ -10,7 +10,7 @@ work/
     brief.md           goal and decisions
     data/              reel.json, motion.json
     film/              scenes, animation, music
-    assets/            images used only by this reel
+    assets/            images used only by this reel, assets/emoji/ for the pictures of captions
     video/             source footage
     out/               finished films, their versions and previews
     .cache/            pictures of video clips, only during a render
@@ -18,6 +18,7 @@ work/
     manifest.json      list with licenses and sums
     brand/ fonts/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
+    photos/emoji/      pictures that captions of every reel can show
   analytics/           events.jsonl
 ```
 

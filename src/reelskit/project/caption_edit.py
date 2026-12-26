@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.output import replacing
+from reelskit.project.caption_marks import plain
 from reelskit.project.captions import (
     FILE_NAME,
     STREAM_GAP_S,
@@ -153,7 +154,7 @@ def _joined_text(earlier: str, later: str) -> str | None:
     """Join two texts with a space, or with a line break when the line gets too long."""
     for space in (" ", "\n"):
         text = f"{earlier.rstrip()}{space}{later.lstrip()}"
-        lines = text.splitlines()
+        lines = plain(text).splitlines()
         if len(lines) <= MAX_CAPTION_LINES and max(map(len, lines)) <= CAPTION_LINE_LENGTH:
             return text
     return None
@@ -182,7 +183,7 @@ def _obstacle(earlier: Values, later: Values) -> str:
         return f"a pause of {pause:g} s is between them"
     if separate := _separate_fields(earlier, later):
         return f"one caption cannot hold the {separate[0]} of both"
-    if _starts_turn(later["text"]):
+    if _starts_turn(plain(later["text"])):
         return "a new speaker starts there"
     if bool(earlier.get("words")) != bool(later.get("words")):
         return "only one of them has word times"
@@ -200,7 +201,7 @@ def _join(earlier: Part, later: Part) -> Part:
 
 
 def _too_fast(part: Part, speed: int) -> str:
-    length = len(part.values["text"])
+    length = len(plain(part.values["text"]))
     if length <= speed * part.length:
         return ""
     return f"together {length} characters in {part.length:.1f} s, readers need {length / speed:.1f} s"

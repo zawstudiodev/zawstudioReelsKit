@@ -176,6 +176,12 @@ class MergeTests(unittest.TestCase):
                 needed = f"together {limit + 1} characters in 1.0 s, readers need {(limit + 1) / limit:.1f} s"
                 self.assert_apart(items, needed)
 
+    def test_marks_are_kept_and_take_no_place(self) -> None:
+        text = f"*{'a' * 39}* :fire:"
+        result = edited([caption(0, 0.5), caption(0.5, 2.25, text)], shortest=1)
+        self.assertEqual(values(result), [caption(0, 2.25, f"Hi {text}")])
+        self.assert_apart([caption(0, 0.5), caption(0.5, 9, "*ANNA:* Hello")], "a new speaker starts there")
+
     def test_captions_shorter_than_a_millisecond_do_not_stop_a_merge(self) -> None:
         items = [caption(1, 1.0002), caption(1.0002, 1.0004), caption(1.0004, 2)]
         self.assertEqual(values(edited(items, shortest=0.5)), [caption(1, 2, "Hi Hi Hi")])

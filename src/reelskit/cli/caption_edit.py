@@ -66,7 +66,7 @@ def _report_problems(problems: list[str], start: float | None) -> int:
     return console.report([*problems, f"nothing was saved{'' if start is None else advice}"], "")
 
 
-def _load(target: Path) -> caption_edit.Values:
+def load(target: Path) -> caption_edit.Values:
     document = caption_edit.read(target)
     if unknown := caption_edit.unknown_fields(document):
         names = ", ".join(unknown)
@@ -77,7 +77,7 @@ def _load(target: Path) -> caption_edit.Values:
 def run(args: argparse.Namespace, target: Path) -> int:
     """Change the saved captions, or only show the whole change with ``--dry-run``."""
     _refuse_wrong_options(args)
-    document = _load(target)
+    document = load(target)
     edit = caption_edit.Edit(args.shift or 0.0, args.scale or 1.0, args.start, args.merge)
     result = caption_edit.apply(document, edit, film_length(args.project_dir))
     limit = None if args.dry_run else SHOWN_LINES
