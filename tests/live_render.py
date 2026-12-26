@@ -493,6 +493,32 @@ def compose():
     track.add(synth.kick(), parts["hit"].start)
     return mix.master(track.data)
 """
+CUE_FILM = """
+import { createFilm, cue, el, sequence } from 'motion';
+
+const { parts } = sequence([['wait', WAIT], ['hit', 0.5]]);
+const white = el(document.getElementById('stage'), 'div.white');
+cue(parts.hit.start, 'bell');
+cue(2.5, 'woosh');
+createFilm({ duration: 3, scenes: [{ root: white, from: parts.hit.start, to: 3, update() {} }] });
+"""
+CUE_STYLE = """
+body { margin: 0; background: #000; }
+#stage, .white { position: absolute; width: 1080px; height: 1920px; }
+.white { background: #fff; }
+"""
+CUE_SCORE = """
+from dataclasses import replace
+
+from reelskit.sound import mix
+from reelskit.sound.effects import play
+
+
+def compose(cues):
+    track = mix.Bus(3.0)
+    play(track, [replace(cue, at=cue.at + 0.4) for cue in cues if cue.sound == "bell"])
+    return mix.master(track.data)
+"""
 CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
@@ -1215,6 +1241,36 @@ class TextFilmTests(PaletteTestCase):
         sounds = {"voice": {"file": "voice.wav"}, "music": {"file": "music.mp3"}}
         self.write("work/projects/text/data/film.json", self.film | {"duration_s": 8} | sounds | changes)
 
+    def test_voice_music_and_ten_effects_play_at_their_own_times(self) -> None:
+        tones = (700, 1000, 1400, 2000, 4200, 5600, 7000, 8500, 10000, 12000)
+        for tone in tones:
+            self.track(f"{tone}.wav", "atrim=end=0.1", seconds=1, frequency=tone)
+        self.track("voice.wav", "anull", seconds=2, frequency=300)
+        self.track("music.mp3", "anull", frequency=3000)
+        self.film["scenes"][1]["name"] = "second"
+        starts = {tone: 0.1 + number * 0.37 for number, tone in enumerate(tones)}
+        tracks = [{"file": f"{tone}.wav", "role": "effect", "at": at} for tone, at in starts.items()]
+        tracks[7] |= {"scene": "second", "at": -0.2}
+        tracks += [{"file": "voice.wav", "role": "voice", "at": 1.5}, {"file": "music.mp3", "role": "music"}]
+        for change in (2, 2.6):
+            self.film["scenes"][0]["end"] = self.film["scenes"][1]["start"] = change
+            self.write("work/projects/text/data/film.json", self.film | {"tracks": tracks})
+            output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+            self.assertIn("[OK] voice is 14 dB above the music", output)
+            self.assertRegex(output, r"\[OK\] loudness .*target -14")
+            for tone, start in (starts | {8500: change - 0.2, 300: 1.5}).items():
+                with self.subTest(scene_starts=change, tone=tone):
+                    levels = self.tone_levels(tone)
+                    heard = [step / 100 for step, level in enumerate(levels) if level > max(levels) - 12]
+                    self.assertAlmostEqual(heard[0], start, delta=0.02)
+                    self.assertAlmostEqual(len(heard) / 100, 2 if tone == 300 else 0.1, delta=0.03)
+            music = self.tone_levels(3000)
+            self.assertAlmostEqual(music[60] - music[250], 12, delta=0.5)
+
+    def tone_levels(self, tone: int) -> list[float]:
+        band = ",".join([f"bandpass=f={tone}:width_type=q:w=6"] * 3)
+        return sound_levels(self.project / "out/text.mp4", band)
+
     def test_scene_changes_land_on_the_beats_of_the_music(self) -> None:
         clicks = "aevalsrc='0.5*sin(5500*t)*exp(-12*mod(t+0.4,0.6))':duration=12"
         run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", clicks, self.write("song.wav", ""))
@@ -1521,6 +1577,12 @@ class ClipTests(LiveTestCase):
                 for start in (0.3, 2.5)
             )
             self.assertAlmostEqual(before - under, lowered, delta=0.5, msg=f"{tone} Hz")
+        pause = {"start": 0, "end": 1.5, "clip": {"file": clip, "volume": 1}}
+        speech = {"start": 1.5, "end": 4, "clip": {"file": clip, "from_s": 1.5, "volume": 0.5}}
+        self.film(pause, speech, voice=sounds["voice"])
+        output, _ = self.render("--from", "0", "--to", "0.5", *self.DRAFT)
+        self.assertIn("[WARN] voice is 6 dB above the clip in scene 2, it needs at least 10 dB", output)
+        self.assertNotIn("scene 1", output)
 
     def test_sound_made_for_the_picture_is_the_sound_of_the_render(self) -> None:
         clip = self.talk("bell.mp4", "sine=frequency=8000:duration=4,volume=0:enable='lt(t,3)'")
@@ -2127,6 +2189,60 @@ class MotionFilmTests(LiveTestCase):
                 shown = [frame for frame, pixels in enumerate(raw_pictures(out, (90, 160))) if max(pixels) > 200]
                 self.assertEqual(shown, list(range(round(start * 30), round(start * 30) + 15)))
                 self.assertAlmostEqual(sound_start(out), start, delta=0.02)
+
+    def test_moved_scene_moves_its_sound(self) -> None:
+        score, out = "work/projects/motion/film/score.py", self.project / "out/motion.mp4"
+        self.write("work/projects/motion/film/style.css", CUE_STYLE)
+        self.write(score, CUE_SCORE)
+        for wait, own_score, sound in ((0.5, None, 0.5), (1.5, None, 1.5), (1.5, score, 1.9)):
+            with self.subTest(wait=wait, own_score=own_score):
+                self.write("work/projects/motion/film/film.js", CUE_FILM.replace("WAIT", str(wait)))
+                film = {"page": self.page, "duration": 3, "score": own_score}
+                self.write("work/projects/motion/data/motion.json", film)
+                output = self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+                shown = [max(pixels) > 200 for pixels in raw_pictures(out, (90, 160))]
+                self.assertEqual(shown.index(True), round(wait * 30))
+                self.assertAlmostEqual(sound_start(out), sound, delta=0.02)
+                self.assertRegex(output, r"\[OK\] loudness -1[45]\.\d LUFS")
+                unknown = "[WARN] no effect has the name 'woosh', so its cue at 2.5 s is not heard"
+                self.assertEqual(output.count(unknown), 0 if own_score else 1, output)
+
+    def test_review_pictures_show_the_cues(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        script = self.project / "film/film.js"
+        for name, cues in (("without", ""), ("with", "import { cue } from 'motion';\ncue(1.5, 'bell');\n")):
+            script.write_text(cues + script.read_text(encoding="utf-8"), encoding="utf-8")
+            self.reels("frames", self.project, "--at", "0.5", "1.5", "--out", self.root / f"{name}.png")
+        sizes = [probe(self.root / f"{name}.png")["video"]["height"] for name in ("without", "with")]
+        self.assertEqual(sizes[0], 640)
+        strip = sizes[1] - 640
+        self.assertGreater(strip, 0)
+        left, right = (raw_picture(self.root / "with.png", 0, (360, strip), f"360:{strip}:{x}:640") for x in (0, 368))
+        self.assertEqual(min(left), 255)
+        self.assertLess(min(right), 100)
+        self.assertIn("Sound: made from the project", self.reels("wave", self.project))
+
+    def test_wrong_cues_are_explained(self) -> None:
+        page = self.film_page()
+        for values, message in (
+            ([-1, "bell"], "cue(-1, 'bell'): the first value must be a second of the film, 0 or more"),
+            (["1", "bell"], "cue(1, 'bell'): the first value must be a second of the film, 0 or more"),
+            ([1, " "], "cue(1, ' '): the second value must be the name of a sound"),
+            ([1, "bell", {"volume": 1}], "cue(1, 'bell'): unknown option volume, a cue takes only strength"),
+            ([1, "bell", {"strength": 0}], "cue(1, 'bell'): strength must be above 0 and at most 1"),
+            ([1, "bell", {"strength": 1.1}], "cue(1, 'bell'): strength must be above 0 and at most 1"),
+        ):
+            with self.subTest(values=values):
+                self.assertEqual(json.loads(page.evaluate(CALL_HELPER, ["cue", values])), message)
+        script = self.project / "film/film.js"
+        moving = "update(t) {"
+        script.write_text(
+            "import { cue } from 'motion';\n"
+            + script.read_text(encoding="utf-8").replace(moving, f"{moving} cue(1, 'bell');"),
+            encoding="utf-8",
+        )
+        output = self.reels("frames", self.project, "--at", "1", code=2)
+        self.assertIn("cue(1, 'bell'): call it while the page loads, not inside update", output)
 
     def test_missing_files_stop_every_command_before_the_first_frame(self) -> None:
         self.write(self.page, MISSING_FILES)

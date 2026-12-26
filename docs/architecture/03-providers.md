@@ -61,6 +61,8 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
 - Voice with music: `silencedetect` finds the pauses of `voice`, the kit writes a volume curve with one value per millisecond, and `amultiply` applies it to `music`.
   A compressor (`sidechaincompress`) is not used, because its depth changes with the loudness of every word and it reacts only after the voice has started.
   With clips that have sound, the finished mix of both is one track next to the tracks of the clips.
+- Several sounds: the used part of every file in `tracks` is cut and measured once. `adelay` moves it to its start, exact to one sample, and `amix` adds the sounds of a role, 32 at a time.
+  The kit adds voice, lowered music, effects and clips and brings the sum to `audio_lufs`. The peaks of this mix stay 1 dB lower than those of `audio`, because AAC lifts the sharp peaks of effects.
 - Positions and font sizes are multiplied by the output size, so text stays sharp in 4K.
 - Fonts and texts are copied to a temporary folder, so a Windows drive colon cannot break the filter graph.
   Sound and clips are inputs, so they are read from their own place and never copied.
@@ -78,7 +80,8 @@ flowchart LR
     page[Film page] --> workers[Several headless browsers]
     workers --> blur[Average of samples = motion blur]
     blur --> segments[Segments]
-    score[score.py] --> wav[WAV at −14 LUFS]
+    page -->|sound cues| score[score.py or built-in effects]
+    score --> wav[WAV at −14 LUFS]
     segments --> mp4[MP4]
     wav --> mp4
 ```
@@ -87,6 +90,7 @@ flowchart LR
 - `duration` in `motion.json` sets the length. A page with another `duration` gives a warning before the first frame, see [one film length](02-pipeline.md#one-film-length).
 - The animation library `motion/runtime/motion.js` is available to the page as `/@reelskit/motion.js`.
 - Its helpers `sequence` and `stagger` place named parts one after another and move a group in turn, see [`data/timeline.json`](02-pipeline.md#datatimelinejson).
+- `cue(1.2, 'whoosh')` in the page names a sound and its time, for the built-in effects or for `compose(cues)` in `score.py`, see [sound cues](02-pipeline.md#sound-cues).
 - The page gets the colors, fonts, sizes and logos of the [brand theme](09-store-assets.md#brand-theme) as CSS variables such as `--brand-accent`.
 - `ready` is a promise that the film waits for before the first frame. When it does not finish within 30 s,
   the command stops and lists the requests that are still open. The same limit applies to loading the page.
@@ -202,7 +206,7 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
 - **Sound** comes from the `<audio>` elements of the page. A whole film is brought to `audio_lufs`. A preview keeps its own volume, because the rest of the film is unknown.
 - **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
 - **Progress** counts the captured frames, but it has no time left: HyperFrames encodes the frames afterwards, and that can take longer than the capture.
-- `scenes`, `logo`, `audio`, `voice`, `music` and `captions` are not used with a composition, and its page does not get the variables of the brand theme.
+- `scenes`, `logo`, `audio`, `voice`, `music`, `tracks` and `captions` are not used with a composition, and its page does not get the variables of the brand theme.
 - Telemetry and update checks of HyperFrames are turned off during a render. It leaves a `.hyperframes` folder next to the page.
 - **Review sheet:** `reels frames` takes all pictures with one `hyperframes snapshot`, which starts the browser once.
   The kit turns off the browser that this command would keep open in the background afterwards.
