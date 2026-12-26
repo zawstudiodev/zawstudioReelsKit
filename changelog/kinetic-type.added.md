@@ -1,0 +1,1 @@
+Animated films have six kinetic text presets: `weightWave`, `stretch`, `slam`, `rollingLines`, `maskUp` and `wordSwap`. They move the weight, width and slant of a variable font, name an axis that the font does not have, and `fit()` keeps the text inside its width also in the boldest and widest moment.

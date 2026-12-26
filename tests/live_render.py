@@ -61,6 +61,7 @@ from reelskit.sound.loudness import analyse
 from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
 from support import ROOT, load_script
 from test_motion_timeline import MISTAKES, SEQUENCES
+from variable_font import write_font
 
 easing_curves = load_script("easing_curves")
 SCORE = """
@@ -505,6 +506,89 @@ REVEAL_LETTERS = """async (delays) => {
     return letters.map((letter) => letter.style.transform);
   });
 }"""
+KINETIC_FILM = """
+import { createFilm, el, fit, maskUp, rollingLines, slam, stretch, weightWave, wordSwap } from 'motion';
+
+const line = (text) => {
+  const node = el(document.getElementById('stage'), 'h1', text);
+  fit(node, 820);
+  return node;
+};
+const swap = line('Mój <em></em>');
+const moves = [
+  weightWave(line('Żółć')),
+  stretch(line('Święto')),
+  slam(line('Źdźbło')),
+  rollingLines(line('Ósma<br>łódź'), { lean: true }),
+  maskUp(line('Ćma ćmi'), { lean: true }),
+  wordSwap(swap.querySelector('em'), ['tu', 'gdzieś', 'tam'], { at: 0.5, each: 0.7, lean: true }),
+];
+createFilm({ duration: 3, scenes: [], always: (t) => moves.forEach((move) => move(t)) });
+"""
+KINETIC_STYLE = """
+@font-face { font-family: Stand-in; src: url('letters.ttf'); }
+body { width: 1080px; height: 1920px; margin: 0; }
+h1 { position: relative; left: 130px; width: max-content; margin: 0; font: 400 40px Stand-in; }
+"""
+KINETIC_STATES = """() => window.film.ready.then(() => [...document.querySelectorAll('h1')].map((line) => {
+  const parts = [...line.querySelectorAll('span')].filter((part) => !part.children.length);
+  const seen = { left: Infinity, right: 0, axes: {} };
+  for (let frame = 0; frame < 180; frame += 1) {
+    window.film.seek(frame / 60);
+    for (const part of parts.filter((part) => getComputedStyle(part).visibility === 'visible')) {
+      const { left, right } = part.getBoundingClientRect();
+      Object.assign(seen, { left: Math.min(seen.left, left), right: Math.max(seen.right, right) });
+      const settings = getComputedStyle(part).fontVariationSettings.matchAll(/"(....)" ([-.0-9]+)/g);
+      for (const [, axis, value] of settings) (seen.axes[axis] ??= []).push(+value);
+    }
+  }
+  const axes = Object.entries(seen.axes).map(([axis, values]) => [axis, [Math.min(...values), Math.max(...values)]]);
+  return { ...seen, size: parseFloat(line.style.fontSize), axes: Object.fromEntries(axes) };
+}))"""
+KINETIC_ORDER = """() => window.film.ready.then(() => {
+  const picture = (time) => { window.film.seek(time); return document.body.innerHTML };
+  const times = [0, 0.1, 0.25, 0.4, 0.7, 1.3, 2.9];
+  const forward = times.map(picture);
+  return forward.map((shown, i) => shown === times.toReversed().map(picture)[times.length - 1 - i]);
+})"""
+KINETIC_TEXT = """async ([font, call]) => {
+  const library = await import('/@reelskit/motion.js');
+  const node = library.el(document.body, 'h1', call.startsWith('wordSwap') ? '' : 'Tekst');
+  node.style.fontFamily = font;
+  try {
+    new Function(...Object.keys(library), 'node', call)(...Object.values(library), node);
+    library.createFilm({ duration: 1, scenes: [] });
+    return await window.film.ready.then(() => 'ready');
+  } catch (error) {
+    return error.message;
+  }
+}"""
+WRONG_KINETIC_TEXT = {
+    ("static", "weightWave(node)"): "weightWave(): static.ttf has no axis wght, because it is not a variable font. "
+    "Take a font with this axis or another preset",
+    ("weight", "stretch(node)"): "stretch(): weight.ttf has no axis wdth, only wght. "
+    "Take a font with this axis or another preset",
+    ("weight", "maskUp(node, { lean: true })"): "maskUp(): weight.ttf has no axis slnt, only wght. "
+    "Take a font with this axis or another preset",
+    (
+        "packed",
+        "slam(node)",
+    ): "slam(): the axes of packed.woff2 cannot be read, take the .ttf or .otf file of this font",
+    ("lost", "slam(node)"): "slam(): lost.ttf was not found, check its address in @font-face",
+    ("Arial", "slam(node)"): "slam(): the axes of the font Arial cannot be read, add its file with @font-face",
+    ("weight", "slam(node, { from: 1200 })"): "slam(): from must be from 100 to 900 for this font, not 1200",
+    ("weight", "slam(node, { stagger: [0, 1] })"): "slam(): stagger must have a delay for each of the 5 parts, not 2",
+    ("weight", "slam(node, { duration: 0 })"): "slam(): duration must be a number of seconds above 0, not 0",
+    ("weight", "maskUp(node, { from: 1 })"): "maskUp(): unknown option from, it takes at, duration, stagger, lean",
+    ("weight", "weightWave(el(node, 'b'))"): "weightWave(): the element has no text",
+    ("weight", "slam(node)(0)"): "slam(): the font is not loaded yet. Create it before createFilm, which waits for it",
+    ("weight", "wordSwap(node, ['one'])"): "wordSwap(): the second value must be a list of two or more words",
+    ("weight", "wordSwap(node.parentNode, ['a', 'b'])"): "wordSwap(): the element must be empty, "
+    "put its text into the list of words",
+    ("static", "maskUp(node)"): "ready",
+    ("Arial", "rollingLines(node)"): "ready",
+    ("static", "wordSwap(node, ['a', 'b'])"): "ready",
+}
 CLIP_FILM = """
 import { clip, createFilm, el } from 'motion';
 
@@ -2108,6 +2192,49 @@ class MotionFilmTests(LiveTestCase):
             REVEAL_LETTERS, [[0, 0.1, 0.2, 0.3, 0.4], [0, 0.1, 0.2, 0.3, 0.4, 0.5]]
         )
         self.assertEqual(longer, exact)
+
+    def test_kinetic_text_fills_the_fitted_width_only_in_its_widest_state(self) -> None:
+        write_font(self.project / "film/letters.ttf", "wght", "wdth", "slnt")
+        self.write("work/projects/motion/film/style.css", KINETIC_STYLE)
+        self.write("work/projects/motion/film/film.js", KINETIC_FILM)
+        page = self.film_page()
+        names = ("wordSwap", "weightWave", "stretch", "slam", "rollingLines", "maskUp")
+        lines = dict(zip(names, page.evaluate(KINETIC_STATES), strict=True))
+        starts = dict.fromkeys(names, 130) | {"wordSwap": 130 + 820 * 2 / 5}
+        ems = {
+            "wordSwap": 5,
+            "weightWave": 4 * 0.7,
+            "stretch": 6 * 0.9,
+            "slam": 6 * 0.7,
+            "rollingLines": 2,
+            "maskUp": 3.5,
+        }
+        lean, weight = {"slnt": [-10, 0]}, {"wght": [400, 900]}
+        axes = {"weightWave": weight, "stretch": {"wdth": [100, 200]}, "slam": weight} | dict.fromkeys(
+            ("wordSwap", "rollingLines", "maskUp"), lean
+        )
+        for name, line in lines.items():
+            with self.subTest(name):
+                self.assertAlmostEqual(line["size"], 820 / ems[name], delta=0.3)
+                self.assertAlmostEqual(line["left"], starts[name], delta=1)
+                self.assertLessEqual(line["right"], 951)
+                found = {axis: [round(value, -1) for value in values] for axis, values in line["axes"].items()}
+                self.assertEqual(found, axes[name])
+        self.assertEqual(set(page.evaluate(KINETIC_ORDER)), {True}, "a moment depends on the moments before it")
+
+    def test_kinetic_text_names_the_missing_axis_and_every_wrong_value(self) -> None:
+        film = self.project / "film"
+        write_font(film / "static.ttf")
+        write_font(film / "weight.ttf", "wght")
+        (film / "packed.woff2").write_bytes(b"wOF2" + bytes(44))
+        files = ("static.ttf", "weight.ttf", "packed.woff2", "lost.ttf")
+        rules = (f"@font-face {{ font-family: {name.partition('.')[0]}; src: url({name}); }}" for name in files)
+        self.write("work/projects/motion/film/style.css", "\n".join(rules))
+        page = self.film_page()
+        for (font, call), message in WRONG_KINETIC_TEXT.items():
+            with self.subTest(font=font, call=call):
+                page.reload()
+                self.assertEqual(page.evaluate(KINETIC_TEXT, [font, call]), message)
 
     def test_one_list_of_parts_moves_captions_and_sound(self) -> None:
         score = "work/projects/motion/film/score.py"

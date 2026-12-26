@@ -185,6 +185,52 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 But browsers do not have to support any codec, and the [Chromium of Playwright](https://playwright.dev/python/docs/browsers) has fewer of them than Google Chrome (checked 2026-12-25).
 The kit needs `ffmpeg` anyway, and `ffmpeg` treats codecs, rotation and HDR the same way on every computer and needs no extra library in the page.
 
+### Kinetic type
+
+Six presets move the letters, lines or words of a text. Three of them change the shape of the letters, so the text needs a variable font.
+
+```css
+@font-face { font-family: Flex; src: url('../assets/RobotoFlex.ttf'); }
+h1 { font: 400 100px Flex; }
+```
+
+```js
+import { createFilm, el, fit, slam, wordSwap } from 'motion';
+
+const title = el(stage, 'h1', 'Mocny początek');
+fit(title, 820);
+const hit = slam(title, { at: 0.4 });
+
+const line = el(stage, 'h1', 'Zrób film <em></em>');
+const swap = wordSwap(line.querySelector('em'), ['szybko', 'na jutro', 'sam'], { at: 1.5 });
+createFilm({ duration: 5, scenes: [], always: (t) => { hit(t); swap(t); } });
+```
+
+![Five moments of every preset](../assets/kinetic-type.png)
+
+| Preset | Movement | Axis of the font | `duration` and `stagger` |
+|---|---|---|---|
+| `weightWave(node, options)` | a wave of bold letters runs through the text | `wght` | 0.9 and 0.06 |
+| `stretch(node, options)` | letters open from narrow to wide | `wdth` | 0.8 and 0.03 |
+| `slam(node, options)` | big, bold letters hit their places one by one | `wght` | 0.6 and 0.04 |
+| `rollingLines(node, options)` | lines roll in like a drum, `<br>` starts a new line | `slnt` with `lean: true` | 0.7 and 0.12 |
+| `maskUp(node, options)` | letters rise from behind an edge | `slnt` with `lean: true` | 0.6 and 0.03 |
+| `wordSwap(node, words, options)` | words change places in an empty element | `slnt` with `lean: true` | 0.5 and `each: 1` |
+
+- `at` is the start in seconds. `duration` is the time of one letter, line or word, and `stagger` is the delay between two of them, as a number or as a list from [`stagger()`](02-pipeline.md#datatimelinejson).
+  `each` is the time between two words.
+- `from` and `to` choose other ends of the axis, for example `weightWave(title, { from: 300, to: 700 })`. Without them `weightWave` goes from the `font-weight` in CSS to the farther end of the axis,
+  `stretch` from the narrowest letters to the widest, and `slam` from the boldest to the `font-weight` in CSS.
+- `lean: true` slants the letters while they move. Without it the last three presets work with every font.
+- Create the texts before `createFilm`. The film waits for the font.
+- **Safe area.** `fit(node, width)` measures every text inside the node in its widest state, for example with all letters bold, and chooses the font size for this state. So a wave never leaves the width, also when the first frame is much narrower.
+- **Missing axis.** The kit reads the axes from the font file. A preset that needs another font stops the film, for example `stretch(): Inter.ttf has no axis wdth, only opsz, wght. Take a font with this axis or another preset`.
+  Only `.ttf` and `.otf` files can be read. A `.woff2` file is packed, so take the original file of the font.
+- **A free font.** [Roboto Flex](https://github.com/google/fonts/tree/main/ofl/robotoflex) has all three axes and Polish letters, under the [SIL Open Font License](https://openfontlicense.org/) (checked 2026-12-26).
+  The kit does not bring a font. Put the file and its license into the project.
+- Two presets can move one text, for example `maskUp` first and `weightWave` after it.
+- After a change of a preset, draw the picture again with `python scripts/kinetic_sheet.py RobotoFlex.ttf`.
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:

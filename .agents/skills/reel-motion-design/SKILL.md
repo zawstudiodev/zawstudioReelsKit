@@ -39,6 +39,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `pulse(t, at, decay)` | hit on the beat: scale, flash, shake |
    | `track(t, keys)` | camera path through several points |
    | `split` and `reveal` | letters rising from a mask |
+   | `weightWave`, `stretch`, `slam`, `rollingLines`, `maskUp`, `wordSwap` | kinetic text, the first three need a variable font, see `docs/architecture/03-providers.md` |
    | `sequence(parts)` | start and end of named parts, so one new length moves all later ones |
    | `stagger(count, { each, from })` | delays of a list, grid or letters from the start, end, center or in a random order |
    | `clip(parent, file, { at, from, duration, speed })` | a video inside the film, see `docs/architecture/03-providers.md` |
@@ -65,6 +66,7 @@ Goal: a film where everything has weight, depth and a reason to move.
 - **Logo:** keep the flat mark in its own colors. Move the camera, light or background, not the shape. Avoid thick extrusion, glossy or
   glowing material, colored side lights, endless swinging and light streaks. They look like a cheap ad.
 - A shake reveals the frame edges, so scale the scene up with the strength of the hit.
+- One kinetic preset per heading, and at most two different ones in a film. Set the size with `fit(node, 820)`, it leaves room for the widest letters.
 
 ## Common mistakes
 

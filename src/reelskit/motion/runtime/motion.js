@@ -1,3 +1,6 @@
+import { fitWidest } from './kinetic.js';
+import { loaded } from './loading.js';
+
 export * from './easing.js';
 export * from './timeline.js';
 
@@ -81,6 +84,7 @@ export function split(node) {
 export function fit(node, width) {
   node.style.fontSize = '100px';
   node.style.fontSize = `${(100 * width) / node.offsetWidth}px`;
+  fitWidest(node, width);
 }
 
 export function pose(node, { x = 0, y = 0, z = 0, s = 1, sx = 1, sy = 1, rx = 0, ry = 0, rz = 0, skew = 0, o, blur }) {
@@ -153,11 +157,12 @@ export function captions(parent, list) {
 }
 
 export { clip } from './clip.js';
+export { maskUp, rollingLines, slam, stretch, weightWave, wordSwap } from './kinetic.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   window.film = {
     duration,
-    ready,
+    ready: loaded(ready),
     seek(t) {
       for (const scene of scenes) {
         const active = t >= scene.from && t < scene.to;
