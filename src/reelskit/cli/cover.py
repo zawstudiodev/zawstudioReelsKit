@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import tempfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -16,6 +15,8 @@ from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
+from reelskit.project.results import claim_results
+from reelskit.work_folder import work_folder
 
 
 def _motion_still(path: Path, second: float, picture: Path, size: Size) -> None:
@@ -40,7 +41,7 @@ def _choice(path: Path, size: str | None) -> Choice:
 def _cover(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
-    out: Path = args.out or project / "out" / "cover.png"
+    out: Path = args.out or claim_results(project) / "cover.png"
     if args.grid:
         refuse_folder(stills.grid_file(out), stills.FORMATS)
     stills.require_format(out)
@@ -48,8 +49,8 @@ def _cover(args: argparse.Namespace) -> int:
     console.provide(at_s=args.at, settings=json_data.render_settings(settings))
     for problem in settings.footage_warnings:
         console.warning(problem)
-    with tempfile.TemporaryDirectory(prefix="reels-cover-") as temporary:
-        picture = Path(temporary) / "cover.png"
+    with work_folder("reels-cover-") as folder:
+        picture = folder / "cover.png"
         if path.name == "motion.json":
             _motion_still(path, args.at, picture, settings.size)
         else:

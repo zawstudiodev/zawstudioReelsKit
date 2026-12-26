@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import os
 import re
-import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -22,9 +20,11 @@ from reelskit.project import captions
 from reelskit.project.assets import FILE_TYPES
 from reelskit.project.beats import FILE_NAME as BEATS_FILE
 from reelskit.project.captions import Caption
+from reelskit.project.results import finished_film
 from reelskit.project.used_assets import WEB_TYPES
 from reelskit.schema import build, read_object
 from reelskit.sound.levels import Hit, Levels, find_hits, measure
+from reelskit.work_folder import work_folder
 
 SCENE_CHANGE_SCORE = 10
 SOUND_TYPES = FILE_TYPES[("music",)] | {".py"}
@@ -53,10 +53,6 @@ class Timeline:
     change_source: str
     texts: dict[str, list[Caption]]
     beats: Beats
-
-
-def finished_film(project: Path) -> Path:
-    return project / "out" / f"{Path(os.path.abspath(project)).name}.mp4"
 
 
 def load_beats(path: Path) -> Beats:
@@ -101,8 +97,8 @@ def _require_sound(spec: MotionSpec | FilmSpec, project: Path, reason: str) -> N
 def _measure_sound(spec: MotionSpec | FilmSpec, duration: float, film: Path, reason: str) -> tuple[Levels, str]:
     if not reason:
         return measure(film, duration), f"read from the finished film {film.name}"
-    with tempfile.TemporaryDirectory(prefix="reels-wave-") as folder:
-        sound = _project_sound(spec, Path.cwd(), Path(folder) / "sound.wav")
+    with work_folder("reels-wave-") as folder:
+        sound = _project_sound(spec, Path.cwd(), folder / "sound.wav")
         return measure(sound, duration), f"made from the project, because {reason}"
 
 
