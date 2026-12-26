@@ -24,6 +24,7 @@ class AnimationReportTests(unittest.TestCase):
         self.output = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
         self.errors = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
         main(["init", "reel"])
+        self.enterContext(mock.patch("shutil.which", return_value="ffmpeg"))
         self.output.truncate(self.output.seek(0))
         self.found = Animations()
 
