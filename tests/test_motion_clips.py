@@ -11,6 +11,7 @@ from unittest import mock
 from urllib.parse import quote
 
 from reelskit.delivery.video_input import video_input
+from reelskit.film.clip_chain import VideoColors, to_bt709
 from reelskit.motion import clips
 from reelskit.motion.access import OUTSIDE, Access, film_access
 from reelskit.motion.camera import MotionError
@@ -235,6 +236,7 @@ class ArgumentTests(unittest.TestCase):
         filters = arguments[arguments.index("-vf") + 1]
         steps = [filters.index(name) for name in (",fps=", ",tonemap=", ",scale=1080:1920:", ",format=yuvj444p")]
         self.assertEqual(steps, sorted(steps))
+        self.assertIn(",".join(to_bt709(VideoColors(transfer="smpte2084"))), filters)
 
     def test_only_hdr_is_tone_mapped(self) -> None:
         for transfer, expected in (("arib-std-b67", True), ("smpte2084", True), ("bt709", False)):
