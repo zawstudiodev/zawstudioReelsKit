@@ -1,4 +1,7 @@
+import { film } from './film.js';
+
 export * from './easing.js';
+export * from './film.js';
 export * from './timeline.js';
 
 export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -156,6 +159,7 @@ export { clip } from './clip.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   window.film = {
+    ...film,
     duration,
     ready,
     seek(t) {
