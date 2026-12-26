@@ -36,6 +36,7 @@ from live_support import (
     picture_likeness,
     picture_stream,
     probe,
+    ramped_seconds,
     raw_picture,
     raw_pictures,
     restlessness,
@@ -615,6 +616,7 @@ REVEAL_LETTERS = """async (delays) => {
     return letters.map((letter) => letter.style.transform);
   });
 }"""
+SPEED_RAMP = ((0.5, 1), (1, 2), (1.5, 2), (2, 0.5))
 CLIP_FILM = """
 import { clip, createFilm, el } from 'motion';
 
@@ -625,7 +627,7 @@ const half = (top) => {
 };
 const low = half(960);
 const whole = clip(half(0), '../assets/numbers.mp4');
-const slow = clip(low, '../assets/numbers.mp4', { at: 15.42 / 30, from: 1, speed: 0.5 });
+const slow = clip(low, '../assets/fast.mp4', { at: 15.42 / 30, from: 1, speed: 0.5 });
 const scene = { root: low, from: 75.32 / 30, to: 4, update: (local, t) => slow(t) };
 createFilm({ duration: 4, scenes: [scene], always: whole });
 """
@@ -1698,6 +1700,38 @@ class ClipTests(LiveTestCase):
         expected = [*range(15, 30), *[29] * 30, *range(60, 105)]
         self.assertEqual(self.numbers(self.render()[1]), expected)
 
+    def test_picture_and_sound_follow_a_speed_ramp(self) -> None:
+        clicks = "aevalsrc='0.5*sin(6283*t)*lt(mod(t,0.5),0.04)':d=4[out1]"
+        source = f"color=black:s=144x256:r=60:d=4[out0];{clicks}"
+        fast = self.video("fast.mp4", self.NUMBERS, source=source)
+        self.film({"start": 0, "end": 3.5, "clip": {"file": fast, "speed": SPEED_RAMP, "volume": 1}})
+        output, film = self.render()
+        self.assertNotIn("pictures per second", output)
+        for frame, (number, second) in enumerate(zip(self.numbers(film), ramped_seconds(SPEED_RAMP, 105), strict=True)):
+            self.assertAlmostEqual(number, second * 60, delta=1, msg=f"frame {frame}")
+        log = run(
+            "ffmpeg", "-nostats", "-i", film, "-vn", "-af", "silencedetect=n=-30dB:d=0.1", "-f", "null", "-"
+        ).stderr
+        found = re.findall(r"silence_end: (\S+).+?silence_start: (\S+)", log, re.S)
+        middles = [(float(start) + float(end)) / 2 for start, end in found]
+        self.assertEqual(len(middles), 4, log)
+        for middle, expected in zip(middles, (1.135, 1.385, 2.29, 3.29), strict=True):
+            self.assertAlmostEqual(middle, expected, delta=1 / 30)
+
+    def test_slow_motion_without_enough_pictures_moves_evenly_and_is_named(self) -> None:
+        bar = "geq=lum='if(between(X,4*N,4*N+24),235,40)':cb=128:cr=128"
+        file = self.video("slow.mp4", bar, source="color=black:s=144x256:r=30:d=1.6")
+        self.film({"start": 0, "end": 3, "clip": {"file": file, "speed": 0.5}})
+        output, film = self.render("--quality", "draft", "--size", "720p", "--from", "0.5", "--to", "1.5")
+        self.assertIn(f"[WARN] scene 1: {file}: speed 0.5 needs 60 pictures per second, but the clip has 30.", output)
+        self.assertIn("The lowest speed without invented pictures is 1", output)
+        places = []
+        for picture in raw_pictures(film, (144, 1)):
+            light = [value > 128 for value in picture]
+            places.append(fmean(place for place, is_light in enumerate(light) if is_light))
+        for before, after in itertools.pairwise(places):
+            self.assertAlmostEqual(after - before, 2, delta=1, msg=str(places))
+
     def test_two_minutes_from_a_phone_stay_in_sync_to_the_last_second(self) -> None:
         kept = "lt(n,900)+between(n,900,2399)*gt(mod(n,5),0)+gte(n,2400)*gt(mod(n,7),2)"
         shown = [n for n in range(3600) if n < 900 or (n < 2400 and n % 5) or (n >= 2400 and n % 7 > 2)]
@@ -1798,6 +1832,15 @@ class ClipTests(LiveTestCase):
         self.film({"start": 0, "end": 3, "clip": {"file": file, "stabilize": 0.2}})
         self.reels("frames", self.project, "--at", "1")
         self.assertEqual([entry.stat().st_mtime_ns for entry in cache.iterdir()], [state.st_mtime_ns])
+
+    def test_shaky_clip_is_steady_at_a_changing_speed(self) -> None:
+        file = shaky_clip(self.root / "work/assets/video/shaky.mp4").relative_to(self.root).as_posix()
+        shake = []
+        for value in (False, True):
+            clip = {"file": file, "stabilize": value, "speed": [[0, 1.5], [1, 0.4]]}
+            self.film({"start": 0, "end": 3, "clip": clip})
+            shake.append(restlessness(self.render("--quality", "draft", "--size", "720p")[1]))
+        self.assertLess(shake[1], shake[0] / 5, shake)
 
     def test_planned_zoom_leaves_no_empty_border(self) -> None:
         path = [(35 * math.sin(n * 1.9), 25 * math.sin(n * 2.3), 0.03 * math.sin(n * 1.3)) for n in range(31)]
@@ -3112,6 +3155,7 @@ class ClipFilmTests(LiveTestCase):
 
     def test_frame_100_is_the_same_in_every_command_and_with_any_number_of_workers(self) -> None:
         numbered_clip(self.assets / "numbers.mp4", 4)
+        numbered_clip(self.assets / "fast.mp4", 4, rate=60)
         self.write_film("numbers.mp4")
         self.write("work/projects/clips/film/film.js", CLIP_FILM)
         films = []
@@ -3121,14 +3165,27 @@ class ClipFilmTests(LiveTestCase):
             self.reels("render", self.project, *options, "--workers", workers)
         shown = [self.numbers(pixels) for pixels in raw_pictures(films[0], (STRIPES, 4))]
         self.assertEqual([whole for whole, _ in shown], list(range(72, 108)))
-        self.assertEqual([slow for _, slow in shown[4:]], [30 + (frame - 16) // 2 for frame in range(76, 108)])
+        self.assertEqual([slow for _, slow in shown[4:]], [60 + frame - 16 for frame in range(76, 108)])
         self.assertEqual(films[0].read_bytes(), films[1].read_bytes())
         cover, sheet = self.root / "cover.png", self.root / "sheet.png"
         self.reels("frames", self.project, "--at", "3.34", "--out", sheet)
-        self.assertEqual(self.numbers(raw_picture(sheet, 0, (STRIPES, 4), "360:640:0:0")), (100, 72))
-        for moment, expected in (("3.35", (100, 72)), ("3.97", (119, 81))):
+        self.assertEqual(self.numbers(raw_picture(sheet, 0, (STRIPES, 4), "360:640:0:0")), (100, 144))
+        for moment, expected in (("3.35", (100, 144)), ("3.97", (119, 163))):
             self.reels("cover", self.project, "--at", moment, "--size", "720p", "--out", cover)
             self.assertEqual(self.numbers(raw_picture(cover, 0, (STRIPES, 4))), expected, moment)
+
+    def test_speed_ramp_shows_the_same_real_pictures_in_every_command(self) -> None:
+        numbered_clip(self.assets / "fast.mp4", 4, rate=60)
+        self.write_film("fast.mp4", options=f"{{ speed: {json.dumps(SPEED_RAMP)} }}")
+        output = self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        self.assertNotIn("pictures per second", output)
+        pictures = raw_pictures(self.project / "out/clips.mp4", (STRIPES, 1))
+        numbers = [stripe_number(pixels) for pixels in pictures]
+        for frame, (number, second) in enumerate(zip(numbers, ramped_seconds(SPEED_RAMP, 120), strict=True)):
+            self.assertAlmostEqual(number or 0, second * 60, delta=1, msg=f"frame {frame}")
+        cover = self.root / "cover.png"
+        self.reels("cover", self.project, "--at", "2.7", "--size", "720p", "--out", cover)
+        self.assertEqual(stripe_number(raw_picture(cover, 0, (STRIPES, 1))), numbers[81])
 
     def test_clip_from_a_phone_is_turned_and_loses_its_hdr(self) -> None:
         self.assets.mkdir(exist_ok=True)

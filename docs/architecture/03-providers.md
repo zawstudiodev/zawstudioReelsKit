@@ -59,7 +59,7 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
 - Clips: `film/clips.py` turns every video into RGB pictures at the size, the frame rate and the time of its scene, and `overlay` paints them above the background and below everything else.
   Each video is opened a moment before its part and cut by frame number, so the first picture is exact in the film, in a preview and in a cover.
   AVI files with B-frames start one or two pictures late, because AVI does not store when a picture is shown.
-- Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, stabilize, fit.
+- Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, stabilize, speed, fit.
   The frame rate is first, so every later step works on the frames of the film. A new treatment is a field of its own at its place in this order.
 - Space around a clip: `film/clip_fill.py` makes the background of a clip with a `fill`, and `overlay` puts the clip on it, so both leave the chain as one picture of the size of the frame.
   The blur works on a copy with a shorter side of 135 px. It costs little there and looks the same in a 720p and in a 4K film.
@@ -76,6 +76,10 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
   The path is a Gaussian average over time, with a sigma of 0.7 s at strength 1. The automatic zoom of the filter is not used:
   it covers 99% of the pictures and does not count the rotation ([source of vid.stab 1.1.1](https://github.com/georgmartius/vid.stab/blob/v1.1.1/src/transform.c), checked on 2026-12-25), so a border could stay.
   The kit computes the zoom from the corners of every picture. The one-pass filter `deshake` does not replace a missing vid.stab, because it never zooms and fills empty borders with mirrored pixels.
+- Speed of clips: `film/clip_speed.py` turns the points into parts whose speed changes evenly, so the second of the video for every film frame is a formula, and `setpts` gets its inverse.
+  The frame rate step then takes every picture of the file. `fps` picks the last picture that has begun, or `minterpolate` invents the missing ones after the clip has its final size.
+  Where the clip has enough pictures, one of them moves exactly to every film frame, so `minterpolate` passes it on unchanged.
+  The sound of every part with one speed goes through `atempo`, which keeps the pitch, and is faded for 0.02 s at the joins.
 - Captions: the last layers, one `drawtext` per line with the same time limits and without a fade. The lines stand on a common baseline, so the text does not jump between captions.
   Boxes are filters of their own below all lines of the caption, so a box never covers the letters of the line above it.
 - Long films: Windows limits a command to 32,767 characters. A filter graph above 30,000 characters, or 120,000 on other systems, goes to ffmpeg in a file.
@@ -208,7 +212,7 @@ createFilm({ duration: 6, scenes: [], always: play });
 | `at` | second of the film at which the clip appears. In a scene that passes `local`, it is counted from the start of the scene | `0` |
 | `from` | second of the video file that is shown first | `0` |
 | `duration` | how many seconds of the film the clip stays visible | as long as the film asks for it |
-| `speed` | `0.5` is slow motion, `2` is twice as fast | `1` |
+| `speed` | `2` is twice as fast, `0.5` is [slow motion](02-pipeline.md#speed-ramps-and-slow-motion), and `[[0, 1], [1.2, 4]]` changes the speed from point to point. The seconds of the points count from `at` | `1` |
 | `stabilize` | `true` or a strength from 0 to 1 makes a [shaky recording](02-pipeline.md#shaky-recordings) steady | `false` |
 
 Create clips before `createFilm`, and call the returned function in `update` or `always`. It depends only on the time that it gets,
@@ -217,7 +221,7 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 - **Allowed folders.** The video must be in the project of the film, in `work/assets/` or in a folder named in `allow_folders`,
   like [every other file of the page](11-security-privacy.md#what-a-film-page-can-read).
 - **One picture per film frame.** The clip shows the picture that belongs to the start of the film frame, and all motion blur samples of this frame use it.
-  The movement of the card is blurred, and two pictures of the video are never mixed.
+  The movement of the card is blurred, and two pictures of the video are never mixed, except in slow motion for which the clip has too few pictures. The render then warns.
 - **Same frame every time.** Before the first frame the kit asks the page which moments it shows, cuts only those pictures with `ffmpeg`
   and waits until the right one is decoded before each screenshot. The number of workers does not change which picture is shown,
   and `reels cover` and `reels frames` show the same one as the render.

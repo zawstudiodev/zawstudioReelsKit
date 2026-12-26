@@ -67,6 +67,12 @@ _BRAND: Schema = {"type": "string", "pattern": r"^brand\."}
 _TEXT_SIZE: Schema = {
     "anyOf": [{"type": "integer", "minimum": MIN_TEXT_SIZE, "maximum": MAX_TEXT_SIZE}, _BRAND],
 }
+_SPEED: Schema = {"type": "number", "exclusiveMinimum": 0}
+_RAMP: Schema = {
+    "type": "array",
+    "minItems": 1,
+    "items": {"type": "array", "items": [_SECONDS, _SPEED], "minItems": 2, "maxItems": 2},
+}
 _LOUDNESS = {"minimum": MIN_LUFS, "maximum": MAX_LUFS}
 
 
@@ -234,6 +240,9 @@ FIELDS: dict[type, dict[str, Schema]] = {
             type=["boolean", "number"],
             minimum=0,
             maximum=1,
+        ),
+        "speed": _about(
+            "Speed of the video, such as 2 or 0.5, or points of [second of the scene, speed].", anyOf=[_SPEED, _RAMP]
         ),
         "fill": _about(
             "What fills the space around the video, only with the fit contain. Without it the background of the film.",

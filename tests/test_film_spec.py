@@ -52,7 +52,9 @@ class FilmSpecTests(unittest.TestCase):
             ("fit", "fill", "fit must be cover or contain, not 'fill'"),
             ("volume", 1.1, "volume must be from 0"),
             ("volume", -0.1, "volume must be from 0"),
-            ("speed", 2, "unknown fields: speed"),
+            ("speed", 0, "clip: speed must be a number above 0 or points of"),
+            ("speed", [[1, 2], [1, 3]], "clip: the seconds of the speed points must be 0 or more and grow"),
+            ("volme", 1, "unknown field volme, did you mean volume"),
         ):
             with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, message):
                 film_spec(scenes=[scene(clip={"file": "clip.mp4", field: value})])

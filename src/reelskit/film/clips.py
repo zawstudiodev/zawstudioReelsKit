@@ -12,6 +12,7 @@ from reelskit import progress
 from reelskit.delivery.video_input import is_turned, video_input
 from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
 from reelskit.film.clip_fill import background, blur_size, on_background
+from reelskit.film.clip_speed import Pace, read_pace, sound_graph, speed_steps
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
 from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
@@ -48,13 +49,14 @@ class Source(VideoColors):
 class Part:
     """The part of a video that one scene shows, with the frames of the film that it fills.
 
-    ``plan`` moves the pictures against the shake.
+    ``plan`` moves the pictures against the shake, and ``pace`` is there for a clip with its own speed.
     """
 
     clip: Clip
     source: Source
     frames: range
     plan: Plan | None = None
+    pace: Pace | None = None
 
 
 def _ask(file: Path, *arguments: str) -> str:
@@ -96,12 +98,17 @@ def read_source(file: Path) -> Source:
     )
 
 
+def _part(clip: Clip, frames: range, root: Path, fps: int) -> Part:
+    source = read_source((root / clip.file).resolve())
+    return Part(clip, source, frames, pace=read_pace(clip.ramp, source.file, fps, len(frames) / fps))
+
+
 def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
     """Read the video of every scene with a clip."""
     parts = [(scene.clip, scene.frames(spec.fps)) for scene in spec.scenes if scene.clip is not None]
     if parts and shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, a film with clips needs it")
-    return [Part(clip, read_source((root / clip.file).resolve()), frames) for clip, frames in parts]
+    return [_part(clip, frames, root, spec.fps) for clip, frames in parts]
 
 
 def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
@@ -129,12 +136,13 @@ def inputs(parts: Sequence[Part]) -> list[str]:
 
 
 def _frame_rate(part: Part, fps: int) -> list[str]:
-    """Pick the picture of every film frame.
+    """Pick the picture of every film frame, or every picture of the file for a clip with its own speed.
 
     The shift by a fifth of a frame keeps the choice of pictures even where a file rounds its times, as MKV does.
     """
-    shift = FRAME_SHIFT / fps - (part.clip.from_s - _opened_at(part.clip))
-    return [f"setpts=PTS{shift:+.6f}/TB", f"fps={fps}:start_time=0"]
+    rate = part.pace.rate if part.pace else fps
+    shift = FRAME_SHIFT / rate - (part.clip.from_s - _opened_at(part.clip))
+    return [f"setpts=PTS{shift:+.6f}/TB", f"fps={rate}:start_time=0"]
 
 
 def _run(arguments: list[str], folder: Path) -> None:
@@ -151,8 +159,10 @@ def _steadied(part: Part, root: Path, fps: int) -> Part:
     if not asked or not part.frames:
         return part
     progress.start("stabilizing")
-    source, pictures = part.source, _frame_rate(part, fps)
-    shot = Shot(source.file, inputs([part]), pictures, source.upright_size, len(part.frames), fps)
+    source, count = part.source, len(part.frames)
+    pictures = part.pace.pictures(count) if part.pace else count
+    per_second = pictures / count * fps
+    shot = Shot(source.file, inputs([part]), _frame_rate(part, fps), source.upright_size, pictures, per_second)
     return replace(part, plan=steady(shot, asked, root, _run))
 
 
@@ -196,9 +206,14 @@ def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     return [scale, f"crop={width}:{height}"] if fit == "cover" else [scale]
 
 
+def _placed(clip: Clip, size: tuple[int, int]) -> list[str]:
+    """Scale the clip into the place below its ``y``."""
+    return _fit(clip.fit, (size[0], size[1] - (clip.y or 0)))
+
+
 def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[str]:
-    """Scale the clip into the place below its ``y``, and put it on its background when it has a ``fill``."""
-    picture = _fit(clip.fit, (size[0], size[1] - (clip.y or 0)))
+    """Put the scaled clip on its background when it has a ``fill``."""
+    picture = _placed(clip, size)
     if clip.fill is None:
         return picture
     cover = _fit("cover", blur_size(size) if clip.fill == "blur" else size)
@@ -206,10 +221,13 @@ def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[st
 
 
 def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
+    scale, is_stabilized = _placed(part.clip, size)[0], part.plan is not None
+    pictures, speed = speed_steps(part.pace, _frame_rate(part, fps), scale, is_stabilized=is_stabilized)
     return ClipChain(
-        frame_rate=_frame_rate(part, fps),
+        frame_rate=pictures,
         colors=video_colors(part.source),
-        stabilize=transform(_moves_file(number)) if part.plan is not None else (),
+        stabilize=transform(_moves_file(number)) if is_stabilized else (),
+        speed=speed,
         fit=_filled(part.clip, size, fps, number),
     )
 
@@ -233,11 +251,12 @@ def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
 
     Loudness is measured in blocks of 0.4 s, so the sound of a shorter scene is filled up with silence.
     """
-    length = len(part.frames) / fps
+    length, ramp = len(part.frames) / fps, part.clip.ramp
     whole = max(length, MEASURABLE_S)
-    filters = f"{IN_PLACE},aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
-    cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{length:.6f}", *video_input(part.source.file)]
-    save_sound([*cut, "-map", "0:a:0", "-af", filters], out)
+    speed = f",{sound_graph(ramp, length, SAMPLE_RATE)}" if part.pace else ""
+    filters = f"[0:a:0]{IN_PLACE},aformat=channel_layouts=stereo{speed},apad=whole_dur={whole:.6f}"
+    cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{ramp.position(length):.6f}", *video_input(part.source.file)]
+    save_sound([*cut, "-filter_complex", filters], out)
     try:
         track = prepare(Audio(out.name, volume=part.clip.volume), out.parent, whole, lufs)
     except ValueError as error:
@@ -274,14 +293,22 @@ def color_problems(name: str, source: Source) -> list[str]:
 def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list[str]:
     """Compare a scene with its video. One frame may be missing, because a file rarely ends at a full second."""
     problems: list[str] = []
-    length, left = scene.end - scene.start, max(source.duration - clip.from_s, 0)
-    if round((length - left) * fps, 6) > 1:
+    length, left, ramp = scene.end - scene.start, max(source.duration - clip.from_s, 0), clip.ramp
+    if round((length - ramp.moment(left)) * fps, 6) > 1:
+        lasts = f"the scene lasts {length:g} s"
+        if not ramp.is_normal:
+            lasts += f" and shows {ramp.position(length):.2f} s of it at this speed"
         problems.append(
             f"the clip {clip.file} is shorter than its scene: {left:.2f} s are left after from_s {clip.from_s:g}, "
-            f"the scene lasts {length:g} s. Shorten the scene, lower from_s or use a longer clip"
+            f"{lasts}. Shorten the scene, lower from_s or use a longer clip"
         )
     if clip.volume and not source.has_sound:
         problems.append(f"the clip {clip.file} has no sound, set its volume to 0")
+    elif clip.volume and not ramp.even_parts(length):
+        problems.append(
+            f"the clip {clip.file} has no sound, because its speed changes during the whole scene. "
+            "Set its volume to 0 or keep one speed for a part of the scene"
+        )
     if strength(clip.stabilize) and (missing := _missing_filters(FILTERS)):
         problems.append(without_filters(f"the clip {clip.file}", missing))
     return problems + color_problems(clip.file, source)
@@ -306,6 +333,18 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
         found += scene.clip.problems(root, spec.size[1])
         problems += [f"scene {index}: {problem}" for problem in found]
     return problems
+
+
+def speed_notes(spec: FilmSpec, root: Path) -> list[str]:
+    """Name the clips that are too slow for their number of pictures."""
+    notes: list[str] = []
+    for index, scene in enumerate(() if _missing_programs() else spec.scenes, start=1):
+        if scene.clip is None:
+            continue
+        pace = read_pace(scene.clip.ramp, root / scene.clip.file, spec.fps, scene.end - scene.start)
+        if pace is not None and pace.lacks_pictures:
+            notes.append(f"scene {index}: {scene.clip.file}: {pace.shortage()}")
+    return notes
 
 
 def clip_notes(spec: FilmSpec) -> list[str]:

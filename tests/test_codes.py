@@ -232,6 +232,11 @@ NAMED = (
     ("skills.name", "{}: name must match the folder"),
     ("skills.no_description", "{}: missing description"),
     ("skills.own_folder", "{} was not created by a sync, rename or remove it first"),
+    (
+        "clip.few_pictures",
+        "{}: speed 0.25 needs 120 pictures per second, but the clip has 60. ffmpeg invents the missing ones, "
+        "so look at the clip in the film. The lowest speed without invented pictures is 0.5",
+    ),
     ("clip.unreadable", "{} is damaged, not fully copied or not a video"),
     ("clip.missing", "film.json: scene 1: missing fill image: {} (put it in work/assets/photos)"),
     ("clip.fill_image", "cannot read the fill image {}, save it as PNG"),

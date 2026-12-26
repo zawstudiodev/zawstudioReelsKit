@@ -22,7 +22,7 @@ from reelskit.delivery.timing import Span
 from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.film.stabilize import SteadyReport
 from reelskit.motion.camera import Camera, MotionError
-from reelskit.motion.clips import ClipPictures, shown_moments
+from reelskit.motion.clips import ClipPictures, SlowReport, shown_moments
 from reelskit.motion.cue_labels import strip_filter
 from reelskit.motion.cue_sound import save_cue_sound
 from reelskit.motion.score import level_score, load_score
@@ -210,6 +210,7 @@ def _capture(
     out: Path,
     on_length: LengthReport | None = None,
     on_steady: SteadyReport | None = None,
+    on_slow: SlowReport | None = None,
     inspect: Inspection[None] | None = None,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
@@ -250,7 +251,7 @@ def _capture(
             stop.request()
 
     times = shown_moments(spec, frames)
-    pictures = _clip_pictures(spec, root, scale, times, stop.check, out, on_steady)
+    pictures = _clip_pictures(spec, root, scale, times, stop.check, out, on_steady, on_slow)
     with serve(root, spec) as base, pictures as clips:
         url = _page_url(base, spec)
         _supervise([threading.Thread(target=work, args=(url,), daemon=True) for _ in range(workers)], stop)
@@ -282,6 +283,7 @@ def _clip_pictures(
     check: Callable[[], None] = lambda: None,
     out: Path | None = None,
     on_steady: SteadyReport | None = None,
+    on_slow: SlowReport | None = None,
 ) -> Iterator[ClipPictures]:
     """Pictures of the video clips. A film without clips creates no folder and starts no ffmpeg here."""
     with contextlib.ExitStack() as folders:
@@ -295,6 +297,7 @@ def _clip_pictures(
             check=check,
             out=out,
             on_steady=on_steady,
+            on_slow=on_slow,
         )
 
 
@@ -339,6 +342,7 @@ def render(
     span: Span | None = None,
     on_length: LengthReport | None = None,
     on_steady: SteadyReport | None = None,
+    on_slow: SlowReport | None = None,
     inspect: Inspection[None] | None = None,
     on_sound: SoundReport | None = None,
 ) -> Path:
@@ -351,7 +355,9 @@ def render(
         if on_sound is not None:
             on_sound(audio)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, on_steady, inspect)
+        segments = _capture(
+            spec, span.frames, root, folder, workers, size.scale, out, on_length, on_steady, on_slow, inspect
+        )
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:

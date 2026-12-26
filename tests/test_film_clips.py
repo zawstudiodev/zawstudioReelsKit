@@ -3,6 +3,7 @@ import math
 import tempfile
 import unittest
 from dataclasses import replace
+from fractions import Fraction
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
@@ -10,6 +11,7 @@ from unittest import mock
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film import clips
+from reelskit.film.clip_speed import Pace
 from reelskit.film.clips import (
     Part,
     Source,
@@ -21,6 +23,7 @@ from reelskit.film.clips import (
     read_source,
     scaled,
     sound_tracks,
+    speed_notes,
 )
 from reelskit.film.spec import Clip, FilmSpec
 from reelskit.film.stabilize import Plan
@@ -46,6 +49,11 @@ def source(**changes: Any) -> Source:
 
 def part(frames: range = range(60), video: Source | None = None, **clip: Any) -> Part:
     return Part(Clip(CLIP, **clip), video or source(), frames)
+
+
+def fast_part(speed: object, rate: int = 60, **clip: Any) -> Part:
+    item = part(speed=speed, **clip)
+    return replace(item, pace=Pace(item.clip.ramp, Fraction(rate), 30, 2))
 
 
 def clip_film(**clip: Any) -> FilmSpec:
@@ -187,6 +195,17 @@ class PictureTests(unittest.TestCase):
         steps = [graph[1].index(name) for name in names]
         self.assertEqual(steps, sorted(steps))
 
+    def test_own_speed_takes_every_picture_and_then_chooses(self) -> None:
+        graph = self.chain(fast_part([[0, 1], [1, 4]], from_s=1.5))
+        self.assertTrue(graph.startswith("[0:V:0]setpts=PTS-1.496667/TB,fps=60:start_time=0,settb=AVTB,setpts="), graph)
+        steps = [graph.index(name) for name in (",fps=30:round=up:start_time=0.000000,", ",setparams=", ",scale=w=")]
+        self.assertEqual(steps, sorted(steps))
+
+    def test_missing_pictures_are_invented_after_the_colors(self) -> None:
+        graph = self.chain(replace(fast_part(0.5, 30), source=source(transfer="arib-std-b67")))
+        names = (",tonemap=", ",scale=w=", ",minterpolate=fps=30,", ",crop=", ",tpad=stop=-1")
+        self.assertEqual(sorted(names, key=graph.index), list(names))
+
     def test_only_hdr_is_tone_mapped(self) -> None:
         wide = self.chain(part(video=source(primaries="smpte432")))
         self.assertIn("zscale=p=bt709", wide)
@@ -207,9 +226,16 @@ class StabilizeTests(unittest.TestCase):
         self.assertEqual([item.plan for item in planned], [None, STEADY, None, None])
         steady.assert_called_once()
         shot, asked, root, _ = steady.call_args.args
-        self.assertEqual((asked, root, shot.frames, shot.fps), (0.5, Path("work"), 60, 30))
+        self.assertEqual((asked, root, shot.frames, shot.per_second), (0.5, Path("work"), 60, 30))
         self.assertEqual(shot.opening, inputs([part()]))
         self.assertTrue(chains([part()], 0, (9, 9), 30)[0].startswith(f"[0:V:0]{','.join(shot.frame_rate)},"))
+
+    def test_every_picture_of_a_clip_with_its_own_speed_is_measured(self) -> None:
+        with mock.patch.object(clips, "steady", return_value=STEADY) as steady:
+            clips.steadied([fast_part(4, stabilize=True)], Path("work"), 30)
+        shot = steady.call_args.args[0]
+        self.assertEqual((shot.frames, round(shot.per_second)), (483, 242))
+        self.assertIn("fps=60:start_time=0", shot.frame_rate)
 
     def test_moves_are_saved_under_the_number_of_the_clip(self) -> None:
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -245,11 +271,18 @@ class SoundTests(unittest.TestCase):
 
     def test_sound_follows_the_time_stamps_of_the_clip(self) -> None:
         self.tracks(-20, part(volume=1))
-        self.assertTrue(self.saved.call_args.args[0][-1].startswith("aresample=48000:async=1000:first_pts=0,"))
+        self.assertTrue(self.saved.call_args.args[0][-1].startswith("[0:a:0]aresample=48000:async=1000:first_pts=0,"))
 
     def test_sound_of_a_short_scene_is_long_enough_to_be_measured(self) -> None:
         self.tracks(-20, part(range(3), volume=1))
         self.assertIn("apad=whole_dur=0.500000", self.saved.call_args.args[0][-1])
+
+    def test_sound_of_a_fast_part_is_read_as_far_as_the_picture(self) -> None:
+        self.tracks(-20, fast_part([[1, 1], [1.5, 3]], from_s=1, volume=1))
+        arguments = self.saved.call_args.args[0]
+        self.assertEqual(arguments[:4], ["-ss", "1.000000", "-t", "3.500000"])
+        self.assertIn(",asplit=2[part0][part1];[part0]atrim=0.000000:1.000000,", arguments[-1])
+        self.assertTrue(arguments[-1].endswith("amix=inputs=2:normalize=0,apad=whole_dur=2.000000"), arguments[-1])
 
     def test_silent_part_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, r"the used part of clip\.mp4 is silent, set its volume to 0"):
@@ -272,6 +305,18 @@ class ProblemTests(ToolTestCase):
         )
         self.answers = [answer(PICTURE | {"duration": "10"})]
         self.assertIn("0.00 s are left after from_s 99", self.problems(clip_film(from_s=99))[0])
+
+    def test_fast_clip_needs_a_longer_video(self) -> None:
+        (problem,) = self.problems(clip_film(speed=3))
+        self.assertIn("10.00 s are left after from_s 0, the scene lasts 4 s and shows 12.00 s of it at this", problem)
+        for speed in (2.5, [[2, 1], [4, 4]]):
+            self.answers = [answer(PICTURE | {"duration": "10"})]
+            self.assertEqual(self.problems(clip_film(speed=speed)), [])
+
+    def test_slow_clip_can_be_shorter_than_its_scene(self) -> None:
+        for duration, count in (("2", 0), ("1.9", 1)):
+            self.answers = [answer(PICTURE | {"duration": duration})]
+            self.assertEqual(len(self.problems(clip_film(speed=0.5))), count)
 
     def test_clip_may_end_one_frame_early(self) -> None:
         for duration, count in (("4", 0), ("3.966667", 0), ("3.96", 1)):
@@ -301,6 +346,29 @@ class ProblemTests(ToolTestCase):
         )
         self.answers = [answer(PICTURE | {"duration": "10"}, SOUND)]
         self.assertEqual(self.problems(clip_film(volume=0.5)), [])
+
+    def test_sound_needs_a_part_with_one_speed(self) -> None:
+        for speed, volume, count in (([[0, 1], [4, 2]], 1, 1), ([[0, 1], [4, 2]], 0, 0), ([[0, 1], [3.9, 2]], 1, 0)):
+            self.answers = [answer(PICTURE | {"duration": "10"}, SOUND)]
+            with self.subTest(speed=speed, volume=volume):
+                problems = self.problems(clip_film(speed=speed, volume=volume))
+                self.assertEqual(len(problems), count)
+                self.assertIn("because its speed changes during the whole scene" if count else "", "".join(problems))
+
+    def test_slow_motion_with_too_few_pictures_is_named(self) -> None:
+        spec = film_spec(
+            scenes=[
+                {"start": 0, "end": 1, "text": "Hi", "y": 900},
+                {"start": 1, "end": 2, "clip": {"file": CLIP}},
+                {"start": 2, "end": 4, "clip": {"file": CLIP, "speed": 0.5}},
+            ]
+        )
+        with mock.patch("reelskit.film.clip_speed.picture_rate", side_effect=[Fraction(30), Fraction(60)]):
+            (note,) = speed_notes(spec, self.root)
+            self.assertTrue(note.startswith(f"scene 3: {CLIP}: speed 0.5 needs 60 pictures per second, but the"), note)
+            self.assertEqual(speed_notes(spec, self.root), [])
+        self.which.return_value = None
+        self.assertEqual(speed_notes(spec, self.root), [])
 
     def test_hdr_clip_needs_the_filters_that_convert_it(self) -> None:
         for filters, missing in ((" .. tonemap V->V x\n", "zscale"), ("", "zscale and tonemap"), (self.filters, "")):

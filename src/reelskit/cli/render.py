@@ -32,7 +32,7 @@ from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.film.clip_voice import loud_clips
-from reelskit.film.clips import read_parts, steadied
+from reelskit.film.clips import read_parts, speed_notes, steadied
 from reelskit.film.providers import PROVIDERS, require_provider
 from reelskit.film.soundtrack import has_sound
 from reelskit.film.stabilize import Plan, strength
@@ -167,6 +167,11 @@ def _report_steady(clips: Sequence[tuple[str, Plan]]) -> None:
         console.warning(f"{message}, {weaker}. {advice}")
 
 
+def _warn_about_speed(notes: Sequence[str]) -> None:
+    for note in notes:
+        console.warning(note)
+
+
 def _warn_about_length(project: Path, fps: int, page: float | None = None) -> None:
     for note in length_notes(project, fps, page):
         console.warning(note)
@@ -195,7 +200,13 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
 
     def job() -> Path:
         with stems.saving(args, out, _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
-            return render(on_length=warn, on_steady=_report_steady, inspect=inspect, on_sound=on_sound)
+            return render(
+                on_length=warn,
+                on_steady=_report_steady,
+                on_slow=_warn_about_speed,
+                inspect=inspect,
+                on_sound=on_sound,
+            )
 
     _logged(args, "motion", settings, span, job)
     return target if _measures_loudness(args) and (spec.score is not None or has_sound(out)) else None
@@ -250,6 +261,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     def job() -> Path:
         _report_voice(spec, root)
         _warn_about_loud_clips(spec, root)
+        _warn_about_speed(speed_notes(spec, root))
         _report_steady_scenes(spec, root)
         length = round(spec.duration_s * spec.fps) / spec.fps
         with stems.saving(args, out, _output(args, args.chosen), length, recordings) as on_sound:
