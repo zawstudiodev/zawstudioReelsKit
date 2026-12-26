@@ -197,6 +197,11 @@ def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path,
         raise MotionError(f"ffmpeg failed: {errors}")
 
 
+def _show_moment_before(camera: Camera, frame: int, spec: MotionSpec) -> None:
+    """Draw the last moment before a part. Only a browser that saw an animation run notices that it was paused."""
+    camera.expose(spec.sample_times(frame - 1)[-1:])
+
+
 def _segment_list(folder: Path, segments: list[Path]) -> Path:
     """List the segments for the concat demuxer by name, so quotes and letters in the folder path don't matter.
 
@@ -247,6 +252,8 @@ def _capture(
                         chunk, target = jobs.get_nowait()
                         if on_length is not None and chunk.start == frames.start:
                             on_length(camera.film_length())
+                        if chunk.start > frames.start:
+                            _show_moment_before(camera, chunk.start, spec)
                         _encode_chunk(camera, chunk, spec, target, stop)
                 with contextlib.suppress(queue.Empty):
                     inspections.get_nowait()(camera)

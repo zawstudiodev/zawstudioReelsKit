@@ -201,6 +201,7 @@ The browser clock stands still, so a frame is the same in every render, and moti
   because the frames are drawn in any order and nothing remembers when the class came.
 - **Own control.** An animation that is already paused when the first frame is drawn stays under the control of the page. Move it in `update` with its `currentTime`.
   Without this pause the film time wins over `currentTime`. An animation that runs and then gets `animation-play-state: paused` stops the command, because nothing remembers the moment of the pause.
+  With only moments after the pause, as with `frames --at` or `render --from` there, the command can miss that the animation ran, and then draws its start without a message.
 - **Transitions.** A CSS `transition` needs a past, so only its end is shown, and the command gives a warning with the names of the properties.
   Use `tween()` or `@keyframes` for such a movement.
 - **Scroll.** A film does not scroll, so an animation with `scroll()` or `view()` as its timeline stops the command with the name of the animation and its element.
