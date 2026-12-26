@@ -636,7 +636,8 @@ class RealMessagesTests(unittest.TestCase):
         ):
             self.assert_check([({"film": FILM | changes}, codes)])
         self.write(film=FILM | {"audio": song | {"fit": "loop"}})
-        with mock.patch("importlib.util.find_spec", return_value=None):
+        provider = mock.patch.object(FfmpegProvider, "available", return_value=True)
+        with provider, mock.patch("importlib.util.find_spec", return_value=None):
             self.assertEqual(self.codes("render", PROJECT)[-1:], ["packages.missing"])
 
     @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
