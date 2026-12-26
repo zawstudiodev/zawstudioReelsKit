@@ -1,0 +1,15 @@
+{
+  "slug": "gsap-film",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 5,
+  "elements": [
+    { "name": "title", "x": 132, "width": 816, "y": 310, "height": 480 },
+    { "name": "picture", "x": 132, "width": 816, "y": 830, "height": 400 }
+  ],
+  "lines": []
+}

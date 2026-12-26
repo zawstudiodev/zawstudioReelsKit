@@ -133,6 +133,44 @@ tween(t, 0.4, springs.snappy.settle, springs.snappy);
 - A live test compares `bezier`, `steps` and `linear` with the same CSS in Chromium. They must agree within 0.001.
 - The code is in `motion/runtime/easing.js`. After a change of a curve, draw the picture again with `python scripts/easing_curves.py`. A live test compares the picture with the code.
 
+### Timelines of GSAP and anime.js
+
+`fromTimeline(timeline)` moves a timeline of [GSAP](https://gsap.com/) or [anime.js](https://animejs.com/) by the time of the film. It returns a function for `always` or for the `update` of a scene.
+
+```js
+import { createFilm, fromTimeline } from 'motion';
+
+const { gsap, SplitText } = window;
+gsap.config({ force3D: false });
+const { chars } = SplitText.create('.title', { type: 'chars' });
+const timeline = gsap.timeline({ paused: true }).from(chars, { yPercent: 120, stagger: 0.03 }, 0.2);
+createFilm({ duration: 5, scenes: [], always: fromTimeline(timeline) });
+```
+
+The kit contains neither library, and a film page has no internet access. Put the files into your project, for example into `film/vendor/`:
+
+| Library | Files | How the page loads them | License (checked 2026-12-26) |
+|---|---|---|---|
+| GSAP | `gsap.min.js` and plugins such as `SplitText.min.js`, from `dist` of the npm package `gsap` | `<script src="vendor/gsap.min.js"></script>` before the script of the film | [its own free license](https://gsap.com/community/standard-license/), also for commercial work. It forbids use in tools that let people build animations without code and compete with Webflow |
+| anime.js | `anime.esm.min.js`, from `dist/bundles` of the npm package `animejs` | the name `animejs` in the import map of the page | [MIT](https://github.com/juliangarnier/anime/blob/master/LICENSE.md) |
+
+A missing file stops the render with its path and the place where to take it. Two finished films are in [`examples/`](../../examples/README.md#animation-libraries): `gsap-film` and `anime-film`.
+
+- **Paused from the start.** Write `gsap.timeline({ paused: true })` or `createTimeline({ autoplay: false })`. A timeline that already plays stops the film with a message.
+- **Same picture every time.** Both libraries read the start of a movement when they show it for the first time. So the result of a plain `seek` depends on the moments before it, and those are different in every worker.
+  `fromTimeline` first walks the timeline in equal steps of 1/60 s, and for each picture it goes back to the start and then to the exact moment.
+- **Seconds.** `t` is in seconds. GSAP counts in seconds and anime.js in milliseconds. After `engine.timeUnit = 's'` in anime.js write `fromTimeline(timeline, { timeUnit: 's' })`.
+- **Start and speed.** `delay` and the speed of the main timeline have no effect. Change the time instead: `const play = fromTimeline(timeline)` and then `play((t - 1) * 2)`.
+- **Callbacks** such as `onUpdate` run for every sample of motion blur and in any order. They may set a value, for example the text of a counter. They must not add, count or toggle anything.
+- **Random values** of the libraries, such as `gsap.utils.random()` or `from: 'random'`, are different in every worker. Use `random(seed)` and `stagger()` of `motion.js`.
+- **GSAP:** `force3D: false` keeps the edges of moving letters the same in every render. Without it Chromium draws them in separate layers, and some pixels at the edge of a mask change from run to run.
+  Do not use `overwrite`, because it removes a movement for good.
+- **anime.js 4** needs `.init()` at the end of the timeline when a movement with `from` starts later. Version 5 does this itself.
+- Split text only after its font is loaded: `await document.fonts.load("100px 'My Font'")`.
+- `ScrollTrigger`, `onScroll` and animations outside the timeline do not follow the film.
+
+The examples were rendered with GSAP 3.15.1 and anime.js 5.1.0, each with one worker and with three. Both pairs of films were identical to the byte. A test page with overlapping movements showed the same values in every order of the moments with GSAP 3.15.1, anime.js 5.1.0 and anime.js 4.5.0.
+
 ### Video clips in the film
 
 `clip(parent, file, { at, from, duration, speed })` plays a video inside an animated film, for example a phone recording on a tilted card.

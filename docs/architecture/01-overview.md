@@ -63,7 +63,7 @@ Specs do not know how they are rendered, and engines do not know about the comma
 ```text
 .agents/skills/  agent skills
 docs/            documentation
-examples/        two finished films, one for each main engine
+examples/        finished films for both main engines
 site/            project page
 src/             the package
 templates/       sample project with a working animation, copied by reels init

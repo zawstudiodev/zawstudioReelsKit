@@ -1,0 +1,5 @@
+{
+  "page": "examples/gsap-film/film/index.html",
+  "duration": 5,
+  "allow_folders": ["examples/assets"]
+}

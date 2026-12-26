@@ -505,6 +505,64 @@ REVEAL_LETTERS = """async (delays) => {
     return letters.map((letter) => letter.style.transform);
   });
 }"""
+LAZY_TIMELINE = """
+export const lazyTimeline = (node) => {
+  const tweens = [{ at: 0, to: 900 }, { at: 0.5, to: 0 }];
+  const calls = [];
+  let [shown, x] = [0, 0];
+  const show = (tween, time) => {
+    const share = Math.min(1, Math.max(0, time - tween.at));
+    if (share === (tween.share ?? 0)) return;
+    tween.from ??= x;
+    tween.share = share;
+    x = tween.from + (tween.to - tween.from) * share;
+  };
+  return {
+    calls,
+    pause() {},
+    paused: () => true,
+    totalTime: () => shown,
+    seek(time, quiet) {
+      calls.push([time, quiet]);
+      for (const tween of time < shown ? tweens.toReversed() : tweens) show(tween, time);
+      shown = time;
+      node.style.transform = `translateX(${x}px)`;
+    },
+  };
+};
+"""
+LAZY_FILM = """
+import { createFilm, el, fromTimeline } from 'motion';
+import { lazyTimeline } from './vendor/timeline.js';
+
+const bar = el(document.getElementById('stage'), 'div.bar');
+createFilm({ duration: 3, scenes: [], always: fromTimeline(lazyTimeline(bar)) });
+"""
+LAZY_MOVES = """async (orders) => {
+  const { el, fromTimeline } = await import('/@reelskit/motion.js');
+  const { lazyTimeline } = await import(new URL('vendor/timeline.js', location));
+  return orders.map((order) => {
+    const node = el(document.body, 'div');
+    const timeline = lazyTimeline(node);
+    const play = fromTimeline(timeline);
+    return order.map((t) => {
+      timeline.calls.length = 0;
+      play(t);
+      const heard = timeline.calls.filter(([, quiet]) => !quiet).map(([time]) => time);
+      return [t, new DOMMatrix(node.style.transform).e, heard];
+    });
+  });
+}"""
+WRONG_TIMELINES = {
+    "undefined": "needs a timeline of GSAP or anime.js",
+    "{ currentTime: 0 }": "needs a timeline of GSAP or anime.js",
+    "{ seek() {} }": "needs a timeline of GSAP or anime.js",
+    "{ seek() {}, totalTime: () => 0.2, paused: () => false }": "the timeline already plays on its own. Create it "
+    "with paused: true in GSAP or autoplay: false in anime.js",
+    "{ seek() {}, currentTime: 20, paused: false }": "the timeline already plays on its own. Create it with "
+    "paused: true in GSAP or autoplay: false in anime.js",
+    "{ seek() {}, currentTime: 0, paused: true }, { timeUnit: 'min' }": "timeUnit must be 'ms' or 's', not min",
+}
 CLIP_FILM = """
 import { clip, createFilm, el } from 'motion';
 
@@ -2375,6 +2433,75 @@ class FilmNetworkTests(LiveTestCase):
         self.assertIn(f"blocked {other}/data.json (save it next to the film page). Or allow it", output)
         self.assertIn(f'"allow_network": ["{server}", "{other}"]', output)
         self.assertEqual(asked, [])
+
+
+class LibraryTimelineTests(LiveTestCase):
+    """A small timeline replaces GSAP. Like GSAP, it reads where a movement starts when it shows it for the first time.
+
+    The second movement begins at 0.5 s and takes over the bar. The kit shows it first at the next step of 1/60 s, so
+    it starts at 900 px * 31/60 = 465 px.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "library")
+        self.project = self.root / "work/projects/library"
+        self.page = "work/projects/library/film/index.html"
+        self.write("work/projects/library/data/motion.json", {"page": self.page, "duration": 3, "samples": 2})
+        self.write("work/projects/library/film/vendor/timeline.js", LAZY_TIMELINE)
+        self.write("work/projects/library/film/film.js", LAZY_FILM)
+        style = "body { margin: 0; background: #000; } .bar { width: 120px; height: 1920px; background: #fff; }"
+        self.write("work/projects/library/film/style.css", style)
+
+    def place(self, moment: float) -> float:
+        moment = max(moment, 0.0001)
+        return 900 * moment if moment <= 0.5 else 465 * max(0, 1.5 - moment)
+
+    def test_moment_looks_the_same_in_any_order_and_after_a_late_start(self) -> None:
+        from playwright.sync_api import sync_playwright
+
+        forward = [step / 48 for step in range(80)]
+        blurred = [forward[i + k] for i in range(0, 80, 4) for k in (0, 3, 1, 2)]
+        with serve(self.root, MotionSpec(self.page, 3)) as base, sync_playwright() as playwright:
+            page = playwright.chromium.launch().new_page()
+            page.goto(f"{base}/{self.page}")
+            results = page.evaluate(LAZY_MOVES, [forward, blurred, forward[::-1], [1.2]])
+        for order in results:
+            for moment, x, heard in order:
+                with self.subTest(moment=moment):
+                    self.assertAlmostEqual(x, self.place(moment), places=2)
+                    self.assertEqual(heard, [max(moment, 0.0001)], "callbacks must run only for the shown moment")
+
+    def test_one_and_two_workers_draw_the_same_blurred_film(self) -> None:
+        films = []
+        for workers in ("1", "2"):
+            out = self.root / f"{workers}.mp4"
+            options = ("--from", "0.1", "--to", "1.4", "--size", "720p", "--workers", workers)
+            self.reels("render", self.project, *options, "--skip-loudness", "--out", out)
+            films.append(raw_pictures(out, (720, 1)))
+        self.assertEqual(len(films[0]), 39)
+        for frame, (one, two) in enumerate(zip(*films, strict=True)):
+            with self.subTest(frame=frame):
+                self.assertLess(max(abs(a - b) for a, b in zip(one, two, strict=True)), 5)
+                white = [x for x, value in enumerate(one) if value > 200]
+                self.assertAlmostEqual(fmean(white), self.place(0.1 + frame / 30) * 2 / 3 + 40, delta=5)
+        self.assertGreater(sum(60 < value < 200 for picture in films[0] for value in picture), 100, "no motion blur")
+
+    def test_unit_of_the_timeline_and_mistakes(self) -> None:
+        times = "[1.5, 0.25].map((t) => { play(t); return timeline.currentTime; })"
+        timeline = "{ currentTime: 0, paused: true, pause() {}, seek(time) { this.currentTime = time; } }"
+        with easing_curves.library_page() as page:
+            for options, expected in (("", [1500, 250]), (", { timeUnit: 's' }", [1.5, 0.25])):
+                code = (
+                    f"((timeline) => {{ const play = fromTimeline(timeline{options}); return {times}; }})({timeline})"
+                )
+                self.assertEqual(easing_curves.evaluate(page, code), expected)
+            for arguments, message in WRONG_TIMELINES.items():
+                with (
+                    self.subTest(arguments),
+                    self.assertRaisesRegex(Exception, re.escape(f"fromTimeline(): {message}")),
+                ):
+                    easing_curves.evaluate(page, f"fromTimeline({arguments})")
 
 
 class ClipFilmTests(LiveTestCase):

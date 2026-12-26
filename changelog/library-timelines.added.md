@@ -1,0 +1,1 @@
+`fromTimeline(timeline)` moves a GSAP or anime.js timeline by the time of the film, with motion blur and the same frames in every render. The kit does not contain the libraries, and two new examples show where to put their files.

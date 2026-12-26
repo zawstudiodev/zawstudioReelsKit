@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>GSAP example</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="importmap">
+      { "imports": { "motion": "/@reelskit/motion.js" } }
+    </script>
+    <script src="vendor/gsap.min.js"></script>
+    <script src="vendor/SplitText.min.js"></script>
+  </head>
+  <body>
+    <h1 class="title first">Every letter gets its own moment</h1>
+    <h1 class="title second">One timeline moves them all</h1>
+    <div class="rail"><div class="bar"></div></div>
+    <p class="count">0</p>
+    <p class="unit">letters</p>
+    <script type="module" src="film.js"></script>
+  </body>
+</html>

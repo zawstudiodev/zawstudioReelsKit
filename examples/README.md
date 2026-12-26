@@ -1,11 +1,13 @@
 # Examples
 
-Two finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
+Finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
 
 | Example | Engine | What it shows |
 |---|---|---|
 | [text-film](text-film/) | `ffmpeg` | scenes, fades, colored backgrounds and captions from JSON files, without any code |
 | [animated-film](animated-film/) | `motion` | five animated scenes cut to the beat, music written in Python and highlighted captions |
+| [gsap-film](gsap-film/) | `motion` | a GSAP timeline with text splitting, a bar and a counter. It needs [two files of GSAP](#animation-libraries) |
+| [anime-film](anime-film/) | `motion` | an anime.js timeline that moves a grid of dots. It needs [one file of anime.js](#animation-libraries) |
 
 ```sh
 reels render examples/text-film
@@ -13,6 +15,23 @@ reels render examples/animated-film
 ```
 
 Each film is saved in the `out/` folder of its example, which git ignores.
+
+## Animation libraries
+
+The last two films use libraries of other projects. This repository does not contain them, so put the files into `film/vendor/` first. Git ignores that folder.
+
+| Example | Files for `film/vendor/` | Where they are | License |
+|---|---|---|---|
+| gsap-film | `gsap.min.js`, `SplitText.min.js` | folder `dist` of the npm package `gsap` | [free license of GSAP](https://gsap.com/community/standard-license/) |
+| anime-film | `anime.esm.min.js` | folder `dist/bundles` of the npm package `animejs` | [MIT](https://github.com/juliangarnier/anime/blob/master/LICENSE.md) |
+
+With Node.js, these commands download the packages into `work/libraries/`, which git ignores too:
+
+```sh
+npm install --prefix work/libraries --ignore-scripts gsap@3.15.1 animejs@5.1.0
+```
+
+Then copy the files from `work/libraries/node_modules/`. Without them the render stops and names the missing files. [Timelines of GSAP and anime.js](../docs/architecture/03-providers.md#timelines-of-gsap-and-animejs) explains how the films follow the time of the film.
 
 ## Every stage
 
@@ -32,4 +51,4 @@ The scenes of the animated film follow the lengths in `data/timeline.json`. One 
 
 ## Licenses
 
-The graphics are drawn by the code and the sound is made by `film/score.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).
+The graphics are drawn by the code and the sound is made by `film/score.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). GSAP and anime.js are not part of this repository and keep their own licenses. Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).

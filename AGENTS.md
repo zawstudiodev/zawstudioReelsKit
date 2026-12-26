@@ -22,7 +22,7 @@ Codex, Claude Code and other agents working in this repository read this file.
 | [.agents/skills/](.agents/skills/) | skill instructions (`SKILL.md`) |
 | [docs/architecture/09-store-assets.md](docs/architecture/09-store-assets.md) | layout of `work/` and shared assets |
 | [templates/project/](templates/project/) | sample project with a working animation, copied by `reels init` |
-| [examples/](examples/README.md) | two finished films to learn from |
+| [examples/](examples/README.md) | finished films to learn from |
 
 ## Working with the code
 

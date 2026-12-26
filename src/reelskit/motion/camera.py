@@ -10,6 +10,7 @@ from time import monotonic
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from reelskit.motion.libraries import where_to_get
 from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import theme
@@ -168,6 +169,8 @@ class Camera:
             message = f"cannot load {path} (status {response.status})"
             if response.status == HTTPStatus.FORBIDDEN and path != response.url:
                 message = _refusal(response)
+            elif response.status == HTTPStatus.NOT_FOUND and (advice := where_to_get(path)):
+                message += f": {advice}"
             if posixpath.basename(path) != "favicon.ico" and message not in self.errors:
                 self.errors.append(message)
 

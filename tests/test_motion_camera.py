@@ -175,6 +175,7 @@ class MissingFileTests(unittest.TestCase):
                 ("index.html", 200),
                 ("missing.png?v=1", 404),
                 ("missing.png?v=2", 404),
+                ("vendor/gsap.min.js?v=3", 404),
                 ("missing.png%20(1).png", 404),
                 ("scenes/Zdj%C4%99cie%201.png", 404),
                 ("../../../brand/%C5%BC/logo.svg?v=1", 403),
@@ -195,6 +196,8 @@ class MissingFileTests(unittest.TestCase):
             str(error.exception).removeprefix("the film page did not start: ").split("; "),
             [
                 "cannot load missing.png (status 404)",
+                "cannot load vendor/gsap.min.js (status 404): the kit does not contain GSAP. Take gsap.min.js from "
+                "the folder dist of the npm package gsap and put it at this path",
                 "cannot load missing.png (1).png (status 404)",
                 "cannot load scenes/Zdjęcie 1.png (status 404)",
                 "cannot load work/brand/ż/logo.svg (status 403): the reason",
