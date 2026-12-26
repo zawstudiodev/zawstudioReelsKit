@@ -294,6 +294,7 @@ It uploads and publishes nothing, and needs no account. Without `--platform` it 
 | post text | `publish.tiktok.md` in the project for TikTok, and `publish.md` for every platform without a file of its own |
 
 A project without captions or without a post text gets the other files, and a note says what is missing. Another shape has [its name](13-render-settings.md#shape) in the files of the film and the cover.
+Only `out/cover.png` counts as your own cover, for another shape for example `out/cover.1x1.png`. The export does not use one that `reels cover --out` saved under another name or as JPEG.
 Write and correct the post text in the project, because every export replaces the files in the folders. It deletes none: when a text is gone from the project, a `[WARN]` names the old file.
 
 Platforms with the same film share one file on the disk when the file system allows it, so edit a copy and not the file itself. The film in `out/my-film.mp4` stays as it is.
