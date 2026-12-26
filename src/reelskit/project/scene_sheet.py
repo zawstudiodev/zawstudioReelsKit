@@ -26,6 +26,7 @@ TITLE_SIZE, TEXT_SIZE, LINE = 22, 16, 22
 INK, GRAY, SHADE, WHITE = "#1F2328", "#57606A", "#D0D7DE", "#FFFFFF"
 NAME, WORKERS = "sheet", 4
 ROUNDED_S = 0.001
+NUMBER_HEIGHT = LINE + 4
 
 type Size = tuple[int, int]
 
@@ -45,9 +46,12 @@ class Layout:
 
 
 def shown_size(size: Size) -> Size:
-    """Fit a picture into a square, so that upright and wide recordings can stand next to each other."""
+    """Fit a picture into a square, so that upright and wide recordings can stand next to each other.
+
+    A very flat one is stretched to the height of its number, which would cover the time below it.
+    """
     share = LONGEST_SIDE / max(size)
-    return max(1, round(size[0] * share)), max(1, round(size[1] * share))
+    return max(1, round(size[0] * share)), max(NUMBER_HEIGHT, round(size[1] * share))
 
 
 def layout(recordings: Collection[Recording], scenes: int) -> Layout:
@@ -96,7 +100,7 @@ def _draw_picture(canvas: Canvas, place: Size, size: Size, pixels: bytes, number
         canvas.rectangle(x, y, width, height, SHADE)
         canvas.labels.append(Label(x + width // 2, y + height // 2, "no picture", TEXT_SIZE, GRAY, 0.5))
     badge = text_width(number, TEXT_SIZE) + GAP
-    canvas.rectangle(x, y, badge, LINE + 4, INK)
+    canvas.rectangle(x, y, badge, NUMBER_HEIGHT, INK)
     canvas.labels.append(Label(x + badge // 2, y + 18, number, TEXT_SIZE, WHITE, 0.5))
 
 
