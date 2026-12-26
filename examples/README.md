@@ -24,6 +24,8 @@ Each film is saved in the `out/` folder of its example, which git ignores.
 6. **Render.** `reels render examples/animated-film` makes the film and checks its loudness and file size.
 7. **Cover.** `reels cover examples/animated-film --at 7.9 --grid` saves a sharp picture for the profile.
 
+The [accessibility review](../docs/accessibility-review.md) of both films shows what a viewer who cannot hear or see well would miss.
+
 ## Make it yours
 
 Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font` and the `file` of the captions in `film.json`, or `page` and `score` in `motion.json`. In the animated film, change the font address in `film/style.css` to `/examples/assets/fonts/ArchivoBlack-Regular.ttf` or to your own font. The copy may read `examples/assets/`, because `allow_folders` in its `motion.json` names that folder.

@@ -18,4 +18,4 @@ One file per topic. Each one says what the part is, how it works in the code and
 | [12-python-environment.md](12-python-environment.md) | Python 3.14 and tooling | `pyproject.toml` |
 | [13-render-settings.md](13-render-settings.md) | fps, size and quality recommendations | `delivery/` |
 
-Other documents: [research](../research.md), [skills](../skills.md), [roadmap](../roadmap.md).
+Other documents: [research](../research.md), [skills](../skills.md), [accessibility review of the examples](../accessibility-review.md), [roadmap](../roadmap.md).

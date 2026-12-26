@@ -19,7 +19,8 @@ Goal: find the flaws before the viewer does. A render without errors is not yet 
 6. **Sound:** `reels loudness <file>`, without `[FAIL]` and `[WARN]`. Listen to the loudest and quietest moments that it names.
    Then run `reels wave work/projects/<slug>`, open `out/wave.png` and check every place from the printed list: silence, peaks above the limit,
    and hits more than 2 frames away from a scene change.
-7. List the flaws in a table with time, problem and fix. Correct every serious one and go back to step 1.
+7. **Accessibility:** follow `reel-accessibility-review` for captions, contrast, reading time and flashing light.
+8. List the flaws in a table with time, problem and fix. Correct every serious one and go back to step 1.
 
 ## Questions
 

@@ -20,6 +20,7 @@ The skills come with the repository, not with the installed package. `reels skil
 | Music and effects | [`reel-sound-design`](../.agents/skills/reel-sound-design/SKILL.md) | `film/score.py`, −14 LUFS |
 | Render settings | [`reel-render-settings`](../.agents/skills/reel-render-settings/SKILL.md) | fps, size and quality with a reason |
 | Editor's review | [`reel-quality-review`](../.agents/skills/reel-quality-review/SKILL.md) | list of flaws with times and fixes |
+| Accessibility | [`reel-accessibility-review`](../.agents/skills/reel-accessibility-review/SKILL.md) | report with a limit, a result and a fix for every point, [as for the examples](accessibility-review.md) |
 | Assets | [`reel-store-assets`](../.agents/skills/reel-store-assets/SKILL.md) | manifest entry with a matching sum |
 | CI checks | [`reel-ci-runner`](../.agents/skills/reel-ci-runner/SKILL.md) | `reels ci` result |
 | Publishing | [`reel-publish-copy`](../.agents/skills/reel-publish-copy/SKILL.md) | caption and hashtags (draft) |
