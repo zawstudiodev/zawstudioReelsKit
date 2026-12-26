@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import BinaryIO, cast
 from urllib.parse import quote
@@ -21,6 +21,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
+from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.score import run_score
@@ -319,14 +320,23 @@ def _clip_pictures(
 
 
 def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
+    track = compose_track(spec, root, target)
+    return None if track is None else track.file
+
+
+def compose_track(spec: MotionSpec, root: Path, target: Path) -> Track | None:
+    """Save the sound of the score. One finished sound keeps its loudness, and a dictionary is mixed by the kit."""
     if spec.score is None:
         return None
     progress.start("sound")
+    from reelskit.motion.score_tracks import save_mix
     from reelskit.sound.mix import write_wav
 
     sound = run_score(root / spec.score, spec.score)
     try:
-        return write_wav(target, sound)
+        if isinstance(sound, Mapping):
+            return save_mix(sound, spec.duration, spec.audio_lufs, target)
+        return Track(write_wav(target, sound), "anull")
     except (TypeError, ValueError) as error:
         raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
 
@@ -342,19 +352,23 @@ def render(
     span: Span | None = None,
     on_length: LengthReport | None = None,
     inspect: Inspection[None] | None = None,
+    on_sound: SoundReport | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
     span = span or Span(0, spec.frames, spec.fps)
     with replacing(out) as target, _render_folder() as temporary:
         folder = Path(temporary)
-        audio = compose_score(spec, root, folder / "score.wav")
+        audio = compose_track(spec, root, folder / "score.wav")
+        if on_sound is not None:
+            on_sound(audio)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
         segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:
-            command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
+            command += ["-ss", f"{span.start:.6f}", "-i", str(audio.file)]
+            command += ["-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
         picture = f"{video_filter(size.width, size.height)},{progress.FRAME_FILTER}"
         command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
         command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(target)]

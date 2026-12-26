@@ -141,7 +141,7 @@ reels check work/projects/my-film --json
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
-| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
+| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
@@ -150,7 +150,7 @@ reels check work/projects/my-film --json
 | `loop` | `loop` with `film`, `smooth`, and the results for `picture` and `sound` |
 | `loudness` | `file`, `loudness_lufs`, `target_lufs`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
-| `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
+| `beats` | `music` with `file`, `from_s`, `to_s` and `at_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
@@ -250,6 +250,7 @@ A new command needs no code for this, because every message that it prints with 
 | `composition.no_picture` | `the composition has no picture at 5.5 s` |
 | `scene.time` | `film.json: scenes item 1: scene 'Hello': start must be lower than end` |
 | `scene.after_film` | `film.json: scene 2 ends after the film (9 s > 4 s)` |
+| `scene.name` | `film.json: scenes 1 and 3 have the same name 'menu', give each scene its own` |
 | `scene.empty` | `film.json: scenes item 2: text cannot be empty` |
 | `scene.text_time` | `film.json: scenes item 1: text 2: start is 9, it must be from 0 s and before 4 s, the time of the scene` |
 | `scene.unused_fields` | `film.json: scenes item 1: color, size: not used with texts, each of the texts has its own` |
@@ -273,11 +274,20 @@ A new command needs no code for this, because every message that it prints with 
 | `audio.volume` | `film.json: audio: volume must be above 0 and at most 1` |
 | `audio.time` | `audio starts at 40 s, but song.wav lasts 30.0 s` |
 | `audio.fades` | `film.json: audio: the fades are longer than the film` |
+| `audio.role` | `film.json: tracks item 2: role must be voice, music or effect, not 'sfx'` |
+| `audio.scene` | `film.json: track 2: no scene has the name 'mneu', did you mean 'menu'?` |
+| `audio.start` | `film.json: track 2: starts at 9 s, but the film ends at 8 s, choose a lower at` |
+| `audio.cut` | `film.json: track 2: the film ends 0.40 s before the end of work/assets/music/whoosh.wav, start it earlier, or add fade_out_s` |
+| `audio.not_checked` | `film.json: ffprobe not found in PATH, so the length of the files in tracks was not checked` |
 | `audio.together` | `film.json: audio cannot be used together with voice or music: use voice and music for a voice with music, or only audio for one sound file` |
 | `audio.ducking` | `film.json: duck_db must be from 0 to 30, not 50` |
 | `audio.voice_level` | `voice is 12 dB above the music` |
 | `audio.unreadable` | `cannot read any sound from song.wav` |
 | `audio.silent` | `the chosen part of song.wav is silent` |
+| `stems.no_sound` | `the film has no sound of its own, so there are no stems to save. Render it without --stems` |
+| `stems.one_sound` | `compose() returns one finished sound, so there are no stems to save. Return a dictionary with a sound for each role: {"voice": ..., "music": ..., "effect": ...}` |
+| `stems.composition` | `--stems does not work with a composition, because HyperFrames gives one finished sound` |
+| `stems.old_file` | `out/my-film.music.wav is from an earlier render, so it does not belong to the new film. Delete it` |
 | `footage.skipped` | `footage/clip.mov is left out of the recommendation: the file is empty` |
 | `footage.unusable` | `no clip can be used, so the recommendation is the same as without footage` |
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |
@@ -317,6 +327,7 @@ A new command needs no code for this, because every message that it prints with 
 | `loudness.measured` | `loudness -14.1 LUFS (target -14)` |
 | `loudness.peak` | `true peak -1.5 dB (limit -1): the highest point of the sound wave, also between two samples` |
 | `loudness.peak_high` | `true peak -0.2 dB is above the limit of -1 dB, so the sound can distort when an app compresses it again: lower its loudest moments, or make the whole sound at least 0.8 dB quieter` |
+| `loudness.limited` | `the peaks are already at -2.5 dB, so the film cannot be louder: lower the volume of its sharpest sounds, such as clicks, or add music` |
 | `loudness.too_short` | `the sound track is shorter than 0.4 seconds, too short to measure: my-film.mp4` |
 | `loudness.silent` | `the sound track is silent: my-film.mp4` |
 | `loudness.no_sound` | `the file has no sound track: my-film.mp4` |

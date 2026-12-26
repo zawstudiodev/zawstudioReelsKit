@@ -18,9 +18,10 @@ from reelskit.delivery.video_input import sound_input
 from reelskit.film import clips
 from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clips import Part
-from reelskit.film.ducking import film_sound
-from reelskit.film.soundtrack import Track, mix, tone
+from reelskit.film.ducking import VOICE_LUFS, film_sound
+from reelskit.film.soundtrack import SoundReport, Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
+from reelskit.film.tracks import film_mix
 
 BOX_WORK = 2
 LOGO_FILE = "logo.png"
@@ -176,6 +177,12 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
 @contextmanager
 def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
     """Yield the own sound of the film mixed with the sound of the clips. A film without both gets the plain tone."""
+    if spec.tracks:
+        with tempfile.TemporaryDirectory(prefix="reels-tracks-") as temporary:
+            folder = Path(temporary)
+            videos = clips.sound_tracks(parts, spec.fps, VOICE_LUFS, folder)
+            yield film_mix(spec, root, videos, folder)
+        return
     with film_sound(spec, root) as own, tempfile.TemporaryDirectory(prefix="reels-sound-") as temporary:
         folder = Path(temporary)
         if videos := clips.sound_tracks(parts, spec.fps, spec.audio_lufs, folder):
@@ -194,10 +201,20 @@ def _work(spec: FilmSpec, frames: range) -> list[float]:
     return list(accumulate((1 + BOX_WORK * share for share in shares), initial=0.0))
 
 
-def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
+def render(
+    spec: FilmSpec,
+    root: Path,
+    out: Path,
+    size: Size,
+    quality: Quality,
+    span: Span | None = None,
+    on_sound: SoundReport | None = None,
+) -> Path:
     spec = with_captions(spec, root)
     parts = clips.read_parts(spec, root)
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
+        if on_sound is not None:
+            on_sound(track)
         frames = span.frames if span else range(round(spec.duration_s * spec.fps))
         progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
         _run(spec, root, build_command(spec, target, size, quality, span, track, parts), target, frames.start)

@@ -12,6 +12,7 @@ from unittest import mock
 from reelskit import doctor
 from reelskit.cli import console
 from reelskit.cli.app import main
+from reelskit.cli.codes import identify
 from reelskit.delivery.loop import Loop
 from reelskit.delivery.picture_check import Part, allowed_parts
 from reelskit.delivery.profiles import PLATFORMS
@@ -528,7 +529,7 @@ class RenderEventTests(unittest.TestCase):
         events = self.render(lambda *arguments: arguments[2], "--from", "1", "--to", "3", "--fps", "30")
         self.assertEqual(self.code, 0)
         self.assertEqual(self.job.call_args.args[2], full.with_name("reel.preview.mp4"))
-        self.assertEqual(self.job.call_args.args[-1], Span(30, 90, 30))
+        self.assertEqual(self.job.call_args.args[5], Span(30, 90, 30))
         details = events[-1]["properties"]
         self.assertEqual((details["preview"], details["from"], details["to"]), (True, 1, 3))
 
@@ -661,6 +662,20 @@ class RenderEventTests(unittest.TestCase):
                 self.assertEqual(
                     "".join(line for line in shown.getvalue().splitlines(True) if "music" in line), expected
                 )
+
+    def test_render_names_the_clips_that_are_too_loud_under_the_voice(self) -> None:
+        shown = io.StringIO()
+        with (
+            contextlib.redirect_stderr(shown),
+            mock.patch("reelskit.cli.render.loud_clips", return_value={2: 6, 3: -1}),
+        ):
+            self.render(lambda *arguments: arguments[2], "--from", "1", "--to", "3")
+        advice = "it needs at least 10 dB to be clear: lower the volume of the clip"
+        messages = [f"voice is 6 dB above the clip in scene 2, {advice}"]
+        messages += [f"voice is 1 dB below the clip in scene 3, {advice}"]
+        self.assertEqual(self.code, 0)
+        self.assertIn("".join(f"[WARN] {message}\n" for message in messages), shown.getvalue())
+        self.assertEqual({identify(message)[0] for message in messages}, {"audio.voice_level"})
 
     def test_unusable_voice_stops_the_render(self) -> None:
         with mock.patch("reelskit.cli.render.voice_over_music", side_effect=ValueError("voice.wav is silent")):

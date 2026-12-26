@@ -11,10 +11,11 @@ def run_score(file: Path, name: str) -> Any:
     try:
         compose = runpy.run_path(str(file)).get("compose")
         sound = compose() if callable(compose) else None
-    except Exception as error:
+    except (Exception, SystemExit) as error:
         lines = [frame.lineno for frame in traceback.extract_tb(error.__traceback__) if frame.filename == str(file)]
         place = f"{name}, line {lines[-1]}" if lines else name
-        raise ValueError(f"{place}: {type(error).__name__}: {error}") from error
+        reason = "a score cannot end the render, remove exit()" if isinstance(error, SystemExit) else error
+        raise ValueError(f"{place}: {type(error).__name__}: {reason}") from error
     if not callable(compose):
         raise ValueError(f"{name} has no compose() function")
     if sound is None:
