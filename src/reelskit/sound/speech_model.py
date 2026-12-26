@@ -135,7 +135,7 @@ def _joined(pieces: list[Any]) -> SpokenWord:
     return SpokenWord(text, float(pieces[0].start), float(pieces[-1].end))
 
 
-def transcribe(samples: bytes, folder: Path, language: str | None) -> list[SpokenWord]:
+def transcribe(samples: bytes, folder: Path, language: str | None, hint: str = "") -> list[SpokenWord]:
     """Recognize speech in mono floats with 16 000 samples per second, on the processor of this computer."""
     import numpy as np
     from faster_whisper import WhisperModel
@@ -144,5 +144,6 @@ def transcribe(samples: bytes, folder: Path, language: str | None) -> list[Spoke
     if language is not None and language not in model.supported_languages:
         raise unknown_language(language)
     sound = np.frombuffer(samples, "<f4")
-    segments, _ = model.transcribe(sound, language=language, word_timestamps=True, vad_filter=True)
+    options = {"language": language, "word_timestamps": True, "vad_filter": True, "initial_prompt": hint or None}
+    segments, _ = model.transcribe(sound, **options)
     return [word for segment in segments for word in _whole_words(segment.words or ())]

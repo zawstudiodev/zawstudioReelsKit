@@ -29,14 +29,17 @@ def uses_filter(model: str) -> bool:
     return model not in speech_model.MODELS and Path(model).is_file()
 
 
-def find_words(recording: Path, model: str = speech_model.DEFAULT, language: str | None = None) -> list[SpokenWord]:
+def find_words(
+    recording: Path, model: str = speech_model.DEFAULT, language: str | None = None, hint: str = ""
+) -> list[SpokenWord]:
     """Return every word of a recording with its start and end in seconds, in the order of speech.
 
     ``model`` is a name from ``speech_model.MODELS``, a folder with a converted model or a ``ggml`` file of
-    whisper.cpp. It must be on this computer already. Without a language the model finds it on its own.
+    whisper.cpp. It must be on this computer already. Without a language the model finds it on its own. ``hint`` is a
+    text with words that the model should write, only faster-whisper uses it.
     """
     if uses_filter(model):
         speech_filter.require()
         return in_order(speech_filter.transcribe(_samples(recording), RATE, Path(model), language))
     folder = speech_model.require(model)
-    return in_order(speech_model.transcribe(_samples(recording), folder, language))
+    return in_order(speech_model.transcribe(_samples(recording), folder, language, hint))

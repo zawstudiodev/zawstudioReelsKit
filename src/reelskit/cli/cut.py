@@ -13,7 +13,7 @@ from reelskit.delivery.file_type import require_type
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.profiles import QUALITIES
 from reelskit.delivery.recording import Recording, file_comment
-from reelskit.project import captions, cut_captions, cut_list
+from reelskit.project import captions, cut_captions, cut_list, cut_marks
 from reelskit.project.backup import write_file
 from reelskit.project.cut_captions import Moved, Span
 from reelskit.schema import SpecError
@@ -88,6 +88,14 @@ def _warn_about_captions(target: Path, recording: Path) -> None:
         )
 
 
+def _warn_about_marks(project: Path, cuts: Sequence[cut_list.Cut]) -> None:
+    if marked := sum(1 for cut in cuts if cut_marks.reason_of(cut)):
+        console.warning(
+            f"parts marked as filler words or repeated takes that are still in the clip: {marked}. "
+            f"`reels fillers {project} --remove` takes them out"
+        )
+
+
 def _cut(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     if not (project / "data").is_dir():
@@ -102,6 +110,7 @@ def _cut(args: argparse.Namespace) -> int:
     clip = plan([(recordings[cut.file], cut.from_, cut.to, cut.speed) for cut in cuts])
     spans = _spans(cuts, clip)
     _show(cuts, spans)
+    _warn_about_marks(project, cuts)
     _render(clip, out, args.quality)
     target = _captions_of(out) if args.out else project / "data" / captions.FILE_NAME
     if texts:

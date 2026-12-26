@@ -16,14 +16,19 @@ def _language(text: str) -> str:
     return text
 
 
-def add_options(command: argparse.ArgumentParser) -> None:
+def add_options(
+    command: argparse.ArgumentParser,
+    *,
+    language_help: str = "language of the recording, such as en (default: found)",
+    yes_help: str = "download a missing speech model without a question",
+) -> None:
     names = ", ".join(speech_model.MODELS)
     command.add_argument(
         "--model",
         help=f"speech model: {names}, a folder or a ggml file for ffmpeg (default: {speech_model.DEFAULT})",
     )
-    command.add_argument("--language", type=_language, help="language of the recording, such as en (default: found)")
-    command.add_argument("--yes", action="store_true", help="download a missing speech model without a question")
+    command.add_argument("--language", type=_language, help=language_help)
+    command.add_argument("--yes", action="store_true", help=yes_help)
 
 
 def requested(args: argparse.Namespace) -> bool:

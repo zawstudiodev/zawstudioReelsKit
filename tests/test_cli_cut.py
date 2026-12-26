@@ -133,6 +133,13 @@ class CutCommandTests(unittest.TestCase):
         self.write(self.part(0, 1), self.part(0, 1, "video/wide.mp4"))
         self.assertEqual([code for code, _ in self.messages()], ["cuts.shapes", "cuts.saved"])
 
+    def test_marked_parts_stay_with_a_warning(self) -> None:
+        self.write(self.part(0, 2), self.part(2, 3, note="filler: um"), self.part(3, 4, note="filler shot"))
+        code, text = self.messages()[0]
+        self.assertEqual(code, "fillers.in_clip")
+        self.assertRegex(text, r"still in the clip: 1\. `reels fillers .+ --remove` takes them out$")
+        self.assertEqual(self.clip.read_bytes(), b"standard 120")
+
     def test_missing_parts_of_the_command(self) -> None:
         self.assertEqual(self.messages("--out", "clip.mov", code=2)[0][1], "--out must end with .mp4, not 'clip.mov'")
         with mock.patch.object(shutil, "which", return_value=None):

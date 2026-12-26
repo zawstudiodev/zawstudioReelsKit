@@ -380,6 +380,24 @@ A new command needs no code for this, because every message that it prints with 
 | `cuts.captions_copy` | `copy of the old captions saved: work/projects/my-film/data/captions.backup-1.json` |
 | `cuts.captions_kept` | `work/projects/my-film/data/captions.json was not changed, because no recording has captions of its own. If its times belong to a recording, copy it to work/projects/my-film/video/talk.captions.json and cut again` |
 | `cuts.captions_text` | `talk.srt has no word times. These captions lost a part of their time and keep their whole text, compare them with the clip: 2, 3` |
+| `fillers.no_language` | `name the language of the recording, for example --language en` |
+| `fillers.options` | `--remove does not search, so --language has no use` |
+| `fillers.no_list` | `no work/projects/my-film/data/cuts.json yet, name a recording: --file video/talk.mp4` |
+| `fillers.no_recording` | `no recording talk.mp4, write its path from the project folder, like video/talk.mp4` |
+| `fillers.one_recording` | `--transcript is about one recording, but the list has video/oven.mov and video/talk.mp4` |
+| `fillers.no_times` | `talk.srt: caption 1 has no word times, so its words cannot be marked` |
+| `fillers.wrong_list` | `fillers.json: en must be a list of words, for example {"en": ["like", "you know"]}` |
+| `fillers.unknown` | `no filler words for the language de, so only takes are marked. Add them to work/projects/my-film/data/fillers.json` |
+| `fillers.no_words` | `no words found in video/oven.mov, so its parts stay as they are` |
+| `fillers.old_list` | `the cut list as it was before: work/projects/my-film/data/cuts.backup-1.json` |
+| `fillers.marked` | `4 filler words and 1 repeated take marked, 5.2 s: work/projects/my-film/data/cuts.json` |
+| `fillers.next` | `` Nothing is cut yet. Read the list and delete the note of a part that you want to keep. `reels fillers work/projects/my-film --remove` takes out the others. `` |
+| `fillers.in_clip` | `` parts marked as filler words or repeated takes that are still in the clip: 5. `reels fillers work/projects/my-film --remove` takes them out `` |
+| `fillers.no_marks` | `no part is marked in work/projects/my-film/data/cuts.json` |
+| `fillers.all_marked` | `every part of the list is marked, so nothing would stay. Delete the note of a part to keep it` |
+| `fillers.refused` | `Nothing was removed, the marks stay in the list.` |
+| `fillers.removed` | `5 marked parts taken out, 6 left: work/projects/my-film/data/cuts.json` |
+| `fillers.clip` | `` `reels cut work/projects/my-film` makes the clip. `` |
 | `wave.place` | `1. 0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change` |
 | `wave.no_changes` | `` scene changes are unknown, because my-film.mp4 is missing: render the film with `reels render` to compare the hits with them `` |
 | `wave.no_sound` | `the film has no sound to show: motion.json has no score, a Python file with compose()` |

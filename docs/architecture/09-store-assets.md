@@ -8,7 +8,7 @@ Everything private lives in `work/`. Git ignores the whole folder and `reels ini
 work/
   projects/<slug>/     one reel
     brief.md           goal and decisions
-    data/              reel.json, motion.json, cuts.json
+    data/              reel.json, motion.json, cuts.json, fillers.json
     film/              scenes, animation, music
     assets/            images used only by this reel
     video/             source footage and the clip from reels cut

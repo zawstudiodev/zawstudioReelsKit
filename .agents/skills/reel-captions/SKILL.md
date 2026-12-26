@@ -26,6 +26,8 @@ Text first, timing second. Captions are only as good as the text behind them.
    file that you import. For a `[WARN]` about the reading time, give the caption more time or shorten the text. For
    missing characters, use a font that has them. Import again with `--replace`.
    For a recording that `reels cut` joins from parts, save the file next to it as `talk.srt` for `talk.mp4`: every cut moves its captions.
+   Take out filler words and repeated takes before the first cut: `reels fillers work/projects/<slug> --file video/talk.mp4 --language en`
+   marks them. Show the user the table and use `--remove --yes` only after their answer.
    When the recording was cut again in another program, move the saved captions instead: `--shift -0.4 --from 12`, `--scale 0.96` or
    `--merge 0.8`. Show the user the table from `--dry-run` first.
 7. **Show.** In an animated film use `captions()` from `motion.js`, described in `docs/architecture/02-pipeline.md`. Style

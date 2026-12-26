@@ -147,8 +147,13 @@ class TranscribeTests(unittest.TestCase):
         self.assertEqual(self.words(), [])
         self.build.assert_called_once_with("folder", device="cpu", compute_type="int8")
         self.recognizer.transcribe.assert_called_once_with(
-            (b"sound", "<f4"), language="en", word_timestamps=True, vad_filter=True
+            (b"sound", "<f4"), language="en", word_timestamps=True, vad_filter=True, initial_prompt=None
         )
+
+    def test_hint_shows_the_model_which_words_to_write(self) -> None:
+        self.recognizer.transcribe.return_value = (iter(()), None)
+        speech_model.transcribe(b"sound", Path("folder"), "en", "Um, uh.")
+        self.assertEqual(self.recognizer.transcribe.call_args.kwargs["initial_prompt"], "Um, uh.")
 
     def test_pieces_of_a_word_are_joined(self) -> None:
         found = self.words([(" Our", 0, 0.3), (" well", 0.3, 0.6), ("-known", 0.6, 0.9), (" shop.", 1, 1.4)])

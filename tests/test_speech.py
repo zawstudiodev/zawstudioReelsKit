@@ -27,7 +27,7 @@ class FindWordsTests(unittest.TestCase):
         with folder as require, mock.patch.object(speech_model, "transcribe", return_value=WORDS) as transcribe:
             found = speech.find_words(self.recording)
         require.assert_called_once_with("small")
-        transcribe.assert_called_once_with(b"sound", Path("cache"), None)
+        transcribe.assert_called_once_with(b"sound", Path("cache"), None, "")
         self.assertEqual(found, [WORDS[0], SpokenWord("there.", 1.4, 1.41)])
 
     def test_model_file_uses_the_filter_of_ffmpeg(self) -> None:

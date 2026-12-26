@@ -21,6 +21,7 @@ flowchart LR
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels cut <folder>` | footage | joins the parts of your recordings that [`data/cuts.json`](#datacutsjson) names to one clip, `video/cut-01.mp4`, and moves their captions; the recordings stay as they are |
+| `reels fillers <folder> --language en` | footage | marks [filler words and repeated takes](#filler-words-and-repeated-takes) in the cut list; `--remove` takes them out after a question |
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
@@ -914,6 +915,65 @@ Fields that the kit does not know, such as `speaker`, stay in the file, although
 The kit does not hear who speaks. `Anna:` does not stop it either, because a sentence can start in the same way: "Remember: check the chain".
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
+
+## Filler words and repeated takes
+
+`reels fillers <folder>` finds words such as "um" and sentences that you started again. They have sound, so a search for silence leaves them in. It marks them in [`data/cuts.json`](#datacutsjson) and cuts nothing:
+
+```sh
+reels fillers work/projects/launch --file video/talk.mp4 --language en
+reels fillers work/projects/launch --remove
+reels cut work/projects/launch
+```
+
+```text
+part  recording       from      to        marked as      text
+----  --------------  --------  --------  -------------  -----------------------
+2     video/talk.mp4  0:02.580  0:04.760  repeated take  We open on Monday at...
+4     video/talk.mp4  0:08.440  0:09.320  filler         Umm,
+6     video/talk.mp4  0:10.320  0:10.760  filler         uh,
+[OK] 2 filler words and 1 repeated take marked, 3.5 s: work/projects/launch/data/cuts.json
+```
+
+1. The first command makes the list. Each mark is a part of its own, and its `note` holds the reason and the text: `"note": "filler: Umm,"`.
+2. Read the list. **Delete the `note` of a part that you want to keep.** You can also give another part such a note, then it counts as marked.
+3. `--remove` shows what is still marked, asks, and takes these parts out of the list. `reels cut` then makes the clip. Before that it keeps every marked part and says so in a `[WARN]`.
+
+| Option | Result |
+|---|---|
+| `--language en` | the language of the recording, always needed, because `er` is a filler in English and a word in German |
+| `--file video/talk.mp4` | starts the list again with the whole recording; without it the command searches all parts of the list and keeps their order, speeds and notes |
+| `--transcript talk.vtt` | takes the words from captions with word times and not from a model; for a list with one recording |
+| `--model base`, `--yes` | the [speech model](#captions-from-a-recording) on your computer, as for captions; `--yes` answers every question of this command with yes |
+| `--remove` | takes the marked parts out of the list after a question |
+
+A command that changes the list keeps the old one as `data/cuts.backup-1.json`. A new search removes the old marks first, so it also marks again what you decided to keep.
+
+### Which words are fillers
+
+| Language | Words |
+|---|---|
+| `en` | um, uh, uhm, ah, er, erm, hm |
+| `pl` | y, ym, e, em, ehm, hm |
+
+Longer sounds such as `ummm` and `Yyy...` count too. For your own words or another language write `data/fillers.json` in the project. Its words are added to the table:
+
+```json
+{ "en": ["like", "you know"], "pl": ["jakby"], "de": ["äh", "ähm"] }
+```
+
+Every "like" is then marked, also in "I like it", so read the list with care. Without words for a language the command marks only repeated takes.
+
+### What counts as a repeated take
+
+A sentence of three or more words that starts again within 15 s, with 9 of 10 words the same. All attempts are marked except the last one, also an attempt that stops in the middle.
+The attempt has to end with a comma, another mark or a pause of 0.3 s. Two sentences that differ only in the last word count from six words on, so "We have bread. We have rolls." stays.
+
+### Limits
+
+- A speech model can leave out a filler word or write another one, such as `ah` for `uh`. The kit gives the list to the model as an example, and in our tests faster-whisper then wrote the missing words. The `whisper` filter of ffmpeg has no such option and finds fewer.
+- The times of a word can be wrong by about 0.1 s, more after a pause. Listen to the clip.
+- [CrisperWhisper](https://github.com/nyrahealth/CrisperWhisper) is a model that keeps filler words. Its weights are free only for non-commercial use (read on 2026-12-26), so the kit does not offer it. With a license you can give a converted folder to `--model`. This was not tested.
 
 ## `data/timeline.json`
 

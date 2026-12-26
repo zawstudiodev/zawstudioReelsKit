@@ -119,6 +119,7 @@ QUOTED = (
         "cuts.wrong_value",
         "cuts.json: cuts item 1: file must be a path in the project, for example video/a.mp4, not '{}'",
     ),
+    ("fillers.wrong_list", "fillers.json: '{}' is not a language code such as en or pl"),
     ("captions.unknown_fields", "captions.json has fields that this version does not know, they stay as they are: {}"),
     ("versions.left_out", "a version is left out: {}"),
     ("flashing.frames", "Frames of these moments (3): {}"),
@@ -154,6 +155,8 @@ NAMED = (
         "{} has no word times. These captions lost a part of their time and keep their whole text, "
         "compare them with the clip: 2",
     ),
+    ("fillers.no_times", "{}: caption 1 has no word times, so its words cannot be marked"),
+    ("fillers.no_words", "no words found in {}, so its parts stay as they are"),
     ("assets.path", "{}: asset path is not allowed: ../song.wav"),
     ("assets.duplicate", "{}: duplicate id"),
     ("assets.kind", "{}: unknown kind 'melody'"),

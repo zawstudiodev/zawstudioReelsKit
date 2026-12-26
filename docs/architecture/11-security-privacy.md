@@ -92,7 +92,7 @@ HyperFrames compositions are served by HyperFrames, so these rules do not apply 
 
 - No telemetry. Events stay on the local disk.
 - An agent does not send data to external services without consent.
-- `reels captions --from-audio` hears a recording on this computer. The only connection it can make is the download of a speech model, after a question.
+- `reels captions --from-audio` and `reels fillers` hear a recording on this computer. The only connection they can make is the download of a speech model, after a question.
 - Email addresses, phone numbers and client data do not reach the repository or the logs.
 
 ## Limits

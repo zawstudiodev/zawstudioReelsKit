@@ -443,6 +443,36 @@ CATALOGUE = (
             r"with the clip: \d+(, \d+)*( and \d+ more)?$"
         ),
     ),
+    ("fillers.no_language", r"^name the language of the recording, for example --language en$"),
+    ("fillers.options", r"^--(remove|transcript) .+, so --\w+ has no use$"),
+    ("fillers.no_list", r"^no .+ yet, name a recording: --file video/talk\.mp4$"),
+    (
+        "fillers.no_recording",
+        (
+            r"^(no recording .+, write its path from the project folder, like video/talk\.mp4"
+            r"|.+ is made by `reels cut`, name the recording that it comes from)$"
+        ),
+    ),
+    ("fillers.one_recording", r"^--transcript is about one recording, but the list has .+$"),
+    ("fillers.no_times", r": caption \d+ has no word times, so its words cannot be marked$"),
+    (
+        "fillers.wrong_list",
+        (
+            r"^fillers\.json: ('.*' is not a language code such as en or pl"
+            r"|[a-z]+ must be a list of words, for example \{.+\})$"
+        ),
+    ),
+    ("fillers.unknown", r"^no filler words for the language [a-z]+, so only takes are marked\. Add them to .+$"),
+    ("fillers.no_words", r"^no words found in .+, so its parts stay as they are$"),
+    ("fillers.old_list", r"^the cut list as it was before: (?P<file>[^\n]+)"),
+    ("fillers.marked", r"^\d+ filler words? and \d+ repeated takes? marked, \S+ s: (?P<file>[^\n]+)"),
+    ("fillers.next", r"^Nothing is cut yet\. Read the list and delete the note of a part that you want to keep\. "),
+    ("fillers.in_clip", r"^parts marked as filler words or repeated takes that are still in the clip: \d+\. "),
+    ("fillers.no_marks", r"^no part is marked in .+$"),
+    ("fillers.all_marked", r"^every part of the list is marked, so nothing would stay\. Delete the note of a part to "),
+    ("fillers.refused", r"^Nothing was removed, the marks stay in the list\.$"),
+    ("fillers.removed", r"^\d+ marked parts? taken out, \d+ left: (?P<file>[^\n]+)"),
+    ("fillers.clip", r"^`reels cut .+` makes the clip\.$"),
     (
         "wave.place",
         (
