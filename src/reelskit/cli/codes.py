@@ -224,6 +224,20 @@ CATALOGUE = (
     ("footage.not_analysed", r"^[\w ]+ not found in PATH, so the footage cannot be analysed$"),
     ("footage.few_frames", r": saved as \d+ fps, but shows about \d+ new frames/s\.?$"),
     ("footage.soft_crop", r": a full-screen vertical crop is enlarged \S+ times and looks soft\.?$"),
+    ("footage.no_recording", r"^no recording to show in .+, copy your videos to this folder$"),
+    ("footage.not_shown", r" is left out of the contact sheet \("),
+    ("footage.not_graded", r"^no grade for scene \d+(, \d+)*, ffmpeg cannot read the pictures$"),
+    (
+        "footage.threshold",
+        (
+            r"^--threshold (must be above 0 and at most \d+, not \S+|belongs to the detector ffmpeg, leave it out with "
+            r"--detector scenedetect)$"
+        ),
+    ),
+    ("footage.scenes_saved", r"^\d+ scenes? saved: (?P<file>[^\n]+)"),
+    ("footage.sheet_saved", r"^contact sheet saved: (?P<file>[^\n]+)"),
+    ("footage.grades", r"^The grades rate the picture and the sound, not the content\. "),
+    ("footage.next_step", r"^Copy the scenes that you want to data/cuts\.json, `reels cut` joins them to one clip\.$"),
     (
         "clip.missing",
         (
@@ -392,6 +406,43 @@ CATALOGUE = (
     ("beats.nothing_to_move", r"^Nothing to move, .+ stays as it is$"),
     ("beats.plan_only", r"^This is only a plan\. Add --yes to write it to .+$"),
     ("beats.moved", r"^new times saved in (?P<file>.+), the old file is \S.*$"),
+    ("cuts.missing", r"^no .+, write there which parts of a recording stay, for example \{.+\}$"),
+    (
+        "cuts.wrong_value",
+        (
+            rf"^({_FIELD})?(file must be a path in the project, for example .+, not '.*'|from must be 0 or more, not "
+            r"\S+|to must be after from \(\S+ s\), not \S+|speed must be from \S+ to \S+, not \S+"
+            r"|cuts is empty, add at least one part of a recording)$"
+        ),
+    ),
+    (
+        "cuts.no_recording",
+        r": there is no recording .+\. Put it in .+ or correct the path, which starts in the project$",
+    ),
+    ("cuts.too_long", rf"^{_FIELD}to is \S+ s, but .+ ends at \S+ s$"),
+    ("cuts.other_file", r" is not a clip from `reels cut`, so it stays as it is\. Choose another --out$"),
+    (
+        "cuts.shapes",
+        r"^the recordings have different shapes, so each one fills \d+x\d+ and loses its edges$",
+    ),
+    ("cuts.failed", r"^the cut of .+ at \S+ s failed: .*$"),
+    ("cuts.saved", r"^clip of \S+ s from \d+ parts? saved: (?P<file>[^\n]+)"),
+    ("cuts.captions_moved", r"^\d+ captions? moved to the times of the clip: (?P<file>[^\n]+)"),
+    ("cuts.captions_copy", r"^copy of the old captions saved: (?P<file>[^\n]+)"),
+    (
+        "cuts.captions_kept",
+        (
+            r" was not changed, because no recording has captions of its own\. If its times belong to a recording, "
+            r"copy it to .+ and cut again$"
+        ),
+    ),
+    (
+        "cuts.captions_text",
+        (
+            r" has no word times\. These captions lost a part of their time and keep their whole text, compare them "
+            r"with the clip: \d+(, \d+)*( and \d+ more)?$"
+        ),
+    ),
     (
         "wave.place",
         (

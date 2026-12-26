@@ -152,10 +152,26 @@ def _try_probe(path: Path) -> Clip | UnusableClipError:
         return error
 
 
+def find_videos(folder: Path) -> list[Path]:
+    """Return the recordings in a folder and its subfolders, without hidden files and without previews of a loop.
+
+    A folder can hold links to other folders. Each folder is read once, so links in a circle come to an end.
+    """
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for place, folders, names in folder.walk(follow_symlinks=True):
+        if (real := place.resolve()) in seen:
+            folders.clear()
+            continue
+        seen.add(real)
+        folders.sort()
+        found += [place / name for name in names if not name.startswith(".")]
+    return sorted(path for path in found if path.suffix.lower() in VIDEO_SUFFIXES and not is_loop_preview(path))
+
+
 def scan(folder: Path) -> Footage:
     """Analyse every recording in a folder. The middle seconds of each clip stand for the whole clip."""
-    videos = (path for path in folder.rglob("*") if path.suffix.lower() in VIDEO_SUFFIXES)
-    paths = sorted(path for path in videos if not is_loop_preview(path))
+    paths = find_videos(folder)
     if not paths:
         return Footage()
     if missing := [name for name in ("ffmpeg", "ffprobe") if shutil.which(name) is None]:

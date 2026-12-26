@@ -283,6 +283,14 @@ A new command needs no code for this, because every message that it prints with 
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |
 | `footage.few_frames` | `clip.mov: saved as 60 fps, but shows about 30 new frames/s` |
 | `footage.soft_crop` | `clip.mov: a full-screen vertical crop is enlarged 1.8 times and looks soft` |
+| `footage.no_recording` | `no recording to show in work/projects/my-film/video, copy your videos to this folder` |
+| `footage.not_shown` | `video/clip.mov is left out of the contact sheet (cannot read clip.mov, it is damaged, not fully copied or not a video)` |
+| `footage.not_graded` | `no grade for scene 4, 7, ffmpeg cannot read the pictures` |
+| `footage.threshold` | `--threshold must be above 0 and at most 100, not 250` |
+| `footage.scenes_saved` | `14 scenes saved: work/projects/my-film/out/footage/scenes.json` |
+| `footage.sheet_saved` | `contact sheet saved: work/projects/my-film/out/footage/sheet-01.png` |
+| `footage.grades` | `The grades rate the picture and the sound, not the content. Look at the contact sheet before you choose.` |
+| `footage.next_step` | `` Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one clip. `` |
 | `clip.missing` | `film.json: scene 1: missing clip file: work/assets/video/shop.mp4 (put it in work/assets/video)` |
 | `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip` |
 | `clip.no_sound` | `film.json: scene 1: the clip shop.mp4 has no sound, set its volume to 0` |
@@ -358,6 +366,18 @@ A new command needs no code for this, because every message that it prints with 
 | `beats.nothing_to_move` | `Nothing to move, work/projects/my-film/data/film.json stays as it is` |
 | `beats.plan_only` | `This is only a plan. Add --yes to write it to work/projects/my-film/data/film.json` |
 | `beats.moved` | `new times saved in work/projects/my-film/data/film.json, the old file is film.backup-1.json` |
+| `cuts.missing` | `no work/projects/my-film/data/cuts.json, write there which parts of a recording stay, for example {"cuts": [{"file": "video/talk.mp4", "from": 0, "to": 4.5}]}` |
+| `cuts.wrong_value` | `cuts.json: cuts item 2: to must be after from (4.5 s), not 3` |
+| `cuts.no_recording` | `cuts.json: cuts item 1: there is no recording video/talk.mp4. Put it in work/projects/my-film/video or correct the path, which starts in the project` |
+| `cuts.too_long` | `cuts.json: cuts item 1: to is 14.2 s, but video/talk.mp4 ends at 12.000 s` |
+| `cuts.other_file` | `` work/projects/my-film/video/cut-01.mp4 is not a clip from `reels cut`, so it stays as it is. Choose another --out `` |
+| `cuts.shapes` | `the recordings have different shapes, so each one fills 1080x1920 and loses its edges` |
+| `cuts.failed` | `the cut of talk.mp4 at 3.5 s failed: Error while decoding` |
+| `cuts.saved` | `clip of 31.5 s from 15 parts saved: work/projects/my-film/video/cut-01.mp4` |
+| `cuts.captions_moved` | `12 captions moved to the times of the clip: work/projects/my-film/data/captions.json` |
+| `cuts.captions_copy` | `copy of the old captions saved: work/projects/my-film/data/captions.backup-1.json` |
+| `cuts.captions_kept` | `work/projects/my-film/data/captions.json was not changed, because no recording has captions of its own. If its times belong to a recording, copy it to work/projects/my-film/video/talk.captions.json and cut again` |
+| `cuts.captions_text` | `talk.srt has no word times. These captions lost a part of their time and keep their whole text, compare them with the clip: 2, 3` |
 | `wave.place` | `1. 0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change` |
 | `wave.no_changes` | `` scene changes are unknown, because my-film.mp4 is missing: render the film with `reels render` to compare the hits with them `` |
 | `wave.no_sound` | `the film has no sound to show: motion.json has no score, a Python file with compose()` |
