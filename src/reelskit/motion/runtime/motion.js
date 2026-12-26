@@ -1,5 +1,5 @@
 import { picturesReady, writeWords } from './caption-marks.js';
-import { styleCaptions } from './caption-styles.js';
+import { checkOptions, styleCaptions } from './caption-styles.js';
 
 export { captionStyles } from './caption-styles.js';
 export * from './easing.js';
@@ -114,7 +114,8 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
   });
 }
 
-export function captions(parent, list, options) {
+export function captions(parent, list, options = {}) {
+  checkOptions(options);
   const blocks = list.map((caption) => {
     const node = el(parent, 'p.caption');
     return { ...caption, node, words: writeWords(node, caption) };
