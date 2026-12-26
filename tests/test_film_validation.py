@@ -65,6 +65,33 @@ class FilmValidationTests(unittest.TestCase):
             ],
         )
 
+    def test_a_plate_must_stay_in_the_safe_area_and_in_the_frame(self) -> None:
+        touch(self.root / FONT, tiny_font("A", (500, 1000)))
+        text = scene(text="A" * 4, size=100, align="left", plate={"padding": 50})
+        self.assertEqual(validate_film(film_spec(scenes=[text]), self.root), [])
+        self.assertEqual(
+            validate_film(film_spec(scenes=[text | {"text": "A" * 8}]), self.root),
+            ["scene 1: right edge at 1046 px, maximum is 950 px"],
+        )
+        self.assertEqual(
+            validate_film(film_spec(scenes=[text | {"text": "A" * 8, "align": "center"}]), self.root),
+            ["scene 1: left edge at 82 px, minimum is 130 px", "scene 1: right edge at 998 px, maximum is 950 px"],
+        )
+        for y in (50, 1798):
+            self.assertEqual(validate_film(film_spec(scenes=[text | {"y": y}]), self.root), [])
+        for y in (0, 49, 1799):
+            with self.subTest(y=y):
+                self.assertEqual(
+                    validate_film(film_spec(scenes=[text | {"y": y}]), self.root),
+                    [f"scene 1: y is {y}, it must be from 50 to 1798 px to keep the whole text in the frame"],
+                )
+
+    def test_plates_that_cover_another_text_are_noted(self) -> None:
+        above, below = scene(size=100, y=500), scene(size=100, y=640)
+        self.assertEqual(overlapping_texts(film_spec(scenes=[above, below]), self.root), [])
+        plated = below | {"plate": {"padding": 45}}
+        self.assertEqual(len(overlapping_texts(film_spec(scenes=[above, plated]), self.root)), 1)
+
     def test_clip_goes_with_no_text_and_with_several_texts(self) -> None:
         self.enterContext(mock.patch("shutil.which", return_value=None))
         clip, wide = {"file": touch(self.root / "clip.mp4").name}, {"text": "X" * 60, "size": 120}

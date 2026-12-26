@@ -47,6 +47,7 @@ from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
 from reelskit.film.font import load_font
+from reelskit.film.layout import line_widths
 from reelskit.film.spec import load_spec
 from reelskit.loopback import LoopbackServer
 from reelskit.motion import render as motion
@@ -896,6 +897,38 @@ class TextFilmTests(PaletteTestCase):
                 with self.subTest(align=align, file=file.name):
                     self.assertLessEqual(max(edges) - min(edges), tolerance)
                     self.assertTrue(all(edge in limits for edge in edges), edges)
+
+    def test_text_on_a_plate_is_readable_on_white_and_on_black(self) -> None:
+        text = {"text": "Hygge\nJą", "size": 110, "place": "lower-third", "align": "right", "fade_s": 0, "end": 2}
+        effects = {
+            "outline": {},
+            "shadow": {"opacity": 1},
+            "plate": {"color": "#1D4ED8", "padding": 60, "opacity": 0.8},
+        }
+        columns, rows = slice(100, 980), range(900, 1300)
+        for name, background in (("white", 255), ("black", 0)):
+            content = {"duration_s": 3, "background": f"#{background:02X}" + f"{background:02X}" * 2}
+            content["scenes"] = [text | effects | {"start": 0}]
+            self.write("work/projects/text/data/film.json", self.film | content)
+            self.assertNotIn("contrast", self.reels("check", self.project))
+            self.reels("cover", self.project, "--at", "1", "--size", "1080p")
+            picture = raw_picture(self.project / "out/cover.png", 0, LAYOUT_SIZE)
+            lines = {row: picture[row * LAYOUT_SIZE[0] :][columns] for row in rows}
+            plate = [row for row, line in lines.items() if any(abs(value - background) > 40 for value in line)]
+            across = [
+                100 + place for place, value in enumerate(lines[plate[len(plate) // 2]]) if abs(value - background) > 40
+            ]
+            with self.subTest(name):
+                block = load_spec(self.project / "data/film.json").scenes[0]
+                self.assertEqual((plate[0], plate[-1]), (1248 - block.height, 1247))
+                self.assertAlmostEqual(across[-1], 949, delta=1)
+                font = load_font(self.root / self.film["font"])
+                self.assertAlmostEqual(across[0], block.areas(line_widths(block, font))[0].left, delta=15)
+                inside = b"".join(lines[row][across[0] - 100 : across[-1] - 100] for row in plate[60:-60])
+                self.assertGreater(inside.count(255), 3000, "no white letters")
+                self.assertGreater(inside.count(0), 3000, "no dark outline and shadow")
+                edge = b"".join(lines[row][across[0] - 95 : across[-1] - 105] for row in (*plate[3:20], *plate[-20:-3]))
+                self.assertLess(max(edge) - min(edge), 5, "a letter leaves the plate")
 
     def test_three_texts_appear_in_turn_between_the_covered_zones(self) -> None:
         places = (("top", "left", 0), ("middle", "center", 0.5), ("lower-third", "right", 1))

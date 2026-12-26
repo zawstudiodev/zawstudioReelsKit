@@ -3,7 +3,9 @@ from dataclasses import replace
 from itertools import product
 
 from reelskit.delivery.profiles import PLATFORMS, SIZES
-from reelskit.film.layout import Area, TextBlock, place_problem, placed
+from reelskit.film.font import Font
+from reelskit.film.layout import Area, TextBlock, place_problem, placed, widest_line
+from reelskit.film.text_effects import Plate
 from reelskit.project.margins import Element, covered
 from reelskit.standards import LAYOUT_SIZE
 
@@ -72,6 +74,56 @@ class AlignmentTests(unittest.TestCase):
             with self.subTest(left=left, top=top):
                 other = Area(left, top, 200, 100)
                 self.assertEqual((area.meets(other), other.meets(area)), (expected, expected))
+
+    def test_area_contains_what_is_not_over_its_edge(self) -> None:
+        area = Area(130, 500, 200, 100)
+        for other, expected in (
+            (area, True),
+            (Area(140, 510, 100, 50), True),
+            (Area(129, 500, 200, 100), False),
+            (Area(130, 499, 200, 100), False),
+            (Area(130, 500, 201, 100), False),
+            (Area(130, 500, 200, 101), False),
+        ):
+            with self.subTest(other):
+                self.assertEqual(area.contains(other), expected)
+
+
+class PlateTests(unittest.TestCase):
+    def test_the_widest_line_is_measured_with_the_font(self) -> None:
+        font = Font(lambda code: 1 if code == ord("i") else 2, (0, 0.2, 0.9))
+        block = TextBlock(text="iii\n\nWW", size=100)
+        self.assertEqual((widest_line(block, font), widest_line(block, None)), ("WW", "iii"))
+
+    def test_the_edge_of_the_plate_stands_on_the_safe_margin(self) -> None:
+        for align, left, drawn in (
+            ("left", 130, "170"),
+            ("center", 340, "(w-text_w)/2"),
+            ("right", 550, "w-text_w-170"),
+        ):
+            with self.subTest(align=align):
+                block = TextBlock(text="Wide\nA", size=100, y=500, align=align, plate=Plate(padding=40))
+                self.assertEqual(block.areas([320, 60]), [Area(left, 460, 400, 272)])
+                self.assertEqual(block.left(320), left + 40)
+                self.assertEqual(block.drawn_left(1080), drawn)
+
+    def test_every_place_holds_the_whole_plate(self) -> None:
+        for platform, place, lines in product(PLATFORMS.values(), ("top", "middle", "lower-third"), (1, 3)):
+            with self.subTest(platform=platform.name, place=place, lines=lines):
+                block = placed(TextBlock(text="\n".join("A" * lines), place=place, plate=Plate()), platform)
+                area = block.areas([100] * lines)[0]
+                self.assertEqual(area.height, block.height)
+                top, bottom = platform.zones.top, LAYOUT_SIZE[1] - platform.zones.bottom
+                above, below = area.top - top, bottom - area.top - area.height
+                self.assertGreaterEqual(min(above, below), 0)
+                self.assertLessEqual({"top": above, "middle": abs(above - below), "lower-third": below}[place], 1)
+
+    def test_a_plate_counts_when_its_text_does_not_fit_in_a_place(self) -> None:
+        block = TextBlock(text="\n".join("A" * 7), size=100, place="top")
+        self.assertIsNone(place_problem(block, PLATFORMS["all"]))
+        self.assertIsNone(place_problem(replace(block, plate=Plate(padding=84)), PLATFORMS["all"]))
+        problem = place_problem(replace(block, plate=Plate(padding=85)), PLATFORMS["all"])
+        self.assertTrue(problem and problem.startswith("the text is 962 px high, but"), problem)
 
 
 class PlaceTests(unittest.TestCase):

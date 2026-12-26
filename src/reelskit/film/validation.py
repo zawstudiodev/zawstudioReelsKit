@@ -7,11 +7,12 @@ from pathlib import Path
 
 from reelskit.film.captions import caption_blocks, caption_problems
 from reelskit.film.clips import clip_problems
+from reelskit.film.colors import is_hex_color
 from reelskit.film.font import Font, FontError, describe, load_font, readable_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
-from reelskit.film.spec import FilmSpec, Logo, Scene, is_hex_color
+from reelskit.film.spec import FilmSpec, Logo, Scene
 from reelskit.project.margins import Element, violations
 from reelskit.standards import (
     DEFAULT_FADE_S,
@@ -152,12 +153,13 @@ def _range_problems(block: Scene) -> list[str]:
     size = block.size if _has_valid_size(block) else MIN_TEXT_SIZE
     if size != block.size:
         problems.append(f"size is {block.size}, it must be from {MIN_TEXT_SIZE} to {MAX_TEXT_SIZE} px")
-    height = replace(block, size=size).height
-    lowest = LAYOUT_SIZE[1] - height
-    if lowest < 0:
+    sized = replace(block, size=size)
+    height, above = sized.height, sized.reach[1]
+    lowest = LAYOUT_SIZE[1] - height + above
+    if lowest < above:
         problems.append(f"the text is {height} px high, more than the frame, use fewer lines or a smaller size")
-    elif not 0 <= block.top <= lowest:
-        problems.append(f"y is {block.top}, it must be from 0 to {lowest} px to keep the whole text in the frame")
+    elif not above <= block.top <= lowest:
+        problems.append(f"y is {block.top}, it must be from {above} to {lowest} px to keep the whole text in the frame")
     length = round(block.end - block.start, 6)
     if not 0 <= block.fade_s <= length and block.fade_s != DEFAULT_FADE_S:
         problems.append(f"fade_s is {block.fade_s:g}, it must be from 0 to {length:g} s, the time of the text")
@@ -178,8 +180,8 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
     for name, block in spec.blocks.items():
         problems += [f"{name}: {problem}" for problem in _range_problems(block)]
         if _has_valid_size(block):
-            width = max(line_widths(block, fonts[block.font or spec.font]))
-            elements.append(Element(name=name, x=block.left(width), width=width))
+            width, side = max(line_widths(block, fonts[block.font or spec.font])), block.reach[0]
+            elements.append(Element(name=name, x=block.left(width) - side, width=width + 2 * side))
     return problems + violations(elements) + caption_problems(spec, root)
 
 

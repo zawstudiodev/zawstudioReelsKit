@@ -443,6 +443,17 @@ class ConfigTests(unittest.TestCase):
                 for note, part in zip(notes, expected, strict=True):
                     self.assertTrue(note.startswith("film.json: scene ") and part in note, note)
 
+    def test_weak_contrast_is_a_warning_with_advice(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        self.configure(duration_s=15)
+        touch(self.project / "Main.ttf", tiny_font("A"))
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#FFFFFF", "font": "Main.ttf"}
+        self.assertEqual(self.film_problems(film | {"scenes": [scene()]}), [])
+        advice = 'needs 3:1, add "plate": {} or change its color'
+        self.assertEqual(warnings(self.project), [f"film.json: scene 1: the text has a contrast of 1.0:1 and {advice}"])
+        self.assertEqual(self.film_problems(film | {"scenes": [scene(plate={})]}), [])
+        self.assertEqual(warnings(self.project), [])
+
     def test_wrong_fps_and_format_are_reported(self) -> None:
         errors = validate_config(default_config("reel") | {"fps": 29, "format": "16:9"})
         self.assertEqual(

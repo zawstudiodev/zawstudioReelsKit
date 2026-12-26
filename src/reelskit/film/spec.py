@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-import re
-from dataclasses import asdict, dataclass, fields, replace
+from dataclasses import dataclass, fields, replace
 from math import log10
 from pathlib import Path
 from typing import Any
@@ -9,6 +8,7 @@ from typing import Any
 from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
+from reelskit.film.colors import is_hex_color
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.project import theme
 from reelskit.schema import SpecError, build, read_object
@@ -22,11 +22,6 @@ COMPOSITION_DEFAULTS = {
     "font": "",
     "scenes": [],
 }
-_HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
-
-
-def is_hex_color(value: str) -> bool:
-    return _HEX_COLOR.match(value) is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,8 +106,9 @@ class Scene(TextBlock):
     def blocks(self) -> tuple[Scene, ...]:
         """Return each text as a scene of its own. A scene with one text is its only block, a clip alone has none."""
         times: dict[str, Any] = {"start": self.start, "end": self.end}
-        own = ({name: value for name, value in asdict(block).items() if value is not None} for block in self.texts)
-        return tuple(Scene(**times | values) for values in own) or ((self,) if self.text.strip() else ())
+        own = ({item.name: getattr(block, item.name) for item in fields(block)} for block in self.texts)
+        given = ({name: value for name, value in values.items() if value is not None} for values in own)
+        return tuple(Scene(**times | values) for values in given) or ((self,) if self.text.strip() else ())
 
     def placed(self, platform: Platform) -> Scene:
         if self.texts:

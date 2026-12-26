@@ -1,0 +1,1 @@
+Scenes and texts of a text film can have an `outline`, a `shadow` and a `plate` that fits the text and stays in the safe area. `reels check` warns when a text has too little contrast with the color behind it, and suggests a plate.

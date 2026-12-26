@@ -19,12 +19,15 @@ from reelskit.film import clips
 from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clips import Part
 from reelskit.film.ducking import film_sound
+from reelskit.film.font import readable_font
+from reelskit.film.layout import widest_line
 from reelskit.film.soundtrack import Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
 
 BOX_WORK = 2
 LOGO_FILE = "logo.png"
 GRAPH_FILE = "graph.txt"
+CLEAR = "0x000000@0"
 MAX_GRAPH_LENGTH = 30_000 if os.name == "nt" else 120_000
 
 
@@ -34,6 +37,10 @@ def _color(value: str) -> str:
 
 def _line_file(scene_index: int, line_index: int) -> str:
     return f"scene{scene_index}_line{line_index}.txt"
+
+
+def _plate_file(scene_index: int, text_index: int) -> str:
+    return f"scene{scene_index}_plate{text_index}.txt"
 
 
 def _logo_sources(spec: FilmSpec) -> list[str]:
@@ -74,15 +81,44 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
             )
         if scene.logo is not None:
             layers.append(f"[lg{index}]overlay=x={scene.logo.x}:y={scene.logo.y}:enable={enable}:format=rgb")
-        lines = [(block, y) for block in scene.blocks for y in block.line_tops]
-        for line_index, (block, y) in enumerate(lines):
-            layers.append(
-                f"drawtext=fontfile={spec.fonts[block.font or spec.font]}:textfile={_line_file(index, line_index)}"
-                f":expansion=none:fontsize={block.size}:fontcolor={_color(block.color)}"
-                f":x={block.drawn_left(spec.size[0])}:y={y}{_fade_in(block, spec.fps)}"
-                f":enable={_visible(block, spec.fps)}"
-            )
+        layers += _plate_layers(spec, index, scene)
+        line_index = 0
+        for block in scene.blocks:
+            files = [_line_file(index, line_index + number) for number in range(len(block.lines))]
+            layers += _text_layers(spec, block, files)
+            line_index += len(files)
     return layers
+
+
+def _drawtext(spec: FilmSpec, block: Scene, file: str, place: str, color: str) -> str:
+    return (
+        f"drawtext=fontfile={spec.fonts[block.font or spec.font]}:textfile={file}"
+        f":expansion=none:fontsize={block.size}:fontcolor={color}"
+        f":x={block.drawn_left(spec.size[0])}:y={place}{_fade_in(block, spec.fps)}"
+        f":enable={_visible(block, spec.fps)}"
+    )
+
+
+def _plate_layers(spec: FilmSpec, index: int, scene: Scene) -> list[str]:
+    """Draw every plate of a scene below its first text, around clear letters that only ffmpeg measures.
+
+    They are the widest line alone, because ffmpeg 8.0 makes the box of a text with several lines too wide.
+    """
+    return [
+        _drawtext(spec, block, _plate_file(index, number), f"{block.top}:y_align=font", CLEAR)
+        + block.plate.options(block.size, block.height)
+        for number, block in enumerate(scene.blocks)
+        if block.plate
+    ]
+
+
+def _text_layers(spec: FilmSpec, block: Scene, files: Sequence[str]) -> list[str]:
+    """Draw outlines and shadows below the letters of all lines, because they can reach into the next line."""
+    places = [f"{y}:y_align=baseline" for y in block.baselines] if block.plate else block.line_tops
+    lines = [(file, str(place)) for file, place in zip(files, places, strict=True)]
+    effects = "".join(effect.options(block.size) for effect in (block.outline, block.shadow) if effect)
+    behind = [_drawtext(spec, block, *line, CLEAR) + effects for line in lines] if effects else []
+    return behind + [_drawtext(spec, block, *line, _color(block.color)) for line in lines]
 
 
 def _logo_inputs(spec: FilmSpec) -> int:
@@ -171,6 +207,10 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
     for scene_index, scene in enumerate(spec.scenes):
         for line_index, line in enumerate(line for block in scene.blocks for line in block.lines):
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
+        for number, block in enumerate(scene.blocks):
+            if block.plate:
+                line = widest_line(block, readable_font(root / (block.font or spec.font)))
+                (folder / _plate_file(scene_index, number)).write_text(line, encoding="utf-8")
 
 
 @contextmanager

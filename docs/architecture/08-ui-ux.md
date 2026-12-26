@@ -261,6 +261,8 @@ A new command needs no code for this, because every message that it prints with 
 | `scene.fade` | `film.json: scene 1: fade_s is 5, it must be from 0 to 2 s, the time of the text` |
 | `scene.box` | `film.json: a box in scene 1 leaves the frame` |
 | `scene.overlap` | `film.json: scene 1 and scene 2: the texts overlap from 1 to 2 s, change y, place or align of one of them, or its time` |
+| `scene.text_effect` | `film.json: scenes item 1: plate: padding is 900, it must be from 0 to 200 px` |
+| `scene.contrast` | `film.json: scene 1: the text has a contrast of 1.4:1 and needs 3:1, add "plate": {} or change its color` |
 | `font.missing` | `film.json: missing font file: work/assets/fonts/Main.ttf (put it in work/assets/fonts)` |
 | `font.characters` | `film.json: scene 1: characters missing in Main.ttf, use another font or change the text: ż (U+017C)` |
 | `font.not_checked` | `film.json: Main.otf has its table of characters in an unknown format, so its characters were not checked` |

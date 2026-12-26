@@ -181,6 +181,14 @@ CATALOGUE = (
         rf"^({_FILE}a box in scene \d+ leaves the frame|({_FIELD})?a box needs a positive width and height)$",
     ),
     ("scene.overlap", rf"^{_FILE}scene \d+(, text \d+)? and .+: the texts overlap from \S+ to \S+ s, change .+$"),
+    (
+        "scene.text_effect",
+        (
+            rf"^({_FIELD})?(opacity is \S+, it must be above 0 and at most 1"
+            r"|(width|x|y|padding) is -?\d+, it must be from -?\d+ to \d+ px)$"
+        ),
+    ),
+    ("scene.contrast", rf"^{_FILE}scene \d+(, text \d+)?: the text has a contrast of \S+ and needs \S+, .+$"),
     ("font.missing", rf"^{_FILE}missing font file: "),
     ("font.characters", rf"^{_FILE}((scene \d+(, text \d+)?|captions): )?characters missing in "),
     ("font.not_checked", r", so (its characters|the characters of the captions) were not checked$"),

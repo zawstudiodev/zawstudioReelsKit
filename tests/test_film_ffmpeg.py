@@ -16,7 +16,7 @@ from reelskit.film.providers import get_provider
 from reelskit.film.soundtrack import Track
 from reelskit.film.spec import Clip
 from reelskit.standards import DEFAULT_LINE_HEIGHT, FRAME_RATES
-from support import film_spec, scene, touch
+from support import FONT, film_spec, scene, tiny_font, touch
 
 LOGO = {"x": 340, "y": 560, "w": 400}
 
@@ -102,6 +102,46 @@ class FilterGraphTests(unittest.TestCase):
             "x=w-text_w-130",
         ):
             self.assertIn(option, drawn[2])
+
+    def test_effects_lie_below_the_letters_of_all_lines(self) -> None:
+        effects = {"outline": {"width": 4}, "shadow": {"x": 3, "y": 2}}
+        plain = scene(text="A\nB", size=100, y=800)
+        letters = build_filter_graph(film_spec(scenes=[plain])).split(";")[1:3]
+        drawn = build_filter_graph(film_spec(scenes=[plain | effects])).split(";")[1:5]
+        for number, part in enumerate(drawn[:2]):
+            self.assertIn(f"textfile=scene0_line{number}.txt:", part)
+            self.assertIn("fontcolor=0x000000@0:", part)
+            self.assertIn(":borderw=4:bordercolor=0x000000@1:shadowx=3:shadowy=2:shadowcolor=0x000000@0.6[", part)
+        numbers = re.compile(r"\[v\d+\]")
+        self.assertEqual([numbers.sub("", part) for part in drawn[2:]], [numbers.sub("", part) for part in letters])
+
+    def test_plates_lie_below_every_text_of_their_scene(self) -> None:
+        texts = [
+            {"text": "A\nB", "size": 100, "y": 300, "plate": {"padding": 40}},
+            {"text": "C"},
+            {"text": "D", "y": 1200, "start": 1, "plate": {}},
+        ]
+        box = {"x": 0, "y": 0, "w": 9, "h": 9, "color": "#FFFFFF"}
+        graph = build_filter_graph(film_spec(scenes=[scene(text="", texts=texts, boxes=[box])]))
+        self.assertEqual(
+            re.findall(r"drawbox|scene0_\w+", graph),
+            ["drawbox", "scene0_plate0", "scene0_plate2", *(f"scene0_line{number}" for number in range(4))],
+        )
+        plate = next(part for part in graph.split(";") if "plate0" in part)
+        for option in (
+            ":y=300:y_align=font:alpha=clip((t-0)/0.4\\,0\\,1):enable=gte(n\\,0)*lt(n\\,60)",
+            ":fontcolor=0x000000@0:",
+            ":box=1:boxcolor=0x000000@0.6:boxborderw=40|40:boxh=192[",
+        ):
+            self.assertIn(option, plate)
+        self.assertEqual(
+            re.findall(r"line[013]\.txt.*?:y=(\d+)(:y_align=baseline)?", graph),
+            [
+                ("372", ":y_align=baseline"),
+                ("492", ":y_align=baseline"),
+                ("1269", ":y_align=baseline"),
+            ],
+        )
 
     def test_text_is_drawn_without_expansion(self) -> None:
         graph = build_filter_graph(film_spec(scenes=[scene(text="Sale 50% off")]))
@@ -233,6 +273,17 @@ class CommandTests(unittest.TestCase):
     def test_logo_input_is_added_only_when_needed(self) -> None:
         self.assertNotIn("-loop", build_command(film_spec(), Path("out.mp4")))
         self.assertIn("-loop", build_command(film_spec(logo="brand/logo.png"), Path("out.mp4")))
+
+    def test_a_plate_is_measured_by_its_widest_line_alone(self) -> None:
+        """A line break would make the plate too wide with ffmpeg 8.0."""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            touch(root / FONT, tiny_font("iW", (500, 900, 200)))
+            folder = touch(root / "inputs/other").parent
+            texts = [{"text": "WWW"}, {"text": "iiii\nWW\ni", "plate": {}}]
+            ffmpeg._collect_inputs(film_spec(scenes=[scene(text="", texts=texts)]), root, folder)
+            plates = {file.name: file.read_text(encoding="utf-8") for file in folder.glob("*plate*")}
+            self.assertEqual(plates, {"scene0_plate1.txt": "WW"})
 
     def test_logo_that_ffmpeg_cannot_read_stops_the_render(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

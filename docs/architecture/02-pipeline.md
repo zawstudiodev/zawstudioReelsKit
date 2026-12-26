@@ -327,6 +327,7 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `align` | `center` | `left`, `center` or `right` |
 | `line_height` | 1.2 | distance from line to line as a multiple of `size`, from 0.8 to 3 |
 | `fade_s` | 0.4 | from 0 to the time of the text on screen; the default also works in a shorter scene |
+| `outline`, `shadow`, `plate` | none | keep the text apart from the picture behind it, see [below](#outline-shadow-and-plate) |
 | `font` | `font` of the film | relative path to an existing file |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
@@ -379,12 +380,52 @@ With `align`, every line starts at 130 px (`left`), ends at 950 px (`right`) or 
 | `middle` | same distance to both zones, so a little above the middle of the frame | center at 768 px |
 | `lower-third` | the text ends where the lower zone starts, because the apps cover the real lower third of the frame | ends at 1248 px |
 
+A text with a `plate` counts with the whole plate, so its edge is on the zone and not the text.
 `reels check`, `reels frames`, `reels render` and `reels cover` use the same position, and stop with `[FAIL]` when the text is higher than the free part between the zones or has `place` and `y`.
 A text with its own `y` is not compared with the covered zones.
 
-Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s` and `font`, with the defaults from the table above. The scene itself then has none of these fields.
+Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s`, `font`, `outline`, `shadow` and `plate`, with the defaults from the table above.
+The scene itself then has none of these fields.
 `start` is a second of the film within the scene, by default the start of the scene. Every text stays until the scene ends, and a later one is drawn over an earlier one.
 The checks look at each text and name it, for example `scene 1, text 2`.
+
+### Outline, shadow and plate
+
+These three fields keep a text readable on any picture. Each one is an object, `{}` takes all defaults, and a text can have all three at once:
+
+```json
+{
+  "start": 0,
+  "end": 3,
+  "text": "Open on Sunday\n9:00 to 17:00",
+  "size": 90,
+  "place": "lower-third",
+  "outline": { "color": "#0B0B0F", "width": 4 },
+  "shadow": { "x": 6, "y": 6, "opacity": 0.5 },
+  "plate": { "color": "#0B0B0F", "padding": 40, "opacity": 0.7 }
+}
+```
+
+| Field | Values | Default |
+|---|---|---|
+| `outline` | `width` of the line around the letters from 1 to 40 px | 5 % of `size` |
+| `shadow` | `x` to the right and `y` down, from −100 to 100 px | 5 % of `size` each |
+| `plate` | `padding` from 0 to 200 px between the letters and the edge of the plate | 35 % of `size` |
+| all three | `color` as `#RRGGBB`, and `opacity` above 0 and at most 1 | `#000000`; 1 for the outline, 0.6 for the shadow and the plate |
+
+- **The plate fits the text.** ffmpeg measures the widest line and draws one rectangle behind all lines. Above and below it leaves at least 25 % of `size`, room for accents and for the tails of letters such as g and y.
+- **It stays in the safe area.** With `align` and `place` the edge of the plate stands on the margin or the zone, and the text moves inside by the padding.
+  `reels check` measures the plate too, and names the scene when an edge leaves the safe area or the frame. `y` is still the top of the text, so with a plate it cannot be 0.
+- **Lines stand evenly on a plate.** Their distance no longer depends on which letters a line has, so a text can move by a few pixels when it gets a plate.
+- Outlines and shadows lie below the letters of all lines, and plates below all texts of their scene. All of them fade in with the text.
+- The shadow has hard edges, because ffmpeg does not blur it. The outline and the shadow are not part of the margin check.
+- A plate needs ffmpeg 6.1 or newer.
+
+`reels check` prints `[WARN]` when a text is hard to read on the color behind it, for example white on yellow, and suggests a plate. The limits are the
+[minimum contrast of WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html): 4.5:1, and 3:1 for large text. Large means 72 px here,
+which is 24 CSS px on a phone 360 px wide (the page was checked on 2026-12-26). The check counts the plate and the outline, but not the shadow, which is only on two sides of a letter.
+It knows the background of the film and a box of the same scene that holds the whole text. It says nothing about a text on a clip or on the edge of a box, so look at those in `reels frames`.
+White text on the default plate has at least 4.5:1 on every picture.
 
 ### Your own music or voice
 

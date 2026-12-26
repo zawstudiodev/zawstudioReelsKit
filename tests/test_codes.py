@@ -402,6 +402,10 @@ class RealMessagesTests(unittest.TestCase):
             ({"fade_s": 5}, "scene.fade"),
             ({"boxes": [box]}, "scene.box"),
             ({"boxes": [box | {"w": 0}]}, "scene.box"),
+            ({"outline": {"width": 0}}, "scene.text_effect"),
+            ({"shadow": {"y": 101}}, "scene.text_effect"),
+            ({"plate": {"opacity": 0}}, "scene.text_effect"),
+            ({"plate": {"color": "red"}}, "film.color"),
             ({"text": "Ż"}, "font.characters"),
             ({"logo": logo}, "logo.outside"),
             ({"logo": logo | {"w": 0}}, "logo.size"),
@@ -410,6 +414,8 @@ class RealMessagesTests(unittest.TestCase):
             self.assert_check([({"film": film}, [code])])
         overlap = FILM | {"scenes": [scene(size=90, y=900), scene(size=90, y=910)]}
         self.assert_check([({"film": overlap}, ["scene.overlap", "project.valid"])])
+        dark = FILM | {"scenes": [scene(size=90, y=900, color="#101010")]}
+        self.assert_check([({"film": dark}, ["scene.contrast", "project.valid"])])
         self.write(film=FILM | {"scenes": [scene(logo=logo)]})
         self.assertEqual(self.codes("render", PROJECT), ["logo.missing", "logo.outside"])
         touch(Path("main.ttf"), b"not a font")
