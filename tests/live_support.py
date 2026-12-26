@@ -71,11 +71,12 @@ def raw_picture(file: Path, moment: float, size: tuple[int, int], crop: str = ""
 
 
 def raw_pictures(file: Path, size: tuple[int, int], pixels: str = "gray") -> list[bytes]:
-    """Return the pixels of every frame of a film."""
+    """Return the pixels of every frame of a film. Only this decoder reads the transparency of a WebM file."""
     filters = f"scale={size[0]}:{size[1]}:flags=area,format={pixels}"
-    command = ["ffmpeg", "-v", "error", "-i", str(file), "-vf", filters, "-fps_mode", "passthrough"]
+    decoder = ("-c:v", "libvpx-vp9") if file.suffix == ".webm" else ()
+    command = ["ffmpeg", "-v", "error", *decoder, "-i", str(file), "-vf", filters, "-fps_mode", "passthrough"]
     data = subprocess.run([*command, "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
-    length = size[0] * size[1] * (3 if pixels == "rgb24" else 1)
+    length = size[0] * size[1] * {"rgb24": 3, "rgba": 4}.get(pixels, 1)
     return [data[start : start + length] for start in range(0, len(data), length)]
 
 

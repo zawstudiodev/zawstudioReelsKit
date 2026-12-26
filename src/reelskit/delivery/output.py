@@ -11,7 +11,7 @@ PATIENCE_S = 3.0
 RETRY_S = 0.05
 
 
-def _patiently(action: Callable[[], object]) -> None:
+def patiently(action: Callable[[], object]) -> None:
     """Repeat an action that Windows refuses while a stopped ffmpeg or a virus scanner still holds the file."""
     deadline = time.monotonic() + PATIENCE_S
     while True:
@@ -34,7 +34,7 @@ def _require_replaceable(film: Path) -> None:
     if not os.access(film, os.W_OK):
         raise _refusal(film)
     try:
-        _patiently(lambda: film.rename(film))
+        patiently(lambda: film.rename(film))
     except PermissionError as error:
         raise _refusal(film) from error
 
@@ -57,9 +57,9 @@ def replacing(out: Path) -> Iterator[Path]:
     try:
         yield unfinished
         try:
-            _patiently(lambda: unfinished.replace(film))
+            patiently(lambda: unfinished.replace(film))
         except PermissionError as error:
             raise _refusal(film) from error
     finally:
         with suppress(PermissionError):
-            _patiently(lambda: unfinished.unlink(missing_ok=True))
+            patiently(lambda: unfinished.unlink(missing_ok=True))

@@ -270,6 +270,27 @@ code = main(sys.argv[1:])
 print(f"ended after {time.monotonic() - stopped[0]:.1f} s")
 sys.exit(code)
 """
+OVERLAY_PAGE = """
+import { createFilm, el, pose } from 'motion';
+
+document.body.style.background = 'none';
+const stage = document.getElementById('stage');
+stage.replaceChildren();
+stage.style.background = 'none';
+const bar = el(stage, 'div');
+bar.style = 'position: absolute; top: 600px; width: 300px; height: 300px; background: #fff';
+const wipe = el(stage, 'div');
+wipe.style = 'position: absolute; inset: 0; background: #f00';
+
+createFilm({
+  duration: 1,
+  scenes: [],
+  always(t) {
+    pose(bar, { x: t * 4000 });
+    wipe.style.visibility = t > 0.09 && t < 0.13 ? 'visible' : 'hidden';
+  },
+});
+"""
 LONGER_PAGE = """
 window.film = { duration: 9, ready: true, seek() { throw new Error('first frame') } };
 """
@@ -1769,6 +1790,33 @@ class MotionFilmTests(LiveTestCase):
         shutil.copytree(ROOT / "templates", self.root / "templates")
         options = ("--from", "0", "--to", "0.1", "--quality", "draft", "--workers", "1")
         self.assertNotIn("[WARN]", self.reels("render", Path("templates/project"), *options))
+
+    def test_overlay_keeps_clean_edges_in_every_format(self) -> None:
+        score = "work/projects/motion/film/score.py"
+        self.write(score, SCORE)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "score": score})
+        self.write("work/projects/motion/film/film.js", OVERLAY_PAGE)
+        options = ("--transparent", "--from", "0", "--to", "0.2", "--size", "720p", "--workers", "2")
+        for kind, ending, error in (("mov", "mov", 3), ("webm", "webm", 12), ("png", "frames/frame-%05d.png", 0)):
+            with self.subTest(format=kind):
+                output = self.reels("render", self.project, *options, "--format", kind)
+                self.assertIn("[WARN] the overlay covers the whole picture at 0.1 s", output)
+                file = self.project / f"out/motion.preview.{ending}"
+                pictures = raw_pictures(file, (720, 1280), "rgba")
+                self.assertEqual(len(pictures), 6)
+                self.assertGreater(min(pictures[3][3::4]), 250)
+                row = pictures[2][500 * 720 * 4 :][: 720 * 4]
+                points = [row[start : start + 4] for start in range(0, len(row), 4)]
+                self.assertLessEqual(points[-1][3], error)
+                edge = [min(point[:3]) for point in points if 40 < point[3] < 215]
+                self.assertGreater(len(edge), 20)
+                self.assertGreaterEqual(min(edge), 255 - error)
+                self.assertEqual("audio" in probe(file), kind != "png")
+
+    def test_page_with_a_solid_background_is_no_overlay(self) -> None:
+        output = self.reels("render", self.project, "--transparent", "--quality", "draft", "--workers", "1", code=2)
+        self.assertIn("this one is covered by body", output)
+        self.assertEqual(list((self.project / "out").glob("*")), [])
 
     def test_preview_keeps_picture_and_sound_in_sync(self) -> None:
         score = "work/projects/motion/film/score.py"

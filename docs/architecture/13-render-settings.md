@@ -74,6 +74,7 @@ Text and vector shapes are drawn again at the chosen size. A WebGL canvas stays 
 | `master` | 12 | 24 / 12 |
 
 The time between samples is constant, so blur looks equally smooth at every frame rate. `samples` in `motion.json` is used until you pass `--fps` or `--quality`.
+A [transparent overlay](02-pipeline.md#transparent-overlay) uses the same samples. Its CRF is different: WebM has 40, 20 and 12 on the scale of VP9, and ProRes and PNG have none.
 When the first and last sample of a frame are identical, nothing moves and the samples in between are not captured.
 
 ## Platform limits

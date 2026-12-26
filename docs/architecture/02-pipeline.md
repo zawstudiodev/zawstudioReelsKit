@@ -27,6 +27,7 @@ flowchart LR
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
+| `reels render <folder> --transparent` | render | saves an animated film [without a background](#transparent-overlay), to place it on another film in a video editor |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
@@ -52,7 +53,7 @@ All JSON files are UTF-8. A BOM, the hidden mark that Windows PowerShell 5.1 and
 is accepted in the files below and in `manifest.json`. The kit saves its files without it.
 In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, which every command refuses.
 
-`--out` saves the result somewhere else: `render` and `loop` need a name that ends with `.mp4`, `frames` and `wave` one that ends with `.png`, `cover` one that ends with `.png`, `.jpg` or `.jpeg`,
+`--out` saves the result somewhere else: `render` and `loop` need a name that ends with `.mp4`, `render --transparent` one that ends like its format, `frames` and `wave` one that ends with `.png`, `cover` one that ends with `.png`, `.jpg` or `.jpeg`,
 `preview-image` one that ends like its format, `review` one that ends with `.html`, and `credits` one that ends with `.txt`.
 Another name or a folder stops the command before any work starts.
 
@@ -190,6 +191,34 @@ does not name WebP, checked on 2026-12-25.
 
 A GIF of a film with flat brand colors shows them at most 2 of 255 levels away from the film.
 Footage uses up most of the 256 colors, so a small logo over it can look different. Choose `--format webp` then.
+
+## Transparent overlay
+
+`reels render <folder> --transparent` saves an animated film without a background: a title, a lower third or a logo that you lay over another film in a video editor or on a website.
+It works only with `motion.json`, because a film from `film.json` always has a background.
+
+| `--format` | Default output | Picture | Sound | For |
+|---|---|---|---|---|
+| `mov`, the default | `out/<name>.mov` | ProRes 4444, 10-bit color and 16-bit transparency, large files | 24-bit PCM | video editors |
+| `webm` | `out/<name>.webm` | VP9 with half the color resolution, small files | Opus | websites |
+| `png` | folder `out/<name>.frames` | one PNG for each frame, without any loss | none | a program that reads neither of the two |
+
+- **Page:** neither `body` nor another element may fill the whole picture with a color, a picture or a canvas. The template has `background` for `body` in `film/style.css`, so remove that line first.
+  The command looks at five moments before the first frame. When all of them are covered it stops and names the elements:
+
+```text
+[FAIL] --transparent needs a page without a solid background, but this one is covered by body. Remove its background
+```
+
+  When only some of them are covered, for example by a wipe over the whole picture, it gives a warning and goes on.
+- **Transparency is straight, not premultiplied:** a half transparent white point is saved as white with a transparency of 50%.
+  Choose `straight` or `unmatted` when your editor asks. With the other choice soft edges and shadows get a dark or a light border.
+- **Motion blur:** the samples of a frame are averaged by their transparency, so a fast white title has white edges that only fade out.
+- **WebM:** the transparency can be a few levels off, and between two strong colors the edge is less exact.
+  A Safari without [this fix](https://bugs.webkit.org/show_bug.cgi?id=275908) shows a gray background instead of a transparent one (checked on 2026-12-26).
+- **PNG files** carry the number of the frame in the whole film, so `--from 2` at 30 fps starts with `frame-00060.png`. The next render replaces the folder. A folder that holds other files is never replaced.
+- `--from`, `--to`, `--size`, `--fps` and `--quality` work as usual, and a preview goes to `out/<name>.preview` with the ending of the format. `draft` has no motion blur.
+- The [checks after a render](#checks-after-a-render) and the [earlier versions](#earlier-versions-of-a-film) are only for a film in MP4.
 
 ## `data/reel.json`
 

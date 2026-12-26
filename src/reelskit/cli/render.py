@@ -10,7 +10,7 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import checks, console, json_data, safe_area, versions
+from reelskit.cli import checks, console, json_data, overlay, safe_area, versions
 from reelskit.cli.arguments import Commands, positive
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import measure_or_explain, print_loudness, print_report, warn_about_peak
@@ -106,6 +106,9 @@ def _logged(
         "size": settings.size.name,
         "quality": settings.quality.name,
     }
+    if args.transparent:
+        details["overlay"] = args.format or overlay.DEFAULT_FORMAT
+        console.provide(overlay=details["overlay"])
     if span is not None:
         details |= {"preview": True, "from": span.start, "to": span.start + span.duration}
     console.provide(engine=provider, preview=span and {"from_s": details["from"], "to_s": details["to"]})
@@ -152,10 +155,23 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     size, quality, workers = settings.size, settings.quality, args.workers or DEFAULT_WORKERS
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
     inspect = None if span else partial(safe_area.warn, spec, settings.platform)
+    kind = overlay.choose(args, path)
+    if kind is not None and not kind.sound and spec.score is not None:
+        print(f"Note: a {kind.label} has no sound, the other formats of --transparent keep it.")
 
     def job() -> Path:
         return motion_render.render(
-            spec, root, out, size=size, quality=quality, workers=workers, span=span, on_length=warn, inspect=inspect
+            spec,
+            root,
+            out,
+            size=size,
+            quality=quality,
+            workers=workers,
+            span=span,
+            on_length=warn,
+            inspect=inspect,
+            overlay=kind,
+            on_solid=overlay.warn_about_solid,
         )
 
     _logged(args, "motion", settings, span, job)
@@ -195,13 +211,13 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     return spec.expected_lufs if _measures_loudness(args) and has_sound(out) else None
 
 
-def _output(args: argparse.Namespace) -> Path:
-    """Choose the MP4 file. A preview never replaces the full render."""
+def _output(args: argparse.Namespace, ending: str) -> Path:
+    """Choose the file or the folder of pictures. A preview never replaces the full render."""
     folder, name = args.project_dir / "out", _project_name(args)
-    full: Path = folder / f"{name}.mp4"
+    full: Path = folder / f"{name}{ending}"
     if not _is_preview(args):
         return args.out or full
-    out: Path = args.out or folder / f"{name}.preview.mp4"
+    out: Path = args.out or folder / f"{name}.preview{ending}"
     if out.resolve() == full.resolve():
         raise ValueError(f"a preview cannot replace the full render {full}, choose another --out")
     return out
@@ -221,8 +237,9 @@ def _render(args: argparse.Namespace) -> int:
     if (project / "data" / "film.json").is_file() and path.name == "motion.json":
         print(f"Note: {path.parent} has motion.json and film.json, so motion.json is rendered.")
     _refuse_options_without_effect(args, path)
-    out = _output(args)
-    require_type(out, ".mp4")
+    kind = overlay.choose(args, path)
+    out = _output(args, ".mp4" if kind is None else kind.ending)
+    overlay.require_name(out, kind)
     settings = resolve(project, Choice(args.fps, args.size, args.quality))
     for problem in settings.footage_warnings:
         console.warning(problem)
@@ -232,6 +249,9 @@ def _render(args: argparse.Namespace) -> int:
         print(f"Note: {conflict}.")
     engine = _render_motion if path.name == "motion.json" else _render_film
     loudness = versions.run_engine(engine, _project_name(args), args, path, out, settings)
+    if kind is not None:
+        print("Note: file size, picture and loudness are checked only for a film in MP4.")
+        return 0
     if _is_preview(args):
         print("Note: file size, picture and loudness are checked only for the whole film.")
         return 0
@@ -289,7 +309,7 @@ def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
     render.add_argument("--provider", help="engine for film.json only (default: the one set in the file)")
-    render.add_argument("--out", type=Path, help="output MP4 file")
+    render.add_argument("--out", type=Path, help="output MP4 file, or the file or folder of --transparent")
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")
     render.add_argument(
         "--skip-picture-check", action="store_true", help="do not look for black, frozen and silent parts"
@@ -301,6 +321,7 @@ def register(commands: Commands) -> None:
     render.add_argument("--to", dest="end", type=float, metavar="SECOND", help="render a preview up to this moment")
     render.add_argument("--workers", type=positive, help=f"browsers for motion.json only (default: {DEFAULT_WORKERS})")
     render.add_argument("--keep", action="store_true", help="also save the film as a version, see reels versions")
+    overlay.add_options(render)
     render.set_defaults(handler=_render)
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")

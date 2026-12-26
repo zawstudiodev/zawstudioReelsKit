@@ -18,11 +18,20 @@ from urllib.parse import quote
 from reelskit import progress
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.output import replacing
+from reelskit.delivery.picture_folder import replacing_folder
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
+from reelskit.motion.overlay import (
+    FRAME_FILES,
+    SEGMENT_ENDING,
+    Overlay,
+    segment_arguments,
+    solid_moments,
+    target_arguments,
+)
 from reelskit.motion.score import run_score
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
@@ -35,9 +44,11 @@ INTERRUPT_GRACE_S = 0.5
 STOP_LIMIT_S = 3.0
 REMOVE_ATTEMPTS = 10
 JOINING_SHARE = 0.3
+FILM_SOUND = ("-c:a", "aac", "-b:a", "320k")
 FFMPEG = ["ffmpeg", "-v", "error", "-y"]
 
 type LengthReport = Callable[[float | None], None]
+type SolidReport = Callable[[Sequence[float]], None]
 type Inspection[T] = Callable[[Camera], T]
 
 
@@ -171,17 +182,23 @@ def _supervise(threads: list[threading.Thread], stop: _Stop) -> None:
                     thread.join(max(0.0, deadline - time.monotonic()))
 
 
+def _segment_arguments(spec: MotionSpec) -> list[str]:
+    """Read JPEG pictures and average the samples of each frame into a near-lossless segment."""
+    count = spec.samples
+    blend = f"tmix=frames={count},select='eq(mod(n,{count}),{count - 1})'," if count > 1 else ""
+    arguments = ["-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(spec.fps), "-i", "-"]
+    arguments += ["-vf", f"{blend}setpts=N/({spec.fps}*TB),format=yuv444p", "-fps_mode", "passthrough"]
+    return [*arguments, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "6"]
+
+
 def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path, stop: _Stop) -> None:
-    """Capture a run of frames and average their shutter samples into a near-lossless segment.
+    """Capture a run of frames into a segment.
 
     When ffmpeg ends early, the pipe breaks. The capture then stops and the message of ffmpeg is the one to show.
     """
-    count = spec.samples
-    blend = f"tmix=frames={count},select='eq(mod(n,{count}),{count - 1})'," if count > 1 else ""
-    command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(spec.fps), "-i", "-"]
-    command += ["-vf", f"{blend}setpts=N/({spec.fps}*TB),format=yuv444p", "-fps_mode", "passthrough"]
-    command += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", str(target)]
-    with _ffmpeg(command, stdin=subprocess.PIPE) as process:
+    overlay = target.suffix == SEGMENT_ENDING
+    arguments = segment_arguments(spec.fps, spec.samples) if overlay else _segment_arguments(spec)
+    with _ffmpeg([*FFMPEG, *arguments, str(target)], stdin=subprocess.PIPE) as process:
         pipe = cast(BinaryIO, process.stdin)
         for frame in frames:
             stop.check()
@@ -214,18 +231,21 @@ def _capture(
     workers: int,
     scale: float,
     out: Path,
-    on_length: LengthReport | None = None,
+    on_start: Inspection[None] | None = None,
     inspect: Inspection[None] | None = None,
+    *,
+    transparent: bool = False,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
-    The browser that draws the first frame reports the length of the page before it starts. The first browser without
-    frames left does the inspection, while the others still draw.
+    The browser that draws the first frame does ``on_start`` before it. The first browser without frames left does the
+    inspection, while the others still draw.
     """
     from playwright.sync_api import sync_playwright
 
     chunks = [frames[start : start + CHUNK_FRAMES] for start in range(0, len(frames), CHUNK_FRAMES)]
-    targets = [folder / f"{chunk.start:06d}.mp4" for chunk in chunks]
+    ending = SEGMENT_ENDING if transparent else ".mp4"
+    targets = [folder / f"{chunk.start:06d}{ending}" for chunk in chunks]
     jobs: queue.SimpleQueue[tuple[range, Path]] = queue.SimpleQueue()
     for job in zip(chunks, targets, strict=True):
         jobs.put(job)
@@ -239,11 +259,13 @@ def _capture(
         try:
             with sync_playwright() as playwright, stop.reaching(asyncio.get_running_loop()):
                 camera = Camera(playwright, url, spec, scale, clips.prepare)
+                if transparent:
+                    camera.keep_transparency()
                 with contextlib.suppress(queue.Empty):
                     while True:
                         chunk, target = jobs.get_nowait()
-                        if on_length is not None and chunk.start == frames.start:
-                            on_length(camera.film_length())
+                        if on_start is not None and chunk.start == frames.start:
+                            on_start(camera)
                         _encode_chunk(camera, chunk, spec, target, stop)
                 with contextlib.suppress(queue.Empty):
                     inspections.get_nowait()(camera)
@@ -331,6 +353,31 @@ def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
         raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
 
 
+def _first_look(
+    span: Span, overlay: Overlay | None, on_length: LengthReport | None, on_solid: SolidReport | None
+) -> Inspection[None]:
+    """Report what the page tells about the film before the first frame. A page with a solid background stops here."""
+
+    def look(camera: Camera) -> None:
+        if on_length is not None:
+            on_length(camera.film_length())
+        if overlay is not None:
+            solid = solid_moments(camera, span)
+            if on_solid is not None:
+                on_solid(solid)
+
+    return look
+
+
+def _delivery(span: Span, size: Size, quality: Quality, overlay: Overlay | None, target: Path) -> list[str]:
+    """Return the filters, the encoder and the file of the finished film."""
+    filters = video_filter(size.width, size.height) if overlay is None else overlay.filters
+    arguments = ["-vf", f"{filters},{progress.FRAME_FILTER}", "-t", f"{span.duration:.6f}"]
+    if overlay is not None:
+        return [*arguments, *target_arguments(overlay, quality, span, target)]
+    return [*arguments, *video_arguments(span.fps, size, quality), "-movflags", "+faststart", str(target)]
+
+
 def render(
     spec: MotionSpec,
     root: Path,
@@ -342,23 +389,26 @@ def render(
     span: Span | None = None,
     on_length: LengthReport | None = None,
     inspect: Inspection[None] | None = None,
+    overlay: Overlay | None = None,
+    on_solid: SolidReport | None = None,
 ) -> Path:
-    """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
+    """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4 or to an ``overlay``."""
     _require_tools()
     span = span or Span(0, spec.frames, spec.fps)
-    with replacing(out) as target, _render_folder() as temporary:
+    sound = FILM_SOUND if overlay is None else overlay.sound
+    with replacing(out) if sound else replacing_folder(out, FRAME_FILES) as target, _render_folder() as temporary:
         folder = Path(temporary)
-        audio = compose_score(spec, root, folder / "score.wav")
+        audio = compose_score(spec, root, folder / "score.wav") if sound else None
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
+        start, transparent = _first_look(span, overlay, on_length, on_solid), overlay is not None
+        segments = _capture(
+            spec, span.frames, root, folder, workers, size.scale, out, start, inspect, transparent=transparent
+        )
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:
-            command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
-        picture = f"{video_filter(size.width, size.height)},{progress.FRAME_FILTER}"
-        command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
-        command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(target)]
-        _run(command)
+            command += ["-ss", f"{span.start:.6f}", "-i", str(audio), *sound, "-ar", "48000"]
+        _run([*command, *_delivery(span, size, quality, overlay, target)])
     return out
 
 

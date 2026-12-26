@@ -91,6 +91,7 @@ flowchart LR
 - `ready` is a promise that the film waits for before the first frame. When it does not finish within 30 s,
   the command stops and lists the requests that are still open. The same limit applies to loading the page.
 - `reelskit.sound` provides synthesis, buses, sidechain, a limiter and loudness measurement.
+- `--transparent` leaves out the white behind the page and saves a [transparent overlay](02-pipeline.md#transparent-overlay) in ProRes 4444, WebM or PNG.
 - The browser draws the page at the output size, and still frames skip the inner blur samples.
 - A file that the page cannot load stops the render, for example `cannot load missing.png (status 404)`.
   Files needed at the start stop it before the first frame, and files that a later scene asks for stop it at that moment. Only a missing `favicon.ico` is ignored.

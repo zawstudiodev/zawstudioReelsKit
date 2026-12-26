@@ -29,7 +29,7 @@ def _wanted(args: argparse.Namespace, settings: Settings) -> bool:
         if preview:
             raise ValueError("--keep saves only the whole film, remove --from and --to")
         return True
-    if preview or not versions.keeps_versions(args.project_dir):
+    if preview or args.transparent or not versions.keeps_versions(args.project_dir):
         return False
     if settings.quality.name == "draft":
         console.show("Note: a draft is not saved as a version, add --keep to save it.")

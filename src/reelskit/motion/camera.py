@@ -35,6 +35,9 @@ _READY = """limit => Promise.race([
   new Promise((resolve) => setTimeout(resolve, limit, false)),
 ])"""
 _DRAW_CLIPS = _READY.replace("window.film.ready", "window.filmClips.draw()")
+_JPEG = {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True}
+_PNG = {"format": "png", "optimizeForSpeed": True}
+_NO_COLOR = {"r": 0, "g": 0, "b": 0, "a": 0}
 _BROWSER_ARGS = ["--ignore-gpu-blocklist", "--force-color-profile=srgb"]
 _WINDOWS_GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu"]
 
@@ -78,6 +81,7 @@ class Camera:
     """
 
     _plays_clips = False
+    _film_format: dict[str, Any] = _JPEG
 
     def __init__(
         self, playwright: Any, url: str, spec: MotionSpec, scale: float = 1.0, cut_clips: ClipCutter | None = None
@@ -147,6 +151,11 @@ class Camera:
         self._clip = {"x": 0, "y": 0, **viewport, "scale": scale}
         self._session = self._page.context.new_cdp_session(self._page)
         self._require_files("the film page did not start")
+
+    def keep_transparency(self) -> None:
+        """Leave out the white that a browser puts behind a page. The pictures of the film are PNG files from now on."""
+        self._session.send("Emulation.setDefaultBackgroundColorOverride", {"color": _NO_COLOR})
+        self._film_format = _PNG
 
     def _start_clips(self, fps: int, cut_clips: ClipCutter) -> None:
         self._plays_clips = self._page.evaluate("fps => Boolean(window.filmClips?.start(fps))", fps)
@@ -236,7 +245,7 @@ class Camera:
         raise AssertionError("unreachable")
 
     def shoot(self, time: float) -> bytes:
-        return self._screenshot(time, {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True})
+        return self._screenshot(time, self._film_format)
 
     def photograph(self, time: float) -> bytes:
         """Capture one moment as a lossless PNG."""

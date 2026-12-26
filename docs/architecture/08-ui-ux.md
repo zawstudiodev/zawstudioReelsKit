@@ -141,7 +141,7 @@ reels check work/projects/my-film --json
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
-| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
+| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. With `--transparent` also `overlay` with the format, and nothing about size, loudness and picture |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
@@ -299,6 +299,7 @@ A new command needs no code for this, because every message that it prints with 
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |
 | `platform.bitrate` | `4k peaks at 68 Mbps, the limit for instagram is 25 Mbps.` |
 | `output.folder` | `cannot save to out, it is a folder: give --out a file name that ends with .mp4` |
+| `output.picture_folder` | `cannot replace out/lower-third.frames, it holds other files such as notes.txt: choose another --out` |
 | `output.file_type` | `--out must end with .mp4, not 'film.mov'` |
 | `output.locked` | `cannot replace out/my-film.mp4: close the program that has it open, remove its write protection or choose another --out` |
 | `output.full_render` | `a preview cannot replace the full render out/my-film.mp4, choose another --out` |
@@ -306,6 +307,9 @@ A new command needs no code for this, because every message that it prints with 
 | `moment.outside` | `99 s is outside the film, choose a moment from 0 to less than 4 s` |
 | `moment.short` | `1 to 1.01 s is shorter than one frame` |
 | `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
+| `overlay.background` | `--transparent needs a page without a solid background, but this one is covered by body. Remove its background` |
+| `overlay.covered` | `the overlay covers the whole picture at 1.5, 2.5 s, check that it is meant so` |
+| `overlay.no_sound` | `a PNG sequence has no sound, the other formats of --transparent keep it.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
 | `picture.none` | `no unexpected black, frozen or silent parts` |

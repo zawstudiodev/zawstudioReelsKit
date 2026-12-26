@@ -1,0 +1,1 @@
+`reels render <folder> --transparent` saves an animated film without a background, to lay a title or a logo over another film in a video editor. `--format` chooses ProRes 4444, WebM or a PNG sequence.

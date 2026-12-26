@@ -26,7 +26,8 @@ CATALOGUE = (
     (
         "argument.no_effect",
         (
-            r"^(--(provider|workers|yes) works only with .+|--limit and --yes work only together with --snap"
+            r"^(--(provider|workers|yes|transparent|format) works only with .+"
+            r"|--limit and --yes work only together with --snap"
             r"|--version works alone or with --note, .+|--keep saves only the whole film, .+|--(from"
             r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
             r"|--replace belongs to an import: .+)$"
@@ -284,6 +285,10 @@ CATALOGUE = (
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),
     ("platform.bitrate", r"^\w+ peaks at \d+ Mbps, the limit for "),
     ("output.folder", r"^cannot save to .+, it is a folder: "),
+    (
+        "output.picture_folder",
+        r"^cannot (save pictures to|replace) .+, it (is a file|holds other files such as .+): choose another --out$",
+    ),
     ("output.file_type", r"^(--out must end with [^'\n]+, not '.*'|cannot save a cover as '.*', choose a .+ file)$"),
     ("output.locked", r"^cannot (replace|save|remove) .+: close the program that has it open.*$"),
     ("output.full_render", r"^a preview cannot replace the (full render|film) .+, choose another --out$"),
@@ -293,7 +298,10 @@ CATALOGUE = (
         r"^(cannot show \S+ to \S+ s, choose a range from |\S+ s is outside the film, choose a moment from )",
     ),
     ("moment.short", r"^\S+ to \S+ s is shorter than one frame$"),
-    ("render.preview", r"^file size, picture and loudness are checked only for the whole film"),
+    ("render.preview", r"^file size, picture and loudness are checked only for (the whole film|a film in MP4)"),
+    ("overlay.background", r"^--transparent needs a page without a solid background, but .+$"),
+    ("overlay.covered", r"^the overlay covers the whole picture at .+ s, check that it is meant so$"),
+    ("overlay.no_sound", r"^a PNG sequence has no sound, "),
     ("render.done", r"^rendered: (?P<file>[^\n]+)"),
     ("render.file_size", r"^file size .+ MB \("),
     ("picture.none", r"^no unexpected black, frozen or silent parts$"),
