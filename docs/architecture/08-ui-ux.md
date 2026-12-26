@@ -249,6 +249,7 @@ A new command needs no code for this, because every message that it prints with 
 | `score.no_compose` | `score.py has no compose() function` |
 | `score.no_sound` | `compose() in score.py returns nothing, end it with return and the sound` |
 | `score.type` | `motion.json: score must be a Python file with a compose() function, not film/song.wav` |
+| `map.unreadable` | `city.pmtiles is damaged or was not fully copied` |
 | `name.unknown` | `reel.json: unknown platform 'vimeo'. Available: all, instagram, tiktok, youtube, facebook, linkedin, x, threads, pinterest, snapchat` |
 | `file.missing` | `missing file: work/projects/my-film/data/reel.json` |
 | `file.unreadable` | `cannot read film.mp4: it is damaged, not fully copied or not a video` |
@@ -756,7 +757,7 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.entry_removed` | `removed the old entry of music/song.wav (license: CC0), another entry has this file now` |
 | `assets.not_found` | `the scan did not find music/song.wav, and no new file has the same content. Its entry stays in manifest.json (license: CC0): put the file back or delete the entry` |
 | `assets.wrong_folder` | `skipped song.wav, move it to music/` |
-| `assets.no_entry` | `1 file has no entry, because the scan reads only animations/, brand/, copy/, fonts/, luts/, models/, music/, photos/ and video/` |
+| `assets.no_entry` | `1 file has no entry, because the scan reads only animations/, brand/, copy/, fonts/, luts/, maps/, models/, music/, photos/ and video/` |
 | `assets.unknown_id` | `no asset has the id 'music-song', the ids are in manifest.json` |
 | `assets.shared_id` | `2 entries have the id 'music-song', give each one its own id first` |
 | `assets.linked` | `music/old/song.wav is behind a link that leads out of the assets folder, delete it yourself` |

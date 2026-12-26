@@ -67,6 +67,7 @@ _REASON = """limit => Promise.race([
 ])"""
 _NOTES = "window.filmNotes ?? []"
 _DRAW_CLIPS = _READY.replace("window.film.ready", "window.filmClips.draw()")
+_DRAW_MAPS = _READY.replace("window.film.ready", "window.filmMaps.draw()")
 _BROWSER_ARGS = ["--ignore-gpu-blocklist", "--force-color-profile=srgb"]
 _WINDOWS_GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu"]
 
@@ -134,6 +135,7 @@ class Camera:
     _clear = False
     listen: Callable[[Sequence[Cue]], Mapping[str, object]] | None = None
     """Measures the sound, for a page that asks for it while its pictures are taken."""
+    _shows_maps = False
 
     def __init__(
         self,
@@ -153,6 +155,7 @@ class Camera:
         self.leave: Callable[[], None] = opened.close if browser is None else opened.close_pages
         try:
             self._start(url, spec, scale)
+            self._shows_maps = self._page.evaluate("Boolean(window.filmMaps)")
             if cut_clips is not None:
                 self._start_clips(spec.fps, cut_clips)
         except Exception:
@@ -314,16 +317,16 @@ class Camera:
             reason = thrown.get("description") or thrown.get("value") or failure["text"]
             raise MotionError(f"the film page failed at {time:g} s: {reason}")
 
-    def _draw_clips(self, time: float) -> None:
-        """Wait until every clip shows the decoded picture of this moment."""
+    def _finish(self, time: float, script: str, what: str) -> None:
+        """Wait until every clip or map shows the picture of this moment."""
         try:
-            drawn = self._page.evaluate(_DRAW_CLIPS, SEEK_TIMEOUT_MS)
+            drawn = self._page.evaluate(script, SEEK_TIMEOUT_MS)
         except Exception as error:
             reason = str(error).partition("\n")[0].removeprefix("Page.evaluate: Error: ")
             raise MotionError(f"the film page failed at {time:g} s: {reason}") from error
         if not drawn:
             limit = f"more than {SEEK_TIMEOUT_MS // 1000} s"
-            raise MotionError(f"the film page needs {limit} to load the clip pictures of {time:g} s")
+            raise MotionError(f"the film page needs {limit} to load the {what} of {time:g} s")
 
     def _screenshot(self, time: float, options: dict[str, Any]) -> bytes:
         """Capture one moment. Chrome ignores the device scale here, so the clip sets the output size.
@@ -336,7 +339,9 @@ class Camera:
             self.listen = None
             self._seek(time)
         if self._plays_clips:
-            self._draw_clips(time)
+            self._finish(time, _DRAW_CLIPS, "clip pictures")
+        if self._shows_maps:
+            self._finish(time, _DRAW_MAPS, "map tiles")
         for attempt in range(1, CAPTURE_ATTEMPTS + 1):
             try:
                 answer = self._session.send("Page.captureScreenshot", options | {"clip": self._clip})
