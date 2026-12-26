@@ -109,7 +109,7 @@ CATALOGUE = (
         "blocks.own_version",
         r"^([^:]|:(?! ))+ has your own version of [\w, .-]+, it stays\. Delete a file to get the original again$",
     ),
-    ("blocks.no_film", r"^no .+, ready scenes need a project with an animated film$"),
+    ("blocks.no_film", r"^no ([^:]|:(?! ))+, ready scenes need a project with an animated film$"),
     ("blocks.no_library", r'^([^:]|:(?! ))+ has no import map for the blocks, add one with \{ "imports": \{ .+ \} \}$'),
     ("examples.missing", r"^no examples/ here: "),
     ("setting.format", rf"^{_FILE}format must be 9:16$"),
