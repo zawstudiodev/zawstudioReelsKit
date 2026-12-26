@@ -7,6 +7,7 @@ shift. So the spread and the mean of the values in both clips give the correctio
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import batched
@@ -60,15 +61,21 @@ class Pictures:
 
 
 def take_pictures(clip: Path, folder: Path) -> None:
-    """Save pictures from the whole clip in BT.709 colors, before its look."""
+    """Save pictures from the whole clip in BT.709 colors, before its look.
+
+    A short clip or a recording of a screen can end with one long picture. The moments in it show the picture before.
+    """
     source = read_source(clip)
     folder.mkdir()
     for number in range(MOMENTS):
         second, picture = source.duration * (number + 0.5) / MOMENTS, folder / f"{number}.png"
         opening = ["-ss", f"{second:.3f}", *video_input(clip), "-map", "0:V:0", "-frames:v", "1"]
         run_ffmpeg(*opening, "-vf", still_filters(source, (BOX, BOX)), "-update", "1", picture)
-        if not picture.is_file():
+        if picture.is_file():
+            continue
+        if not number:
             raise ValueError(f"{clip.name} has no picture at {second:.2f} s, it is damaged or too short")
+        shutil.copyfile(folder / f"{number - 1}.png", picture)
 
 
 def measure(pictures: Pictures, name: str) -> Colors:
