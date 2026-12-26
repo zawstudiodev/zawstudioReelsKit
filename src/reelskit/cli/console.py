@@ -13,6 +13,10 @@ from reelskit.schema import SpecError
 GAP = 2
 
 
+class NoAnswer(ValueError):
+    """Raised when a question needs an answer and nobody is there to give one."""
+
+
 def status(ok: bool, message: str) -> str:
     return f"{'[OK]' if ok else '[FAIL]'} {message}"
 
@@ -98,7 +102,7 @@ def confirmed(question: str, nothing: str) -> bool:
         except EOFError:
             print(flush=True)
     if answer is None:
-        raise ValueError(f"{nothing}, because nobody answered the question. Add --yes to skip it")
+        raise NoAnswer(f"{nothing}, because nobody answered the question. Add --yes to skip it")
     return answer.strip().lower() in {"y", "yes"}
 
 

@@ -10,12 +10,14 @@ from time import monotonic
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from reelskit import packaged
 from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import theme
 
 CHROMIUM_FIX = {"linux": "playwright install --with-deps chromium"}
 CHROMIUM_FIX |= dict.fromkeys(("win32", "darwin"), "playwright install chromium")
+TOOL_CHROMIUM_FIX = "reels doctor --fix"
 NOT_INSTALLED = "Executable doesn't exist"
 START_TIMEOUT_MS = 30_000
 READY_TIMEOUT_MS = START_TIMEOUT_MS
@@ -59,13 +61,18 @@ def _refusal(response: Any) -> str:
     return f"cannot load {path} (status {response.status}): {response.status_text}"
 
 
+def chromium_fix(system: str) -> str:
+    """Return the command that repairs the browser. A tool of uv or pipx has no ``playwright`` in PATH."""
+    return TOOL_CHROMIUM_FIX if packaged.manager() else CHROMIUM_FIX.get(system, CHROMIUM_FIX["linux"])
+
+
 def _launch(playwright: Any, guard: NetworkGuard) -> Any:
     """Start the browser or name the command that repairs it on this system."""
     arguments = _BROWSER_ARGS + (_WINDOWS_GPU_ARGS if sys.platform == "win32" else []) + guard.browser_arguments
     try:
         return playwright.chromium.launch(args=arguments)
     except Exception as error:
-        fix = CHROMIUM_FIX.get(sys.platform, CHROMIUM_FIX["linux"])
+        fix = chromium_fix(sys.platform)
         if NOT_INSTALLED in str(error):
             raise MotionError(f"Chromium is not installed. Run: {fix}") from error
         raise MotionError(f"Chromium is installed but does not start. Run: {fix}\n{str(error)[-1500:]}") from error

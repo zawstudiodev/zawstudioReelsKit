@@ -1,11 +1,12 @@
 # 09. The work folder and asset storage
 
-Everything private lives in `work/`. Git ignores the whole folder and `reels init` creates it.
+Everything private lives in `work/`. `reels setup` and `reels init` create it in any folder. It holds a `.gitignore` of its own, so git ignores all of it in every repository, and an existing `.gitignore` there stays as it is.
 
 ## Layout
 
 ```text
 work/
+  .gitignore           keeps the folder out of git
   projects/<slug>/     one reel
     brief.md           goal and decisions
     data/              reel.json, motion.json
@@ -24,6 +25,10 @@ work/
 All paths are defined in `src/reelskit/project/workspace.py`. A film page links files from the repository root,
 e.g. `/work/assets/fonts/brand.ttf`. It can read its own project and `work/assets/`. Any other folder needs its name in `allow_folders` of `motion.json`,
 see [what a film page can read](11-security-privacy.md#what-a-film-page-can-read).
+
+`reels setup <folder>` prepares a folder for films: it creates `work/` with a first project, checks the computer and offers to install
+what is missing, the same way as [`reels doctor --fix`](12-python-environment.md#install-a-missing-part). Without a folder it uses the current one. Nothing that is
+already there changes, so you can run it again. `reels` finds your films only from this folder, so open the terminal there.
 
 `reels init <slug> --projects-root <folder>` creates a project in another folder. The motion engine reads only files inside the folder
 where `reels` runs, so for a folder outside of it the message after `init` names the folder to open the terminal in.

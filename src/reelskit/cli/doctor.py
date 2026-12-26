@@ -10,7 +10,7 @@ from reelskit.cli.arguments import Commands
 from reelskit.doctor import Finding
 
 
-def _print_findings(findings: list[Finding]) -> None:
+def print_findings(findings: list[Finding]) -> None:
     for finding in findings:
         if finding.optional and not finding.ok:
             print(f"[--] {finding.name}: {finding.message}, optional\n       Install: {finding.fix}")
@@ -37,13 +37,13 @@ def _report(root: Path) -> list[Finding]:
     findings = doctor.examine(root)
     ready = doctor.ready_engines(findings)
     console.provide(checks=findings, ready_engines=ready)
-    _print_findings(findings)
+    print_findings(findings)
     _print_filters(all(finding.ok for finding in findings if finding.name == "ffmpeg"))
     print(console.status(bool(ready), f"ready engines: {', '.join(ready) or 'none'}"))
     return findings
 
 
-def _broken(findings: list[Finding]) -> list[str]:
+def broken_parts(findings: list[Finding]) -> list[str]:
     """Name the parts that ``--fix`` can install now. The browser needs the packages first."""
     broken = [finding.name for finding in findings if not finding.ok and finding.name in doctor_fix.PARTS]
     return [name for name in broken if name != "chromium" or "packages" not in broken]
@@ -66,18 +66,18 @@ def _install(part: str, agreed: bool) -> bool:
     return True
 
 
-def _fix(findings: list[Finding], root: Path, agreed: bool) -> bool:
+def install_missing(findings: list[Finding], root: Path, agreed: bool) -> bool:
     """Offer every broken part once, and look at the computer again after each installation."""
     offered: set[str] = set()
     installed = False
-    while waiting := [part for part in _broken(findings) if part not in offered]:
+    while waiting := [part for part in broken_parts(findings) if part not in offered]:
         part = waiting[0]
         offered.add(part)
         if not _install(part, agreed):
             continue
         installed = True
         findings = doctor.examine(root)
-        if part in _broken(findings):
+        if part in broken_parts(findings):
             console.warning(f"{part} was installed, but does not work yet. Open a new terminal and run `reels doctor`")
         else:
             console.success(f"installed: {part}")
@@ -91,10 +91,10 @@ def _doctor(args: argparse.Namespace) -> int:
         raise ValueError("--yes works only with --fix")
     root = Path.cwd()
     findings = _report(root)
-    if args.fix and _fix(findings, root, args.yes):
+    if args.fix and install_missing(findings, root, args.yes):
         print()
         findings = _report(root)
-    elif not args.fix and _broken(findings):
+    elif not args.fix and broken_parts(findings):
         print("Note: `reels doctor --fix` installs a missing part after a question")
     return 0 if doctor.ready_engines(findings) else 1
 

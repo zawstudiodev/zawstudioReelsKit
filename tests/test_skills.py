@@ -3,11 +3,15 @@ import re
 import shutil
 import tempfile
 import textwrap
+import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from reelskit.agents.skills import SKILLS_DIR, discover, parse_frontmatter
-from reelskit.agents.sync import RECORD_NAME, sync
+from reelskit.agents import skills as skills_module
+from reelskit.agents.skills import PACKED_SKILLS, SKILLS_DIR, discover, parse_frontmatter, skills_folder
+from reelskit.agents.sync import KIT_FILE, RECORD_NAME, TARGETS, sync
+from reelskit.packaged import FILES
 from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
 from support import ROOT, touch
 
@@ -95,6 +99,31 @@ class HookWriterTests(unittest.TestCase):
                     self.assertLessEqual(len(textwrap.wrap(line, self.ROW_LENGTH)), self.ROWS)
 
 
+class PackedSkillsTests(unittest.TestCase):
+    def test_build_packs_the_skills_where_the_code_looks_for_them(self) -> None:
+        wheel = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["hatch"]["build"]
+        wheel = wheel["targets"]["wheel"]
+        self.assertIn(SKILLS_DIR.as_posix(), wheel["only-include"])
+        self.assertEqual(wheel["sources"][SKILLS_DIR.as_posix()], ("reelskit" / PACKED_SKILLS).as_posix())
+
+    def test_clone_comes_before_the_packed_skills(self) -> None:
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        package = root / "site-packages" / "reelskit"
+        packed = package / PACKED_SKILLS
+        packed.mkdir(parents=True)
+        for folder in (SKILLS_DIR, Path("src/reelskit"), Path("docs")):
+            (root / "clone" / folder).mkdir(parents=True)
+        with mock.patch.object(skills_module, "__file__", str(package / "agents" / "skills.py")):
+            self.assertEqual(skills_folder(root), packed)
+            self.assertEqual(skills_folder(root / "clone" / "docs"), root / "clone" / SKILLS_DIR)
+
+    def test_every_file_of_the_kit_that_a_skill_names_is_in_the_repository(self) -> None:
+        for path in (ROOT / SKILLS_DIR).rglob("*.md"):
+            for name in KIT_FILE.findall(path.read_text(encoding="utf-8")):
+                with self.subTest(skill=path.parent.name, name=name):
+                    self.assertTrue((ROOT / name.partition("#")[0]).exists())
+
+
 class SyncTests(unittest.TestCase):
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -151,6 +180,28 @@ class SyncTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "damaged"):
             sync("claude-code", self.root)
         self.assertTrue(outside.is_file())
+
+    def test_folder_without_a_clone_gets_the_packed_skills_for_every_agent(self) -> None:
+        films = self.root / "films"
+        for agent, folder in TARGETS.items():
+            with self.subTest(agent=agent):
+                target = films / (folder or SKILLS_DIR)
+                self.assertEqual(sync(agent, films, self.source).copied, [target / "demo"])
+                self.assertEqual((target / "demo" / "SKILL.md").read_bytes(), SKILL)
+
+    def test_files_of_the_kit_get_an_address_without_a_clone(self) -> None:
+        text = "See `{}docs/a.md` and `{}src/reelskit/standards.py`, keep `work/assets/` and run `reels init`.\n"
+        skill = touch(self.source / "demo" / "SKILL.md", SKILL + text.replace("{}", "").encode())
+        touch(self.source / "demo" / "scripts" / "a.py", b"# `docs/a.md`\n")
+        films = self.root / "films"
+        agent, folder = next((agent, folder) for agent, folder in TARGETS.items() if folder)
+        for _ in range(2):
+            sync(agent, films, self.source)
+        demo = films / folder / "demo"
+        self.assertEqual((demo / "SKILL.md").read_bytes(), SKILL + text.replace("{}", f"{FILES}/").encode())
+        self.assertEqual((demo / "scripts" / "a.py").read_bytes(), b"# `docs/a.md`\n")
+        sync(agent, self.root)
+        self.assertEqual((self.target / "demo" / "SKILL.md").read_bytes(), skill.read_bytes())
 
     def test_unknown_agent_is_rejected(self) -> None:
         with self.assertRaises(ValueError):

@@ -3,7 +3,7 @@ import sys
 import unittest
 from unittest import mock
 
-from reelskit import doctor_fix
+from reelskit import doctor_fix, packaged
 from reelskit.doctor_fix import WINGET_HAS_IT, InstallError, as_text, commands, missing_installer, run, unattended
 
 
@@ -48,6 +48,21 @@ class CommandTests(unittest.TestCase):
             with mock.patch("importlib.util.find_spec", return_value=None):
                 expected = ["uv", "pip", "install", "--python", sys.executable, "kit[motion]"]
                 self.assertEqual(commands("packages", "linux"), [expected])
+
+    def test_packages_of_a_tool_go_to_its_own_environment(self) -> None:
+        add = ["reelskit[motion]"]
+        with mock.patch.object(doctor_fix, "packages_fix", return_value='uv tool install "reelskit[motion]"'):
+            for manager, pip, expected in (
+                ("uv", None, ["uv", "pip", "install", "--python", sys.executable, *add]),
+                ("pipx", mock.Mock(), [sys.executable, "-m", "pip", "install", *add]),
+                ("uvx", None, ["uv", "tool", "install", *add]),
+            ):
+                with (
+                    self.subTest(manager=manager),
+                    mock.patch.object(packaged, "manager", return_value=manager),
+                    mock.patch("importlib.util.find_spec", return_value=pip),
+                ):
+                    self.assertEqual(commands("packages", "linux"), [expected])
 
     def test_shown_command_can_be_copied(self) -> None:
         for system, quoted in (("win32", '"a b" -m pip'), ("linux", "'a b' -m pip")):

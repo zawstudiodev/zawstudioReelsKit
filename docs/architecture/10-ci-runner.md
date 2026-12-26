@@ -27,8 +27,8 @@ reels ci --skip-tests
 
 | Workflow | When | What it does |
 |---|---|---|
-| `ci.yml` | push to `master`, pull request | `ruff`, `mypy` for three systems, `actionlint` and `zizmor`; unit tests with coverage, `reels ci` and a CLI smoke test on Linux, Windows and macOS; builds the wheel and uses it without optional packages |
-| `live-tests.yml` | render code changes, every Monday, by hand | real renders with ffmpeg and Chromium, then checks of the picture, sound, loudness and webhook receiver |
+| `ci.yml` | push to `master`, pull request | `ruff`, `mypy` for three systems, `actionlint` and `zizmor`; unit tests with coverage, `reels ci` and a CLI smoke test on Linux, Windows and macOS; builds the package, installs it on the three systems with pip, uv, uvx and pipx, and uses the commands in an empty folder with `scripts/try_package.py` |
+| `live-tests.yml` | render code changes, every Monday, by hand | real renders with ffmpeg and Chromium, then checks of the picture, sound, loudness and webhook receiver; a first film from the installed package after `reels setup` on a clean system |
 | `installer-e2e.yml` | README, package or template changes, every Monday, by hand | unpacks the release archive on a clean system and runs the commands copied from the README |
 | `security.yml` | push to `master`, pull request, every Monday | searches the git history for secrets, checks dependencies for known vulnerabilities, runs CodeQL when the repository is public |
 | `review.yml` | pull request | checks the rules from `CONTRIBUTING.md` and keeps one comment with the result |
@@ -62,6 +62,22 @@ A tag starts these steps, and each one has to pass before the next:
 3. The packages, `zawstudioReelsKit.zip` and `SHA256SUMS.txt` are built once and published. `scripts/release_notes.py` writes What's Changed: one line for every pull request merged since the previous release, with its author and number.
 
 In a public repository the files also get a signed proof of origin, which `gh attestation verify` checks. Pull requests that change the release files run the build without publishing.
+
+### PyPI
+
+The last job of `release.yml` uploads the same wheel and source archive to PyPI as `reelskit`. It runs only for a tag, after the release is published, and only when the
+repository variable `PUBLISH_TO_PYPI` is `true`. Without the variable, a release works as before.
+
+The job signs in with [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so no token is stored: GitHub proves with a short-lived identity which repository, workflow and environment
+started the upload. The [action of PyPI](https://docs.pypi.org/attestations/producing-attestations/) then signs both files and uploads this proof of origin with them (both pages checked on 2026-12-26).
+
+The owner prepares it once:
+
+1. Create the environment `pypi` in the settings of the repository, best with a person who has to approve each upload.
+2. On PyPI, add a [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/) for the project `reelskit` with the owner and the name of this repository, the workflow `release.yml` and the environment `pypi`. It does not reserve the name before the first upload.
+3. Set the variable `PUBLISH_TO_PYPI` to `true` and push the tag of the next release.
+
+When the upload fails, run only this job again. The release on GitHub stays as it is.
 
 ### Rules for workflows
 

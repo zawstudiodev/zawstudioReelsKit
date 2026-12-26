@@ -475,7 +475,8 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("assets", "verify"), ["assets.valid"])
 
     def test_skills(self) -> None:
-        self.assertEqual(self.codes("skills", "list"), ["skills.no_repository"])
+        self.assertEqual(self.codes("ci"), ["skills.no_repository"])
+        self.assertEqual(self.codes("skills", "list"), ["skills.valid"])
         touch(Path("src/reelskit/cli.py"))
         for text, code in (
             ("name: demo", "skills.header"),

@@ -29,6 +29,19 @@ A sync makes the copies match the source: skills and files that you removed from
 `TARGETS` in `src/reelskit/agents/sync.py` maps an agent to its folder. The value `None` means the agent reads the source directly.
 Copies are in `.gitignore`, so only the source reaches the repository. The command refuses to copy when a skill has a broken header.
 
+## Without a clone
+
+The installed package holds the same skills. Run the command in the folder with your `work/`, and open the agent there:
+
+```sh
+reels skills sync --agent <name>
+```
+
+- Every agent gets copies in the folder that it reads, so Codex gets them in `.agents/skills/`.
+- A skill can name a file of the kit, such as `docs/architecture/03-providers.md`. The copy has its address on GitHub instead, for the version that you installed.
+- After an update of the package, run the command again. The rules for your own files and skills are the same as above.
+- `reels setup <folder> --agent <name>` makes the folder and the copies at once.
+
 ## Rules for agents
 
 [AGENTS.md](../../AGENTS.md) holds the full list. The most important ones: no publishing without consent, no invented facts, and the user's own language in conversation.

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 
+from reelskit import packaged
 from reelskit.doctor import FFMPEG_FIX
 from reelskit.motion.camera import CHROMIUM_FIX
 from reelskit.motion.render import packages_fix
@@ -29,11 +30,18 @@ class InstallError(RuntimeError):
 
 
 def _packages_command() -> list[str]:
-    """Install into the Python that runs the kit. An environment made by uv has no pip."""
-    _python, _option, pip, install, *names = shlex.split(packages_fix())
-    if importlib.util.find_spec(pip) is None:
-        return ["uv", pip, install, "--python", sys.executable, *names]
-    return [sys.executable, "-m", pip, install, *names]
+    """Install into the Python that runs the kit, because Windows cannot replace a tool while it works.
+
+    ``uvx`` runs the kit from its cache, which nobody may change. An environment made by uv has no pip.
+    """
+    fix = shlex.split(packages_fix())
+    manager = packaged.manager()
+    if manager == "uvx":
+        return fix
+    names = [f"{packaged.NAME}[motion]"] if manager else fix[4:]
+    if importlib.util.find_spec("pip") is None:
+        return ["uv", "pip", "install", "--python", sys.executable, *names]
+    return [sys.executable, "-m", "pip", "install", *names]
 
 
 def commands(part: str, system: str) -> list[list[str]]:

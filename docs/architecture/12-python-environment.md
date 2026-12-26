@@ -4,7 +4,8 @@ The project requires **Python 3.14**. The core has no external dependencies.
 
 | Item | Value |
 |---|---|
-| Layout | `src/reelskit`, installed in editable mode |
+| Name of the package | `reelskit`, with the commands `reels` and `reelskit` |
+| Layout | `src/reelskit`, installed in editable mode in a clone |
 | Build | hatchling |
 | Development tools (`dev` extra) | `ruff>=0.15`, `mypy>=1.19` |
 | Animation and sound (`motion` extra) | `numpy`, `scipy`, `playwright` |
@@ -12,7 +13,32 @@ The project requires **Python 3.14**. The core has no external dependencies.
 | Types | `mypy` in strict mode for `src` and `tests` |
 | All checks | `reels ci` |
 
-## Setup (Windows PowerShell)
+## Install without a clone
+
+The package works in any folder. It holds the sample project, the animation library and the skills. Three commands give the first film:
+
+```sh
+uv tool install "reelskit[motion]"
+reels setup films
+reels render work/projects/first-film
+```
+
+Run the last one in a new terminal in the folder `films`. [uv](https://docs.astral.sh/uv/getting-started/installation/) downloads Python 3.14 when the computer does not have it.
+
+| Way | Install | Update | Remove |
+|---|---|---|---|
+| uv | `uv tool install "reelskit[motion]"` | `uv tool upgrade reelskit` | `uv tool uninstall reelskit` |
+| [pipx](https://pipx.pypa.io/stable/) | `pipx install "reelskit[motion]"` | `pipx upgrade reelskit` | `pipx uninstall reelskit` |
+| pip in a virtual environment | `python -m pip install "reelskit[motion]"` | the same with `--upgrade` | `python -m pip uninstall reelskit` |
+| one run without an installation | `uvx reelskit profiles` | | |
+
+- pipx and pip need Python 3.14 that is already installed.
+- Removing the package leaves your folder with `work/` as it is. Chromium stays in the cache of Playwright.
+- A message about a missing part names the command for the way that you used.
+- Only `reels ci` and `reels list --examples` need a clone, and both say so.
+- The address of a wheel works like the name, also before a version is on PyPI: `uv tool install "reelskit[motion] @ https://github.com/zawstudiodev/zawstudioReelsKit/releases/download/v<version>/reelskit-<version>-py3-none-any.whl"`. Releases after 0.3.0 have this file.
+
+## Setup in a clone (Windows PowerShell)
 
 ```powershell
 py -3.14 -m venv .venv
@@ -39,6 +65,7 @@ Rendering and loudness need `ffmpeg` in PATH. Check it with `ffmpeg -version`. U
 
 - Every command is shown before it runs and waits for `y`. Any other answer skips the part. The installer can still ask its own questions, for example about a license or your password.
 - The packages and Chromium go to the Python that runs `reels`. An environment without `pip`, such as one made by `uv`, uses `uv pip`.
+- `uvx` runs the kit from its cache, so there `--fix` offers to install the kit as a tool instead of adding packages to the cache.
 - When a command fails, the message gives its exit code, and no other command starts. Installations that were finished before it stay.
 - Without `winget`, Homebrew or `apt`, the message says so and ffmpeg is not installed.
 - After a new ffmpeg on Windows, an open terminal may not find it. Then open a new one and run `reels doctor` again.

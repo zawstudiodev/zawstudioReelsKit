@@ -48,7 +48,7 @@ Nobody commits to `master` directly. Every change goes through a pull request.
 
 1. Update `version` in `pyproject.toml` and `src/reelskit/__init__.py`, and run `python scripts/changelog.py 0.3.0`. It moves the entries from `changelog/` to `CHANGELOG.md` under the new version. Without a number it only prints them.
 2. Merge the change and push a tag, for example `v0.3.0`. The release stops when changes are still in `changelog/` or under `[Unreleased]`.
-3. The `release.yml` workflow tests everything again on every system, then publishes the packages, `zawstudioReelsKit.zip`, and checksums. **What's Changed** in the notes has one line for every merged pull request, with its author and number:
+3. The `release.yml` workflow tests everything again on every system, then publishes the packages, `zawstudioReelsKit.zip`, and checksums. The upload to PyPI is a separate job that the owner [switches on](docs/architecture/10-ci-runner.md#pypi). **What's Changed** in the notes has one line for every merged pull request, with its author and number:
 
 ```text
 * Add a margin check for captions by @author in #12

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import BinaryIO, cast
 from urllib.parse import quote
 
-from reelskit import progress
+from reelskit import packaged, progress
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
@@ -106,7 +106,7 @@ def packages_fix() -> str:
     root = Path.cwd().resolve()
     if (root / "pyproject.toml").is_file() and Path(__file__).resolve() == root / "src/reelskit/motion/render.py":
         return PACKAGES_FIX
-    return 'python -m pip install "zawstudioReelsKit[motion]"'
+    return packaged.add_extra("motion")
 
 
 def _require_tools() -> None:

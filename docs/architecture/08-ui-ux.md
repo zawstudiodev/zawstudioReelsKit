@@ -156,6 +156,7 @@ reels check work/projects/my-film --json
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines`, and `optional_filters` with `name`, `in_build`, `ready` and `allows`; after `--fix` they show the state after the last installation |
+| `setup` | the same `checks` and `ready_engines` as `doctor`, `folder`, and `project` with the path of the project to render first |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
 | `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
@@ -213,6 +214,7 @@ A new command needs no code for this, because every message that it prints with 
 | `json.wrong_value` | `reel.json: allowed_parts item 1: kind must be one of: black, frozen, silent` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
+| `project.already_there` | `projects that were already there: 3` |
 | `project.exists` | `project already exists: work/projects/my-film` |
 | `project.missing` | `no such project: work/projects/my-film` |
 | `project.slug` | `` a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk` `` |
@@ -449,7 +451,7 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |
-| `skills.no_repository` | `reels skills list needs a clone of the repository, and there is no .agents/skills with src/reelskit in this folder or a folder above it` |
+| `skills.no_repository` | `reels ci needs a clone of the repository, and there is no .agents/skills with src/reelskit in this folder or a folder above it` |
 | `skills.no_folder` | `missing folder .agents/skills` |
 | `skills.header` | `reel-brief: the file must start with a --- header` |
 | `skills.name` | `reel-brief: name must match the folder` |
@@ -464,7 +466,7 @@ A new command needs no code for this, because every message that it prints with 
 | `provider.unavailable` | `provider hyperframes is not available on this computer: install Node.js 22.19 or newer` |
 | `chromium.missing` | `Chromium is not installed. Run: playwright install chromium` |
 | `chromium.broken` | `Chromium is installed but does not start. Run: playwright install chromium` |
-| `packages.missing` | `missing packages: numpy, scipy. Run: python -m pip install "zawstudioReelsKit[motion]"` |
+| `packages.missing` | `missing packages: numpy, scipy. Run: python -m pip install "reelskit[motion]"` |
 | `doctor.python` | `python: 3.14 (requires 3.14+)` |
 | `doctor.ffmpeg` | `ffmpeg: found, with every needed filter and encoder` |
 | `doctor.work_folder` | `work folder: can be written` |

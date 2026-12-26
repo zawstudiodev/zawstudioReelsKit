@@ -1,0 +1,1 @@
+The kit is ready to be installed as the package `reelskit` with uv, pipx or pip and works in any folder without a clone, with the skills inside. `reels setup` creates a folder with a first project and offers to install what the computer misses.

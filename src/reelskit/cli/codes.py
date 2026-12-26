@@ -35,8 +35,8 @@ CATALOGUE = (
     (
         "argument.no_answer",
         (
-            r"^(nothing was (removed|written)|\w+ was not installed), because nobody answered the question\."
-            r" Add --yes to skip it$"
+            r"^((nothing was (removed|written)|\w+ was not installed), because nobody answered the question\."
+            r" Add --yes to skip it|nobody answered, so the missing parts were not installed\. .+)$"
         ),
     ),
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
@@ -96,7 +96,11 @@ CATALOGUE = (
         ),
     ),
     ("project.created", r"^project created: (?P<file>[^\n]+)"),
-    ("project.next_steps", r"^It already has a short sample film\. Next steps:"),
+    (
+        "project.next_steps",
+        r"^(It already has a short sample film\. Next steps:|Next steps:\n *1\. (open a terminal in |run `reels ))",
+    ),
+    ("project.already_there", r"^projects that were already there: \d+$"),
     ("project.exists", r"^project already exists: "),
     ("project.missing", r"^(no such project|the project folder does not exist): "),
     ("project.slug", r"^a slug may contain only "),

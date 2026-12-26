@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SKILLS_DIR = Path(".agents") / "skills"
+PACKED_SKILLS = Path("agents") / "packed"
 _BLOCK = re.compile(r"[>|][+-]?")
 
 
@@ -63,14 +64,26 @@ def require_repository(command: str, here: Path) -> Path:
         raise FileNotFoundError(
             f"{command} needs a clone of the repository, and there is no {SKILLS_DIR.as_posix()} with src/reelskit "
             f"in {here} or a folder above it. Run it in the cloned folder or one of its subfolders. "
-            "The installed package has no skills."
+            "It checks the kit itself, so a film does not need it."
         )
     return root
 
 
+def skills_folder(here: Path) -> Path:
+    """Return the skills of the clone that holds here. Outside a clone, return the ones that came with the package."""
+    if root := repository_root(here):
+        return root / SKILLS_DIR
+    package = Path(__file__).resolve().parents[1]
+    packed = package / PACKED_SKILLS
+    return packed if packed.is_dir() else package.parents[1] / SKILLS_DIR
+
+
 def discover(root: Path) -> tuple[list[Skill], list[str]]:
-    """Return all skills together with any header problems."""
-    base = root / SKILLS_DIR
+    """Return all skills of a clone together with any header problems."""
+    return read_skills(root / SKILLS_DIR)
+
+
+def read_skills(base: Path) -> tuple[list[Skill], list[str]]:
     if not base.is_dir():
         return [], [f"missing folder {SKILLS_DIR.as_posix()}"]
     skills: list[Skill] = []

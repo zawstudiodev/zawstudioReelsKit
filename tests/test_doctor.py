@@ -57,7 +57,7 @@ class EnvironmentTests(unittest.TestCase):
         self.enterContext(mock.patch("importlib.util.find_spec", return_value=None))
         for module, command in (
             (root / "src/reelskit/motion/render.py", 'python -m pip install -e ".[motion]"'),
-            (root / "site-packages/reelskit/motion/render.py", 'python -m pip install "zawstudioReelsKit[motion]"'),
+            (root / "site-packages/reelskit/motion/render.py", 'python -m pip install "reelskit[motion]"'),
         ):
             with self.subTest(module=module), mock.patch.object(render, "__file__", str(module)):
                 finding = doctor.check_packages()

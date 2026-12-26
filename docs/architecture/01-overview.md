@@ -47,14 +47,15 @@ src/reelskit/
   doctor.py        checks of the programs a render needs
   doctor_fix.py    commands that install a missing part after a question
   optional_filters.py  filters of ffmpeg that a film can do without
+  packaged.py      name of the installed package and the program that keeps it
   progress.py      stage, speed and time left of a render
   cli/             the reels command, one module per command group
-  project/         scaffold, configuration, margins, workspace, assets
+  project/         folder for films, scaffold, configuration, margins, workspace, assets
   delivery/        fps, size and quality: profiles, footage analysis, advice, encoder settings
   film/            data/film.json: spec, validation, ffmpeg render, providers
   motion/          data/motion.json: spec, page server, camera, video clips, render, JS runtime
   sound/           synthesis, mixing, loudness
-  agents/          skill discovery and copies
+  agents/          skill discovery and copies; the package also holds the skills
   integrations/    tokens, events, webhooks
 ```
 
@@ -63,7 +64,7 @@ Specs do not know how they are rendered, and engines do not know about the comma
 ## Repository layout
 
 ```text
-.agents/skills/  agent skills
+.agents/skills/  agent skills, also packed into the package
 docs/            documentation
 examples/        two finished films, one for each main engine
 site/            project page

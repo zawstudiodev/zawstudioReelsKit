@@ -11,7 +11,7 @@ from pathlib import Path
 
 from reelskit import ci, optional_filters
 from reelskit.film.hyperframes import INSTALL, PROGRAM
-from reelskit.motion.camera import CHROMIUM_FIX, NOT_INSTALLED
+from reelskit.motion.camera import NOT_INSTALLED, chromium_fix
 from reelskit.motion.render import PACKAGES, packages_fix
 from reelskit.project import workspace
 
@@ -90,7 +90,7 @@ def check_packages() -> Finding:
 
 def check_chromium(system: str) -> Finding:
     """Start the browser, because a missing system library shows up only then."""
-    fix = CHROMIUM_FIX[system]
+    fix = chromium_fix(system)
     if importlib.util.find_spec("playwright") is None:
         return Finding("chromium", False, "cannot be checked without the playwright package", fix)
     from playwright.sync_api import Error, sync_playwright

@@ -13,6 +13,7 @@ flowchart LR
 
 | Command | Stage | Purpose |
 |---|---|---|
+| `reels setup <folder>` | start | prepares [a folder for films](09-store-assets.md#layout) outside a clone: `work/`, a first project, and the missing parts of the computer after a question |
 | `reels doctor` | start | checks Python, ffmpeg, the motion packages, Chromium and write access, and names the ready engines and the [optional filters](12-python-environment.md#optional-filters) of ffmpeg |
 | `reels doctor --fix` | start | [installs a missing part](12-python-environment.md#install-a-missing-part) after a question for every command |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |

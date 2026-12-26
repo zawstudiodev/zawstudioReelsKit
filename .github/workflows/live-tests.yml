@@ -67,3 +67,52 @@ jobs:
           name: live-${{ matrix.os }}
           path: ${{ runner.temp }}/live
           retention-days: 3
+
+  first-film:
+    name: First film from the package (${{ matrix.os }})
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci')) && '["ubuntu-24.04"]' || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Build and install the package
+        run: |
+          python -m pip install --quiet build uv
+          python -m build --wheel
+          wheel="$(python -c 'from pathlib import Path; print(next(Path("dist").glob("*.whl")).resolve().as_uri())')"
+          uv tool install "reelskit[motion] @ ${wheel}"
+          uv tool dir --bin >> "${GITHUB_PATH}"
+
+      - name: Prepare a folder and this computer
+        run: reels setup "${RUNNER_TEMP}/films" --yes
+
+      - name: Open a new terminal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($scope in 'User', 'Machine') {
+            [Environment]::GetEnvironmentVariable('Path', $scope) -split ';' | Where-Object { $_ } | Add-Content $env:GITHUB_PATH
+          }
+
+      - name: Render the first film
+        working-directory: ${{ runner.temp }}/films
+        run: |
+          reels doctor
+          reels render work/projects/first-film --quality draft
+          stream="$(ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,nb_frames -of default=nw=1:nk=1 work/projects/first-film/out/first-film.mp4 | tr -d '\r' | paste -sd, -)"
+          echo "${stream}"
+          [ "${stream}" = "h264,720,1280,120" ]

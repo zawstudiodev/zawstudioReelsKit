@@ -3,19 +3,22 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "zawstudioReelsKit"
+name = "reelskit"
 version = "0.3.0"
 description = "Tools and agent skills for producing vertical 9:16 reels."
-readme = "README.md"
+readme = "docs/package.md"
 requires-python = ">=3.14"
 license = { text = "MIT" }
 authors = [{ name = "ZAWStudio contributors" }]
 keywords = ["reels", "shorts", "video", "claude-code", "codex", "ffmpeg", "agent-skills", "ci"]
 classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.14",
   "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
+  "Topic :: Multimedia :: Video",
   "Typing :: Typed",
 ]
 dependencies = []
@@ -27,11 +30,22 @@ motion = ["numpy>=2.3", "scipy>=1.17", "playwright>=1.55"]
 
 [project.scripts]
 reels = "reelskit.cli.app:main"
+reelskit = "reelskit.cli.app:main"
+
+[project.urls]
+Homepage = "https://github.com/zawstudiodev/zawstudioReelsKit"
+Documentation = "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/docs/architecture"
+Changelog = "https://github.com/zawstudiodev/zawstudioReelsKit/blob/master/CHANGELOG.md"
+Issues = "https://github.com/zawstudiodev/zawstudioReelsKit/issues"
 
 [tool.hatch.build.targets.wheel]
-only-include = ["src/reelskit", "templates/project"]
+only-include = ["src/reelskit", "templates/project", ".agents/skills"]
 dev-mode-dirs = ["src"]
-sources = { "src" = "", "templates/project" = "reelskit/project/sample" }
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"templates/project" = "reelskit/project/sample"
+".agents/skills" = "reelskit/agents/packed"
 
 [tool.ruff]
 line-length = 120

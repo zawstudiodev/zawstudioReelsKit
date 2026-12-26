@@ -3,6 +3,7 @@ from collections.abc import Callable
 from unittest import mock
 from urllib.parse import urljoin
 
+from reelskit import packaged
 from reelskit.motion import camera as motion_camera
 from reelskit.motion.camera import CAPTURE_ATTEMPTS, CHROMIUM_FIX, SEEK_TIMEOUT_MS, Camera, MotionError
 from reelskit.motion.spec import MotionSpec
@@ -124,6 +125,11 @@ class BrowserTests(unittest.TestCase):
             with self.subTest(system=system):
                 message = self.start(system, "BrowserType.launch: Executable doesn't exist at .../chrome")
                 self.assertEqual(message, f"Chromium is not installed. Run: {fix}")
+
+    def test_tool_without_playwright_in_path_gets_a_command_that_works_there(self) -> None:
+        with mock.patch.object(packaged, "manager", return_value="uv"):
+            message = self.start("linux", "BrowserType.launch: Executable doesn't exist at .../chrome")
+        self.assertEqual(message, "Chromium is not installed. Run: reels doctor --fix")
 
     def test_browser_that_does_not_start_keeps_the_reason(self) -> None:
         message = self.start("linux", "BrowserType.launch: Host system is missing dependencies")
