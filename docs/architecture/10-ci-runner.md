@@ -53,6 +53,8 @@ Set `REELS_LIVE_OUTPUT` to a folder to keep the films. When a live test fails in
 
 Pull requests run them on Linux. Add the `full-ci` label to run them on all three systems.
 
+GitHub Actions splits them between two machines for each system. `python scripts/live_tests.py --part 1/2` runs every second test, and without `--part` it runs all of them. When one part comes close to its limit of 30 minutes, add a part in `live-tests.yml`: the list `part` and the number after the slash.
+
 ### Release
 
 A tag starts these steps, and each one has to pass before the next:
