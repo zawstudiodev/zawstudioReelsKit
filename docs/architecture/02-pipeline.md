@@ -729,7 +729,7 @@ Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one c
 The scenes of a recording follow each other without a gap. So copy the lines you like to `data/cuts.json`, change their times where needed, and run `reels cut <folder>`.
 
 - **Your recordings are only read.** The next run replaces the files in `out/footage/`, so change a copy of the list and not the list itself.
-- **What is shown:** all videos in `video/` and its subfolders, but no clips from `reels cut` and no previews from `reels loop`. A file that cannot be read is left out with a `[WARN]`.
+- **What is shown:** all videos in `video/` and its subfolders, but no hidden files and folders, no clips from `reels cut` and no previews from `reels loop`. A file that cannot be read is left out with a `[WARN]`.
 - **What is a cut:** a sudden change of the whole picture. A soft transition, a fast pan or a recording without a cut stays one scene. A flash of light can start a new one.
 - **Short scenes:** a scene lasts at least 0.5 s. A shorter one belongs to the scene before it, and at the start of a recording to the one after it.
 - `--threshold 6` finds more cuts and `--threshold 20` fewer. The default is 10, on the scale from 0 to 100 of the ffmpeg filter [`scdet`](https://ffmpeg.org/ffmpeg-filters.html#scdet-1).
