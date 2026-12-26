@@ -33,6 +33,7 @@ Goal: one continuous story. The end of a scene is the beginning of the next.
 
 - Two typefaces at most, only from the brand. Build hierarchy with scale: a heading at least 3 times larger than its caption.
 - The smallest readable text is 34 px at a width of 1080 px.
+- Text over a photo or a video can disappear when the picture changes. Run `reels contrast <folder>` and give every text that it names a plate, a shadow or another color.
 - After the entrance, text stands still for at least 0.4 s or drifts very slowly. Do not rotate sentences meant to be read.
 - Count up only to numbers that are true and have a source. End on the full value, on the beat.
 - After a render with flashes, a strobe or very fast cuts, run `reels flashing <file>`: more than three flashes in one second can be dangerous, and a film that passes is still not medically tested.

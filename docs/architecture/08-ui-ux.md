@@ -77,6 +77,44 @@ The best repair is in the film: fewer, smaller, slower or weaker flashes. `--sof
 The film itself never changes. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
 The filter mixes neighbouring frames, so a strobe turns into an almost still gray picture and text in it loses contrast. Watch the whole copy before you publish it.
 
+## Contrast of text
+
+`reels contrast <folder>` measures every text of a project on the picture behind it. A text over a photo or a video can be easy to read in one second and gone in the next, so the command looks at the film every 0.25 s and reports the weakest moment of each text.
+
+```text
+TEXT                     LOWEST  NEEDS  AT       LETTERS  BACKGROUND
+scene 1 "Open on Sunday"  1.2:1   3:1    2.5 s    #FFFFFF  #EFEBE4
+scene 2 "Order today"     14:1    3:1    4 s      #FFFFFF  #262626
+[FAIL] low contrast at 2.5 s in scene 1 "Open on Sunday": 1.2:1, it needs 3:1. Put a dark box behind it with `boxes` or use the color #000000 (17.6:1)
+```
+
+The exit code is `1` when a text is below its limit. The command writes no file and does not render the film. `reels render` and `reels check` do not start it.
+
+| Text | Lowest contrast |
+|---|---|
+| normal | 4.5:1 |
+| large: from 72 px, or from 56 px in a bold font | 3:1 |
+
+The limits come from [WCAG 2.2, success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html), read on 2026-12-26, and are in `standards.py`. WCAG calls a text large from 24 CSS px, or about 18.5 CSS px when it is bold. The sizes above assume a phone that is 360 CSS px wide, so one CSS px is 3 px of the 1080 px wide frame. The contrast is rounded down, because WCAG does not let 4.49 pass as 4.5.
+
+### How it is measured
+
+- **Three pictures of every moment.** The film is drawn as it is, with white and with black letters. The pixels that differ between the last two are the letters, also in a transparent text or over a video. The first picture gives their real color.
+- **The background is what a viewer sees next to a letter**, a few pixels from its edge, with the plate, the shadow or the glow that the project puts there. WCAG technique [G18](https://www.w3.org/WAI/WCAG22/Techniques/general/G18) compares the same places. A thin outline belongs to the letter and does not count as a background.
+- **The weakest part counts.** The box of a text is divided into squares as large as its letters, and the square with the lowest contrast decides. A text that is half on a light window fails.
+- **Fades and short flashes do not count.** A moment when the text is not fully visible yet is left out, and a contrast counts only when it stays for two moments in a row. A text that is measured only once is judged by that moment.
+- **Text films** name the scene by its number, as `scene 2` or `caption 5`, and measure at the frame rate of the render. **Animated films** name the closest `section` or `.scene` element, for example `section.offer`, and else the element of the text.
+
+### What it does not see
+
+- Text in a picture, a video or a canvas, and text in an iframe or a shadow root of the page. The command says when the page has such a part.
+- Text with [`data-decor`](13-render-settings.md#text-in-animated-films) is decoration. It is not measured and counts as background. WCAG has no contrast rule for decoration and logos.
+- The film of a HyperFrames composition. Look at its frames with `reels frames`.
+- Text that something covers, or that is too small to find its letters. The command lists it with `[WARN]`.
+- A good number does not replace a look at the film: a busy picture can disturb the reader also with enough contrast.
+
+One text film of 10 s took 8 s to measure, and an animated film of 12 s took 44 s, on the computer where it was written.
+
 ## JSON output
 
 `--json` works with every command, before or after its name. The command then prints one JSON object instead of text:
@@ -147,6 +185,7 @@ reels check work/projects/my-film --json
 | `review` | `film`, `file_size_mb`, `width`, `height` |
 | `notes` | `notes_file`, `about`, `kind`, and `notes` with `second`, `text`, `scene` and `scene_text` |
 | `flashing` | `film`, `limit_per_s`, and `moments` with `start_s`, `end_s`, `flashes`, `red` and `loops`; `--soften` also gives `softened` with the `film` and `moments` of the copy |
+| `contrast` | `texts` with `scene`, `text`, `at_s`, `contrast`, `needed`, `passes`, `letters`, `background` and `better_color` (`null` when the text passes or no single color is enough); `not_measured` names the texts without a value |
 | `loop` | `loop` with `film`, `smooth`, and the results for `picture` and `sound` |
 | `loudness` | `file`, `loudness_lufs`, `target_lufs`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
@@ -385,6 +424,12 @@ A new command needs no code for this, because every message that it prints with 
 | `flashing.writing` | `Writing work/projects/my-film/out/my-film.soft.mp4. This can take as long as a render.` |
 | `flashing.still` | `The copy still flashes too much. Make the flashes smaller, slower or weaker in the film itself.` |
 | `flashing.disclaimer` | `this is help for the author of a film. It is not a medical test` |
+| `contrast.low` | `` low contrast at 2.5 s in scene 1 "Order today": 1.2:1, it needs 3:1. Put a dark box behind it with `boxes` `` |
+| `contrast.more_low` | `3 more texts have too little contrast` |
+| `contrast.passed` | `every text has enough contrast: 4.5:1, or 3:1 for large text` |
+| `contrast.not_measured` | `not measured, because something covers it or it is too small: scene 2 "Order today"` |
+| `contrast.no_text` | `The film has no text that can be measured. Text in a picture or a canvas does not count.` |
+| `contrast.composition` | `` the text of a composition cannot be measured, because only HyperFrames knows where it is. Look at it with `reels frames work/projects/my-film` `` |
 | `loop.smooth` | `loop of my-film.mp4, picture: smooth, sound: smooth` |
 | `loop.jump` | `loop of my-film.mp4, picture: clear jump, sound: click at the join` |
 | `loop.not_checked` | `the loop check stopped: cannot check my-film.mp4: it is damaged, not fully copied or not a video` |

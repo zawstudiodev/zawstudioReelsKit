@@ -376,16 +376,19 @@ def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) ->
     return out
 
 
-def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:
+def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T], times: Sequence[float] = ()) -> T:
     """Open the page only for an inspection and return its result.
 
-    The video clips take their place at each moment, but no picture is cut, because nobody sees the page.
+    The video clips take their place at each moment. They have pictures only at ``times``, for an inspection that
+    takes photos.
     """
     _require_tools()
     from playwright.sync_api import sync_playwright
 
-    with serve(root, spec) as base, sync_playwright() as playwright:
-        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=lambda _: "")
+    pictures = _clip_pictures(spec, root, 1.0, times)
+    with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
+        cut_clips = clips.prepare if times else lambda _: ""
+        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=cut_clips)
         result = inspect(camera)
         camera.close()
     return result

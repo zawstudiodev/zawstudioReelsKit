@@ -8,6 +8,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from itertools import accumulate
 from pathlib import Path
+from typing import IO, cast
 
 from reelskit import progress
 from reelskit.delivery.encoding import video_arguments, video_filter
@@ -145,12 +146,16 @@ def build_still_command(spec: FilmSpec, frame: Span, out: Path, size: Size, part
     return [*command, "-ss", f"{frame.start:.6f}", "-frames:v", "1", "-update", "1", str(out)]
 
 
-def build_stills_command(spec: FilmSpec, frames: list[int], folder: Path, parts: Sequence[Part] = ()) -> list[str]:
+def _stills_command(spec: FilmSpec, frames: list[int], parts: Sequence[Part]) -> list[str]:
     """Build one command for all frames, because each start of ffmpeg draws the film from its beginning."""
     chosen = "+".join(f"eq(n\\,{frame})" for frame in frames)
     graph = ";".join(_picture(spec, f"select={chosen},format=rgb24", parts))
     command = [*_start_command(spec, parts), "-filter_complex", graph, "-map", "[vout]", "-fps_mode", "passthrough"]
-    return [*command, "-frames:v", str(len(frames)), str(folder).replace("%", "%%") + "/%06d.png"]
+    return [*command, "-frames:v", str(len(frames))]
+
+
+def build_stills_command(spec: FilmSpec, frames: list[int], folder: Path, parts: Sequence[Part] = ()) -> list[str]:
+    return [*_stills_command(spec, frames, parts), str(folder).replace("%", "%%") + "/%06d.png"]
 
 
 def _save_logo(source: Path, folder: Path) -> None:
@@ -228,9 +233,49 @@ def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[
     return sorted(folder.glob("*.png"))
 
 
-def _run(spec: FilmSpec, root: Path, command: list[str], out: Path, first_frame: int = 0) -> Path:
+def _read_pictures(process: subprocess.Popen[bytes], count: int, length: int, errors: IO[bytes]) -> Iterator[bytes]:
+    for _ in range(count):
+        picture = cast(IO[bytes], process.stdout).read(length)
+        if len(picture) < length:
+            process.wait()
+            errors.seek(0)
+            raise RuntimeError(f"ffmpeg failed: {errors.read().decode('utf-8', 'replace')[-600:]}")
+        yield picture
+
+
+@contextmanager
+def raw_stills(spec: FilmSpec, root: Path, frames: list[int]) -> Iterator[Iterator[bytes]]:
+    """Yield the RGB pixels of chosen frames, sorted and without duplicates. ffmpeg waits until each one is read.
+
+    It is stopped only when the reading breaks off. Windows keeps the folder of an ffmpeg that is stopped while it ends.
+    """
+    _require_ffmpeg()
+    spec = with_captions(spec, root)
+    command = [*_stills_command(spec, frames, clips.read_parts(spec, root)), "-f", "rawvideo", "-"]
+    with tempfile.TemporaryDirectory(prefix="reels-stills-") as temporary:
+        folder = Path(temporary)
+        _collect_inputs(spec, root, folder)
+        command = _with_graph_file(command, folder)
+        with (
+            tempfile.TemporaryFile() as errors,
+            subprocess.Popen(
+                command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=errors
+            ) as process,
+        ):
+            try:
+                yield _read_pictures(process, len(frames), spec.size[0] * spec.size[1] * 3, errors)
+            except BaseException:
+                process.kill()
+                raise
+
+
+def _require_ffmpeg() -> None:
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH")
+
+
+def _run(spec: FilmSpec, root: Path, command: list[str], out: Path, first_frame: int = 0) -> Path:
+    _require_ffmpeg()
     out.parent.mkdir(parents=True, exist_ok=True)
     counted = progress.read_frames(first=first_frame)
     with tempfile.TemporaryDirectory(prefix="reels-render-") as temporary, counted as output:

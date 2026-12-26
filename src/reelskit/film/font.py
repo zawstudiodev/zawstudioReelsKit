@@ -23,6 +23,7 @@ _HIDDEN = re.compile(
 _VISIBLE_SPACE = "\u1680"
 _NO_BREAK_HYPHEN, _HYPHEN = "\u2011", "\u2010"
 _TAB_SPACES = 4
+REGULAR_WEIGHT = 400
 
 type GlyphLookup = Callable[[int], int]
 type Tables = Mapping[bytes, tuple[int, int]]
@@ -37,10 +38,12 @@ class Font:
     """Characters of a font. ``glyph`` returns 0, the empty box, for a code point that the font does not have.
 
     ``advances`` holds the width of each glyph as a part of the font size. All later glyphs are as wide as the last.
+    ``weight`` is 400 for a regular font and 700 for a bold one.
     """
 
     glyph: GlyphLookup
     advances: Sequence[float] = ()
+    weight: int = REGULAR_WEIGHT
 
     def missing(self, text: str) -> list[str]:
         """Return the characters that would become boxes, each once. Accents can be separate or part of the letter."""
@@ -133,6 +136,15 @@ def _advances(file: BinaryIO, tables: Tables) -> tuple[float, ...]:
         return ()
 
 
+def _weight(file: BinaryIO, tables: Tables) -> int:
+    """Return how bold the font is. It only helps to judge the text, so a font without it counts as regular."""
+    try:
+        (weight,) = struct.unpack_from(">H", _read(file, *tables[b"OS/2"]), 4)
+        return int(weight)
+    except KeyError, FontError, struct.error:
+        return REGULAR_WEIGHT
+
+
 def _segments(table: bytes) -> GlyphLookup:
     """Read subtable format 4, which holds the characters up to U+FFFF."""
     (size,) = struct.unpack_from(">H", table, 6)
@@ -184,11 +196,11 @@ def _lookup(table: bytes) -> GlyphLookup:
 
 
 def load_font(path: Path) -> Font:
-    """Read the characters of a font file and their widths. The other tables, which hold the shapes, are not loaded."""
+    """Read the characters of a font file, their widths and its weight, but not the shapes."""
     try:
         with path.open("rb") as file:
             tables = _tables(file)
-            return Font(_lookup(_character_table(file, tables)), _advances(file, tables))
+            return Font(_lookup(_character_table(file, tables)), _advances(file, tables), _weight(file, tables))
     except OSError as error:
         raise FontError(f"cannot be opened: {error.strerror}") from None
     except struct.error:

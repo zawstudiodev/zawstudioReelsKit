@@ -542,6 +542,30 @@ STOPPED_CUT = STOPPED_RENDER.replace(
     'Path(tempfile.gettempdir()).glob("reels-*/*.mp4")', 'Path(".").glob("work/projects/*/.cache/clips/*/0/*.jpg")'
 )
 
+CONTRAST_FILM = """
+import { clip, createFilm, el, svg } from 'motion';
+
+const offer = el(document.getElementById('stage'), 'section.offer');
+const play = clip(offer, '../assets/shop.mp4');
+el(offer, 'p', 'Order today');
+el(offer, 'p.plate', 'On a plate');
+el(offer, 'p.shadow', 'With a shadow');
+el(offer, 'p.dark', 'Always dark');
+el(offer, 'p.pattern', 'Decoration').dataset.decor = '';
+const drawing = svg(offer, 'svg', { viewBox: '0 0 540 960', width: 1080, height: 1920 });
+svg(drawing, 'text', { x: 100, y: 800, 'font-size': 40, fill: '#fff' }).textContent = 'Drawn text';
+createFilm({ duration: 3, scenes: [], always: play, ready: document.fonts.ready });
+"""
+CONTRAST_STYLE = """
+section, section > * { position: absolute; left: 0; top: 0; }
+section img { width: 1080px; height: 1920px; object-fit: cover; }
+p { margin: 0; left: 200px; top: 300px; font: 80px/1.2 sans-serif; color: #fff; }
+.plate { top: 500px; background: #101018; }
+.shadow { top: 700px; text-shadow: 0 0 12px #000, 0 0 12px #000, 0 0 12px #000, 0 0 12px #000; }
+.dark { top: 900px; color: #101018; }
+.pattern { top: 1100px; }
+"""
+
 
 REFUSED_BY_THE_PAGE = """() => new Promise((resolve) => {
   document.addEventListener('securitypolicyviolation', (event) => resolve(event.effectiveDirective));
@@ -1626,6 +1650,63 @@ class PictureCheckTests(LiveTestCase):
         for seconds, expected in ((2.9, []), (3, ["frozen picture from 0.0 s to 3.0 s"])):
             with self.subTest(seconds=seconds):
                 self.assertEqual(self.parts(f"color=gray:s=180x320:r=30:d={seconds}"), expected)
+
+
+class ContrastTests(LiveTestCase):
+    """The films show a clip that is dark for a second and then light with soft stripes, like a photo of a window."""
+
+    LIGHTER = "color=black:s=180x320:r=30:d=3,geq=lum='if(lt(T,1),35,205+20*sin(X/9))':cb=128:cr=128"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "shop")
+        self.project = self.root / "work/projects/shop"
+        self.clip = self.write("work/projects/shop/assets/shop.mp4", "")
+        made = run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", self.LIGHTER, "-c:v", "libx264", self.clip)
+        self.assertEqual(made.returncode, 0, made.stderr)
+
+    def problems(self) -> dict[str, float]:
+        """Return the texts that fail with their seconds."""
+        output = self.reels("contrast", self.project, code=1)
+        found = re.findall(r"\[FAIL\] low contrast at (\S+) s in (.+): 1\S*:1, it needs 3:1\.", output)
+        self.assertEqual(len(found), output.count("[FAIL]"), output)
+        self.assertNotIn("[WARN]", output)
+        return {text: float(second) for second, text in found}
+
+    def test_white_text_of_a_text_film_disappears_on_a_light_picture(self) -> None:
+        (self.project / "data/motion.json").unlink()
+        plate = {"x": 130, "y": 1180, "w": 820, "h": 140, "color": "#101018"}
+        clip = {"file": self.clip.relative_to(self.root).as_posix()}
+        places = ({"y": 700, "clip": clip}, {"y": 1200, "boxes": [plate]}, {"y": 850, "color": "#101018", "start": 1})
+        captions = [{"start": 0, "end": 1, "text": "Dark"}, {"start": 1.5, "end": 3, "text": "Light"}]
+        texts = ("Order today", "On a plate", "Dark letters")
+        film = {
+            "duration_s": 3,
+            "size": [1080, 1920],
+            "background": "#000000",
+            "font": self.font(),
+            "captions": {"file": "work/projects/shop/data/captions.json", "size": 80, "y": 1000},
+            "scenes": [
+                {"start": 0, "end": 3, "text": text, "size": 90} | place
+                for text, place in zip(texts, places, strict=True)
+            ],
+        }
+        self.write("work/projects/shop/data/captions.json", {"captions": captions})
+        self.write("work/projects/shop/data/film.json", film)
+        found = self.problems()
+        self.assertEqual(list(found), ['scene 1 "Order today"', 'caption 2 "Light"'])
+        self.assertGreaterEqual(min(found.values()), 1)
+
+    def test_page_text_needs_a_plate_or_a_shadow_on_a_light_picture(self) -> None:
+        page = "work/projects/shop/film/index.html"
+        self.write("work/projects/shop/data/motion.json", {"page": page, "duration": 3})
+        self.write("work/projects/shop/film/film.js", CONTRAST_FILM)
+        self.write("work/projects/shop/film/style.css", CONTRAST_STYLE)
+        found = self.problems()
+        names = {f'section.offer "{text}"' for text in ("Order today", "Drawn text", "Always dark")}
+        self.assertEqual(set(found), names)
+        self.assertLess(found.pop('section.offer "Always dark"'), 1)
+        self.assertGreaterEqual(min(found.values()), 1)
 
 
 class ReviewPageTests(LiveTestCase):

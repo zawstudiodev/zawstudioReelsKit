@@ -18,6 +18,8 @@ visible => {
     top: Math.min(a.top, b.top),
     right: Math.max(a.right, b.right),
     bottom: Math.max(a.bottom, b.bottom),
+    size: Math.min(a.size, b.size),
+    bold: a.bold && b.bold,
   });
   const leavesFlow = ({ position }) => position === 'absolute' || position === 'fixed';
 
@@ -115,6 +117,8 @@ visible => {
   const place = (element) =>
     element === document.body ? '' : `${place(element.parentElement)}/${[...element.parentElement.children].indexOf(element)}`;
 
+  const nameOf = ({ localName, id, classList }) => [id ? `${localName}#${id}` : localName, ...classList].join('.');
+
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
     const node = texts.currentNode;
@@ -131,13 +135,16 @@ visible => {
       const letters = trim(line, space, matrix);
       const box = meet(isSeen(letters) ? letters : line, meet(overflow, inset));
       if (!isSeen(meet(box, frame))) continue;
+      const size = parseFloat(style.fontSize) * Math.hypot(matrix.c, matrix.d);
+      const part = { ...box, size, bold: style.fontWeight >= 700 };
       const block = blockOf(element);
-      blocks.set(block, blocks.has(block) ? join(blocks.get(block), box) : box);
+      blocks.set(block, blocks.has(block) ? join(blocks.get(block), part) : part);
     }
   }
   const boxes = Array.from(blocks, ([block, box]) => ({
     ...box,
     element: place(block),
+    scene: nameOf(block.closest('section, .scene') ?? block),
     text: (block.innerText ?? block.textContent).replace(/\s+/g, ' ').trim(),
   }));
   const isUnread = (element) => (element.localName === 'iframe' || element.shadowRoot) && !element.closest('[data-decor]');

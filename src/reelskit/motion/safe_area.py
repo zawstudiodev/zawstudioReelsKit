@@ -29,7 +29,10 @@ SCRIPT = Path(__file__).with_name("text_boxes.js")
 
 @dataclass(frozen=True, slots=True)
 class TextBox:
-    """Painted box of one text in layout pixels. ``element`` is the place of its HTML element in the page."""
+    """Painted box of one text in layout pixels. ``element`` is the place of its HTML element in the page.
+
+    ``scene`` is the ``section`` or the ``.scene`` around it. ``size`` is the painted size of its smallest letters.
+    """
 
     element: str
     text: str
@@ -37,6 +40,9 @@ class TextBox:
     top: float
     right: float
     bottom: float
+    scene: str = ""
+    size: float = 0
+    bold: bool = False
 
 
 @dataclass(frozen=True, slots=True)

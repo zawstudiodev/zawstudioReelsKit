@@ -19,7 +19,7 @@ from unittest import mock
 from reelskit.agents.sync import RECORD_NAME, TARGETS
 from reelskit.cli.app import main
 from reelskit.cli.codes import CATALOGUE, GENERAL, identify
-from reelskit.delivery import picture_check, preview_image
+from reelskit.delivery import contrast, picture_check, preview_image
 from reelskit.delivery.footage import Clip, Footage
 from reelskit.delivery.profiles import PLATFORMS
 from reelskit.delivery.timing import Span
@@ -112,6 +112,8 @@ QUOTED = (
     ("captions.unknown_fields", "captions.json has fields that this version does not know, they stay as they are: {}"),
     ("versions.left_out", "a version is left out: {}"),
     ("flashing.frames", "Frames of these moments (3): {}"),
+    ("contrast.low", 'low contrast at 2.5 s in scene 1 "{}": 1.2:1, it needs 3:1. Put a dark plate behind it'),
+    ("contrast.not_measured", "not measured, because something covers it or it is too small: {}"),
     ("loop.not_checked", "the loop check stopped: {}"),
     ("loop.not_saved", "the loop check saved no preview: {}"),
     ("notes.several", "2 files with notes in work/projects/my-film/out, this is the newest: {}"),
@@ -718,6 +720,25 @@ class RealMessagesTests(unittest.TestCase):
             ):
                 end = [] if "argument.no_answer" in codes else ["flashing.disclaimer"]
                 self.assertEqual(self.codes("flashing", PROJECT, *options), [*codes, *end])
+
+    def test_contrast(self) -> None:
+        self.replace_ffmpeg()
+        black = contrast.Reading(0, 21, (255, 255, 255), (0, 0, 0), 1, 0, 0)
+        light = replace(black, contrast=1.2, background=(230, 230, 230), darkest=0.8, lightest=0.8)
+        good, low = (contrast.Text("scene 1", "A", 3, "box behind it with `boxes`", (one,)) for one in (black, light))
+        for measured, codes in (
+            (([good], []), ["contrast.passed"]),
+            (([low] * 12, []), [*["contrast.low"] * 10, "contrast.more_low"]),
+            (([], ['scene 1 "A"']), ["contrast.not_measured", "contrast.no_text"]),
+        ):
+            with self.subTest(codes=codes), mock.patch("reelskit.film.contrast.measure_texts", return_value=measured):
+                self.assertEqual(self.codes("contrast", PROJECT), codes)
+        touch(PROJECT / "film.html")
+        self.write(film={"duration_s": 4, "provider": "hyperframes", "composition": "reel/film.html"})
+        self.assertEqual(self.codes("contrast", PROJECT), ["contrast.composition"])
+        self.write(film=None, motion=MOTION)
+        with mock.patch("reelskit.motion.contrast.measure_texts", return_value=([good], [], True)):
+            self.assertEqual(self.codes("contrast", PROJECT), ["contrast.not_measured", "contrast.passed"])
 
     def test_wave(self) -> None:
         self.write(film=FILM)

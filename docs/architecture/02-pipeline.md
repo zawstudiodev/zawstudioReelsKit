@@ -36,6 +36,7 @@ flowchart LR
 | `reels loudness <file>` | sound | measures loudness, true peak and loudness range, and names the loudest and quietest moments, see [Loudness report](#loudness-report) |
 | `reels wave <folder>` | sound | saves the sound with scene changes, captions, beats and places to check as `out/wave.png` |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
+| `reels contrast <folder>` | review | measures if every text can be read on the [picture behind it](08-ui-ux.md#contrast-of-text) and names the weakest moment |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |

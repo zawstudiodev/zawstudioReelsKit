@@ -472,6 +472,18 @@ CATALOGUE = (
     ("flashing.writing", r"^Writing .+\. This can take as long as a render\.$"),
     ("flashing.still", r"^The copy still flashes too much\. "),
     ("flashing.disclaimer", r"^this is help for the author of a film\. "),
+    ("contrast.low", r"^low contrast at \S+ s in .+: \S+:1, it needs \S+:1\. Put a (dark|light) .+$"),
+    ("contrast.more_low", r"^\d+ more texts have too little contrast$"),
+    ("contrast.passed", r"^every text has enough contrast: \S+:1, or \S+:1 for large text$"),
+    (
+        "contrast.not_measured",
+        (
+            r"^(not measured, because something covers it or it is too small: .+"
+            r"|text in the iframe or the shadow root of the film page is not measured)$"
+        ),
+    ),
+    ("contrast.no_text", r"^The film has no text that can be measured\. .+$"),
+    ("contrast.composition", r"^the text of a composition cannot be measured, .+$"),
     ("loop.smooth", r"^loop of .+, picture: smooth, sound: (smooth|none)$"),
     ("loop.jump", r"^loop of .+, picture: (smooth|small jump|clear jump), sound: [a-z ]+$"),
     ("loop.not_checked", r"^the loop check stopped: .*$"),

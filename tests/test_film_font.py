@@ -104,6 +104,16 @@ class WidthTests(FontTestCase):
                 self.assertIsNone(load_font(touch(self.file, content)).width("A", 100))
                 self.assertEqual(self.missing(content, "AB"), ["B"])
 
+    def test_font_without_a_usable_weight_counts_as_regular(self) -> None:
+        bold = tiny_font("A", weight=700)
+        for name, content, weight in (
+            ("bold", bold, 700),
+            ("no table", tiny_font("A"), 400),
+            ("cut off", bold[:-1], 400),
+        ):
+            with self.subTest(name):
+                self.assertEqual(load_font(touch(self.file, content)).weight, weight)
+
 
 class FontFileTests(FontTestCase):
     def test_both_formats_give_the_same_glyphs(self) -> None:
