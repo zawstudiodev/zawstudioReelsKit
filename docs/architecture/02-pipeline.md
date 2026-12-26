@@ -982,7 +982,7 @@ and all of them stay outside the [covered zones](13-render-settings.md#covered-z
 | `blur` | the middle of the same video, enlarged, blurred and darker. It moves with the video |
 | `color` | `fill_color` |
 | `gradient` | from `fill_color` at the top to `fill_end_color` at the bottom |
-| `image` | `fill_image`, cut to the shape of the frame like `cover`. From an animated file only the first picture is used |
+| `image` | `fill_image`, cut to the shape of the frame like `cover`. From an animated file or a video only the first picture is used |
 
 - **The video is never stretched.** It gets as large as the frame allows. A video that is too high for the space below its `y` gets smaller, so its lower edge stays in the frame.
 - **Colors:** a color that you leave out comes from the [brand theme](09-store-assets.md#brand-theme): the first one that this `fill` does not use yet. After the last color of the theme
