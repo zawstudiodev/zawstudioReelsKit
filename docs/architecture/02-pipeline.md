@@ -20,6 +20,8 @@ flowchart LR
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
+| `reels footage <folder>` | footage | splits the recordings in `video/` into [scenes](#scenes-of-your-recordings) and saves a contact sheet with one picture and the time of each scene |
+| `reels cut <folder>` | footage | joins the parts of your recordings that [`data/cuts.json`](#datacutsjson) names to one clip, `video/cut-01.mp4`, and moves their captions; the recordings stay as they are |
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
@@ -480,6 +482,8 @@ A quiet recording is raised together with its noise. The render stops when the u
 
 When the text and the picture have similar colors, put a box behind the text. `reels check` does not compare the text with the video.
 
+To show several parts of one recording, or parts of several recordings, first join them with a [cut list](#datacutsjson).
+
 ### Captions of a text film
 
 ```json
@@ -693,6 +697,95 @@ def compose():
     rounds = mix.master(track.data)
     return rounds[len(rounds) // 3 : 2 * len(rounds) // 3]
 ```
+
+## Scenes of your recordings
+
+A long recording is hard to search. `reels footage <folder>` looks for the places where the picture changes at once, and shows every scene between them:
+
+```text
+recording       length     scenes
+--------------  ---------  --------
+video/oven.mov  0:41.300   1 to 6
+video/talk.mp4  10:03.133  7 to 21
+[OK] contact sheet saved: work/projects/launch/out/footage/sheet-01.png
+[OK] 21 scenes saved: work/projects/launch/out/footage/scenes.json
+Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one clip.
+```
+
+| File in `out/footage/` | Content |
+|---|---|
+| `sheet-01.png`, `sheet-02.png` ... | the picture from the middle of each scene, with its number and its time in the recording. A sheet is at most 2100 pixels wide, and one with many scenes continues on the next |
+| `scenes.json` | the same scenes in the format of a [cut list](#datacutsjson), one in each line, with the number in `note` |
+
+The scenes of a recording follow each other without a gap. So copy the lines you like to `data/cuts.json`, change their times where needed, and run `reels cut <folder>`.
+
+- **Your recordings are only read.** The next run replaces the files in `out/footage/`, so change a copy of the list and not the list itself.
+- **What is shown:** all videos in `video/` and its subfolders, but no hidden files and folders, no clips from `reels cut` and no previews from `reels loop`. A file that cannot be read is left out with a `[WARN]`.
+- **What is a cut:** a sudden change of the whole picture. A soft transition, a fast pan or a recording without a cut stays one scene. A flash of light can start a new one.
+- **Short scenes:** a scene lasts at least 0.5 s. A shorter one belongs to the scene before it, and at the start of a recording to the one after it.
+- `--threshold 6` finds more cuts and `--threshold 20` fewer. The default is 10, on the scale from 0 to 100 of the ffmpeg filter [`scdet`](https://ffmpeg.org/ffmpeg-filters.html#scdet-1).
+
+`--detector scenedetect` uses [PySceneDetect](https://www.scenedetect.com) instead. Its [adaptive detector](https://www.scenedetect.com/docs/latest/api/detectors.html) compares each change with the changes around it, which should help where the camera moves fast (checked 2026-12-25). It is not part of the kit. Install it with `python -m pip install "zawstudioReelsKit[scenes]"`.
+
+## `data/cuts.json`
+
+A cut list names the parts of your recordings that stay, in the order of the clip:
+
+```json
+{
+  "cuts": [
+    {"file": "video/talk.mp4", "from": 0.4, "to": 6.2},
+    {"file": "video/talk.mp4", "from": 9.05, "to": 14, "note": "second take"},
+    {"file": "video/oven.mov", "from": 2, "to": 6, "speed": 2}
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `file` | the recording, path from the project folder, or from the folder where `reels` runs, for example `work/assets/video/oven.mov`. When both exist, the file in the project is used. The types are those of a [clip in a film](#your-own-video-clips) |
+| `from`, `to` | seconds of the recording, `from` from 0 and `to` after it |
+| `speed` | from 0.25 to 4, default 1. At 2 the part takes half of its time; voices keep their pitch |
+| `note` | any text for the person who reads the list, for example why a part stays |
+
+`reels cut <folder>` saves the clip and shows where each part lies in it:
+
+```text
+part  recording       from      to        speed  in the clip           note
+----  --------------  --------  --------  -----  --------------------  -----------
+1     video/talk.mp4  0:00.400  0:06.200  1      0:00.000 to 0:05.800
+2     video/talk.mp4  0:09.050  0:14.000  1      0:05.800 to 0:10.733  second take
+3     video/oven.mov  0:02.000  0:06.000  2      0:10.733 to 0:12.733
+[OK] clip of 12.7 s from 3 parts saved: work/projects/launch/video/cut-01.mp4
+[OK] 3 captions moved to the times of the clip: work/projects/launch/data/captions.json
+```
+
+The clip is an ordinary video, so a scene of `film.json` can show it with `"clip": { "file": "work/projects/launch/video/cut-01.mp4", "volume": 1 }`.
+`--out other.mp4` saves it under another name, and `--quality draft` makes a quick version to look at.
+
+- **Your recordings are only read.** The command replaces its own clips and refuses to replace any other video.
+- **Sound and picture stay together.** Every part gets whole frames and exactly as much sound as its frames last. A part is therefore up to half a frame longer or shorter than in the list, and no difference grows from cut to cut.
+- **No click at the borders.** The sound of each part fades in and out in 0.01 s.
+- **The same list gives the same file** on the same computer with the same ffmpeg.
+- **Size and frame rate** come from the largest and the fastest recording. The rate is one of the usual ones up to 60 fps, because phones save a changing rate. Recordings with different shapes all fill 1080 x 1920, with a `[WARN]`.
+- **HDR recordings** are converted to BT.709, like the clips of a film.
+
+### Captions of a cut recording
+
+Put the captions of a recording next to it under the same name: `talk.srt` for `talk.mp4`, or `.vtt`, `.ass`, `.ssa` and `.captions.json`, which has the fields of `data/captions.json`.
+Their times belong to the whole recording. `reels cut` moves them to the times of the clip and writes `data/captions.json`, or `other.captions.json` next to a clip saved with `--out other.mp4`.
+
+- With word times only the words that are heard in the clip stay in the text.
+- Without word times a caption that lost a part of its time keeps its whole text, and a `[WARN]` names its number. What is shorter than 0.3 s is left out.
+- **Correct texts in the file next to the recording.** The next cut writes `data/captions.json` again. It keeps a copy of a file that was different, for example `data/captions.backup-1.json`.
+- The times start with the clip. When the clip starts later in the film, move the captions too: `reels captions <folder> --shift 2.5`.
+
+| `reels check` finds | Result |
+|---|---|
+| a wrong field, time or speed in the list | `[FAIL]` |
+| a missing recording, one that ffmpeg cannot read, or a part that ends after its recording | `[WARN]`, because a finished clip does not need the recordings; `reels cut` stops there |
+
+The licenses of the recordings count for the clip. `reels check` and `reels credits` name the recordings and not `cut-01.mp4`.
 
 ## `data/captions.json`
 

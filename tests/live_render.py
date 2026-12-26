@@ -54,6 +54,7 @@ from reelskit.motion.camera import MotionError
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import sequence
+from reelskit.project.captions import load as load_captions
 from reelskit.project.sound_picture import ALERT, WIDTH
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
@@ -1580,6 +1581,102 @@ class ClipTests(LiveTestCase):
                     output = self.reels("render", self.project, *self.DRAFT, "--out", file, code=2)
                     self.assertIn("and the render would replace it. Choose another --out", output)
                     self.assertEqual(file.read_bytes(), content)
+
+
+class CutTests(LiveTestCase):
+    """The recording shows the number of each frame and beeps at the start of every second."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.project = self.root / "work/projects/film ż"
+        self.recording = self.root / "work/projects/film ż/video/talk ż.mp4"
+        self.clip = self.recording.with_name("cut-01.mp4")
+
+    def record(self, sound: str) -> bytes:
+        silent = numbered_clip(self.root / "silent.mp4", 5)
+        self.recording.parent.mkdir(parents=True)
+        inputs = ("-i", silent, "-f", "lavfi", "-t", "5", "-i", sound)
+        made = run("ffmpeg", "-v", "error", *inputs, "-c:v", "copy", "-b:a", "320k", self.recording)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        return self.recording.read_bytes()
+
+    def cut(self, *parts: tuple[float, float, float]) -> str:
+        names = ("from", "to", "speed")
+        cuts = [{"file": f"video/{self.recording.name}"} | dict(zip(names, part, strict=True)) for part in parts]
+        self.write(f"work/projects/{self.project.name}/data/cuts.json", {"cuts": cuts})
+        return self.reels("cut", self.project, "--quality", "draft")
+
+    def test_picture_sound_and_captions_stay_together_after_every_cut(self) -> None:
+        recorded = self.record("aevalsrc='0.5*sin(2*PI*3000*t)*lt(mod(t,1),0.05)':s=48000")
+        texts = [{"start": second, "end": second + 0.9, "text": f"Beep {second}"} for second in range(5)]
+        self.write(f"work/projects/{self.project.name}/video/talk ż.captions.json", {"captions": texts})
+        parts = ((0.5, 1.5, 1), (2.9667, 4, 1), (0.5, 2.7, 2), (3.8, 4.5, 0.5), (0.8, 1.4, 1))
+        self.cut(*parts)
+        frames = [stripe_number(picture) for picture in raw_pictures(self.clip, (8, 1))]
+        slow = [frame for frame in range(114, 135) for _ in range(2)]
+        self.assertEqual(frames, [*range(15, 45), *range(89, 120), *range(15, 81, 2), *slow, *range(24, 42)])
+        levels = sound_levels(self.clip, "highpass=f=1000")
+        loud = [index for index, level in enumerate(levels) if level > -30]
+        beeps = [index / 100 for index in loud if index - 1 not in loud]
+        starts = [caption.start for caption in load_captions(self.project / "data/captions.json")]
+        self.assertEqual((len(beeps), len(starts), starts[0]), (6, 7, 0))
+        for caption, beep in zip(starts[1:], beeps, strict=True):
+            self.assertAlmostEqual(caption, beep, delta=0.03)
+        first = self.clip.read_bytes()
+        self.cut(*parts)
+        self.assertTrue(first == self.clip.read_bytes(), "the same list gives another clip")
+        self.assertTrue(recorded == self.recording.read_bytes(), "the recording was changed")
+
+    def test_no_click_is_heard_where_a_tone_is_cut(self) -> None:
+        self.record("sine=f=220:r=48000,volume=4")
+        self.cut((0.5, 1.013, 1), (2.227, 3, 1), (1.111, 2, 1.5))
+        self.assertLess(max(sound_levels(self.clip, "highpass=f=6000,highpass=f=6000")), -60)
+        self.assertGreater(min(sound_levels(self.clip, "anull")[5:45]), -20)
+
+    def test_stopped_cut_keeps_the_old_clip(self) -> None:
+        self.record("sine=f=220")
+        self.cut((0, 1, 1))
+        before = self.clip.read_bytes()
+        files = {file.name for file in self.clip.parent.iterdir()}
+        result = run(sys.executable, "-c", STOPPED_COMMAND, self.clip.parent, "cut", self.project, cwd=self.root)
+        self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
+        self.assertEqual({file.name for file in self.clip.parent.iterdir()}, files)
+        self.assertTrue(before == self.clip.read_bytes())
+
+
+class SceneTests(LiveTestCase):
+    STARTS = (0, 24, 60, 81, 126, 150)
+    COLORS = ("red", "blue", "white", "gray", "black")
+    PIXELS = ((255, 0, 0), (0, 0, 255), (255, 255, 255), (128, 128, 128), (0, 0, 0))
+
+    def shot(self, pixel: bytes) -> str:
+        """Return the name of the color that is next to a pixel."""
+        return min(zip(self.COLORS, self.PIXELS, strict=True), key=lambda color: math.dist(color[1], pixel))[0]
+
+    def test_five_shots_give_five_scenes_that_can_be_cut(self) -> None:
+        project = self.root / "work/projects/film ż"
+        self.write("work/projects/film ż/data/cuts.json", "{}")
+        recording = self.write("work/projects/film ż/video/day 1/shots ż.mp4", "")
+        lengths = [end - start for start, end in itertools.pairwise(self.STARTS)]
+        shots = zip(self.COLORS, lengths, "abcde", strict=True)
+        parts = [f"color={color}:s=180x320:r=30:d={length / 30}[{name}];" for color, length, name in shots]
+        source = f"{''.join(parts)}[a][b][c][d][e]concat=n=5"
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", recording)
+        recorded = recording.read_bytes()
+        self.reels("footage", project)
+        cuts = json.loads((project / "out/footage/scenes.json").read_text(encoding="utf-8"))["cuts"]
+        frames = [(round(cut["from"] * 30), round(cut["to"] * 30)) for cut in cuts]
+        self.assertEqual(frames, list(itertools.pairwise(self.STARTS)))
+        for index, color in enumerate(self.COLORS):
+            x, sheet = 16 + index * 241, project / "out/footage/sheet-01.png"
+            self.assertEqual(self.shot(raw_picture(sheet, 0, (1, 1), f"9:9:{x + 110}:240", "rgb24")), color)
+            self.assertLess(min(raw_picture(sheet, 0, (225, 18), f"225:18:{x}:450")), 90, "no time below the picture")
+        self.write("work/projects/film ż/data/cuts.json", {"cuts": cuts[::-1]})
+        self.reels("cut", project, "--quality", "draft")
+        shown = [self.shot(pixel) for pixel in raw_pictures(project / "video/cut-01.mp4", (1, 1), "rgb24")]
+        backwards = zip(reversed(self.COLORS), reversed(lengths), strict=True)
+        self.assertEqual(shown, [color for color, length in backwards for _ in range(length)])
+        self.assertTrue(recorded == recording.read_bytes(), "the recording was changed")
 
 
 class PictureCheckTests(LiveTestCase):
