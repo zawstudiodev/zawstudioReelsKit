@@ -21,7 +21,8 @@ def looks(*pictures: tuple[int, int, object]) -> str:
     """Return what ffmpeg writes for the dark parts, the bright parts and the edges of every picture."""
     return "".join(
         f"frame:{index} pts:{index} pts_time:{index / 2}\nlavfi.signalstats.YMIN=0\nlavfi.signalstats.YLOW={dark}\n"
-        f"lavfi.signalstats.YHIGH={bright}\nlavfi.signalstats.YMAX=255\nlavfi.blur={blur}\n"
+        f"lavfi.signalstats.YHIGH={bright}\nlavfi.signalstats.YMAX=255\n"
+        f"lavfi.entropy.entropy.normal.Y=2\nlavfi.entropy.normalized_entropy.normal.Y=0.25\nlavfi.blur={blur}\n"
         for index, (dark, bright, blur) in enumerate(pictures)
     )
 
@@ -48,7 +49,8 @@ class MeasureTests(unittest.TestCase):
 
     def test_usual_values_are_in_percent_and_pixels(self) -> None:
         self.answers["9.999"] = looks((51, 204, 4.5), (0, 255, 9.5), (51, 204, 5))
-        self.assertEqual(self.measure(10, 14), Measures(dark=20, bright=80, edge=5, shake=None, sound=SOUND))
+        measures = Measures(dark=20, bright=80, brightest=100, tones=25, edge=5, shake=None, sound=SOUND)
+        self.assertEqual(self.measure(10, 14), measures)
         self.sound.assert_called_once_with(TALK.source.file, 9.999, 4)
 
     def test_picture_is_measured_in_one_size(self) -> None:

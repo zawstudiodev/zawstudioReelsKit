@@ -2180,10 +2180,12 @@ class SceneTests(LiveTestCase):
         still, voice = "testsrc2=s=1280x720:r=30,loop=60:1,trim=end=2", "0.3*sin(6283*t)*lt(mod(t,0.5),0.3)"
         bass, wind = f"aevalsrc='{voice}+0.3*sin(377*t)':d=2", "anoisesrc=color=brown:seed=1:d=2,lowpass=f=60,volume=4"
         shake = "pad=1400:840:60:60,crop=1280:720:60+30*sin(25*t):60+20*sin(25*t)"
+        page, strokes = "drawbox=t=fill:color=0x1e1e1e", "drawgrid=w=8:h=720:t=3:c=0xd4d4d4"
         clips = {
             "blurred": ("gblur=sigma=12", bass),
             "dark": ("colorlevels=romax=0.25:gomax=0.25:bomax=0.25", bass),
             "good": ("null", bass),
+            "screen": (f"{page},{strokes},{page}:y=90", bass),
             "shaky": (shake, bass),
             "windy": ("null", f"aevalsrc='{voice}':d=2[a];{wind}[b];[a][b]amix"),
         }
@@ -2197,6 +2199,7 @@ class SceneTests(LiveTestCase):
         expected = {
             "good": ("good", "^$"),
             "windy": ("fair", r"^loud wind or rumble \(low tones -1\d dB, speech range -\d+ dB\)$"),
+            "screen": ("fair", r"^dark \(bright parts at 12 %\)$"),
             "dark": ("fair", r"^dark \(bright parts at 22 %\)$"),
             "shaky": ("poor", r"^shaky \(moves by 2\.\d % of the picture\)$"),
             "blurred": ("poor", r"^out of focus \(edges \d\d\.\d pixels wide\)$"),

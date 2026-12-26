@@ -21,19 +21,25 @@ LOOKS_PER_S, MOST_LOOKS = 2, 12
 SHORT_SIDE, LONGEST_SIDE = 1080, 3840
 FULL_LIGHT = 255
 LOOKS = "looks.txt"
-_VALUE = re.compile(r"^lavfi\.(?:signalstats\.)?(YLOW|YHIGH|blur)=(\S+)$", re.MULTILINE)
+_VALUE = re.compile(
+    r"^lavfi\.(?:signalstats\.|entropy\.normalized_entropy\.normal\.)?(YLOW|YHIGH|YMAX|Y|blur)=(\S+)$", re.MULTILINE
+)
 
 
 @dataclass(frozen=True, slots=True)
 class Measures:
     """Facts about a scene. ``dark`` and ``bright`` are the light of its darkest and its brightest tenth in percent.
 
+    ``brightest`` is the light of its brightest point. ``tones`` is 0 for one even area and 100 when all tones of gray
+    are in it equally often. A screen has few of them, and a camera many, also in the dark.
     ``edge`` is the width of the clearest edges in pixels, in a picture whose shorter side has 1080, or None when the
     picture has no edges. ``shake`` is in percent of the picture, or None when it has nothing to follow.
     """
 
     dark: float
     bright: float
+    brightest: float
+    tones: float
     edge: float | None
     shake: float | None
     sound: Bands | None
@@ -54,7 +60,7 @@ def _look_filters(recording: Recording, length: float) -> str:
     return ",".join(
         [
             *(f"fps={rate:.4f}:round=up", f"scale={width}:{height}", *picture_colors(recording)),
-            *("scale=out_range=full", "format=yuv420p", "signalstats", "gblur=sigma=2"),
+            *("scale=out_range=full", "format=yuv420p", "signalstats", "entropy", "gblur=sigma=2"),
             *("blurdetect=block_width=32:block_height=32:block_pct=10", f"metadata=print:file={LOOKS}"),
         ]
     )
@@ -72,7 +78,7 @@ def _measure_picture(recording: Recording, start: float, length: float) -> tuple
     with work_folder("reels-scene-") as folder:
         lines = run_ffmpeg(*source, "-filter_complex", graph, *results, folder=folder)
         printed = (folder / LOOKS).read_text(encoding="utf-8")
-    values: dict[str, list[float]] = {"YLOW": [], "YHIGH": [], "blur": []}
+    values: dict[str, list[float]] = {"YLOW": [], "YHIGH": [], "YMAX": [], "Y": [], "blur": []}
     for name, value in _VALUE.findall(printed):
         if value != "nan":
             values[name].append(float(value))
@@ -107,6 +113,8 @@ def measure_scene(recording: Recording, scene: Scene) -> Measures | None:
             return Measures(
                 dark=100 * median(lights) / FULL_LIGHT,
                 bright=100 * median(values["YHIGH"]) / FULL_LIGHT,
+                brightest=100 * median(values["YMAX"]) / FULL_LIGHT,
+                tones=100 * median(values["Y"]),
                 edge=median(edges) if edges else None,
                 shake=camera_shake(lines),
                 sound=_sound(recording, start, length),

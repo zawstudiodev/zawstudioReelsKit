@@ -24,7 +24,8 @@ from reelskit.sound.bands import Bands
 from support import touch
 
 PROJECT = Path("work/projects/film ż")
-CLEAR = Measures(dark=8, bright=75.456, edge=4.5, shake=0.2, sound=Bands(speech=-20, noise=-55, low=-60, deep=-80))
+SOUND = Bands(speech=-20, noise=-55, low=-60, deep=-80)
+CLEAR = Measures(dark=8, bright=75.456, brightest=100, tones=61.25, edge=4.5, shake=0.2, sound=SOUND)
 CUTS = {"talk.mp4": [2.0, 4.5], "short.mov": [], "locked.mp4": [1.0]}
 
 
@@ -88,7 +89,8 @@ class FootageCommandTests(unittest.TestCase):
         codes = [message["code"] for message in answer["messages"]]
         self.assertEqual(codes, ["footage.sheet_saved", "footage.scenes_saved", "footage.grades", "footage.next_step"])
         first = {"number": 1, "file": "video/dzień 1/short.mov", "from": 0, "to": 6, "sheet": sheet}
-        light = {"dark_percent": 8, "bright_percent": 75.46, "edge_px": 4.5, "shake_percent": 0.2}
+        light = {"dark_percent": 8, "bright_percent": 75.46, "brightest_percent": 100, "tones_percent": 61.25}
+        light |= {"edge_px": 4.5, "shake_percent": 0.2}
         measured = light | {"speech_db": -20, "noise_db": -55, "low_tones_db": -60, "deep_tones_db": -80}
         self.assertEqual(answer["data"]["scenes"][0], first | {"grade": "good", "reasons": [], "measured": measured})
         times = [(part["number"], part["from"], part["to"]) for part in answer["data"]["scenes"][1:]]

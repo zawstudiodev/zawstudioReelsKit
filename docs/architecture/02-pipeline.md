@@ -1385,7 +1385,7 @@ A grade is technical. It says how well a scene can be seen and heard, not whethe
 
 | Reason | What is measured | `fair` | `poor` |
 |---|---|---|---|
-| `dark`, `too dark` | light of the brightest tenth of the picture | below 30 % | 18 % or less |
+| `dark`, `too dark` | light of the brightest tenth of the picture | below 30 % | 18 % or less, but never for clear light text on a dark screen |
 | `very bright` | light of the darkest tenth of the picture | 60 % or more | never, because a white page in a screen recording looks the same |
 | `soft`, `out of focus` | width of the clearest edges, in a picture whose shorter side has 1080 pixels | above 7 pixels | 9 pixels or more |
 | `no clear edges` | the same, when most pictures have no edge at all | | always |
@@ -1397,9 +1397,10 @@ A scene without a reason is `good`. Sound alone never makes a scene `poor`, beca
 
 - **The limits are choices of the kit** from measurements of test recordings, not a standard. They are in `src/reelskit/standards.py`.
 - **Only a part of a long scene is measured,** 20 s from its middle.
-- **A calm pan is no shake.** Somebody who moves close to a camera that stands still can look like shake.
+- **A dark screen is not a dark room.** An editor or an app in dark mode has light text of at least 40 % light, clear edges and few tones, so its scene is at most `fair` for `dark`. A camera records many tones, also in the dark. A dark app that shows photos can still be `too dark`.
+- **A calm pan is no shake.** Somebody who moves close to a camera that stands still can look like shake. A camera that only rolls, so that the horizon tilts to the left and to the right, is not noticed.
 - **A blurred background is no problem,** because only the clearest edges count. Strong noise in a dark picture can hide that it is out of focus.
-- **Loud background** also means music or a street without a pause.
+- **Loud background** also means music or a street without a pause. A scene shorter than 1 s never gets this reason, because it has no quiet moments to compare with.
 - **The bass of music is no wind,** because it has almost nothing below 20 Hz. An almost silent scene gets no reason for its sound.
 - With `--json`, each entry of `scenes` has `grade`, `reasons` and `measured` with all numbers. `null` is a number that the scene does not have, for example the sound of a silent recording.
 
