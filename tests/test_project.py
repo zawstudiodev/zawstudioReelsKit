@@ -180,6 +180,19 @@ class ConfigTests(unittest.TestCase):
         self.configure(resolution=[1920, 1080], content="opera", platform="radio", quality="best")
         self.assertEqual(len(check_project(self.project)), 4)
 
+    def test_languages_are_a_list_of_codes(self) -> None:
+        self.configure(languages=["pl", "en-GB"])
+        self.assertEqual(check_project(self.project), [])
+        problem = 'must be a list of codes, such as ["pl", "en"]'
+        for languages, expected in (
+            ("pl", f"languages {problem}"),
+            ([5], f"languages {problem}"),
+            (["polish"], "languages: unknown code 'polish', write one such as pl or en-GB"),
+        ):
+            with self.subTest(languages=languages):
+                self.configure(languages=languages)
+                self.assertEqual(check_project(self.project), [f"reel.json: {expected}"])
+
     def test_margin_violation_is_reported(self) -> None:
         self.configure(elements=[{"name": "card", "x": 10, "width": 300}])
         self.assertEqual(check_project(self.project), ["card: left edge at 10 px, minimum is 130 px"])

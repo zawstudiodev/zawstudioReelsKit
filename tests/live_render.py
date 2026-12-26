@@ -273,6 +273,24 @@ sys.exit(code)
 LONGER_PAGE = """
 window.film = { duration: 9, ready: true, seek() { throw new Error('first frame') } };
 """
+SPELLING_FILM = """
+import { createFilm, el } from 'motion';
+
+const stage = document.getElementById('stage');
+const typed = el(stage, 'p', '');
+const late = el(stage, 'p', 'Try our <b>"new</b> <i>kit"</i>');
+el(stage, 'p', 'Not not shown').style.display = 'none';
+const words = 'Films from the the code';
+
+createFilm({
+  duration: 4,
+  scenes: [],
+  always(t) {
+    typed.textContent = words.slice(0, Math.round(t * 20) + 15);
+    late.style.opacity = t < 2 ? 0 : 1;
+  },
+});
+"""
 SAFE_AREA_FILM = """
 import { captions, createFilm, el, pose, svg, tween } from 'motion';
 
@@ -1862,6 +1880,21 @@ class MotionFilmTests(LiveTestCase):
                 self.assertRegex(
                     output, r'"Under the buttons" leaves .* its bottom edge is at \d+ px, the limit is 1248 px'
                 )
+
+    def test_spelling_reads_the_texts_that_the_page_shows(self) -> None:
+        self.write("work/projects/motion/film/film.js", SPELLING_FILM)
+        self.write("work/projects/motion/data/timeline.json", {"parts": [["intro", 1], ["offer", 3]]})
+        output = self.reels("spell", self.project, code=1)
+        messages = [line for line in output.splitlines() if line.startswith("[FAIL]")]
+        self.assertEqual(
+            messages,
+            [
+                f'[FAIL] repeated word in {self.page}, scene intro, 0:00.500: "the the", write "the"',
+                f'[FAIL] wrong quotation marks in {self.page}, scene offer, 0:02.000: "new kit", '
+                "write “new kit” or „new kit”",
+            ],
+            output,
+        )
 
     def test_safe_area_is_checked_with_the_painted_size_of_the_text(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})

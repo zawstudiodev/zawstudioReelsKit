@@ -17,6 +17,7 @@ from reelskit.motion.page import font_files
 from reelskit.project import captions, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
+from reelskit.project.spelling import language_problems
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
 from reelskit.standards import FRAME_RATES, MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
 
@@ -44,6 +45,7 @@ class ReelConfig:
     loop: object = False
     lines: tuple[str, ...] = ()
     allowed_parts: tuple[Part, ...] = ()
+    languages: object = ()
     loudness_lufs: float = field(default=TARGET_LUFS, metadata={OBSOLETE: True})
 
 
@@ -68,6 +70,7 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     if config.get("format", "9:16") != "9:16":
         errors.append("format must be 9:16")
     errors += settings.problems(config)
+    errors += language_problems(config.get("languages", []))
     duration = config.get("duration_s", MIN_DURATION_S)
     if not isinstance(duration, (int, float)) or not MIN_DURATION_S <= duration <= MAX_DURATION_S:
         errors.append(f"duration_s must be a number from {MIN_DURATION_S} to {MAX_DURATION_S}")

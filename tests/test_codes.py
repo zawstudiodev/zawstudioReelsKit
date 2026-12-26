@@ -28,6 +28,8 @@ from reelskit.film.providers import FfmpegProvider, require_provider
 from reelskit.film.spec import Audio
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import safe_area
+from reelskit.motion.camera import MotionError
+from reelskit.motion.page_texts import PageTexts
 from reelskit.motion.score import run_score
 from reelskit.project import beats, workspace
 from reelskit.project.timeline import Beats, Timeline
@@ -110,6 +112,17 @@ QUOTED = (
     ),
     ("captions.result", "result: {}"),
     ("captions.unknown_fields", "captions.json has fields that this version does not know, they stay as they are: {}"),
+    ("spelling.word", 'unknown word in reel/publish.md, line 1: "{}"'),
+    ("spelling.word", 'unknown word in reel/publish.md, line 1: "recieve", did you mean "{}"?'),
+    ("spelling.space", 'double space in reel/publish.md, line 1: "{0}  a", write "{0} a"'),
+    ("spelling.repeated", 'repeated word in reel/publish.md, line 1: "{0} the the", write "{0} the"'),
+    ("spelling.quotes", 'wrong quotation marks in reel/publish.md, line 1: "{0}", write “{0}”'),
+    (
+        "spelling.open_quote",
+        "quotation mark without a pair in reel/publish.md, line 1: “{}, add the other mark or delete this one",
+    ),
+    ("spelling.language", "--language: unknown code '{}', write one such as pl or en-GB"),
+    ("spelling.page_not_checked", "the texts on the film page were not checked: {}"),
     ("versions.left_out", "a version is left out: {}"),
     ("flashing.frames", "Frames of these moments (3): {}"),
     ("loop.not_checked", "the loop check stopped: {}"),
@@ -439,6 +452,42 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("captions", PROJECT), ["captions.valid"])
         early = {"captions": [{"start": -1, "end": 1, "text": "A"}]}
         self.assert_check([({"film": FILM, "captions": early}, ["captions.before_film"])])
+
+    def test_spelling(self) -> None:
+        self.assertEqual(self.codes("spell", "none"), ["project.missing"])
+        self.assertEqual(self.codes("spell", PROJECT), ["spelling.no_texts"])
+        self.assertEqual(self.codes("spell", PROJECT, "--language", "polish"), ["spelling.language"])
+        post, own = PROJECT / "publish.md", Path("work/dictionary.txt")
+        for text, code in (
+            ("A  B", "spelling.space"),
+            ("The the", "spelling.repeated"),
+            ('"A B"', "spelling.quotes"),
+            ('A "B', "spelling.open_quote"),
+            ("A B", "spelling.clean"),
+        ):
+            with self.subTest(code=code):
+                touch(post, text.encode())
+                self.assertEqual(self.codes("spell", PROJECT), ["spelling.no_language", code])
+        with mock.patch("importlib.util.find_spec", return_value=None):
+            codes = ["spelling.no_dictionary", "packages.missing"]
+            self.assertEqual(self.codes("spell", PROJECT, "--language", "xx"), codes)
+        words = mock.Mock(knows=lambda _: False, suggest=lambda _: ["AB"])
+        with mock.patch("reelskit.cli.spell.open_dictionaries", return_value=({"en": words}, [])):
+            touch(post, b"BA")
+            codes = ["spelling.word", "spelling.own_words"]
+            self.assertEqual(self.codes("spell", PROJECT, "--language", "en"), codes)
+        for file in (post, own):
+            with self.subTest(file=file):
+                touch(file, "ż".encode("cp1250"))
+                self.assertEqual(self.codes("spell", PROJECT), ["spelling.encoding"])
+                touch(file, b"A")
+        self.write(motion=MOTION)
+        with mock.patch("reelskit.cli.spell.survey", return_value=PageTexts((), True)):
+            codes = ["spelling.page_not_read"] * 2 + ["spelling.no_language", "spelling.clean"]
+            self.assertEqual(self.codes("spell", PROJECT), codes)
+        with mock.patch("reelskit.cli.spell.survey", side_effect=MotionError("no browser")):
+            codes = ["spelling.no_language", "spelling.page_not_checked"]
+            self.assertEqual(self.codes("spell", PROJECT), codes)
 
     def test_assets(self) -> None:
         root = workspace.ASSETS

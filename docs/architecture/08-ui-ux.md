@@ -154,6 +154,7 @@ reels check work/projects/my-film --json
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
+| `spell` | `languages`, the number of `texts`, and `findings` with `kind` (`word`, `space`, `repeated`, `quotes` or `open_quote`), `file`, `place`, `at_s`, `text` and `suggestions` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
@@ -346,6 +347,20 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.unchanged` | `nothing to change in work/projects/my-film/data/captions.json` |
 | `captions.changed` | `4 of 12 captions changed in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
 | `captions.shown` | `12 captions became 9, only shown and not saved` |
+| `spelling.word` | `unknown word in work/projects/my-film/data/captions.json, caption 2 at 0:02.000: "recieve", did you mean "receive"?` |
+| `spelling.space` | `double space in work/projects/my-film/publish.md, line 3: "our  new", write "our new"` |
+| `spelling.repeated` | `repeated word in work/projects/my-film/data/film.json, scene 2: "the the", write "the"` |
+| `spelling.quotes` | `wrong quotation marks in work/projects/my-film/publish.md, line 1: "Reels", write “Reels”` |
+| `spelling.open_quote` | `quotation mark without a pair in work/projects/my-film/publish.md, line 1: the “new kit, add the other mark or delete this one` |
+| `spelling.clean` | `no mistakes found, texts checked: 12, languages: pl, en` |
+| `spelling.own_words` | `write names and special words that are right in work/dictionary.txt, one in each line.` |
+| `spelling.no_language` | `the spelling was not checked: add --language pl en, or "languages": ["pl", "en"] to reel.json` |
+| `spelling.language` | `--language: unknown code 'polish', write one such as pl or en-GB` |
+| `spelling.no_dictionary` | `no de dictionary: save its .dic and .aff file in work/dictionaries, for example from https://github.com/LibreOffice/dictionaries` |
+| `spelling.encoding` | `work/dictionary.txt: is not saved as UTF-8, save it with the UTF-8 encoding` |
+| `spelling.no_texts` | `no texts to check in work/projects/my-film: the project needs a film, data/captions.json or publish.md` |
+| `spelling.page_not_checked` | `the texts on the film page were not checked: Chromium is not installed` |
+| `spelling.page_not_read` | `the texts of the composition are not checked, read them yourself in film/index.html.` |
 | `beats.saved` | `32 beats and 8 first beats of bars saved in work/projects/my-film/data/beats.json` |
 | `beats.bars_guessed` | `bars: a guess with 4 beats in each, --first-bar <second> corrects it` |
 | `beats.music_short` | `the music is 2.5 s shorter than the film and does not repeat` |

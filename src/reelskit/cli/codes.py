@@ -364,6 +364,29 @@ CATALOGUE = (
         r"^\d+( captions became \d+| of \d+ captions changed) in (?P<file>.+), the old version is in \S.*$",
     ),
     ("captions.shown", r"^\d+( captions became \d+| of \d+ captions changed), only shown and not saved$"),
+    ("spelling.word", r'^unknown word in .+: ".+"(, did you mean ".+"\?)?$'),
+    ("spelling.space", r'^double space in .+: ".+", write ".+"$'),
+    ("spelling.repeated", r'^repeated word in .+: ".+", write ".+"$'),
+    ("spelling.quotes", r"^wrong quotation marks in .+: .+, write .+$"),
+    ("spelling.open_quote", r"^quotation mark without a pair in .+: .+, add the other mark or delete this one$"),
+    ("spelling.clean", r"^no mistakes found, texts checked: \d+(, languages: [\w, -]+)?$"),
+    ("spelling.own_words", r"^write names and special words that are right in .+, one in each line\.$"),
+    ("spelling.no_language", r"^the spelling was not checked: add --language .+ to reel\.json$"),
+    (
+        "spelling.language",
+        (
+            rf"^((--language|{_FILE}languages): unknown code '.*', write one such as pl or en-GB"
+            rf"|{_FILE}languages must be a list of codes, such as .+)$"
+        ),
+    ),
+    ("spelling.no_dictionary", r"^no [\w-]+ dictionary: save its \.dic and \.aff file in .+, for example from \S+$"),
+    ("spelling.encoding", r"\.(txt|md): is not saved as UTF-8, save it with the UTF-8 encoding$"),
+    ("spelling.no_texts", r"^no texts to check in .+: the project needs a film, .+$"),
+    ("spelling.page_not_checked", r"^the texts on the film page were not checked: .*$"),
+    (
+        "spelling.page_not_read",
+        r"^the (texts (in|of) the .+ are not checked, read them|film page has no text .+, read .+) yourself.*\.$",
+    ),
     ("beats.saved", r"^\d+ beats and \d+ first beats of bars saved in (?P<file>.+)$"),
     ("beats.bars_guessed", r"^bars: a guess with \d+ beats in each, --first-bar <second> corrects it$"),
     ("beats.music_short", r"^the music is \S+ s shorter than the film and does not repeat$"),

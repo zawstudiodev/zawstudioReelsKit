@@ -1,0 +1,1 @@
+`reels spell` checks the spelling of scene texts, captions and the post in several languages at once, and finds double spaces, repeated words and wrong quotation marks. It names the file, the place and a suggestion, and never changes a text.

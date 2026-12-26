@@ -22,6 +22,7 @@ flowchart LR
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
+| `reels spell <folder>` | texts | checks the [spelling](#spelling) of scene texts, captions and the post, and finds double spaces, repeated words and wrong quotation marks; changes nothing |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
@@ -201,6 +202,7 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 | `fps` | yes | `auto`, 24, 25, 30, 50 or 60 |
 | `resolution` | yes | `auto`, `720p`, `1080p`, `4k` or a matching `[width, height]` |
 | `quality` | no | `draft`, `standard` or `master`, default `standard` |
+| `languages` | no | list of codes such as `["pl", "en"]`, the languages that [`reels spell`](#spelling) checks |
 | `keep_versions` | no | `true` saves every whole film in `standard` or `master` quality as a [version](#earlier-versions-of-a-film), default `false` |
 | `loop` | no | `true` checks after each full render if the film [loops smoothly](#a-film-that-loops), default `false` |
 | `duration_s` | yes | from 3 to 180 s |
@@ -797,6 +799,58 @@ Fields that the kit does not know, such as `speaker`, stay in the file, although
 The kit does not hear who speaks. `Anna:` does not stop it either, because a sentence can start in the same way: "Remember: check the chain".
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
+
+## Spelling
+
+`reels spell <folder>` reads every text of a project that a viewer sees and names possible mistakes. It never changes a file, so you decide what to do with each one:
+
+```text
+[FAIL] unknown word in work/projects/my-film/data/film.json, scene 2: "recieve", did you mean "receive"?
+[FAIL] repeated word in work/projects/my-film/data/captions.json, caption 3 at 0:04.200: "jest jest", write "jest"
+[FAIL] wrong quotation marks in work/projects/my-film/publish.md, line 1: "nowy zestaw", write „nowy zestaw”
+Note: write names and special words that are right in work/dictionary.txt, one in each line.
+```
+
+The command ends with `1` when it finds something or cannot check a text, so a script can stop there.
+
+| Text | How it is read |
+|---|---|
+| `data/film.json` | the texts of all scenes; the page of a `composition` is not read, and a note says so |
+| captions | the file from `film.json` or `data/captions.json`, as one text, so a word repeated in the next caption is found too |
+| `publish.md` and files such as `publish.instagram.md` | every paragraph on its own |
+| page of an animated film | opened in a browser four times for each second of the film; a mistake that a file above also has is named once |
+
+Text in a canvas, a picture, an iframe or a shadow root cannot be read. When a page shows each word in its own element, put a space between the elements,
+otherwise the words are read as one.
+
+Double spaces, repeated words and wrong quotation marks are always checked. The spelling needs a language, a dictionary and one package.
+
+- **Languages:** `"languages": ["pl", "en"]` in `data/reel.json`, or `--language pl en` for one run. A word is right when the dictionary of one of them has it,
+  so an English name in a Polish text is no mistake. Without a language the command prints a `[WARN]` and does the other checks.
+- **Dictionaries:** two [Hunspell](https://hunspell.github.io/) files for each language, such as `pl_PL.dic` and `pl_PL.aff`. The command looks for them in `work/dictionaries`,
+  then in the folders of the variable `DICPATH` and in `/usr/share/hunspell`, where Linux packages such as `hunspell-pl` save them. It downloads nothing.
+  The [collection of LibreOffice](https://github.com/LibreOffice/dictionaries) has many languages, and each one has its own license in its folder.
+  `en` means `en_US`, write `en-GB` for British spelling.
+- **Package:** `pip install -e ".[spell]"` installs [`chunspell`](https://pypi.org/project/chunspell/), which has Hunspell inside and needs no other program.
+- **Own words:** `work/dictionary.txt` holds names and special words for all projects, one word or phrase in each line. A line that starts with `#` is a comment.
+  A word in small letters is also right with capital ones. A name with a capital letter is right only as you wrote it or in capitals only, so `zawstudio` is found when the file has `ZAWStudio`.
+
+Addresses, e-mails, `#tags`, `@names`, `:icons:`, text in backticks, HTML tags and words with a digit are not checked. A dictionary knows only single words, so it does not find
+a wrong word that exists, such as `form` instead of `from`. Read the texts yourself as well.
+
+Each scene, paragraph and page text can have another language: the one whose dictionary knows most of its words. This language decides which quotation marks are right:
+
+| Language | Suggested | Also right |
+|---|---|---|
+| `pl`, `hu`, `ro` | „abc” | «abc», in `hu` »abc« |
+| `en` | “abc” | |
+| `de` | „abc“ | »abc« |
+| `cs`, `sk` | „abc“ | |
+| `es`, `pt` | “abc” | «abc» |
+| `fr`, `it`, `uk` | «abc» | in `it` “abc”, in `uk` „abc“ |
+
+The marks come from the [Unicode CLDR](https://github.com/unicode-org/cldr-json) data, version 49, checked on 2026-12-26. It does not list the second pair of `de`, `es` and `pt`,
+which the kit accepts as well. In another language, or without one, only straight marks such as `"abc"` and marks without a pair are found.
 
 ## `data/timeline.json`
 
