@@ -455,8 +455,9 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 | `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
 | `stabilize` | `true` or a strength from 0 to 1 makes a [shaky recording](#shaky-recordings) steady; default `false` |
+| `speed` | `2` is twice as fast, `0.5` is [slow motion](#speed-ramps-and-slow-motion), and a list of points changes the speed during the scene; default `1` |
 
-The video plays at its normal speed and changes only on the frames of the film, whatever its own frame rate is. The picture stands upright, as the phone recorded it.
+The video changes only on the frames of the film, whatever its own frame rate is. The picture stands upright, as the phone recorded it.
 Its sound follows its own time stamps, also when the frame rate changes or the microphone runs a little faster than the camera, so a long clip stays in sync to the end.
 The colors are converted to BT.709. [03-providers.md](03-providers.md#ffmpeg-ready-tested) says how this works for HDR recordings.
 
@@ -471,7 +472,8 @@ A quiet recording is raised together with its noise. The render stops when the u
 |---|---|
 | a missing file, or one that ffmpeg cannot read as a video | `[FAIL]` |
 | a video that ends more than one frame before its scene | `[FAIL]` with both lengths |
-| a `volume` above 0 for a video without sound | `[FAIL]` |
+| a `volume` above 0 for a video without sound, or for a scene in which the speed never stays the same | `[FAIL]` |
+| a `speed` for which the clip has too few pictures | `[WARN]` with the lowest speed that needs no invented ones |
 | HDR or wide colors, and an ffmpeg without the filters that convert them | `[FAIL]` |
 | `stabilize`, and an ffmpeg without `vidstabdetect` and `vidstabtransform` | `[FAIL]` |
 | no license in the nearest `manifest.json` | `[WARN]` |
@@ -501,6 +503,29 @@ A steady picture needs room at the edges, so the clip is enlarged just enough th
 - **What stays.** Blur that a fast shake has already drawn into a picture, and the wobble of a rolling shutter.
 - **Second render.** The measured movement is saved in `work/.cache/stabilize`, also for another strength, size or quality. A changed video or another part of it is measured again. You can delete the folder at any time.
 - **ffmpeg** needs the library [vid.stab](https://github.com/georgmartius/vid.stab). `reels doctor` says whether your build has it. The builds that the doctor recommends for Windows, macOS and Linux do.
+
+#### Speed ramps and slow motion
+
+`"speed": 4` plays a clip four times as fast. A list of points `[second, speed]` changes the speed during the scene, here from normal to fast and then to slow motion:
+
+```json
+{ "file": "work/assets/video/run.mp4", "from_s": 2, "speed": [[0, 1], [1.2, 4], [2.0, 0.5]] }
+```
+
+The seconds count from the start of the scene, in the time of the film. Between two points the speed changes evenly, so the picture never jumps.
+Before the first point and after the last one the speed stays the same. In an animated film the option has the same name and values in `clip()`.
+
+- **Real pictures first.** A clip with 60 fps has enough pictures for speed 0.5 in a film with 30 fps, and one with 120 fps for 0.25. Record slow motion with a high frame rate.
+- **Invented pictures.** Below that `ffmpeg` computes the missing pictures from their neighbors. That looks good for calm movement, but hands, hair and anything that covers something else can smear.
+  `reels check` and `reels render` warn and name the lowest speed that works without it:
+
+  ```text
+  [WARN] film.json: scene 1: work/assets/video/run.mp4: speed 0.5 needs 60 pictures per second, but the clip has 30. ffmpeg invents the missing ones, so look at the clip in the film. The lowest speed without invented pictures is 1
+  ```
+
+- **Sound.** Where the speed stays the same, the sound plays at that speed with its own pitch. It is silent while the speed changes, and then goes on in sync with the picture.
+- **Length.** A fast part uses up more of the video. `reels check` says when the clip ends before its scene.
+- **Render time.** Inventing the pictures for one second of a film in 1080 x 1920 took about 8 seconds in a test.
 
 ### Captions of a text film
 

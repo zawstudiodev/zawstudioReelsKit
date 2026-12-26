@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -682,6 +683,22 @@ class RenderEventTests(unittest.TestCase):
             "[OK] walk.mp4: stabilized, zoom 8%\n[WARN] run.mp4: stabilized, zoom 25%, strength 0.51 instead of 1.00, "
             f"because more would cut off too much. {advice}\n",
         )
+
+    def test_render_and_check_name_a_clip_with_too_few_pictures(self) -> None:
+        clip = touch(Path("run.mp4")).as_posix()
+        film = json.loads((self.data / "film.json").read_text(encoding="utf-8"))
+        scenes = [scene(text="", clip={"file": clip, "speed": 0.5})]
+        (self.data / "film.json").write_text(json.dumps(film | {"scenes": scenes}), encoding="utf-8")
+        shown = io.StringIO()
+        with (
+            mock.patch("reelskit.film.validation.clip_problems", return_value=[]),
+            mock.patch("reelskit.film.clips._missing_programs", return_value=[]),
+            mock.patch("reelskit.film.clip_speed.picture_rate", return_value=Fraction(30)),
+            contextlib.redirect_stderr(shown),
+        ):
+            self.render(lambda *arguments: arguments[2], "--from", "0", "--to", "1")
+        self.assertEqual(self.code, 0)
+        self.assertEqual(shown.getvalue().count("[WARN] scene 1: run.mp4: speed 0.5 needs 60 pictures per second"), 1)
 
     def test_shake_is_measured_before_the_render_of_a_film_that_asks_for_it(self) -> None:
         clip = touch(Path("walk.mp4")).as_posix()

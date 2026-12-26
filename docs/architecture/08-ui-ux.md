@@ -287,6 +287,7 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.missing` | `film.json: scene 1: missing clip file: work/assets/video/shop.mp4 (put it in work/assets/video)` |
 | `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip` |
 | `clip.no_sound` | `film.json: scene 1: the clip shop.mp4 has no sound, set its volume to 0` |
+| `clip.few_pictures` | `film.json: scene 1: shop.mp4: speed 0.25 needs 120 pictures per second, but the clip has 60. ffmpeg invents the missing ones, so look at the clip in the film. The lowest speed without invented pictures is 0.5` |
 | `clip.hdr` | `clip("shop.mp4") is an HDR video, and this ffmpeg has no zscale filter. Install a full ffmpeg or save the video without HDR` |
 | `clip.unreadable` | `film.json: scene 1: cannot read shop.mp4, it is damaged, not fully copied or not a video` |
 | `clip.no_picture` | `film.json: scene 1: song.mp4 has no picture, it is not a video` |

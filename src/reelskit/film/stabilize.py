@@ -44,6 +44,7 @@ class Shot:
     """The pictures of a clip that a film shows. ``size`` is the upright size in pixels.
 
     ``opening`` are the arguments of ffmpeg that open the video, and ``frame_rate`` the filters that pick the pictures.
+    ``per_second`` says how many of them pass in one second of the film.
     """
 
     file: Path
@@ -51,7 +52,7 @@ class Shot:
     frame_rate: Sequence[str]
     size: tuple[int, int]
     frames: int
-    fps: int
+    per_second: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,11 +207,11 @@ def _visible(move: Move, size: tuple[int, int]) -> float:
     )
 
 
-def plan(movements: Sequence[Move | None], size: tuple[int, int], fps: int, asked: float) -> Plan:
+def plan(movements: Sequence[Move | None], size: tuple[int, int], per_second: float, asked: float) -> Plan:
     """Smooth the path of the camera, more weakly when a strong shake would need too much zoom."""
     paths, used = _paths(movements), asked
     while True:
-        moves = _moves(paths, used * STABILIZE_SMOOTHING_S * fps)
+        moves = _moves(paths, used * STABILIZE_SMOOTHING_S * per_second)
         visible = min((_visible(move, size) for move in moves), default=1.0)
         if visible * (1 + MAX_STABILIZE_ZOOM) >= 1:
             return Plan(tuple(moves), visible, asked, used)
@@ -221,4 +222,4 @@ def steady(shot: Shot, asked: float, root: Path, run: Runner) -> Plan:
     """Measure the movement of the camera, or take it from the cache, and plan its calmer path."""
     small = _reduced(shot.size)
     scale = shot.size[0] / small[0], shot.size[1] / small[1]
-    return plan(_movements(_measured(shot, root, run), scale), shot.size, shot.fps, asked)
+    return plan(_movements(_measured(shot, root, run), scale), shot.size, shot.per_second, asked)

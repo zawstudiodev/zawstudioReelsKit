@@ -9,6 +9,7 @@ from typing import Any
 from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
+from reelskit.film.clip_speed import Ramp, read_ramp
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.film.stabilize import strength
 from reelskit.project import theme
@@ -56,7 +57,7 @@ class Logo:
 class Clip:
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
-    ``stabilize`` is true, false or a strength.
+    ``stabilize`` is true, false or a strength. ``speed`` is a number or a list of points.
     """
 
     file: str
@@ -64,6 +65,7 @@ class Clip:
     fit: str = "cover"
     volume: float = 0
     stabilize: object = False
+    speed: object = 1
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -73,6 +75,11 @@ class Clip:
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
         strength(self.stabilize)
+        read_ramp(self.speed)
+
+    @property
+    def ramp(self) -> Ramp:
+        return read_ramp(self.speed)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

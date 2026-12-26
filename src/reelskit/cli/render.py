@@ -22,7 +22,7 @@ from reelskit.delivery.settings import Choice, Settings, read_json, resolve
 from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
-from reelskit.film.clips import read_parts, steadied
+from reelskit.film.clips import read_parts, speed_notes, steadied
 from reelskit.film.ducking import voice_over_music
 from reelskit.film.providers import require_provider
 from reelskit.film.soundtrack import has_sound
@@ -153,6 +153,11 @@ def _report_steady(clips: Sequence[tuple[str, Plan]]) -> None:
         console.warning(f"{message}, {weaker}. {advice}")
 
 
+def _warn_about_speed(notes: Sequence[str]) -> None:
+    for note in notes:
+        console.warning(note)
+
+
 def _warn_about_length(project: Path, fps: int, page: float | None = None) -> None:
     for note in length_notes(project, fps, page):
         console.warning(note)
@@ -180,6 +185,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
             span=span,
             on_length=warn,
             on_steady=_report_steady,
+            on_slow=_warn_about_speed,
             inspect=inspect,
         )
 
@@ -221,6 +227,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
 
     def job() -> Path:
         _report_voice(spec, root)
+        _warn_about_speed(speed_notes(spec, root))
         _report_steady_scenes(spec, root)
         return provider.render(spec, root, out, settings.size, settings.quality, span)
 

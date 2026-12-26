@@ -9,7 +9,7 @@ from reelskit.delivery.picture_check import Part
 from reelskit.delivery.profiles import AUTO
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
-from reelskit.film.clips import clip_notes
+from reelskit.film.clips import clip_notes, speed_notes
 from reelskit.film.providers import get_provider
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
@@ -185,7 +185,7 @@ def _film_file_notes(project_dir: Path) -> list[str]:
 
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
-    notes = font_notes(spec, root) + clip_notes(spec) + overlapping_texts(spec, root)
+    notes = font_notes(spec, root) + clip_notes(spec) + speed_notes(spec, root) + overlapping_texts(spec, root)
     advice = "run `reels assets scan` and fill in its license"
     unlicensed = [file for file in dict.fromkeys(spec.recordings) if not has_license(root, Path(file))]
     return notes + [f"{file} has no license in an asset manifest, {advice}" for file in unlicensed]

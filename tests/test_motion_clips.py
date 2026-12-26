@@ -6,12 +6,14 @@ import threading
 import unittest
 from collections import namedtuple
 from collections.abc import Sequence
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 from unittest import mock
 from urllib.parse import quote
 
 from reelskit.delivery.video_input import video_input
+from reelskit.film.clip_speed import Pace, read_ramp
 from reelskit.film.stabilize import Plan
 from reelskit.motion import clips
 from reelskit.motion.access import OUTSIDE, Access, film_access
@@ -26,8 +28,8 @@ Usage = namedtuple("Usage", "total used free")
 
 
 def cut(**changes: Any) -> Cut:
-    values: dict[str, Any] = {"start": 2.0, "speed": 1.0, "fps": 30, "pictures": (0, 1, 2)}
-    return Cut('clip("a.mp4")', Path("a.mp4"), **values | changes)
+    values: dict[str, Any] = {"start": 2.0, "speed": 1, "fps": 30, "pictures": (0, 1, 2)} | changes
+    return Cut('clip("a.mp4")', Path("a.mp4"), ramp=read_ramp(values.pop("speed")), **values)
 
 
 def page_clip(**changes: Any) -> dict[str, Any]:
@@ -137,7 +139,7 @@ class FileTests(unittest.TestCase):
         clip = page_clip(path="/work/50%25%20C%23/zdj%C4%99cie%201.mp4")
         found = clips.read_cut(clip, self.access(PAGE, "work/50% C#"), 30)
         self.assertEqual(found.file, file.resolve())
-        self.assertEqual((found.start, found.speed, found.pictures), (1, 2, (0, 1, 2)))
+        self.assertEqual((found.start, found.ramp, found.pictures), (1, read_ramp(2), (0, 1, 2)))
 
     def test_clip_follows_the_folder_rules_of_the_page(self) -> None:
         touch(self.root / "work/projects/client/video 1.mp4")
@@ -206,6 +208,13 @@ class FileTests(unittest.TestCase):
                 clips.require_length(cut(start=start, pictures=(0, 30)), Recording(1, 1, end=3))
             self.assertIn(f'clip("a.mp4") {reason}', str(error.exception))
 
+    def test_length_of_a_clip_with_its_own_speed_is_counted_in_the_film(self) -> None:
+        clips.require_length(cut(speed=2, pictures=(0, 14)), Recording(1, 1, end=3))
+        clips.require_length(cut(speed=0.5, pictures=(0, 59)), Recording(1, 1, end=3))
+        reason = "the film needs it up to 3.05 s, but the video ends at 3.00 s. Set duration to 1 or less"
+        with self.assertRaisesRegex(MotionError, reason):
+            clips.require_length(cut(speed=[[0, 0.5], [1, 1.5]], pictures=(0, 30)), Recording(1, 1, end=3))
+
     def test_full_disk_stops_the_render_before_the_cut(self) -> None:
         with mock.patch("shutil.disk_usage", return_value=Usage(0, 0, 2_000_000_000)):
             clips.require_space(2e9, self.root)
@@ -215,16 +224,31 @@ class FileTests(unittest.TestCase):
 
 class ArgumentTests(unittest.TestCase):
     def arguments(self, recording: Recording, run: range = range(30, 60), target: str = "out") -> list[str]:
-        return clips.cut_arguments(cut(speed=0.5), recording, (1080, 1920), run, Path(target))
+        return clips.cut_arguments(cut(), recording, (1080, 1920), run, Path(target))
 
     def test_every_run_counts_from_the_time_stamps_of_the_file(self) -> None:
         arguments = self.arguments(Recording(1080, 1920, start=1))
         filters = arguments[arguments.index("-vf") + 1]
-        self.assertEqual(arguments[arguments.index("-ss") + 1], "2.500000")
+        self.assertEqual(arguments[arguments.index("-ss") + 1], "3.000000")
         self.assertIn("-copyts", arguments)
-        self.assertIn("setpts=(PTS-3000000)/0.5-3333,fps=30:round=up:start_time=1.000000,", filters)
+        self.assertIn("setpts=PTS-3000000-3333,fps=30:round=up:start_time=1.000000,", filters)
         self.assertEqual(arguments[arguments.index("-frames:v") + 1], "30")
         self.assertEqual(arguments[arguments.index("-start_number") + 1], "30")
+
+    def test_run_with_its_own_speed_reads_every_picture_from_its_place_on(self) -> None:
+        for rate, seconds, start, end in (
+            (60, "2.450000", "fps=60:round=up:start_time=0.450000", ",fps=30:round=up:start_time=1.000000,scale="),
+            (30, "2.400000", "fps=30:round=up:start_time=0.400000", ",minterpolate=fps=30,trim=start_pts=30,scale="),
+        ):
+            with self.subTest(rate=rate):
+                slow = cut(speed=0.5)
+                recording = Recording(1080, 1920, pace=Pace(slow.ramp, Fraction(rate), 30))
+                arguments = clips.cut_arguments(slow, recording, (1080, 1920), range(30, 60), Path("out"))
+                self.assertEqual(arguments[arguments.index("-ss") + 1], seconds)
+                self.assertEqual(arguments[arguments.index("-frames:v") + 1], "30")
+                filters = arguments[arguments.index("-vf") + 1]
+                self.assertIn(f",{start},", filters)
+                self.assertIn(end, filters)
 
     def test_run_never_starts_later_than_its_first_picture(self) -> None:
         for picture, expected in ((119, "start_time=3.966666,"), (120, "start_time=4.000000,")):
@@ -338,7 +362,7 @@ class PrepareTests(unittest.TestCase):
         self.assertFalse({0.0, 0.1} & set(others))
         steady.assert_called_once()
         shot, asked, root, _ = steady.call_args.args
-        self.assertEqual((shot.frames, shot.size, shot.fps, asked, root), (80, (1080, 1920), 30, 0.4, self.root))
+        self.assertEqual((shot.frames, shot.size, shot.per_second, asked, root), (80, (1080, 1920), 30, 0.4, self.root))
         ((name, planned),) = report.call_args.args[0]
         self.assertEqual((name, planned.zoom), ('clip("../assets/a.mp4")', steady.return_value.zoom))
 
@@ -352,6 +376,34 @@ class PrepareTests(unittest.TestCase):
 
         self.stabilized(1, 2, 70, whole_film=range(80), run=cut_run)
         self.assertEqual([line.split()[:2] for line in saved], [["0", "1.0000"], ["0", "70.0000"], ["none"]])
+
+    def test_every_picture_of_a_shaky_clip_with_its_own_speed_is_measured(self) -> None:
+        saved: list[str] = []
+
+        def cut_run(arguments: list[str], folder: Path) -> None:
+            saved.append((folder / clips.MOVES_FILE).read_text(encoding="ascii").split()[1])
+            self.run_ffmpeg(arguments, folder)
+
+        self.camera.list_clips.side_effect = [
+            [page_clip(stabilize=1, pictures=list(shown))] for shown in ([10], range(30))
+        ]
+        self.recording = Recording(1080, 1920, pixels=(1080, 1920), pace=Pace(read_ramp(2), Fraction(60), 30))
+        planned = Plan(tuple((float(n), 0.0, 0.0) for n in range(123)), 0.9, 1, 1)
+        with mock.patch.object(clips, "steady", return_value=planned) as steady:
+            self.pictures(run=cut_run).prepare(self.camera)
+        shot = steady.call_args.args[0]
+        self.assertEqual((shot.frames, round(shot.per_second), saved), (123, 123, ["37.0000"]))
+
+    def test_slow_clip_with_too_few_pictures_is_named(self) -> None:
+        report = mock.Mock()
+        for rate, count in ((30, 1), (60, 0)):
+            self.recording = Recording(1080, 1920, pace=Pace(read_ramp(0.5), Fraction(rate), 30))
+            self.pictures(
+                on_slow=report, open_folder=lambda _, rate=rate: self.open_folder(self.root / CACHE / str(rate))
+            ).prepare(self.camera)
+            notes = report.call_args.args[0]
+            self.assertEqual(len(notes), count)
+            self.assertIn('clip("../assets/a.mp4"): speed 0.5 needs 60 pictures' if count else "", "".join(notes))
 
     def test_failed_measurement_is_explained(self) -> None:
         for reason, expected in (

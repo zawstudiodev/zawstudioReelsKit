@@ -10,8 +10,8 @@ import sys
 import tempfile
 import unittest
 from array import array
-from collections.abc import Iterable
-from itertools import pairwise
+from collections.abc import Iterable, Sequence
+from itertools import accumulate, pairwise
 from pathlib import Path
 from typing import Any
 
@@ -80,12 +80,26 @@ def raw_pictures(file: Path, size: tuple[int, int], pixels: str = "gray") -> lis
     return [data[start : start + length] for start in range(0, len(data), length)]
 
 
-def numbered_clip(file: Path, seconds: float) -> Path:
-    """Make a clip with 30 fps. Its frames show their number as stripes: white is 1 and the lowest bit is first."""
+def numbered_clip(file: Path, seconds: float, rate: int = 30) -> Path:
+    """Make a clip whose frames show their number as stripes: white is 1 and the lowest bit is first."""
     file.parent.mkdir(parents=True, exist_ok=True)
-    source = f"color=gray:s=180x320:r=30:d={seconds},{NUMBERED}"
+    source = f"color=gray:s=180x320:r={rate}:d={seconds},{NUMBERED}"
     run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-c:v", "libx264", "-pix_fmt", "yuv420p", file)
     return file
+
+
+def ramped_seconds(points: Sequence[tuple[float, float]], frames: int) -> list[float]:
+    """Return the second of the clip that each frame of a film with 30 fps shows, added up from tiny steps."""
+    tiny = 1 / 30 / 200
+
+    def speed(second: float) -> float:
+        for (start, before), (end, after) in pairwise(points):
+            if start <= second < end:
+                return before + (after - before) * (second - start) / (end - start)
+        return points[0 if second < points[0][0] else -1][1]
+
+    steps = (speed((step + 0.5) * tiny) * tiny for step in range((frames - 1) * 200))
+    return list(accumulate(steps, initial=0.0))[::200]
 
 
 def shaky_clip(file: Path) -> Path:

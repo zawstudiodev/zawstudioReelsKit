@@ -236,13 +236,25 @@ CATALOGUE = (
     (
         "clip.too_short",
         (
-            r"(, the scene lasts \S+ s\. Shorten the scene, lower from_s or use a longer clip"
+            r"(, the scene lasts \S+ s( and shows \S+ s of it at this speed)?\. "
+            r"Shorten the scene, lower from_s or use a longer clip"
             r"|, but the video ends at \S+ s|\. Set duration to \S+ or less, or a smaller from or speed)$"
         ),
     ),
     (
         "clip.no_sound",
-        rf"^({_FILE}(scene \d+: )?the clip .+ has no sound|the used part of .+ is silent), set its volume to 0$",
+        (
+            rf"^(({_FILE}(scene \d+: )?the clip .+ has no sound|the used part of .+ is silent), set its volume to 0"
+            rf"|{_FILE}(scene \d+: )?the clip .+ has no sound, because its speed changes during the whole scene\. "
+            r"Set its volume to 0 or keep one speed for a part of the scene)$"
+        ),
+    ),
+    (
+        "clip.few_pictures",
+        (
+            r": speed \S+ needs \S+ pictures per second, but the clip has \S+\. ffmpeg invents the missing ones, "
+            r"so look at the clip in the film\. The lowest speed without invented pictures is [\d.]+$"
+        ),
     ),
     (
         "clip.hdr",
@@ -285,7 +297,9 @@ CATALOGUE = (
         (
             rf"^({_FIELD})?(from_s cannot be negative|fit must be .+, not .+"
             r"|volume must be from 0 \(no sound\) to 1 \(full\)"
-            r"|stabilize must be true, false or a number from 0 to 1)$"
+            r"|stabilize must be true, false or a number from 0 to 1"
+            r"|speed must be a number above 0 or points of .+, for example \[\[0, 1\], \[1\.2, 4\]\]"
+            r"|the seconds of the speed points must be 0 or more and grow from point to point)$"
         ),
     ),
     ("recommend.reason", r"^\d+ fps: "),

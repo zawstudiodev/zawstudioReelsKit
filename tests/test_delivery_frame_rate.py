@@ -1,10 +1,12 @@
+import json
 import subprocess
 import unittest
+from fractions import Fraction
 from itertools import accumulate
 from pathlib import Path
 from unittest import mock
 
-from reelskit.delivery.frame_rate import changing_rate, usual_rate
+from reelskit.delivery.frame_rate import changing_rate, picture_rate, usual_rate
 
 MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
 
@@ -68,6 +70,30 @@ class ChangingRateTests(unittest.TestCase):
     def test_missing_times_give_no_answer(self) -> None:
         self.answer.stdout = f"N/A\n{self.listed}"
         self.assertIsNone(self.rate("avi", nb_frames="100"))
+
+
+class PictureRateTests(unittest.TestCase):
+    """Slow motion needs the real number of pictures, whatever the header of the file says."""
+
+    def rate(self, average: str, highest: str, pictures: list[float], container: str = "matroska,webm") -> Fraction:
+        stream = {"avg_frame_rate": average, "r_frame_rate": highest}
+        header = json.dumps({"streams": [stream], "format": {"format_name": container}})
+        listed = "\n".join(f"{time:.3f}," for time in pictures) or "N/A"
+        answers = [subprocess.CompletedProcess([], 0, text, "") for text in (header, listed)]
+        with mock.patch("subprocess.run", side_effect=answers):
+            return picture_rate(Path("clip.webm"))
+
+    def test_header_is_used_when_the_times_agree(self) -> None:
+        self.assertEqual(self.rate("30000/1001", "30000/1001", times((29.97, 60))), Fraction(30000, 1001))
+        self.assertEqual(self.rate("30/1", "30/1", [], "avi"), 30)
+
+    def test_times_decide_when_the_header_is_empty_or_wrong(self) -> None:
+        for average in ("0/0", "1000/1"):
+            with self.subTest(average=average):
+                self.assertAlmostEqual(self.rate(average, "1000/1", times((60, 120))), 60, delta=0.1)
+
+    def test_changing_rate_counts_as_the_usual_one(self) -> None:
+        self.assertAlmostEqual(self.rate("40/1", "60/1", times((60, 100), (10, 20))), 60, delta=0.1)
 
 
 if __name__ == "__main__":
