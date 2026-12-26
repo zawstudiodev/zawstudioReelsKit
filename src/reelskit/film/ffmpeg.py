@@ -66,7 +66,7 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
         enable = _visible(scene, spec.fps)
         if isinstance(scene, CaptionScene):
             files = [_line_file(index, line_index) for line_index in range(len(scene.lines))]
-            layers += caption_layers(scene, spec.fonts[scene.font or spec.font], files, enable)
+            layers += caption_layers(scene, spec.fonts[scene.font or spec.font], files, enable, spec.size[0])
             continue
         for box in scene.boxes:
             layers.append(

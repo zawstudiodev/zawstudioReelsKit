@@ -343,7 +343,7 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.result` | `result: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
 | `captions.more` | `and 12 more` |
 | `captions.not_saved` | `nothing was saved` |
-| `captions.unknown_fields` | `captions.json has fields that this version does not know, they stay as they are: color, speaker` |
+| `captions.unknown_fields` | `captions.json has fields that this version does not know, they stay as they are: language, mood` |
 | `captions.unchanged` | `nothing to change in work/projects/my-film/data/captions.json` |
 | `captions.changed` | `4 of 12 captions changed in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
 | `captions.shown` | `12 captions became 9, only shown and not saved` |
@@ -352,6 +352,11 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.no_key_words` | `no key words to suggest in work/projects/my-film/data/captions.json` |
 | `captions.suggested` | `5 key words suggested, nothing was saved` |
 | `captions.marked` | `5 key words marked in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
+| `captions.speakers` | `captions of each speaker: Anna 6, Jan 5, without a speaker 1, the first is caption 9.` |
+| `captions.no_speaker` | `captions.json: caption 2, the first of 5: speaker 'ana' is not in speakers, it has anna, jan` |
+| `captions.speaker_key` | `captions.json: speakers: the key 'anna maria' may have only letters from a to z, digits, - and _` |
+| `captions.same_colors` | `speakers anna and jan have almost the same color, #FFFFFF and #FFFFF0: choose colors that a viewer can tell apart` |
+| `captions.hard_to_read` | `speaker jan: #1A1AFF is hard to read on the outline of the caption styles #14120F, the contrast is 2.3 and text needs 4.5` |
 | `beats.saved` | `32 beats and 8 first beats of bars saved in work/projects/my-film/data/beats.json` |
 | `beats.bars_guessed` | `bars: a guess with 4 beats in each, --first-bar <second> corrects it` |
 | `beats.music_short` | `the music is 2.5 s shorter than the film and does not repeat` |

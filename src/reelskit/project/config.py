@@ -17,6 +17,7 @@ from reelskit.motion.page import font_files
 from reelskit.project import caption_pictures, captions, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
+from reelskit.project.speaker_notes import speaker_notes
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
 from reelskit.standards import FRAME_RATES, MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
 
@@ -201,8 +202,9 @@ def warnings(project_dir: Path) -> list[str]:
     spec = film.load_spec(path) if path.is_file() else None
     if spec and spec.captions:
         texts = Path(spec.captions.file)
-    items = captions.load_marked(texts) if texts.is_file() else []
-    notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
+    file = captions.load_file(texts) if texts.is_file() else captions.CaptionFile(())
+    found = caption_notes(project_dir, list(file.captions)) + speaker_notes(project_dir, file.speakers)
+    notes = [f"{texts.name}: {note}" for note in found]
     notes += _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec)]

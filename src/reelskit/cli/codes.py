@@ -13,7 +13,7 @@ import re
 GENERAL = "other"
 _JSON = r'[^:"\n]+\.json: '
 _FILE = rf"({_JSON})?"
-_FIELD = rf"{_JSON}(\w+( (item )?\d+)*: )*"
+_FIELD = rf"{_JSON}((speakers [\w-]+|\w+( (item )?\d+)*): )*"
 _KIND = r"(text|a (whole )?number|true or false|an object|a list( of [\w ]+)?)"
 _CAPTION = rf"{_FILE}captions? \d+( to \d+)? \([^()]+\): "
 CATALOGUE = (
@@ -66,7 +66,7 @@ CATALOGUE = (
         "name.unknown",
         (
             rf"^({_FIELD})?unknown (content|platform|quality|resolution|size|provider|agent|align"
-            r"|place) '.*'(\. Available: |, use one of: ).+$"
+            r"|place|side) '.*'(\. Available: |, use one of: ).+$"
         ),
     ),
     (
@@ -90,7 +90,8 @@ CATALOGUE = (
         (
             r": (kind must be one of: [\w, ]+|start must be 0 or more and lower than end"
             r"|second must be from 0 to \S+|text is empty|is too long, it can have [\w, ]+"
-            r"|describes version \d+|beats is empty|the times of beats and bars must grow)$"
+            r"|describes version \d+|beats is empty|the times of beats and bars must grow"
+            r"|name must be one line of text)$"
         ),
     ),
     ("project.created", r"^project created: (?P<file>[^\n]+)"),
@@ -370,6 +371,17 @@ CATALOGUE = (
     ("captions.no_key_words", r"^no key words to suggest in .+$"),
     ("captions.suggested", r"^\d+ key words suggested, nothing was saved$"),
     ("captions.marked", r"^\d+ key words marked in (?P<file>.+), the old version is in \S.*$"),
+    ("captions.speakers", r"^captions of each speaker: .+\.$"),
+    ("captions.no_speaker", rf"^{_FILE}caption \d+(, the first of \d+)?: speaker '.*' is not in speakers, .+$"),
+    ("captions.speaker_key", rf"^{_FILE}speakers: the key '.*' may have only letters from a to z, digits, - and _.*$"),
+    (
+        "captions.same_colors",
+        rf"^{_FILE}speakers \S+ and \S+ have almost the same color, .+: choose colors that a viewer can tell apart$",
+    ),
+    (
+        "captions.hard_to_read",
+        rf"^{_FILE}speaker \S+: \S+ is hard to read on .+, the contrast is \S+ and text needs \S+$",
+    ),
     ("beats.saved", r"^\d+ beats and \d+ first beats of bars saved in (?P<file>.+)$"),
     ("beats.bars_guessed", r"^bars: a guess with \d+ beats in each, --first-bar <second> corrects it$"),
     ("beats.music_short", r"^the music is \S+ s shorter than the film and does not repeat$"),

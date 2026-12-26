@@ -14,13 +14,15 @@ from reelskit.standards import CAPTION_LINE_LENGTH, MAX_CAPTION_LINES
 
 type Values = dict[str, Any]
 
+SPEAKERS = {"ola": {"name": "Ola"}, "jan": {"name": "Jan"}}
+
 
 def caption(start: float, end: float, text: str = "Hi", **others: Any) -> Values:
     return {"start": start, "end": end, "text": text} | others
 
 
 def edited(items: list[Values], duration: float | None = 30, **changed: Any) -> Result:
-    return apply({"captions": items}, Edit(**changed), duration)
+    return apply({"captions": items, "speakers": SPEAKERS}, Edit(**changed), duration)
 
 
 def values(result: Result) -> list[Values]:
@@ -134,9 +136,9 @@ class MergeTests(unittest.TestCase):
         self.assert_apart([caption(0, 0.5), caption(0.701, 1.5)], "caption 2 (a pause of 0.201 s is between them)")
 
     def test_two_speakers_are_never_joined(self) -> None:
-        first = caption(0, 0.5, "Yes", speaker="Ola")
+        first = caption(0, 0.5, "Yes", speaker="ola")
         reason = "one caption cannot hold the speaker of both"
-        self.assert_apart([first, caption(0.5, 1.5, "No", speaker="Jan")], reason)
+        self.assert_apart([first, caption(0.5, 1.5, "No", speaker="jan")], reason)
         self.assert_apart([first, caption(0.5, 1.5, "No")], reason)
         self.assert_apart([caption(0, 0.5, "Yes"), caption(0.5, 1.5, "No", speaker=None)], reason)
         for text in ("- No", "\N{EN DASH}No", ">> No", "JAN: No"):
@@ -144,7 +146,7 @@ class MergeTests(unittest.TestCase):
                 self.assert_apart([caption(0, 0.5, "Yes"), caption(0.5, 1.5, text)], "a new speaker starts there")
 
     def test_equal_fields_are_kept_and_other_marks_stop_the_merge(self) -> None:
-        same = {"speaker": "Ola", "color": "#FFFFFF"}
+        same = {"speaker": "ola", "color": "#FFFFFF"}
         joined = edited([caption(0, 0.5, "Yes", **same), caption(0.5, 1.5, "I do", **same)], shortest=1)
         self.assertEqual(values(joined), [caption(0, 1.5, "Yes I do", **same)])
         marked = [caption(0, 0.5, marks=[0]), caption(0.5, 1.5, marks=[0])]
@@ -212,13 +214,22 @@ class FileTests(unittest.TestCase):
         self.path.write_text(json.dumps(document), encoding="utf-8")
 
     def test_unknown_fields_are_kept_and_named(self) -> None:
-        self.write(captions=[caption(0, 1, "Zażółć", speaker="Ola")], language="pl")
+        self.write(captions=[caption(0, 1, "Zażółć", mood="calm")], language="pl")
         document = read(self.path)
-        self.assertEqual(unknown_fields(document), ["language", "speaker"])
+        self.assertEqual(unknown_fields(document), ["language", "mood"])
         save(self.path, document, apply(document, Edit(shift=1), None).parts)
         saved = json.loads(self.path.read_text(encoding="utf-8"))
-        self.assertEqual(saved, {"captions": [caption(1, 2, "Zażółć", speaker="Ola")], "language": "pl"})
+        self.assertEqual(saved, {"captions": [caption(1, 2, "Zażółć", mood="calm")], "language": "pl"})
         self.assertIn("Zażółć", self.path.read_text(encoding="utf-8"))
+
+    def test_speakers_are_kept_with_their_unknown_fields(self) -> None:
+        speakers = {"ola": {"name": "Ola", "color": "#00FFFF", "side": "left", "age": 30}}
+        self.write(speakers=speakers, captions=[caption(0, 1, speaker="ola")])
+        document = read(self.path)
+        self.assertEqual(unknown_fields(document), ["speakers.age"])
+        save(self.path, document, apply(document, Edit(shift=1), None).parts)
+        saved = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(saved, {"speakers": speakers, "captions": [caption(1, 2, speaker="ola")]})
 
     def test_unknown_fields_of_words_are_kept_and_their_end_moves(self) -> None:
         word = {"text": "Hi", "start": 0.2, "end": 0.6, "score": 0.9}
@@ -358,9 +369,9 @@ class CommandTests(unittest.TestCase):
         self.assertIn("[WARN] and 2 more", self.errors.getvalue())
 
     def test_reading_time_and_unknown_fields_are_reported(self) -> None:
-        self.write([caption(1, 2, "Twelve chars", speaker="Ola")])
+        self.write([caption(1, 2, "Twelve chars", mood="calm")])
         self.assertEqual(self.captions("--scale", "0.5"), 0)
-        self.assertIn("does not know, they stay as they are: speaker", self.errors.getvalue())
+        self.assertIn("does not know, they stay as they are: mood", self.errors.getvalue())
         self.assertIn("result: caption 1 (0:00.500 to 0:01.000): 12 characters in 0.5 s", self.errors.getvalue())
 
     def test_options_that_do_not_fit_together_are_refused(self) -> None:

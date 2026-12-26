@@ -3,13 +3,15 @@ from __future__ import annotations
 import codecs
 import json
 import re
-from collections.abc import Iterable, Iterator
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import asdict, dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 from reelskit.film.font import FontError, describe, load_font
 from reelskit.project.caption_marks import has_sign, plain
+from reelskit.project.speakers import Speaker, key_problem
 from reelskit.schema import build, read_object
 from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
 
@@ -32,17 +34,43 @@ class Word:
 
 @dataclass(frozen=True, slots=True)
 class Caption:
-    """One caption. ``words`` holds the start of every word when the source file has word times."""
+    """One caption. ``words`` holds the start of every word when the source file has word times.
+
+    ``speaker`` is a key in the ``speakers`` of the file. Right after a file was read it is the name in that file.
+    """
 
     start: float
     end: float
     text: str
     words: tuple[Word, ...] = ()
+    speaker: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class CaptionFile:
     captions: tuple[Caption, ...]
+    speakers: Mapping[str, Speaker] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        problems = [f"speakers: {problem}" for problem in map(key_problem, self.speakers) if problem]
+        problems += _missing_speakers(self)
+        if problems:
+            raise ValueError("; ".join(problems))
+
+
+def _missing_speakers(file: CaptionFile) -> list[str]:
+    places: dict[str, list[int]] = {}
+    for number, caption in enumerate(file.captions, start=1):
+        if caption.speaker is not None and caption.speaker not in file.speakers:
+            places.setdefault(caption.speaker, []).append(number)
+    entries = {key: {"name": key} for key in places}
+    known = f"it has {', '.join(file.speakers)}" if file.speakers else ""
+    advice = known or f'add "speakers": {json.dumps(entries, ensure_ascii=False)} to the file'
+    return [
+        f"caption {numbers[0]}{f', the first of {len(numbers)}' if len(numbers) > 1 else ''}: "
+        f"speaker '{key}' is not in speakers, {advice}"
+        for key, numbers in places.items()
+    ]
 
 
 def clock(second: float) -> str:
@@ -151,6 +179,10 @@ def timing_problems(captions: list[Caption], duration: float | None) -> list[str
     return problems
 
 
+def _follows(earlier: Caption, later: Caption) -> bool:
+    return later.start - earlier.end <= STREAM_GAP_S and later.speaker == earlier.speaker
+
+
 def _phrases(captions: list[Caption]) -> Iterator[tuple[int, int, Caption]]:
     """Join captions of a few words that follow each other, because people read them as one sentence."""
     first = 1
@@ -158,8 +190,8 @@ def _phrases(captions: list[Caption]) -> Iterator[tuple[int, int, Caption]]:
     short = False
     for number, caption in enumerate(captions, start=1):
         words = len(caption.text.split()) <= STREAM_WORDS
-        if phrase and short and words and caption.start - phrase.end <= STREAM_GAP_S:
-            phrase = Caption(phrase.start, caption.end, f"{phrase.text} {caption.text}")
+        if phrase and short and words and _follows(phrase, caption):
+            phrase = replace(phrase, end=caption.end, text=f"{phrase.text} {caption.text}")
             continue
         if phrase:
             yield first, number - 1, phrase
@@ -210,24 +242,34 @@ def font_problems(captions: list[Caption], root: Path, files: list[str]) -> list
     return [describe(" and ".join(files), list(missing), place)]
 
 
+def load_file(path: Path) -> CaptionFile:
+    """Read the captions as they are written, with the marks of ``caption_marks``, and the people who speak in them."""
+    return build(CaptionFile, read_object(path), path.name)
+
+
 def load_marked(path: Path) -> list[Caption]:
-    """Read the captions as they are written, with the marks of ``caption_marks`` in their texts."""
-    return list(build(CaptionFile, read_object(path), path.name).captions)
+    return list(load_file(path).captions)
 
 
 def without_marks(captions: Iterable[Caption]) -> list[Caption]:
     return [replace(caption, text=plain(caption.text)) for caption in captions]
 
 
+def load_shown(path: Path) -> CaptionFile:
+    file = load_file(path)
+    return replace(file, captions=tuple(without_marks(file.captions)))
+
+
 def load(path: Path) -> list[Caption]:
     """Read the captions as people see them, for a text film, an export and everything else that shows their texts."""
-    return without_marks(load_marked(path))
+    return list(load_shown(path).captions)
 
 
-def save(path: Path, captions: list[Caption]) -> None:
-    items = [asdict(caption) for caption in captions]
-    for item in items:
-        if not item["words"]:
-            del item["words"]
-    content = json.dumps({"captions": items}, ensure_ascii=False, indent=2)
-    path.write_text(content + "\n", encoding="utf-8")
+def _filled(value: Any) -> dict[str, Any]:
+    return {name: item for name, item in asdict(value).items() if item is not None and item != ()}
+
+
+def save(path: Path, captions: list[Caption], speakers: Mapping[str, Speaker] | None = None) -> None:
+    people = {key: _filled(speaker) for key, speaker in (speakers or {}).items()}
+    document = ({"speakers": people} if people else {}) | {"captions": [_filled(caption) for caption in captions]}
+    path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

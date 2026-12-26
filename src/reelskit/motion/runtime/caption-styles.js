@@ -1,3 +1,4 @@
+import { keepHighlight } from './caption-speakers.js';
 import { el, lerp, spring } from './motion.js';
 
 const LETTER_S = 0.05;
@@ -54,10 +55,13 @@ const LOOK = `<style class="caption-look">
 ${every} {
   --caption-accent: var(--brand-accent, #ffd400);
   position: absolute; left: 150px; right: 150px; bottom: 36%; margin: 0; isolation: isolate;
-  color: #fff; font-size: 64px; line-height: 1.35; text-align: center; text-wrap: balance; white-space: pre-line;
+  color: var(--speaker-color, #fff); font-size: 64px; line-height: 1.35;
+  text-align: center; text-wrap: balance; white-space: pre-line;
   -webkit-text-stroke: 0.16em #14120f; paint-order: stroke fill;
   text-shadow: 0.25em 0.25em transparent, -0.25em -0.25em transparent;
 }
+${every}:where(.side-left) { text-align: left }
+${every}:where(.side-right) { text-align: right }
 ${every} :where(.key) { color: var(--caption-accent) }
 ${every} :where(.word) { position: relative; display: inline-block; max-width: 100%; overflow-wrap: anywhere }
 :where(.caption-minimal) {
@@ -99,6 +103,7 @@ export function styleCaptions(blocks, { style, accent } = {}) {
     node.classList.add(`caption-${style}`);
     if (prepare) words.forEach(prepare);
   }
+  blocks.forEach(keepHighlight);
   return ({ words }, t) => {
     for (const item of words) {
       item.word.classList.toggle('now', t >= item.from && t < item.to);

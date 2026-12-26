@@ -3,7 +3,8 @@ import json
 import re
 import tempfile
 import unittest
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
@@ -18,11 +19,14 @@ from reelskit.film.spec import Clip, FilmSpec
 from reelskit.film.validation import overlapping_texts
 from reelskit.project.captions import Caption, Word, save
 from reelskit.project.config import check_project, warnings
+from reelskit.project.speakers import Speaker
 from reelskit.schema import SpecError
 from support import FONT, film_spec, scene, tiny_font, touch
 
 FILE = "reel/data/captions.json"
 TWO = (Caption(0.5, 1.9, "First words\nof the voice"), Caption(2, 3.05, "Second"))
+PEOPLE = {"anna": Speaker("Anna", "#FFFF00", "left"), "jan": Speaker("Jan", None, "right"), "ewa": Speaker("Ewa")}
+SPOKEN = tuple(Caption(second, second + 1, "One", speaker=key) for second, key in enumerate((*PEOPLE, None)))
 DRAWN = re.compile(r"\[v\d+\](draw\w+)=([^;]*):enable=gte\(n\\,(\d+)\)\*lt\(n\\,(\d+)\)\[v\d+\]")
 
 
@@ -33,8 +37,10 @@ class CaptionTestCase(unittest.TestCase):
         touch(self.root / FONT, tiny_font("abcdefghijklmnopqrstuvwxyzABCFS 0123456789"))
         touch(self.root / FILE)
 
-    def film(self, captions: Sequence[Caption] = TWO, **style: Any) -> FilmSpec:
-        save(self.root / FILE, list(captions))
+    def film(
+        self, captions: Sequence[Caption] = TWO, speakers: Mapping[str, Speaker] | None = None, /, **style: Any
+    ) -> FilmSpec:
+        save(self.root / FILE, list(captions), speakers)
         return film_spec(duration_s=60, scenes=[scene(end=60)], captions={"file": FILE} | style)
 
     def layers(self, spec: FilmSpec, size: Size = SIZES["1080p"]) -> list[tuple[str, dict[str, str], range]]:
@@ -115,6 +121,23 @@ class DrawingTests(CaptionTestCase):
         plain, marked = Caption(0, 2, "First words"), Caption(0, 2, "*First* :fire: words")
         self.assertEqual(self.layers(self.film([marked])), self.layers(self.film([plain])))
 
+    def test_every_person_has_a_color_and_a_side(self) -> None:
+        _, *drawn = (options for _, options, _ in self.layers(self.film(SPOKEN, PEOPLE, color="#EEEEEE")))
+        middle = "(w-text_w)/2"
+        self.assertEqual(
+            [(text["fontcolor"], text["x"]) for text in drawn],
+            [("#FFFF00", "130"), ("#EEEEEE", "w-text_w-130"), ("#EEEEEE", middle), ("#EEEEEE", middle)],
+        )
+        nobody = [replace(caption, speaker=None) for caption in SPOKEN]
+        self.assertEqual(self.layers(self.film(nobody, PEOPLE)), self.layers(self.film(nobody)))
+
+    def test_box_at_a_side_stays_inside_the_margin(self) -> None:
+        layers = self.layers(self.film(SPOKEN[:2], PEOPLE, size=100, box_color="#000000"))
+        places = [(options["x"], options.get("boxborderw")) for _, options, _ in layers[1:]]
+        self.assertEqual(
+            places, [("130+35", "15|35"), ("130+35", None), ("w-text_w-130-35", "15|35"), ("w-text_w-130-35", None)]
+        )
+
     def test_film_without_captions_stays_the_same(self) -> None:
         spec = film_spec()
         self.assertIs(with_captions(spec, self.root), spec)
@@ -158,9 +181,15 @@ class LongGraphTests(CaptionTestCase):
 
 
 class CheckTests(CaptionTestCase):
-    def check(self, captions: Sequence[Caption] = TWO, platform: str = "all", **style: Any) -> list[str]:
+    def check(
+        self,
+        captions: Sequence[Caption] = TWO,
+        platform: str = "all",
+        speakers: Mapping[str, Speaker] | None = None,
+        **style: Any,
+    ) -> list[str]:
         """Check a project whose captions are saved in ``FILE``, unless the style names another file."""
-        save(self.root / FILE, list(captions))
+        save(self.root / FILE, list(captions), speakers)
         return self.check_style(platform, **style)
 
     def check_style(self, platform: str = "all", **style: Any) -> list[str]:
@@ -182,6 +211,20 @@ class CheckTests(CaptionTestCase):
                 (problem,) = self.check([*TWO, Caption(4, 9, "one two " + "x" * (count - 8))], **style)
                 self.assertRegex(problem, r"^film\.json: caption 3 'one two x+(\.\.\.)?': left edge at [\d.]+ px")
                 self.assertIn("minimum is 130 px, put a line break in its text or use a smaller size", problem)
+
+    def test_width_of_a_caption_at_a_side_is_checked_there(self) -> None:
+        for key, edge in (
+            ("anna", "right edge at 976.72 px"),
+            ("jan", "left edge at 103.28 px"),
+            ("ewa", "left edge at 116.64 px"),
+        ):
+            with self.subTest(key):
+                problem, *others = self.check([Caption(0, 9, "x" * 27, speaker=key)], speakers=PEOPLE)
+                self.assertIn(edge, problem)
+                self.assertEqual(others, [])
+        self.assertEqual(
+            self.check([Caption(0, 9, "x" * 24, speaker="anna")], speakers=PEOPLE, box_color="#000000"), []
+        )
 
     def test_width_is_measured_with_the_font_of_the_captions(self) -> None:
         for name, wide in ((FONT, 1000), ("fonts/Narrow.ttf", 100)):

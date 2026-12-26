@@ -12,6 +12,7 @@ import threading
 import time
 import unittest
 from base64 import b64decode
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from fractions import Fraction
@@ -19,7 +20,7 @@ from http.server import BaseHTTPRequestHandler
 from math import log10
 from pathlib import Path
 from statistics import fmean
-from typing import Any, override
+from typing import Any, cast, override
 from unittest import mock
 from urllib.parse import quote
 
@@ -512,6 +513,30 @@ WRITTEN_MARKS = """
 <p class="caption"><span class="word spoken">Tylko</span> <span class="word key spoken">25</span>
 <span class="word key">zł</span> <span class="word emoji"><img></span> <span class="word key">dziś!</span></p>
 """
+TALK_VTT = """WEBVTT
+
+00:00.000 --> 00:01.000
+<v Anna>Próbowałaś już?
+
+00:01.000 --> 00:02.000
+<v Łukasz>Jeszcze nie!
+"""
+TALK_FILM = CAPTION_FILM.replace("file.captions", "file.captions, { style: 'karaoke', speakers: file.speakers }")
+DRAW_SPEAKERS = """(() => {
+  document.body.innerHTML = '<div id="stage" style="position: relative; height: 700px"></div>';
+  const people = {
+    anna: { name: 'Anna', color: '#ffff00', side: 'left' },
+    jan: { name: 'Jan', color: '#00ffff', side: 'right' },
+    ewa: { name: 'Ewa' },
+  };
+  const text = 'Twoją *swoją*';
+  const list = ['anna', 'jan', 'ewa', undefined].map((speaker) => ({ start: 0, end: 1, text, speaker }));
+  captions(document.getElementById('stage'), list, { speakers: SPEAKERS, style: STYLE });
+  return Array.from(document.querySelectorAll('.caption'), (node) => {
+    const look = getComputedStyle(node);
+    return [look.color, look.textAlign, look.getPropertyValue('--caption-accent'), node.outerHTML];
+  });
+})()"""
 BOX_COLORS = """['#FF3B30', '#FFD400', '#FFFFFF', '#14120F', '#2447E6', '#7F7F7F', '#00C853'].map((accent) => {
   const pen = new OffscreenCanvas(1, 1).getContext('2d');
   const stage = el(document.body, 'div');
@@ -2050,6 +2075,59 @@ class MotionFilmTests(LiveTestCase):
             for options, message in WRONG_CAPTION_OPTIONS.items():
                 with self.subTest(options=options), self.assertRaisesRegex(Exception, re.escape(message)):
                     easing_curves.evaluate(page, DRAW_CAPTION.replace("OPTIONS", options))
+
+    def draw_speakers(self, page: Any, style: str, speakers: str = "people") -> list[list[str]]:
+        code = DRAW_SPEAKERS.replace("STYLE", json.dumps(style) if style else "undefined")
+        return cast("list[list[str]]", easing_curves.evaluate(page, code.replace("SPEAKERS", speakers)))
+
+    def test_every_caption_style_shows_the_colors_and_sides_of_the_speakers(self) -> None:
+        white, yellow = "#ffffff", "#ffd400"
+        with easing_curves.library_page() as page:
+            for style in easing_curves.evaluate(page, "Object.keys(captionStyles)"):
+                looks = [tuple(look[:3]) for look in self.draw_speakers(page, style)]
+                with self.subTest(style=style):
+                    self.assertEqual(
+                        looks,
+                        [
+                            ("rgb(255, 255, 0)", "left", white),
+                            ("rgb(0, 255, 255)", "right", yellow),
+                            ("rgb(255, 255, 255)", "center", yellow),
+                            ("rgb(255, 255, 255)", "center", yellow),
+                        ],
+                    )
+
+    def test_speakers_change_nothing_without_the_option_or_a_style(self) -> None:
+        words = '<span class="word">Twoją</span> <span class="word key">swoją</span>'
+        with easing_curves.library_page() as page:
+            named = [look[3] for look in self.draw_speakers(page, "", "undefined")]
+            self.assertEqual(
+                [html.replace(words, "").replace(' style="display: none;"', "") for html in named],
+                [
+                    *(f'<p class="caption speaker-{key}"></p>' for key in ("anna", "jan", "ewa")),
+                    '<p class="caption"></p>',
+                ],
+            )
+            colors = [look[0] for look in self.draw_speakers(page, "")]
+            self.assertEqual(colors, ["rgb(0, 0, 0)"] * 4, "without a style the page chooses the color")
+            with self.assertRaisesRegex(Exception, "caption 2 is spoken by 'jan', but speakers has only anna"):
+                self.draw_speakers(page, "pop", "{ anna: {} }")
+
+    def test_two_people_from_a_file_have_two_colors_in_the_film(self) -> None:
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        self.write("work/projects/motion/film/film.js", TALK_FILM)
+        self.write("work/projects/motion/film/style.css", CAPTION_STYLE_STAGE)
+        self.reels("captions", self.project, self.write("talk.vtt", TALK_VTT))
+        shares = []
+        for moment in ("0", "1"):
+            out = self.root / f"{moment}.png"
+            self.reels("cover", self.project, "--at", moment, "--size", "1080p", "--out", out)
+            colors = itertools.batched(raw_picture(out, 0, (270, 480), pixels="rgb24"), 3, strict=True)
+            shares.append(Counter((r > 220, g > 220, b > 220) for r, g, b in colors))
+        white, cyan = (True, True, True), (False, True, True)
+        self.assertGreater(shares[0][white], 100)
+        self.assertEqual(shares[0][cyan], 0)
+        self.assertGreater(shares[1][cyan], 100)
+        self.assertEqual(shares[1][white], 0)
 
     def test_page_reads_the_marks_of_captions_like_the_kit(self) -> None:
         read = "async (texts) => texts.map((await import('/@reelskit/caption-marks.js')).readMarks)"

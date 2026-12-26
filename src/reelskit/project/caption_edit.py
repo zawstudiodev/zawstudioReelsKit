@@ -21,13 +21,14 @@ from reelskit.project.captions import (
     text_problems,
     timing_problems,
 )
+from reelskit.project.speaker_names import TURNS
+from reelskit.project.speakers import Speaker
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import CAPTION_LINE_LENGTH, MAX_CAPTION_LINES
 
 TIME_DIGITS = 3
 PREVIEW_LENGTH = 40
 _OWN_FIELDS = {"start", "end", "text", "words"}
-_TURNS = ("-", "\N{EN DASH}", "\N{EM DASH}", ">>")
 _BACKUP = re.compile(r"captions\.backup-(\d+)\.json", re.IGNORECASE)
 
 type Values = dict[str, Any]
@@ -96,10 +97,14 @@ def _known_caption(item: Any) -> Any:
     return known
 
 
-def _captions(items: list[Any]) -> list[Caption]:
+def _captions(document: Values) -> list[Caption]:
     """Read captions with the rules of the kit, but without the fields that this version does not know."""
-    known = [_known_caption(item) for item in items]
-    return list(build(CaptionFile, {"captions": known}, FILE_NAME).captions)
+    known = _known(CaptionFile, document) | {"captions": [_known_caption(item) for item in document["captions"]]}
+    if isinstance(speakers := known.get("speakers"), dict):
+        known["speakers"] = {
+            key: _known(Speaker, person) if isinstance(person, dict) else person for key, person in speakers.items()
+        }
+    return list(build(CaptionFile, known, FILE_NAME).captions)
 
 
 def _is_number(value: object) -> bool:
@@ -117,7 +122,7 @@ def read(path: Path) -> Values:
     document = read_object(path)
     if not isinstance(document.get("captions"), list):
         raise SpecError([f"{path.name}: captions must be a list"])
-    _captions(document["captions"])
+    _captions(document)
     problems = [
         f"{path.name}: captions item {number}: words must be a list of objects with a start in seconds"
         for number, item in enumerate(document["captions"], start=1)
@@ -130,6 +135,8 @@ def read(path: Path) -> Values:
 
 def unknown_fields(document: Values) -> list[str]:
     found = set(document) - set(_known(CaptionFile, document))
+    for person in document.get("speakers", {}).values():
+        found |= {f"speakers.{name}" for name in set(person) - set(_known(Speaker, person))}
     for item in document["captions"]:
         found |= set(item) - set(_known(Caption, item))
         for word in item.get("words", []):
@@ -163,7 +170,7 @@ def _joined_text(earlier: str, later: str) -> str | None:
 def _starts_turn(text: str) -> bool:
     """Tell if a text starts with a sign of a new speaker: a hyphen, ``>>`` or a name such as ``ANNA:``."""
     name, colon, _ = text.partition(":")
-    return text.lstrip().startswith(_TURNS) or (colon != "" and name.isupper())
+    return text.lstrip().startswith(TURNS) or (colon != "" and name.isupper())
 
 
 def _separate_fields(earlier: Values, later: Values) -> list[str]:
@@ -256,8 +263,8 @@ def _merged(parts: list[Part], shortest: float, speed: int) -> tuple[list[Part],
     return result, notes
 
 
-def _checked(parts: list[Part], notes: list[str], duration: float | None) -> Result:
-    captions = _captions([part.values for part in parts])
+def _checked(document: Values, parts: list[Part], notes: list[str], duration: float | None) -> Result:
+    captions = _captions(document | {"captions": [part.values for part in parts]})
     return Result(parts, captions, text_problems(captions) + timing_problems(captions, duration), notes)
 
 
@@ -265,10 +272,10 @@ def apply(document: Values, edit: Edit, duration: float | None) -> Result:
     """Edit the captions and check them. Broken times are reported before a merge, with the numbers of the file."""
     items = document["captions"]
     parts = [Part(n, n, _retimed(item, edit) if edit.moves else item) for n, item in enumerate(items, start=1)]
-    result = _checked(parts, [], duration)
+    result = _checked(document, parts, [], duration)
     if edit.shortest is None or result.problems:
         return result
-    return _checked(*_merged(parts, edit.shortest, reading_speed(result.captions)), duration)
+    return _checked(document, *_merged(parts, edit.shortest, reading_speed(result.captions)), duration)
 
 
 def _preview(part: Part) -> str:

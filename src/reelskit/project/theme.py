@@ -273,11 +273,16 @@ def page_script(root: Path) -> str:
     return _SET_STYLE % json.dumps(f"{faces}:where(:root) {{ {values} }}") if values else ""
 
 
+def linear_levels(color: str) -> list[float]:
+    """Return how much light the red, green and blue of ``#RRGGBB`` give, from 0 to 1."""
+    levels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
+    return [level / 12.92 if level <= 0.04045 else ((level + 0.055) / 1.055) ** 2.4 for level in levels]
+
+
 @cache
 def _oklab(color: str) -> tuple[float, float, float]:
     """Convert ``#RRGGBB`` to OKLab with the numbers from https://bottosson.github.io/posts/oklab/."""
-    levels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
-    r, g, b = (level / 12.92 if level <= 0.04045 else ((level + 0.055) / 1.055) ** 2.4 for level in levels)
+    r, g, b = linear_levels(color)
     long = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
     medium = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
     short = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)

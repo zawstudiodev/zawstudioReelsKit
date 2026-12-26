@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,6 +26,7 @@ class Whole:
     size: tuple[int, int] = (1, 1)
     note: str | None = None
     parts: tuple[Part, ...] = ()
+    named: Mapping[str, Part] = field(default_factory=dict)
     free: object = None
     volume: float = field(default=0, metadata={OBSOLETE: True})
 
@@ -60,6 +62,19 @@ class BuildTests(unittest.TestCase):
             "a.json: parts item 3: level cannot be negative",
             "a.json: parts item 4 must be an object",
         )
+
+    def test_entries_with_free_names_are_checked_like_items(self) -> None:
+        raw = {"title": "A", "named": {"first one": {"name": "B"}}}
+        self.assertEqual(build(Whole, raw, "a.json").named, {"first one": Part("B")})
+        raw["named"] = {"b": {"nmae": "B"}, "c": {"name": "C", "level": -1}, "d": 7}
+        self.assert_problems(
+            raw,
+            "a.json: named b: unknown field nmae, did you mean name?",
+            "a.json: named b: missing fields: name",
+            "a.json: named c: level cannot be negative",
+            "a.json: named d must be an object",
+        )
+        self.assert_problems({"title": "A", "named": []}, "a.json: named must be an object")
 
     def test_numbers_must_be_finite_and_not_booleans(self) -> None:
         for value in (True, float("nan"), float("inf"), 10**400):

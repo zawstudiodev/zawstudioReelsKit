@@ -504,8 +504,10 @@ When the text and the picture have similar colors, put a box behind the text. `r
 | `font` | relative path to an existing file, default the `font` of the film |
 | `box_color` | `#RRGGBB` of a box behind every line; without it there is no box |
 
+A [speaker](#speakers) with a `color` has it instead of the one above. With a `side` the captions of that person start at 130 px or end at 950 px.
+
 The captions are drawn last, over the scenes and the logo, in the frames from `start` up to, but not including, `end`. `reels frames` and `reels cover` show them too.
-Every caption starts at `y`, and each further line of it stands 1.2 × `size` lower. All lines are centered.
+Every caption starts at `y`, and each further line of it stands 1.2 × `size` lower. Without a `side` all lines are centered.
 The kit does not wrap a long line. Put a line break in the text of the caption, in `captions.json` or in the file that you import.
 A text film shows a whole caption at once, so it checks the word times in `words` but does not use them.
 A box is wider than its line by 0.35 × `size` on each side, and it adds 0.15 × `size` above and below the caption.
@@ -707,8 +709,8 @@ and the same text and times give the same `captions.json` in every format.
 | File | What is read | What is left out |
 |---|---|---|
 | `.srt` | captions, also with times without hours (`00:01,500`) | numbers, positions, styling tags |
-| `.vtt` | cues, also with times without hours, and word times | the header, names and settings of cues, `NOTE`, `STYLE` and `REGION` blocks, tags, names of speakers |
-| `.ass`, `.ssa` | `Dialogue` lines sorted by time, with the fields in the order of the `Format` line | styles, `Comment` lines, override tags, drawings (`\p1`), karaoke times (`\k`) |
+| `.vtt` | cues, also with times without hours, word times, and the [speaker](#speakers) from a voice tag such as `<v Anna>` | the header, names and settings of cues, `NOTE`, `STYLE` and `REGION` blocks, other tags |
+| `.ass`, `.ssa` | `Dialogue` lines sorted by time, with the fields in the order of the `Format` line | styles, `Comment` lines, override tags, drawings (`\p1`), karaoke times (`\k`), the `Name` field |
 
 The rules come from the [WebVTT standard](https://www.w3.org/TR/webvtt1/) and the [Aegisub manual](https://aegisub.org/docs/latest/ass_tags/), checked on
 2026-12-25. An ASS line that stands in several layers with the same text and times is one caption. Automatic captions that repeat each line in the next cue
@@ -729,9 +731,11 @@ or remove the field.
 | a caption without text, or one in `captions.json` that starts before 0 | `[FAIL]` |
 | text without a time, an unreadable time, a missing empty line | `[FAIL]`, nothing is imported |
 | words that differ from the text, or start in the wrong order or outside their caption | `[FAIL]`, nothing is imported |
+| a caption with a `speaker` that is not in `speakers`, or a wrong key, color or side of a speaker | `[FAIL]` |
 | no file for a picture such as `:fire:` in an animated film | `[FAIL]` in `reels check`, the import continues |
 | more than 20 characters per second, 17 when the text has Polish letters | `[WARN]`, the import continues |
 | characters that the fonts of the film do not have | `[WARN]`, the import continues |
+| two speakers with almost the same color, or a color that is hard to read | `[WARN]`, the import continues |
 
 Captions of up to three words that follow each other count as one sentence, because people read them together.
 The limits come from the Netflix guides for [English](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide)
@@ -831,6 +835,50 @@ Both look for numbers with their unit or currency, names inside a sentence, and 
 It is a guess from the way the words are written, so a polite "You" of another language or a German noun can count as a name. Read the table, mark one or two
 words in a caption, and delete the stars that you do not want.
 
+### Speakers
+
+In an interview or a podcast the captions of each person can have a color and a side of their own, also when the person is not in the picture:
+
+```json
+{
+  "speakers": {
+    "anna": { "name": "Anna", "color": "#FFFFFF", "side": "left" },
+    "jan": { "name": "Jan", "color": "#00FFFF", "side": "right" }
+  },
+  "captions": [{ "start": 0.5, "end": 2, "text": "Is it open?", "speaker": "anna" }]
+}
+```
+
+```js
+const show = captions(stage, file.captions, { style: 'pop', speakers: file.speakers });
+```
+
+| Field of a speaker | Rule |
+|---|---|
+| the key, such as `anna` | letters from a to z, digits, `-` and `_`; `speaker` of a caption names it |
+| `name` | one line of text, for people and for the import |
+| `color` | `#RRGGBB` of the text; without it the captions have the color of all the others |
+| `side` | `left` or `right`; without it the text is centered |
+
+- **Import.** `reels captions` takes the names from the voice tags of WebVTT. In a file without them it looks for names in the text, written in capital letters and
+  with a colon at the start of a line: `ANNA: Is it open?`. The name leaves the text and counts for the next captions too, until somebody else speaks.
+  A caption that starts with a dash or `>>` without a name has no speaker.
+- One name alone in a file stays in the text, because it is more often a word such as `NOTE:`. A caption with the words of two people keeps its text and has no
+  speaker, so give each person a separate caption. The command prints how many captions everybody has. Look there for a word that is not a name.
+- **Colors.** The first four people get white, cyan, yellow and green, the colors for speakers in the
+  [BBC subtitle guidelines](https://www.bbc.co.uk/accessibility/forproducts/guides/subtitles/), checked on 2026-12-26. Choose the color of a fifth one yourself.
+  When you import the file again, everybody with the same name keeps the key, color and side.
+- **Checks.** `reels captions` and `reels check` warn when two colors are almost the same, and when the contrast is below 4.5, the limit for text in
+  [WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum), checked on 2026-12-26. They compare a color with the dark outline of the caption styles, and in a text
+  film with `box_color`, or with `background` when no scene has a clip or a box. The colors in your own CSS and the picture behind the text are not checked.
+- Not everybody can tell two colors apart. Use `side` too, or begin the first caption of a person with the name.
+- **Ready styles.** The text has the color of the speaker, and the accent still shows the word that is spoken and the key words. When both colors look the same,
+  the accent of this person becomes white or yellow. `karaoke` shows the color of the speaker until a word is sung.
+- **Your own CSS.** Each caption has the class `speaker-anna`. With the option `speakers` it also has the variable `--speaker-color` and the class `side-left` or
+  `side-right`. Without `style` nothing changes in the look until your CSS uses them, for example `.caption { color: var(--speaker-color, #fff) }`.
+- A text film shows the color and the side of the speakers without any option.
+- A film without speakers looks the same as before.
+
 ### Shift, stretch and merge
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
@@ -858,7 +906,7 @@ its number and saves nothing. It never cuts or removes a caption. If the film ge
 
 The command shows the first ten changed captions with their old numbers, saves the new file and keeps the old one as `data/captions.backup-1.json`, then
 `captions.backup-2.json` and so on. To go back, copy the backup over `data/captions.json`. The kit never deletes a backup.
-Fields that the kit does not know, such as `speaker`, stay in the file, although `reels check` still refuses them.
+Speakers stay as they are. Fields that the kit does not know stay in the file too, although `reels check` still refuses them.
 
 `--merge` leaves two captions apart and says why when:
 

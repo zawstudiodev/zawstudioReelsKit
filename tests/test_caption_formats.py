@@ -195,6 +195,18 @@ NOTE this is said aloud"""
             with self.subTest(payload):
                 self.assert_text(vtt(f"00:01.000 --> 00:02.000\n{payload}"), expected)
 
+    def test_one_voice_of_a_cue_becomes_the_speaker(self) -> None:
+        for payload, text, speaker in (
+            ("<v Anna>Hi", "Hi", "Anna"),
+            ("<v.first.loud Zażółć  Gęślą>Hi</v>", "Hi", "Zażółć Gęślą"),
+            ("<v R&amp;D>Hi</v>\n<v R&amp;D>all</v>", "Hi\nall", "R&D"),
+            ("<v Anna>Hi</v>\n<v Jan>Hello</v>", "Hi\nHello", None),
+            ("<v >Hi</v> <vv Anna>all</vv>", "Hi all", None),
+        ):
+            with self.subTest(payload):
+                captions, problems = vtt(f"00:01.000 --> 00:02.000\n{payload}")
+                self.assertEqual((captions, problems), ([Caption(1, 2, text, (), speaker)], []))
+
     def test_word_times_split_text_without_spaces(self) -> None:
         captions, problems = vtt("00:01.000 --> 00:03.000\n<c>漢</c><00:01.500>字<00:02.000>!")
         words = (Word("漢", 1), Word("字", 1.5), Word("!", 2))

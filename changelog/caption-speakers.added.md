@@ -1,0 +1,1 @@
+Captions know who speaks: `reels captions` reads names from WebVTT voice tags and from lines such as `ANNA: Hello`, and each person gets a color and, if you want, a side of their own in animated films and text films. `reels check` warns when two colors look the same or are hard to read.

@@ -17,6 +17,7 @@ _LINE_END = re.compile(r"\r\n|\r|\n")
 _VTT_HEADER = re.compile(r"WEBVTT(?:[ \t].*)?")
 _VTT_NO_CAPTION = re.compile(rf"{_VTT_HEADER.pattern}|NOTE(?:[ \t].*)?|(?:STYLE|REGION)[ \t]*")
 _VTT_TIME_TAG = re.compile(r"<(\d[^<>]*)>")
+_VTT_VOICE = re.compile(r"<v(?:\.[^\s<>]*)?\s([^<>]*)>")
 _VTT_OTHER_TAG = re.compile(r"<(?![\s\d])[^<>]*>")
 _ASS_SECTION = re.compile(r"\[.+\]")
 _ASS_EVENTS = "[events]"
@@ -87,6 +88,12 @@ def _cue_text(line: Line, start: float, payload: str) -> tuple[str, tuple[Word, 
     return text, tuple(Word(word, time) for word, (_, time) in zip(shown, timed_words, strict=True) if word)
 
 
+def _voice(payload: str) -> str | None:
+    """Return the name from tags such as ``<v Anna>``. A cue with the voices of several people has no single one."""
+    names = {" ".join(html.unescape(name).split()) for name in _VTT_VOICE.findall(payload)} - {""}
+    return names.pop() if len(names) == 1 else None
+
+
 def _read_block(block: list[Line]) -> Caption | None:
     """Read one cue. The header, comments, styles and regions are no captions."""
     silent = _VTT_NO_CAPTION.fullmatch(block[0][1]) is not None
@@ -101,10 +108,11 @@ def _read_block(block: list[Line]) -> Caption | None:
     line, *payload = block[arrows[0] :]
     first, _, rest = line[1].partition(_ARROW)
     start, end = _times(line, first, "".join(rest.split()[:1]))
-    text, words = _cue_text(line, start, "\n".join(text for _, text in payload))
+    raw = "\n".join(text for _, text in payload)
+    text, words = _cue_text(line, start, raw)
     if not text:
         raise ValueError(_problem(line, "a caption without text"))
-    return Caption(start, end, text, words)
+    return Caption(start, end, text, words, _voice(raw))
 
 
 def parse_vtt(text: str) -> Parsed:

@@ -1,4 +1,5 @@
 import { picturesReady, writeWords } from './caption-marks.js';
+import { markSpeakers } from './caption-speakers.js';
 import { styleCaptions } from './caption-styles.js';
 
 export { captionStyles } from './caption-styles.js';
@@ -114,12 +115,13 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
   });
 }
 
-export function captions(parent, list, options) {
+export function captions(parent, list, { speakers, ...look } = {}) {
   const blocks = list.map((caption) => {
     const node = el(parent, 'p.caption');
     return { ...caption, node, words: writeWords(node, caption) };
   });
-  const draw = styleCaptions(blocks, options);
+  markSpeakers(blocks, speakers);
+  const draw = styleCaptions(blocks, look);
   return (t) => {
     for (const block of blocks) {
       const shown = t >= block.start && t < block.end;

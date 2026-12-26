@@ -110,6 +110,13 @@ QUOTED = (
     ),
     ("captions.result", "result: {}"),
     ("captions.unknown_fields", "captions.json has fields that this version does not know, they stay as they are: {}"),
+    ("captions.speakers", "captions of each speaker: {} 6, Jan 5."),
+    ("captions.no_speaker", "captions.json: caption 2: speaker '{}' is not in speakers, it has anna, jan"),
+    (
+        "captions.speaker_key",
+        "captions.json: speakers: the key '{}' may have only letters from a to z, digits, - and _",
+    ),
+    ("name.unknown", "captions.json: speakers anna: unknown side '{}', use one of: left, right"),
     ("versions.left_out", "a version is left out: {}"),
     ("flashing.frames", "Frames of these moments (3): {}"),
     ("loop.not_checked", "the loop check stopped: {}"),
@@ -439,6 +446,24 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("captions", PROJECT), ["captions.valid"])
         early = {"captions": [{"start": -1, "end": 1, "text": "A"}]}
         self.assert_check([({"film": FILM, "captions": early}, ["captions.before_film"])])
+
+    def test_speakers(self) -> None:
+        anna = {"name": "Anna"}
+        for speakers, codes in (
+            ({"anna": anna | {"size": 1}}, ["json.unknown_field"]),
+            ({"anna": anna | {"color": 1}}, ["json.wrong_type"]),
+            ({"anna": anna | {"color": "red"}}, ["film.color"]),
+            ({"anna": anna | {"side": "top"}}, ["name.unknown"]),
+            ({"anna": {}}, ["json.missing_field"]),
+            ({"anna": {"name": " "}}, ["json.wrong_value"]),
+            ({"jan": anna}, ["captions.no_speaker"]),
+            ({"anna": anna, "a b": anna}, ["captions.speaker_key"]),
+            ({"anna": anna, "jan": {"name": "Jan"}}, ["captions.same_colors", "project.valid"]),
+            ({"anna": anna | {"color": "#000000"}}, ["captions.hard_to_read", "project.valid"]),
+        ):
+            captions = [{"start": 0, "end": 2, "text": "A B", "speaker": "anna"}]
+            self.assert_check([({"film": FILM, "captions": {"speakers": speakers, "captions": captions}}, codes)])
+        self.assertEqual(self.codes("captions", PROJECT)[:1], ["captions.speakers"])
 
     def test_assets(self) -> None:
         root = workspace.ASSETS
@@ -872,7 +897,7 @@ class RealMessagesTests(unittest.TestCase):
     def test_caption_changes(self) -> None:
         self.write(film=FILM)
         items = [{"start": second, "end": second + 0.3, "text": "AB AB AB"} for second in (0.5, 1.5, 2.5)]
-        self.write(captions={"captions": items, "speaker": "A"})
+        self.write(captions={"captions": items, "mood": "calm"})
         for options, codes in (
             (("--from", "1"), ["argument.no_effect"]),
             (("--shift", "9"), ["captions.after_film"] * 3 + ["captions.not_saved"]),

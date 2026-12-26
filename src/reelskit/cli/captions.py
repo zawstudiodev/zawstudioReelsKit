@@ -1,12 +1,38 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 
 from reelskit.cli import caption_edit, caption_keywords, console
 from reelskit.cli.arguments import Commands
-from reelskit.project import caption_formats, captions
+from reelskit.project import caption_formats, captions, speaker_names
 from reelskit.project.config import caption_notes, film_length
+from reelskit.project.speaker_notes import speaker_notes
+from reelskit.project.speakers import Speaker
+from reelskit.schema import SpecError
+
+
+def _known_speakers(target: Path) -> Mapping[str, Speaker]:
+    """Return the people in the saved captions. A new import gives them the same colors again."""
+    with suppress(SpecError, FileNotFoundError):
+        return captions.load_file(target).speakers
+    return {}
+
+
+def _import(source: Path, target: Path) -> tuple[captions.CaptionFile, list[str]]:
+    text, encoding = captions.decode(source.read_bytes())
+    if encoding != "UTF-8":
+        print(f"Note: {source.name} was read as {encoding}. Check the special characters.")
+    items, problems = caption_formats.parse(text, source.suffix)
+    return speaker_names.with_keys(speaker_names.read_names(items), _known_speakers(target)), problems
+
+
+def _save(target: Path, file: captions.CaptionFile, *, replace: bool) -> None:
+    if not replace and target.is_file() and captions.load_file(target) != file:
+        raise FileExistsError(f"{target} holds other captions, add --replace to overwrite them")
+    captions.save(target, list(file.captions), file.speakers)
 
 
 def _captions(args: argparse.Namespace) -> int:
@@ -22,23 +48,17 @@ def _captions(args: argparse.Namespace) -> int:
         return caption_keywords.run(args, target)
     if caption_edit.requested(args):
         return caption_edit.run(args, target)
-    problems: list[str] = []
-    if source is None:
-        items = captions.load_marked(target)
-    else:
-        text, encoding = captions.decode(source.read_bytes())
-        if encoding != "UTF-8":
-            print(f"Note: {source.name} was read as {encoding}. Check the special characters.")
-        items, problems = caption_formats.parse(text, source.suffix)
+    file, problems = _import(source, target) if source else (captions.load_file(target), [])
+    items = list(file.captions)
+    if file.speakers:
+        print(f"Note: {speaker_names.summary(file)}.")
     console.provide(captions=len(items))
     problems = problems or captions.text_problems(items)
     problems += captions.timing_problems(items, film_length(args.project_dir))
-    for note in caption_notes(args.project_dir, items):
+    for note in caption_notes(args.project_dir, items) + speaker_notes(args.project_dir, file.speakers):
         console.warning(note)
     if source is not None and not problems:
-        if not args.replace and target.is_file() and captions.load_marked(target) != items:
-            raise FileExistsError(f"{target} holds other captions, add --replace to overwrite them")
-        captions.save(target, items)
+        _save(target, file, replace=args.replace)
         return console.report([], f"{len(items)} captions imported to {target}")
     return console.report(problems, f"{len(items)} captions have correct times")
 
