@@ -35,5 +35,5 @@ The skills come with the repository, not with the installed package. `reels skil
 1. Create `.agents/skills/<name>/SKILL.md`.
 2. Add a YAML header with a `name` equal to the folder and a `description` that says when to use the skill.
 3. Run `reels skills list`, then `reels ci`.
-4. Add a row to the table here and update the count in the README.
+4. Add a row to the table here. The number of skills in the README changes with the next release, and `scripts/release_check.py` compares it.
 5. If you use Claude Code, run `reels skills sync --agent claude-code`.

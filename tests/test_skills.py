@@ -28,7 +28,6 @@ class SkillTests(unittest.TestCase):
         names = sorted(skill.name for skill in discover(ROOT)[0])
         table = (ROOT / "docs" / "skills.md").read_text(encoding="utf-8")
         self.assertEqual(sorted(re.findall(r"^\|[^|]+\| \[`([a-z-]+)`\]", table, re.MULTILINE)), names)
-        self.assertIn(f"{len(names)} [agent skills](docs/skills.md)", (ROOT / "README.md").read_text(encoding="utf-8"))
 
     def test_every_block_style_is_joined(self) -> None:
         for style in (">", ">-", ">+", "|", "|-", "|+"):

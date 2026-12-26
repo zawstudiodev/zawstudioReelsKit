@@ -17,6 +17,15 @@ def section(changelog: str, name: str) -> str | None:
     return None if text is None else text.strip()
 
 
+def skill_count_problem(root: Path) -> str | None:
+    """Compare the number of skills in the README with the folders that hold one."""
+    written = re.search(r"(\d+) \[agent skills\]", (root / "README.md").read_text(encoding="utf-8"))
+    skills = len(list((root / ".agents/skills").glob("*/SKILL.md")))
+    if written and int(written[1]) == skills:
+        return None
+    return f"README.md needs the text '{skills} [agent skills]', it has {written[1] if written else 'no number'}"
+
+
 def problems(tag: str, root: Path = ROOT) -> list[str]:
     version = tag.removeprefix("v")
     project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
@@ -35,6 +44,8 @@ def problems(tag: str, root: Path = ROOT) -> list[str]:
         found.append(f"CHANGELOG.md still has changes under [Unreleased], move them to [{version}]")
     if waiting := [path for path in (root / "changelog").glob("*.md") if path.name != "README.md"]:
         found.append(f"changelog/ still has changes, move them to [{version}] in CHANGELOG.md: {len(waiting)}")
+    if problem := skill_count_problem(root):
+        found.append(problem)
     return found
 
 
