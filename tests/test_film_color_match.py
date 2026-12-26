@@ -113,7 +113,17 @@ class PictureTests(unittest.TestCase):
         names = [Path(command[-1]).name for command in self.commands]
         self.assertEqual(names, [f"{number}.png" for number in range(9)])
 
-    def test_moment_without_a_picture_is_named(self) -> None:
+    def test_long_last_picture_counts_for_every_moment_in_it(self) -> None:
+        def run(*arguments: str | Path) -> bytes:
+            if float(str(arguments[1])) < 6:
+                Path(arguments[-1]).write_bytes(str(arguments[1]).encode())
+            return b""
+
+        self.take(run)
+        shown = [(self.folder / f"clip/{number}.png").read_bytes() for number in range(9)]
+        self.assertEqual(shown, [b"1.000", b"3.000", *[b"5.000"] * 7])
+
+    def test_clip_without_a_first_picture_is_named(self) -> None:
         with self.assertRaisesRegex(ValueError, r"^sea\.mp4 has no picture at 1\.00 s, it is damaged or too short$"):
             self.take(lambda *_: b"")
 
