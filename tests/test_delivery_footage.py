@@ -10,7 +10,7 @@ from unittest import mock
 from live_support import DASH_LIST
 from reelskit.delivery.footage import Footage, measure_motion, scan
 from reelskit.delivery.loop_preview import MARK
-from support import touch
+from support import link, touch
 
 
 def timeline(fps: int, changes: list[float]) -> list[tuple[float, float]]:
@@ -129,10 +129,24 @@ class SkippedClipTests(unittest.TestCase):
         self.assertEqual(footage.warnings[:-1], footage.skipped)
         self.assertIn("the same as without footage", footage.warnings[-1])
 
+    def test_linked_folders_are_read_once_even_in_a_circle(self) -> None:
+        touch(self.folder / "good.mp4")
+        touch(self.folder.parent / "disk" / "far.mp4")
+        for name, target in (("disk", self.folder.parent / "disk"), ("a", self.folder), ("b", self.folder)):
+            link(self.folder / name, target)
+        self.assertEqual([clip.name for clip in scan(self.folder).clips], ["far.mp4", "good.mp4"])
+
     def test_video_shorter_than_its_sound_is_still_used(self) -> None:
         touch(self.folder / "good.mp4")
         self.decoded["good.mp4"] = (0, "", "")
         self.assertEqual(scan(self.folder).skipped, ())
+
+    def test_hdr_is_read_from_the_transfer(self) -> None:
+        for transfer, expected in (("arib-std-b67", True), ("smpte2084", True), ("bt709", False), (None, False)):
+            with self.subTest(transfer=transfer):
+                self.probed["a.mp4"] = (0, answer(**({"color_transfer": transfer} if transfer else {})), "")
+                touch(self.folder / "a.mp4", b"clip")
+                self.assertEqual([clip.is_hdr for clip in scan(self.folder).clips], [expected])
 
     def test_missing_tool_is_not_the_fault_of_a_clip(self) -> None:
         touch(self.folder / "good.mp4")

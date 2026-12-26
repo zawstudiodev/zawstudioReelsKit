@@ -9,43 +9,30 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.video_input import video_input
+from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
-from reelskit.standards import HD_MIN_WIDTH, HDR_PEAK_NITS, HDR_WHITE_NITS, SD_MAX_LINES
+from reelskit.sound.in_place import IN_PLACE
 
-HDR_TRANSFERS = frozenset({"smpte2084", "arib-std-b67"})
-WIDE_PRIMARIES = frozenset({"bt2020", "smpte431", "smpte432"})
 COLOR_FILTERS = ("zscale", "tonemap")
 PROGRAMS = ("ffmpeg", "ffprobe")
 SEEK_MARGIN_S = 1.0
 FRAME_SHIFT = 0.2
 MEASURABLE_S = 0.5
-_UNSTATED = frozenset({"unknown", "unspecified", "reserved"})
 _ENTRIES = (
-    "stream=codec_type,width,height,color_space,color_transfer,color_primaries,start_time,duration"
+    f"stream=codec_type,width,height,{COLOR_ENTRIES},start_time,duration"
     ":stream_disposition=attached_pic:format=start_time,duration"
 )
 
 
 @dataclass(frozen=True, slots=True)
-class Source:
-    """Facts about a video file. A color tag is None when the file does not state it."""
+class Source(VideoColors):
+    """Facts about a video file."""
 
     file: Path
     size: tuple[int, int]
     duration: float
-    matrix: str | None = None
-    primaries: str | None = None
-    transfer: str | None = None
     has_sound: bool = False
-
-    @property
-    def is_hdr(self) -> bool:
-        return self.transfer in HDR_TRANSFERS
-
-    @property
-    def has_wide_colors(self) -> bool:
-        return self.is_hdr or self.primaries in WIDE_PRIMARIES
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,10 +66,6 @@ def _duration(file: Path, picture: dict[str, Any], container: dict[str, Any]) ->
     return float(container["duration"]) if "duration" in container else _last_moment(file) - start
 
 
-def _stated(tag: str | None) -> str | None:
-    return None if tag in _UNSTATED else tag
-
-
 def read_source(file: Path) -> Source:
     answer = json.loads(_ask(file, "-show_entries", _ENTRIES, "-of", "json"))
     streams = answer["streams"]
@@ -94,10 +77,8 @@ def read_source(file: Path) -> Source:
         file,
         size=(picture["width"], picture["height"]),
         duration=_duration(file, picture, answer["format"]),
-        matrix=_stated(picture.get("color_space")),
-        primaries=_stated(picture.get("color_primaries")),
-        transfer=_stated(picture.get("color_transfer")),
         has_sound=any(item["codec_type"] == "audio" for item in streams),
+        **stated_colors(picture),
     )
 
 
@@ -127,42 +108,28 @@ def inputs(parts: Sequence[Part]) -> list[str]:
     return arguments
 
 
-def _timing(part: Part, fps: int) -> list[str]:
-    """Fill every frame of the scene, and hold the last picture when the video ends a moment too early.
+def _frame_rate(part: Part, fps: int) -> list[str]:
+    """Pick the picture of every film frame.
 
     The shift by a fifth of a frame keeps the choice of pictures even where a file rounds its times, as MKV does.
     """
     shift = FRAME_SHIFT / fps - (part.clip.from_s - _opened_at(part.clip))
+    return [f"setpts=PTS{shift:+.6f}/TB", f"fps={fps}:start_time=0"]
+
+
+def _place(frames: range) -> list[str]:
+    """Fill every frame of the scene, and hold the last picture when the video ends a moment too early."""
     return [
-        f"setpts=PTS{shift:+.6f}/TB",
-        f"fps={fps}:start_time=0",
+        "format=rgb24",
         "tpad=stop=-1:stop_mode=clone",
-        f"trim=end_frame={len(part.frames)}",
-        f"setpts=PTS+{part.frames.start}",
+        f"trim=end_frame={len(frames)}",
+        f"setpts=PTS+{frames.start}",
     ]
 
 
-def _color_tags(source: Source) -> list[str]:
-    """Add the tags that a file leaves out, as players do: BT.2020 for HDR, BT.601 for a small picture, else BT.709."""
-    wide = source.is_hdr or source.primaries == "bt2020"
-    lines, width = sorted(source.size)
-    small = lines <= SD_MAX_LINES and width < HD_MIN_WIDTH
-    guesses = (
-        ("colorspace", source.matrix, "bt2020nc" if wide else "smpte170m" if small else "bt709"),
-        ("color_primaries", source.primaries, "bt2020" if wide else "bt709"),
-        ("color_trc", source.transfer, "bt709"),
-    )
-    missing = [f"{name}={guess}" for name, tag, guess in guesses if tag is None]
-    return [f"setparams={':'.join(missing)}"] if missing else []
-
-
-def _colors(source: Source) -> list[str]:
-    """Convert to the BT.709 colors of the film. Tone mapping darkens only the highlights of an HDR video."""
-    if not source.has_wide_colors:
-        return ["format=rgb24"]
-    linear = ["format=yuv444p10le", f"zscale=t=linear:npl={HDR_WHITE_NITS}", "format=gbrpf32le", "zscale=p=bt709"]
-    mapping = [f"tonemap=mobius:peak={HDR_PEAK_NITS / HDR_WHITE_NITS:.4f}"] if source.is_hdr else []
-    return [*linear, *mapping, "zscale=t=bt709:r=full", "format=gbrp", "format=rgb24"]
+def video_colors(source: Source) -> list[str]:
+    """Return the filters that give a video the colors of a film. Usual colors stay as they are and only get tags."""
+    return [*missing_tags(source, source.size), *to_bt709(source)]
 
 
 def _fit(fit: str, size: tuple[int, int]) -> list[str]:
@@ -174,19 +141,18 @@ def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     return [scale, f"crop={width}:{height}"] if fit == "cover" else [scale]
 
 
+def _treatment(part: Part, size: tuple[int, int], fps: int) -> ClipChain:
+    return ClipChain(
+        frame_rate=_frame_rate(part, fps),
+        colors=video_colors(part.source),
+        fit=_fit(part.clip.fit, size),
+    )
+
+
 def chains(parts: Sequence[Part], first_input: int, size: tuple[int, int], fps: int) -> list[str]:
     """Return the filters that turn each video into RGB pictures at the size, frame rate and time of its scene."""
     return [
-        f"[{first_input + index}:V:0]"
-        + ",".join(
-            [
-                *_timing(part, fps),
-                *_color_tags(part.source),
-                *_fit(part.clip.fit, size),
-                *_colors(part.source),
-            ]
-        )
-        + f"[clip{index}]"
+        f"[{first_input + index}:V:0]{_treatment(part, size, fps)},{','.join(_place(part.frames))}[clip{index}]"
         for index, part in enumerate(parts)
     ]
 
@@ -203,7 +169,7 @@ def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
     """
     length = len(part.frames) / fps
     whole = max(length, MEASURABLE_S)
-    filters = f"aresample={SAMPLE_RATE}:async=1:first_pts=0,aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
+    filters = f"{IN_PLACE},aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
     cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{length:.6f}", *video_input(part.source.file)]
     save_sound([*cut, "-map", "0:a:0", "-af", filters], out)
     try:
