@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
-from reelskit.project import theme
+from reelskit.project import params, theme
 
 CHROMIUM_FIX = {"linux": "playwright install --with-deps chromium"}
 CHROMIUM_FIX |= dict.fromkeys(("win32", "darwin"), "playwright install chromium")
@@ -30,6 +30,7 @@ for (const type of ['error', 'unhandledrejection']) {
   addEventListener(type, (event) => { window.filmFailed ||= event instanceof ErrorEvent || type !== 'error' });
 }
 """
+_STARTED = "window.film !== undefined && (!window.film?.params || window.film.seek !== undefined)"
 _READY = """limit => Promise.race([
   Promise.resolve(window.film.ready).then(() => true),
   new Promise((resolve) => setTimeout(resolve, limit, false)),
@@ -132,6 +133,8 @@ class Camera:
         self._page.add_init_script(_WATCH_ERRORS)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
+        if spec.params:
+            self._page.add_init_script(params.page_script(spec.params))
         self._open_requests: set[Any] = set()
         self._page.on("request", self._open_requests.add)
         self._page.on("requestfinished", self._open_requests.discard)
@@ -139,8 +142,8 @@ class Camera:
         self._load(url)
         self._require_files("the film page did not start")
         try:
-            self._page.wait_for_function("window.film !== undefined || window.filmFailed", timeout=START_TIMEOUT_MS)
-            self._page.evaluate("if (window.film === undefined) throw new Error('window.film is missing')")
+            self._page.wait_for_function(f"({_STARTED}) || window.filmFailed", timeout=START_TIMEOUT_MS)
+            self._page.evaluate(f"if (!({_STARTED})) throw new Error('window.film is missing')")
             self._wait_until_ready()
         except Exception as error:
             raise MotionError(f"the film page did not start: {self._explain() or error}") from error

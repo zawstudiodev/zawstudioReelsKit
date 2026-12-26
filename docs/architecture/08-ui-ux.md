@@ -142,6 +142,7 @@ reels check work/projects/my-film --json
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
+| `render`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
@@ -211,6 +212,10 @@ A new command needs no code for this, because every message that it prints with 
 | `json.wrong_type` | `film.json: fps must be a whole number` |
 | `json.not_object` | `reel.json: must hold a JSON object` |
 | `json.wrong_value` | `reel.json: allowed_parts item 1: kind must be one of: black, frozen, silent` |
+| `param.value` | `--set price: must be from 0 to 9999, not -5` |
+| `param.definition` | `film.json: params: price: default must be a number such as 49 or 49.99, not 'cheap'` |
+| `param.unknown` | `--set prise: there is no parameter 'prise', did you mean price?` |
+| `param.repeated` | `--set price: given more than once, keep one` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
 | `project.exists` | `project already exists: work/projects/my-film` |
