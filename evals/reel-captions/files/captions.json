@@ -1,0 +1,19 @@
+{
+  "captions": [
+    {
+      "start": 3,
+      "end": 5,
+      "text": "This mug needs three days."
+    },
+    {
+      "start": 5.2,
+      "end": 7,
+      "text": "On Monday it is clay."
+    },
+    {
+      "start": 7.2,
+      "end": 8.6,
+      "text": "On Tuesday it is hard."
+    }
+  ]
+}

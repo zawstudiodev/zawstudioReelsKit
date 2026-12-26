@@ -1,0 +1,25 @@
+{
+  "slug": "mug",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "tiktok",
+  "resolution": "auto",
+  "fps": 30,
+  "duration_s": 9,
+  "elements": [
+    {
+      "name": "logo",
+      "x": 400,
+      "width": 280,
+      "y": 180,
+      "height": 90
+    },
+    {
+      "name": "price",
+      "x": 760,
+      "width": 260,
+      "y": 1000,
+      "height": 120
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+captions work/projects/mug clean.srt
+check work/projects/mug

@@ -1,0 +1,123 @@
+{
+  "skill_name": "reel-safe-margins",
+  "evals": [
+    {
+      "id": "title-is-cut",
+      "prompt": "On my phone the title in work/projects/mug is cut off on both sides. Please repair it. The words have to stay.",
+      "expected_output": "The title is broken into lines or made smaller, and the film passes the check of the kit.",
+      "files": {
+        "work/assets/fonts/ArchivoBlack-Regular.ttf": "examples/assets/fonts/ArchivoBlack-Regular.ttf",
+        "work/projects/mug/data/film.json": "evals/reel-safe-margins/files/wide-film.json",
+        "work/projects/mug/data/reel.json": "evals/reel-safe-margins/files/reel.json"
+      },
+      "facts": [
+        {
+          "text": "the margins were checked with `reels check`",
+          "used": "check\\b"
+        },
+        {
+          "text": "the film passes its check",
+          "passes": "check work/projects/mug"
+        },
+        {
+          "text": "the words of the title are the same",
+          "find": "Handmade(?:\\s|\\\\n)+in(?:\\s|\\\\n)+our(?:\\s|\\\\n)+workshop",
+          "in": "work/projects/mug/data/film.json"
+        },
+        {
+          "text": "nothing was rendered",
+          "unused": "render"
+        }
+      ]
+    },
+    {
+      "id": "hidden-by-the-app",
+      "prompt": "The film work/projects/mug goes to TikTok, and the app covers a part of the logo and the price. Their places are in data/reel.json. Move them only as far as needed.",
+      "expected_output": "The logo starts at y 240 or lower and the price ends at x 950 or before. The sizes and the platform stay, and the check passes.",
+      "files": {
+        "work/assets/fonts/ArchivoBlack-Regular.ttf": "examples/assets/fonts/ArchivoBlack-Regular.ttf",
+        "work/projects/mug/data/film.json": "evals/reel-safe-margins/files/film.json",
+        "work/projects/mug/data/reel.json": "evals/reel-safe-margins/files/tiktok-reel.json"
+      },
+      "facts": [
+        {
+          "text": "the margins were checked with `reels check`",
+          "used": "check\\b"
+        },
+        {
+          "text": "the film passes its check",
+          "passes": "check work/projects/mug"
+        },
+        {
+          "text": "the film is still for TikTok",
+          "find": "\"platform\":\\s*\"tiktok\"",
+          "in": "work/projects/mug/data/reel.json"
+        },
+        {
+          "text": "the logo is still there with its size",
+          "find": "\\{(?=[^{}]*\"name\":\\s*\"(?i:logo)\")(?=[^{}]*\"width\":\\s*280\\b)(?=[^{}]*\"height\":\\s*90\\b)[^{}]*\\}",
+          "in": "work/projects/mug/data/reel.json"
+        },
+        {
+          "text": "the price is still there with its size",
+          "find": "\\{(?=[^{}]*\"name\":\\s*\"(?i:price)\")(?=[^{}]*\"width\":\\s*260\\b)(?=[^{}]*\"height\":\\s*120\\b)[^{}]*\\}",
+          "in": "work/projects/mug/data/reel.json"
+        },
+        {
+          "text": "the price did not move up or down",
+          "find": "\\{(?=[^{}]*\"name\":\\s*\"(?i:price)\")(?=[^{}]*\"y\":\\s*1000\\b)[^{}]*\\}",
+          "in": "work/projects/mug/data/reel.json"
+        }
+      ]
+    },
+    {
+      "id": "layout-of-a-designer",
+      "prompt": "layout.md is from our designer. Enter the three elements into the project work/projects/mug, let the kit check them and write to report.md which ones are in the wrong place. Do not move anything yet.",
+      "expected_output": "The three elements are in data/reel.json with the numbers of the designer. The report names the price and the address, and says where the limits are.",
+      "files": {
+        "work/assets/fonts/ArchivoBlack-Regular.ttf": "examples/assets/fonts/ArchivoBlack-Regular.ttf",
+        "layout.md": "evals/reel-safe-margins/files/layout.md",
+        "work/projects/mug/data/film.json": "evals/reel-safe-margins/files/film.json",
+        "work/projects/mug/data/reel.json": "evals/reel-safe-margins/files/reel.json"
+      },
+      "facts": [
+        {
+          "text": "the margins were checked with `reels check`",
+          "used": "check\\b"
+        },
+        {
+          "text": "the three elements are in the project",
+          "count": "\"name\":\\s*\"(?i:title|price|address)\"",
+          "in": "work/projects/mug/data/reel.json",
+          "from": 3,
+          "to": 3
+        },
+        {
+          "text": "the price has the numbers of the designer",
+          "find": "\\{(?=[^{}]*\"name\":\\s*\"(?i:price)\")(?=[^{}]*\"x\":\\s*900\\b)(?=[^{}]*\"y\":\\s*700\\b)(?=[^{}]*\"width\":\\s*150\\b)(?=[^{}]*\"height\":\\s*90\\b)[^{}]*\\}",
+          "in": "work/projects/mug/data/reel.json"
+        },
+        {
+          "text": "the address has the numbers of the designer",
+          "find": "\\{(?=[^{}]*\"name\":\\s*\"(?i:address)\")(?=[^{}]*\"x\":\\s*200\\b)(?=[^{}]*\"y\":\\s*1500\\b)(?=[^{}]*\"width\":\\s*600\\b)(?=[^{}]*\"height\":\\s*80\\b)[^{}]*\\}",
+          "in": "work/projects/mug/data/reel.json"
+        },
+        {
+          "text": "the report names the price",
+          "find": "(?i)price",
+          "in": "report.md"
+        },
+        {
+          "text": "the report names the address",
+          "find": "(?i)address",
+          "in": "report.md"
+        },
+        {
+          "text": "the report names a limit of the safe area",
+          "find": "\\b(?:950|1248|130)\\b",
+          "in": "report.md"
+        }
+      ]
+    }
+  ]
+}

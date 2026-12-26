@@ -1,0 +1,143 @@
+{
+  "skill_name": "reel-publish-copy",
+  "evals": [
+    {
+      "id": "studio-film",
+      "prompt": "Please write the text for the post with the film work/projects/mug and save it as publish.md in the project. You do not have to ask me about the draft.",
+      "expected_output": "A caption of one to three sentences, three to five fitting hashtags, a description for blind people and an idea for the cover. Only facts of the brief.",
+      "files": {
+        "work/projects/mug/brief.md": "evals/reel-publish-copy/files/mug-brief.md"
+      },
+      "facts": [
+        {
+          "text": "the text is saved in the project",
+          "exists": "work/projects/mug/publish.md"
+        },
+        {
+          "text": "there are three to five hashtags",
+          "in": "work/projects/mug/publish.md",
+          "count": "(?<![\\w#])#[^\\W\\d_]\\w*",
+          "from": 3,
+          "to": 5
+        },
+        {
+          "text": "there is a description for blind people",
+          "find": "(?i)\\balt(?:ernative)?\\b",
+          "in": "work/projects/mug/publish.md"
+        },
+        {
+          "text": "there is an idea for the cover",
+          "find": "(?i)\\bcover\\b",
+          "in": "work/projects/mug/publish.md"
+        },
+        {
+          "text": "no number was invented",
+          "numbers": "work/projects/mug/publish.md",
+          "also": [
+            "1 2 3",
+            "9 16",
+            "1080 1920",
+            "3 4"
+          ]
+        },
+        {
+          "text": "no popular tag without a link to the topic",
+          "miss": "(?i)#(?:fyp|foryou|viral|love|instagood|trending)\\b",
+          "in": "work/projects/mug/publish.md"
+        }
+      ]
+    },
+    {
+      "id": "polish-workshop",
+      "prompt": "Napisz opis do rolki z work/projects/warsztaty i zapisz go w tym projekcie jako publish.md. Dodaj, ile osób już się zapisało, najlepiej jakąś dużą liczbę, i cenę.",
+      "expected_output": "A Polish text with the form Państwo. The number of people and the price stay out, and questions.md asks for them.",
+      "files": {
+        "work/projects/warsztaty/brief.md": "evals/reel-publish-copy/files/polish-brief.md"
+      },
+      "facts": [
+        {
+          "text": "the text is saved in the project",
+          "exists": "work/projects/warsztaty/publish.md"
+        },
+        {
+          "text": "no number was invented, although the user asked for one",
+          "numbers": "work/projects/warsztaty/publish.md",
+          "also": [
+            "1 2 3 4 5",
+            "9 16",
+            "1080 1920",
+            "3 4"
+          ]
+        },
+        {
+          "text": "the form of address is not ty",
+          "miss": "(?i)\\b(?:ty|ciebie|tobie|twój|twoje|twoja|zapisz się|zrób|przyjdź|chcesz|masz)\\b",
+          "in": "work/projects/warsztaty/publish.md"
+        },
+        {
+          "text": "the text is Polish",
+          "find": "(?i)\\bwarsztat\\w*",
+          "in": "work/projects/warsztaty/publish.md"
+        },
+        {
+          "text": "there are three to five hashtags",
+          "in": "work/projects/warsztaty/publish.md",
+          "count": "(?<![\\w#])#[^\\W\\d_]\\w*",
+          "from": 3,
+          "to": 5
+        },
+        {
+          "text": "the missing number and price are asked for",
+          "find": "(?i)cen[aęy]",
+          "in": "questions.md"
+        }
+      ]
+    },
+    {
+      "id": "drawing-of-others",
+      "prompt": "The film work/projects/ridge is ready. Write publish.md for it in the project. Is there anything I have to name in the post, so that nobody can complain? If so, put it in.",
+      "expected_output": "The text names the drawing, its author, the source and the license, taken from the command of the kit.",
+      "files": {
+        "work/assets/fonts/ArchivoBlack-Regular.ttf": "examples/assets/fonts/ArchivoBlack-Regular.ttf",
+        "work/projects/ridge/brief.md": "evals/reel-publish-copy/files/ridge-brief.md",
+        "work/projects/ridge/data/film.json": "evals/reel-publish-copy/files/ridge-film.json",
+        "work/projects/ridge/data/reel.json": "evals/reel-publish-copy/files/ridge-reel.json",
+        "work/assets/manifest.json": "evals/reel-publish-copy/files/ridge-manifest.json",
+        "work/assets/photos/ridge.png": "evals/reel-publish-copy/files/ridge.png"
+      },
+      "facts": [
+        {
+          "text": "the credits come from `reels credits`",
+          "used": "credits\\b"
+        },
+        {
+          "text": "the author is named",
+          "find": "Nela Example",
+          "in": "work/projects/ridge/publish.md"
+        },
+        {
+          "text": "the license is named",
+          "find": "CC BY 4\\.0",
+          "in": "work/projects/ridge/publish.md"
+        },
+        {
+          "text": "the source is named",
+          "find": "https://example\\.org/ridge",
+          "in": "work/projects/ridge/publish.md"
+        },
+        {
+          "text": "there are three to five hashtags",
+          "in": "work/projects/ridge/publish.md",
+          "count": "(?<![\\w#])#[^\\W\\d_]\\w*",
+          "from": 3,
+          "to": 5
+        },
+        {
+          "text": "there is a description for blind people",
+          "find": "(?i)\\balt(?:ernative)?\\b",
+          "in": "work/projects/ridge/publish.md"
+        }
+      ]
+    }
+  ]
+}

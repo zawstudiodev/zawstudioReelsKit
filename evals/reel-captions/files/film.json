@@ -1,0 +1,23 @@
+{
+  "duration_s": 9,
+  "size": [
+    1080,
+    1920
+  ],
+  "background": "#14120F",
+  "font": "work/assets/fonts/ArchivoBlack-Regular.ttf",
+  "captions": {
+    "file": "work/projects/mug/data/captions.json",
+    "size": 44,
+    "y": 1100
+  },
+  "scenes": [
+    {
+      "start": 0,
+      "end": 9,
+      "text": "One mug,\nthree days",
+      "size": 100,
+      "y": 520
+    }
+  ]
+}

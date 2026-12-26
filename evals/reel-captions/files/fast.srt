@@ -1,0 +1,11 @@
+1
+00:00:00,400 --> 00:00:02,400
+This mug needs three days.
+
+2
+00:00:03,000 --> 00:00:04,000
+On Monday it is clay, on Tuesday it is hard
+
+3
+00:00:06,500 --> 00:00:08,500
+On Wednesday it holds your tea.

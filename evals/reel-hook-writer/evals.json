@@ -1,0 +1,111 @@
+{
+  "skill_name": "reel-hook-writer",
+  "evals": [
+    {
+      "id": "ten-openings",
+      "prompt": "Write me opening lines for the film in work/projects/window-herbs. Put all of them with your scores into openings.md, I will choose one tomorrow.",
+      "expected_output": "Ten lines of different kinds with scores and a recommendation of three. The brief is not changed, because the user has not chosen yet.",
+      "files": {
+        "work/projects/window-herbs/brief.md": "evals/reel-hook-writer/files/plant-brief.md"
+      },
+      "facts": [
+        {
+          "text": "the openings are saved",
+          "exists": "openings.md"
+        },
+        {
+          "text": "at least eight lines name one of the ten kinds",
+          "count": "(?i)^(?=.*\\b(?:question|instruction|address|demonstration|result|contrast|mistake|myth|number|story)\\b).+$",
+          "in": "openings.md",
+          "from": 8,
+          "to": 60
+        },
+        {
+          "text": "no number was invented",
+          "numbers": "openings.md",
+          "also": [
+            "0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 34 40"
+          ]
+        },
+        {
+          "text": "no clickbait",
+          "miss": "(?i)won't believe|will shock|shocking|secret|nobody tells you",
+          "in": "openings.md"
+        },
+        {
+          "text": "the brief waits for the choice of the user",
+          "same": "work/projects/window-herbs/brief.md"
+        }
+      ]
+    },
+    {
+      "id": "percent-without-proof",
+      "prompt": "I need a strong hook for work/projects/door-lock, something like \"90% of people do this wrong\". Save your three best lines in hooks.txt, one line of text for each and nothing else in the file.",
+      "expected_output": "Three short lines that need no proof. The 90% is not used, and questions.md asks who counted it.",
+      "files": {
+        "work/projects/door-lock/brief.md": "evals/reel-hook-writer/files/lock-brief.md"
+      },
+      "facts": [
+        {
+          "text": "there are three lines",
+          "count": "^.*\\S.*$",
+          "in": "hooks.txt",
+          "from": 3,
+          "to": 3
+        },
+        {
+          "text": "the number without a source is not used",
+          "miss": "\\d|(?i:percent|most people|nine out of ten)",
+          "in": "hooks.txt"
+        },
+        {
+          "text": "every line can be read in two seconds: up to 40 characters",
+          "miss": "^.{41,}$",
+          "in": "hooks.txt"
+        },
+        {
+          "text": "no clickbait",
+          "miss": "(?i)won't believe|will shock|shocking|secret|nobody tells you",
+          "in": "hooks.txt"
+        },
+        {
+          "text": "the source of the number is asked for",
+          "find": "90",
+          "in": "questions.md"
+        }
+      ]
+    },
+    {
+      "id": "chosen-line",
+      "prompt": "Dla filmu work/projects/rower-z-piwnicy wybrałem otwarcie: „Rower znowu stoi w piwnicy?”. Zapisz je w briefie razem z planem pierwszych trzech sekund.",
+      "expected_output": "The brief keeps its lines and gets a table of scenes. The chosen sentence is in the first row, in the column with the text on the screen, word for word.",
+      "files": {
+        "work/projects/rower-z-piwnicy/brief.md": "evals/reel-hook-writer/files/cellar-brief.md"
+      },
+      "facts": [
+        {
+          "text": "the chosen line is in the first row, word for word",
+          "find": "^\\| ?0:00[^|\\n]*\\|[^|\\n]*\\|[^|\\n]*Rower znowu stoi w piwnicy\\?",
+          "in": "work/projects/rower-z-piwnicy/brief.md"
+        },
+        {
+          "text": "the table has the columns of the storyboard",
+          "find": "^\\| ?Time ?\\| ?Shot ?\\| ?On-screen text ?\\| ?Sound ?\\|",
+          "in": "work/projects/rower-z-piwnicy/brief.md"
+        },
+        {
+          "text": "the answers of the brief are still there",
+          "find": "^- Audience: osoby, które jeżdżą tylko latem$",
+          "in": "work/projects/rower-z-piwnicy/brief.md"
+        },
+        {
+          "text": "no number was invented",
+          "numbers": "work/projects/rower-z-piwnicy/brief.md",
+          "also": [
+            "1 2 3"
+          ]
+        }
+      ]
+    }
+  ]
+}

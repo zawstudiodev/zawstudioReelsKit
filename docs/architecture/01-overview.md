@@ -63,6 +63,7 @@ Specs do not know how they are rendered, and engines do not know about the comma
 ```text
 .agents/skills/  agent skills
 docs/            documentation
+evals/           sample tasks that show whether a skill helps an agent
 examples/        two finished films, one for each main engine
 site/            project page
 src/             the package

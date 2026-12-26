@@ -1,0 +1,19 @@
+{
+  "duration_s": 9,
+  "size": [
+    1080,
+    1920
+  ],
+  "background": "#14120F",
+  "font": "work/assets/fonts/ArchivoBlack-Regular.ttf",
+  "logo": "work/assets/photos/ridge.png",
+  "scenes": [
+    {
+      "start": 0,
+      "end": 9,
+      "text": "Up before\nthe sun",
+      "size": 100,
+      "y": 640
+    }
+  ]
+}

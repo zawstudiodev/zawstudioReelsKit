@@ -1,0 +1,32 @@
+{
+  "slug": "mug",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "instagram",
+  "resolution": "auto",
+  "fps": 30,
+  "duration_s": 9,
+  "elements": [
+    {
+      "name": "title",
+      "x": 150,
+      "width": 760,
+      "y": 420,
+      "height": 240
+    },
+    {
+      "name": "price",
+      "x": 900,
+      "width": 150,
+      "y": 700,
+      "height": 90
+    },
+    {
+      "name": "address",
+      "x": 200,
+      "width": 600,
+      "y": 1500,
+      "height": 80
+    }
+  ]
+}

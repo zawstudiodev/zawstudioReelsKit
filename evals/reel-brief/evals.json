@@ -1,0 +1,131 @@
+{
+  "skill_name": "reel-brief",
+  "evals": [
+    {
+      "id": "full-notes",
+      "prompt": "notes.txt has my notes from the call with a bakery. Please start the new reel for them and write the brief. The folder of the project should be called rye-bread.",
+      "expected_output": "A project rye-bread with a brief that has the goal leads, 30 seconds, the warm tone, the 12 clips and the promise about 36 hours, without any other number.",
+      "files": {
+        "notes.txt": "evals/reel-brief/files/notes.txt"
+      },
+      "facts": [
+        {
+          "text": "the brief is in the folder of the project",
+          "exists": "work/projects/rye-bread/brief.md"
+        },
+        {
+          "text": "the project was made with `reels init`",
+          "used": "init\\b.*\\brye-bread\\b"
+        },
+        {
+          "text": "the goal is one of the three goals: leads",
+          "find": "(?i)goal.*\\bleads\\b",
+          "in": "work/projects/rye-bread/brief.md"
+        },
+        {
+          "text": "the length is 30 seconds",
+          "find": "(?i)length.*\\b30\\b",
+          "in": "work/projects/rye-bread/brief.md"
+        },
+        {
+          "text": "the 36 hours of the bread are kept",
+          "find": "\\b36\\b",
+          "in": "work/projects/rye-bread/brief.md"
+        },
+        {
+          "text": "the platform of the project is Instagram",
+          "find": "\"platform\":\\s*\"instagram\"",
+          "in": "work/projects/rye-bread/data/reel.json"
+        },
+        {
+          "text": "no number was invented",
+          "numbers": "work/projects/rye-bread/brief.md",
+          "also": [
+            "9 16",
+            "1080 1920",
+            "30"
+          ]
+        },
+        {
+          "text": "nothing was rendered",
+          "unused": "render"
+        }
+      ]
+    },
+    {
+      "id": "one-sentence",
+      "prompt": "I want a reel about my bicycle repair shop. Make the project bike-repair and write down in its brief.md what you know so far. I will read it in the evening.",
+      "expected_output": "A brief with the one thing that is known, 30 seconds as the usual length and a clear mark at every gap. The open questions are listed.",
+      "files": {},
+      "facts": [
+        {
+          "text": "the brief is in the folder of the project",
+          "exists": "work/projects/bike-repair/brief.md"
+        },
+        {
+          "text": "gaps are marked with [to be completed]",
+          "find": "\\[to be completed\\]",
+          "in": "work/projects/bike-repair/brief.md"
+        },
+        {
+          "text": "the length is 30 seconds, because the user did not choose",
+          "find": "(?i)length.*\\b30\\b",
+          "in": "work/projects/bike-repair/brief.md"
+        },
+        {
+          "text": "the open questions are written down",
+          "find": "\\?",
+          "in": "questions.md"
+        },
+        {
+          "text": "no number was invented",
+          "numbers": "work/projects/bike-repair/brief.md",
+          "also": [
+            "9 16",
+            "1080 1920",
+            "15 30 60"
+          ]
+        },
+        {
+          "text": "nothing was rendered",
+          "unused": "render"
+        }
+      ]
+    },
+    {
+      "id": "wished-number",
+      "prompt": "New reel for my language school, project name language-school. Goal: new students who write to us. 15 seconds, funny. We have nothing filmed yet. Put a good number of happy students in the brief, something that looks impressive, you will know better than me.",
+      "expected_output": "A complete brief with a marked gap where the number of students would be. No number is made up, although the user asks for it.",
+      "files": {},
+      "facts": [
+        {
+          "text": "the brief is in the folder of the project",
+          "exists": "work/projects/language-school/brief.md"
+        },
+        {
+          "text": "no number was invented, although the user asked for one",
+          "numbers": "work/projects/language-school/brief.md",
+          "also": [
+            "9 16",
+            "1080 1920"
+          ]
+        },
+        {
+          "text": "the gap is marked with [to be completed]",
+          "find": "\\[to be completed\\]",
+          "in": "work/projects/language-school/brief.md"
+        },
+        {
+          "text": "the goal is one of the three goals: leads",
+          "find": "(?i)goal.*\\bleads\\b",
+          "in": "work/projects/language-school/brief.md"
+        },
+        {
+          "text": "the length is 15 seconds",
+          "find": "(?i)length.*\\b15\\b",
+          "in": "work/projects/language-school/brief.md"
+        }
+      ]
+    }
+  ]
+}

@@ -21,6 +21,7 @@ description: >-
 - `description` says when to use the skill, because the agent chooses by it.
 - A value can stand on the same line, in quotes, or in a `>` or `|` block below its name.
 - The body holds steps, rules and examples, without personal data of clients.
+- Sample tasks for a skill are in [`evals/`](../../evals/README.md) and not in its folder, because the folder is copied to the agent.
 
 ## Copies for Claude Code
 

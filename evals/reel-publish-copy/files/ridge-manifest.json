@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "font-archivo-black",
+      "kind": "font",
+      "path": "fonts/ArchivoBlack-Regular.ttf",
+      "sha256": "dd9a89a019b4849f66ab75455fe7bdf931311042cbb0f0f97acc061539703180",
+      "license": "SIL Open Font License 1.1",
+      "source": "https://fonts.google.com/specimen/Archivo+Black",
+      "tags": []
+    },
+    {
+      "id": "ridge",
+      "kind": "photo",
+      "path": "photos/ridge.png",
+      "sha256": "7b717f2bf1020470006b2d8256ba2deb59f89c00cefb128d58a774d140ea11d3",
+      "title": "Ridge at dawn",
+      "author": "Nela Example",
+      "license": "CC BY 4.0",
+      "source": "https://example.org/ridge",
+      "tags": []
+    }
+  ]
+}

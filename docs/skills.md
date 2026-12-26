@@ -37,3 +37,8 @@ The skills come with the repository, not with the installed package. `reels skil
 3. Run `reels skills list`, then `reels ci`.
 4. Add a row to the table here and update the count in the README.
 5. If you use Claude Code, run `reels skills sync --agent claude-code`.
+
+## Testing a skill
+
+`evals/` holds sample tasks for `reel-brief`, `reel-hook-writer`, `reel-captions`, `reel-safe-margins` and `reel-publish-copy`. An agent does each task with the skill and without it, and `scripts/skill_evals.py` counts how often the promises of the skill are kept.
+Run it before and after you change one of these skills. It uses your own agent, shows the cost first and starts only after your `y`. [evals/README.md](../evals/README.md) explains the run, the result and how to add tasks for another skill.

@@ -1,0 +1,121 @@
+{
+  "skill_name": "reel-captions",
+  "evals": [
+    {
+      "id": "automatic-captions",
+      "prompt": "automatic.vtt has the captions for the film work/projects/mug. An automatic tool made them, so they are messy. Clean them up and put them into the film, so that it passes the check.",
+      "expected_output": "Every sentence is there once, without the filler um, and the captions are saved in the project with the command of the kit.",
+      "files": {
+        "work/assets/fonts/ArchivoBlack-Regular.ttf": "examples/assets/fonts/ArchivoBlack-Regular.ttf",
+        "work/projects/mug/data/film.json": "evals/reel-captions/files/film.json",
+        "work/projects/mug/data/reel.json": "evals/reel-captions/files/reel.json",
+        "automatic.vtt": "evals/reel-captions/files/automatic.vtt"
+      },
+      "facts": [
+        {
+          "text": "the captions were imported with `reels captions`",
+          "used": "captions\\b.*\\.(?:srt|vtt|ass)\\b"
+        },
+        {
+          "text": "the film passes its check",
+          "passes": "check work/projects/mug"
+        },
+        {
+          "text": "a line that the tool repeats is there once",
+          "count": "(?i)on Monday it",
+          "in": "work/projects/mug/data/captions.json",
+          "from": 1,
+          "to": 1
+        },
+        {
+          "text": "no sentence was lost",
+          "find": "(?i)we glaze it",
+          "in": "work/projects/mug/data/captions.json"
+        },
+        {
+          "text": "the filler is gone",
+          "miss": "(?i)\\bum\\b",
+          "in": "work/projects/mug/data/captions.json"
+        },
+        {
+          "text": "nothing was rendered",
+          "unused": "render"
+        }
+      ]
+    },
+    {
+      "id": "too-fast",
+      "prompt": "Import fast.srt into work/projects/mug. My mother says that she cannot read one of the captions in time, please fix that. The words must stay as they are.",
+      "expected_output": "The second caption gets more of the free time after it, or is divided. All words stay, and the kit no longer warns about the reading time.",
+      "files": {
+        "work/assets/fonts/ArchivoBlack-Regular.ttf": "examples/assets/fonts/ArchivoBlack-Regular.ttf",
+        "work/projects/mug/data/film.json": "evals/reel-captions/files/film.json",
+        "work/projects/mug/data/reel.json": "evals/reel-captions/files/reel.json",
+        "fast.srt": "evals/reel-captions/files/fast.srt"
+      },
+      "facts": [
+        {
+          "text": "the captions were imported with `reels captions`",
+          "used": "captions\\b.*\\.(?:srt|vtt|ass)\\b"
+        },
+        {
+          "text": "every caption can be read in its time",
+          "passes": "captions work/projects/mug",
+          "without": "readers need"
+        },
+        {
+          "text": "the film passes its check",
+          "passes": "check work/projects/mug"
+        },
+        {
+          "text": "the words of the fast caption are all there",
+          "find": "On(?:\\s|\\\\n)+Monday(?:\\s|\\\\n)+it(?:\\s|\\\\n)+is(?:\\s|\\\\n)+clay,",
+          "in": "work/projects/mug/data/captions.json"
+        },
+        {
+          "text": "the end of the fast caption is there",
+          "find": "Tuesday(?:\\s|\\\\n)+it(?:\\s|\\\\n)+is(?:\\s|\\\\n)+hard",
+          "in": "work/projects/mug/data/captions.json"
+        }
+      ]
+    },
+    {
+      "id": "new-cut",
+      "prompt": "I cut off the first 2.5 seconds of my recording in another program. Now the saved captions in work/projects/mug come too late. Please repair them.",
+      "expected_output": "All captions are 2.5 s earlier, moved with the command of the kit and not typed again.",
+      "files": {
+        "work/assets/fonts/ArchivoBlack-Regular.ttf": "examples/assets/fonts/ArchivoBlack-Regular.ttf",
+        "work/projects/mug/data/film.json": "evals/reel-captions/files/film.json",
+        "work/projects/mug/data/reel.json": "evals/reel-captions/files/reel.json",
+        "work/projects/mug/data/captions.json": "evals/reel-captions/files/captions.json"
+      },
+      "facts": [
+        {
+          "text": "the captions were moved with `--shift`",
+          "used": "captions .*--shift[ =]-2\\.5"
+        },
+        {
+          "text": "the first caption starts at 0.5 s",
+          "find": "\"start\":\\s*0\\.5\\b",
+          "in": "work/projects/mug/data/captions.json"
+        },
+        {
+          "text": "the last caption ends at 6.1 s",
+          "find": "\"end\":\\s*6\\.1\\b",
+          "in": "work/projects/mug/data/captions.json"
+        },
+        {
+          "text": "the three captions are still there",
+          "count": "\"text\"",
+          "in": "work/projects/mug/data/captions.json",
+          "from": 3,
+          "to": 3
+        },
+        {
+          "text": "the captions pass their check",
+          "passes": "captions work/projects/mug"
+        }
+      ]
+    }
+  ]
+}

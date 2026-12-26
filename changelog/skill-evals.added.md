@@ -1,0 +1,1 @@
+Fifteen sample tasks in `evals/` show whether five of the skills help an agent. `python scripts/skill_evals.py` gives them to your agent with and without the skill, and shows the cost before it starts.

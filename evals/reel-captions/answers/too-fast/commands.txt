@@ -1,0 +1,2 @@
+captions work/projects/mug fast.srt
+check work/projects/mug
