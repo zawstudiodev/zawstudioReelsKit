@@ -40,6 +40,7 @@ from live_support import (
     sound_start,
     stripe_number,
 )
+from map_support import MAP_LIBRARY, PNG, map_file
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.picture_check import unexpected_parts
 from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, plan
@@ -58,8 +59,8 @@ from reelskit.project.sound_picture import ALERT, WIDTH
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
-from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
-from support import ROOT, load_script
+from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE, SAFE_MARGIN
+from support import ROOT, load_script, touch
 from test_motion_timeline import MISTAKES, SEQUENCES
 
 easing_curves = load_script("easing_curves")
@@ -497,6 +498,80 @@ CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
 }"""
+MAP_FILM = """
+import * as library from './library.mjs';
+import { createFilm, el, routeMap } from 'motion';
+
+const stage = document.getElementById('stage');
+const [whole, near] = ['section.scene', 'section.scene'].map((name) => el(stage, name));
+const values = { library, file: '/work/assets/maps/world.pmtiles', duration: 1, curve: (part) => part };
+const trip = await routeMap(whole, { ...values, route: '../data/trip.geojson', at: 0.5 });
+const own = { follow: true, zoom: 3, credit: 'Own ride' };
+const ride = await routeMap(near, { ...values, route: '../data/ride.gpx', ...own });
+createFilm({
+  duration: 3,
+  scenes: [{ root: whole, from: 0, to: 2, update: trip }, { root: near, from: 2, to: 3, update: ride }],
+  ready: document.fonts.ready,
+});
+"""
+TRIP = {"type": "Feature", "geometry": {"type": "LineString", "coordinates": [[-60, 35], [0, 35], [60, 35]]}}
+RIDE = """<gpx xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="9" lon="99"/><trk><trkseg>
+<trkpt lat="20" lon="-20"/><trkpt lat="20" lon="-20"/><trkpt lat="20" lon="20"/></trkseg></trk></gpx>"""
+SHOWN_MAP = """(time) => {
+  window.film.seek(time);
+  const map = [...document.querySelectorAll('.map')].find((node) => node.clientWidth);
+  const part = (name) => map.querySelector(`.map-${name}`);
+  const [marker, credit, done, ahead] = ['marker', 'credit', 'done', 'ahead'].map(part);
+  const place = marker.getBoundingClientRect();
+  const { left, right, top, bottom } = credit.getBoundingClientRect();
+  return {
+    marker: [(place.left + place.right) / 2, (place.top + place.bottom) / 2],
+    lengths: [done.getTotalLength(), ahead.getTotalLength()],
+    credit: { left, right, top, bottom, text: credit.textContent, size: parseFloat(getComputedStyle(credit).fontSize) },
+  };
+}"""
+DRAW_MAP = """async ({ look = '', library = './library.mjs', ...options }) => {
+  const { el, routeMap } = await import('/@reelskit/motion.js');
+  const [style, parent] = [el(document.head, 'style'), el(document.body, 'div')];
+  style.textContent = look;
+  try {
+    const read = await import(new URL(library, document.baseURI));
+    const values = { library: read, file: '/work/assets/maps/world.pmtiles', route: '../data/trip.geojson' };
+    const show = await routeMap(parent, { ...values, ...options });
+    show(1);
+    await window.filmMaps.draw();
+    return 'drawn';
+  } catch (error) { return error.message; } finally { style.remove(); parent.remove(); }
+}"""
+HIDDEN_CREDIT = "the credit of the map is hidden, and the license of the map asks for it"
+WRONG_MAPS: tuple[tuple[dict[str, Any], str], ...] = (
+    ({"library": "/@reelskit/motion.js"}, "library must be MapLibre, for example library: maplibregl after import"),
+    ({"speed": 1}, "unknown option speed, use library, file, "),
+    ({"style": "../data/style.json"}, "name one file of the map, or give a style that names its files"),
+    ({"route": ""}, "route must be the path of a GPX or GeoJSON file"),
+    ({"duration": 0}, "at and duration must be numbers of seconds, and duration above 0"),
+    ({"credit": " "}, "credit must name the source of the map, for example '© OpenStreetMap'"),
+    ({"route": "../data/none.gpx"}, "cannot load ../data/none.gpx"),
+    ({"route": "../data/broken.geojson"}, "../data/broken.geojson is not a readable GPX or GeoJSON file"),
+    ({"route": "../data/meters.geojson"}, "meters.geojson has a point without a longitude and latitude in degrees"),
+    ({"route": "../data/point.gpx"}, "point.gpx has no track or line with two different points"),
+    ({"file": "../data/trip.geojson"}, "trip.geojson is not a map in the format PMTiles, version 3"),
+    ({"file": "/work/assets/maps/nameless.pmtiles"}, "the map file does not name its source, so add it, for example"),
+    ({"file": "/work/assets/maps/close.pmtiles"}, "the map file starts at zoom 4, and the picture needs zoom 3"),
+    (
+        {"file": "/work/assets/maps/hole.pmtiles"},
+        "hole.pmtiles has no tile 3/4/3, so the picture would have a hole. The picture shows the area 1.0000,2.0000,",
+    ),
+    ({"look": ".map-credit { display: none }"}, HIDDEN_CREDIT),
+    ({"look": ".map-credit { opacity: 0 }"}, HIDDEN_CREDIT),
+    ({"look": ".map-credit { font-size: 9px }"}, "the credit of the map has 9 px, use at least 20 px"),
+    ({"look": ".map-credit { left: 0 }"}, "the credit of the map leaves the map or the margin of 130 px"),
+    (
+        {"library": "./broken.mjs"},
+        "MapLibre cannot start its worker, so copy maplibre-gl-worker.mjs into the folder of maplibre-gl.mjs",
+    ),
+    ({"credit": "Own ride"}, "drawn"),
+)
 REVEAL_LETTERS = """async (delays) => {
   const { el, reveal } = await import('/@reelskit/motion.js');
   const letters = Array.from({ length: 5 }, () => el(document.body, 'span'));
@@ -2029,6 +2104,82 @@ class MotionFilmTests(LiveTestCase):
             with self.subTest(parts=parts, options=options):
                 self.assertEqual(call(parts, options), message)
         self.assertEqual(call({"a": 1}), "the parts of the sequence must be a list")
+
+    def save_maps(self) -> None:
+        """Save maps of the world in two colors: the west is blue and the east is red."""
+        halves = []
+        for color in ("0x2040A0", "0xA04020"):
+            tile = self.root / f"{color}.png"
+            source = f"color=c={color}:s=8x8"
+            run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-frames:v", "1", tile)
+            halves.append(tile.read_bytes())
+        world = {(3, x, y): halves[x // 4] for x in range(8) for y in range(8)}
+        rest = {place: tile for place, tile in world.items() if place != (3, 4, 3)}
+        credit = "<b>&copy; Painted World</b>"
+        maps = {
+            "world": map_file(world, kind=PNG, attribution=credit),
+            "close": map_file(world, kind=PNG, zooms=(4, 4), attribution=credit),
+            "hole": map_file(rest, kind=PNG, attribution=credit),
+            "nameless": map_file(world, kind=PNG),
+        }
+        for name, content in maps.items():
+            touch(self.root / f"work/assets/maps/{name}.pmtiles", content)
+        for name, text in {
+            "film/library.mjs": MAP_LIBRARY,
+            "data/trip.geojson": json.dumps(TRIP),
+            "data/ride.gpx": RIDE,
+        }.items():
+            self.write(f"work/projects/motion/{name}", text)
+
+    def test_route_moves_over_a_map_with_every_tile(self) -> None:
+        self.save_maps()
+        self.write("work/projects/motion/film/film.js", MAP_FILM)
+        page = self.film_page()
+        page.set_viewport_size({"width": LAYOUT_SIZE[0], "height": LAYOUT_SIZE[1]})
+        page.wait_for_function("window.film")
+        trip = [page.evaluate(SHOWN_MAP, time) for time in (0.4, 1, 1.8)]
+        ride = page.evaluate(SHOWN_MAP, 2.5)
+        places = [[round(value) for value in shown["marker"]] for shown in (*trip, ride)]
+        self.assertEqual(places, [[200, 768], [540, 768], [880, 768], [540, 768]])
+        lengths = [[round(value) for value in shown["lengths"]] for shown in trip]
+        self.assertEqual(lengths, [[0, 680], [340, 340], [680, 0]])
+        self.assertEqual(trip[0]["credit"]["text"], "© Painted World")
+        self.assertEqual(ride["credit"]["text"], "Own ride, © Painted World")
+        for credit in (trip[0]["credit"], ride["credit"]):
+            self.assertGreaterEqual(credit["size"], 34)
+            self.assertGreaterEqual(min(credit["left"], LAYOUT_SIZE[0] - credit["right"]), SAFE_MARGIN)
+            self.assertTrue(288 < credit["top"] < credit["bottom"] < 1248)
+        sheets = []
+        for _ in range(2):
+            self.reels("frames", self.project, "--at", "0.6", "2.1", "2.9")
+            sheets.append((self.project / "out/frames.png").read_bytes())
+        self.assertEqual(*sheets)
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        film, points = self.project / "out/motion.mp4", ((60, 100), (460, 1400), (640, 1400), (1020, 100))
+        west, east = (32, 64, 160), (160, 64, 32)
+        for moment, amount in ((0.2, 2), (2.1, 3), (2.9, 1)):
+            for i, color in enumerate(shown_colors(film, moment, points)):
+                with self.subTest(moment=moment, point=points[i]):
+                    difference = [abs(a - b) for a, b in zip(color, west if i < amount else east, strict=True)]
+                    self.assertLess(max(difference), 12, color)
+
+    def test_map_that_cannot_be_shown_stops_the_film(self) -> None:
+        self.save_maps()
+        far = {"type": "LineString", "coordinates": [[500_000, 5_000_000], [500_100, 5_000_000]]}
+        for name, text in {
+            "broken.geojson": "{",
+            "meters.geojson": json.dumps(far),
+            "point.gpx": RIDE.replace('lon="20"', 'lon="-20"'),
+        }.items():
+            self.write(f"work/projects/motion/data/{name}", text)
+        failed = "this.calls.error[0]({ error: new Error('Worker failed to load. Check the address.') }); return;"
+        broken = MAP_LIBRARY.replace("async redraw() {", "async redraw() { " + failed)
+        self.write("work/projects/motion/film/broken.mjs", broken)
+        page = self.film_page()
+        page.set_viewport_size({"width": LAYOUT_SIZE[0], "height": LAYOUT_SIZE[1]})
+        for options, message in WRONG_MAPS:
+            with self.subTest(options=options):
+                self.assertIn(message, page.evaluate(DRAW_MAP, options))
 
     def test_stagger_starts_from_any_place_and_keeps_its_random_order(self) -> None:
         call = self.helper("stagger")

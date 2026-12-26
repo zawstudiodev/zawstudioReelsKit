@@ -12,6 +12,7 @@ from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
 from reelskit.film.providers import get_provider
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
+from reelskit.motion import map_tiles
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
 from reelskit.project import captions, theme
@@ -202,6 +203,7 @@ def warnings(project_dir: Path) -> list[str]:
     notes += _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec)]
+    notes += map_tiles.notes(project_dir / "data" / "motion.json", Path.cwd())
     return notes + length_notes(project_dir, _written_fps(project_dir))
 
 

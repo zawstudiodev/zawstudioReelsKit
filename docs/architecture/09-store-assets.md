@@ -16,7 +16,7 @@ work/
     .cache/            pictures of video clips, only during a render
   assets/              files shared by all reels
     manifest.json      list with licenses and sums
-    brand/ fonts/ music/ photos/ video/ copy/
+    brand/ fonts/ maps/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
   analytics/           events.jsonl
 ```
@@ -50,10 +50,10 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 | Field | Rule |
 |---|---|
 | `id` | unique; `scan` adds the file type or a number when two files share a name, and never changes an id you already have, also when the file moves |
-| `kind` | `brand`, `font`, `music`, `photo`, `video` or `copy` |
+| `kind` | `brand`, `font`, `map`, `music`, `photo`, `video` or `copy` |
 | `path` | relative, without `..` or a drive |
 | `sha256` | sum of the file, compared on every check |
-| `license` | required for `font`, `music`, `photo` and `video` |
+| `license` | required for `font`, `map`, `music`, `photo` and `video` |
 | `source` | where the file comes from |
 | `author` | optional, but `reels credits` needs it for a license such as CC BY |
 | `title` | optional; without it `reels credits` uses the file name |
@@ -61,7 +61,7 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 ## Adding a file
 
 1. Put the file in the folder of its kind.
-2. Run `reels assets scan` to build the entries with their sums. It reads only the six folders above. A file anywhere
+2. Run `reels assets scan` to build the entries with their sums. It reads only the seven folders above. A file anywhere
    else, such as `pictures/a.png` or `loose.png`, gets no entry, and a `[WARN]` line says where to move it.
 3. Fill in `license` and `source`, and add `author` when the license asks for a credit.
 4. Run `reels assets verify` or `reels ci`.

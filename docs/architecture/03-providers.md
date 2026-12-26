@@ -185,6 +185,65 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 But browsers do not have to support any codec, and the [Chromium of Playwright](https://playwright.dev/python/docs/browsers) has fewer of them than Google Chrome (checked 2026-12-25).
 The kit needs `ffmpeg` anyway, and `ffmpeg` treats codecs, rotation and HDR the same way on every computer and needs no extra library in the page.
 
+### Map with a route
+
+`routeMap(parent, options)` draws a map from a file in the project and moves a marker along a GPX or GeoJSON route. It needs no network, no account and no key.
+
+```js
+import * as maplibregl from './maplibre/maplibre-gl.mjs';
+import { createFilm, el, routeMap } from 'motion';
+
+const scene = el(document.getElementById('stage'), 'section.scene');
+const ride = await routeMap(scene, {
+  library: maplibregl,
+  file: '/work/assets/maps/city.pmtiles',
+  route: '../data/ride.gpx',
+  at: 0.5,
+  duration: 6,
+});
+createFilm({ duration: 8, scenes: [{ root: scene, from: 0, to: 8, update: ride }], ready: document.fonts.ready });
+```
+
+You add two files once:
+
+1. **The library.** Download the [MapLibre GL JS package](https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.23.1.tgz) and copy two files from its folder `package/dist` to `film/maplibre/`: `maplibre-gl.mjs`
+   and `maplibre-gl-worker.mjs`. Add `package/LICENSE.txt`, because the BSD-3-Clause license wants to stay with the files. The kit was tested with version 6.23.1.
+2. **The map.** Cut the area of the film out of a large map file with the [`pmtiles` program](https://docs.protomaps.com/pmtiles/cli), save it in `work/assets/maps/`, run `reels assets scan` and fill in the license:
+
+   ```bash
+   pmtiles extract large.pmtiles work/assets/maps/city.pmtiles --bbox=20.9,52.1,21.2,52.3
+   ```
+
+   The numbers are the smallest longitude and latitude and then the largest ones. Take more than the route needs, because a phone picture is high: when the file ends too early, the film stops and names the area that it shows.
+
+| Option | Meaning | Default |
+|---|---|---|
+| `library` | the imported MapLibre module | |
+| `file` | [PMTiles](https://docs.protomaps.com/pmtiles/) file, version 3, with vector tiles or pictures. The path starts at the folder of the film page, or at the repository root with `/` | |
+| `style` | instead of `file`: your own [MapLibre style](https://maplibre.org/maplibre-style-spec/) as an object or a JSON file. Its sources name map files as `"url": "pmtiles:///work/assets/maps/city.pmtiles"` | dark style of the kit |
+| `route` | GPX track, GPX route or GeoJSON line | |
+| `at`, `duration` | second when the marker starts, and how long it moves | 0 and 3 |
+| `curve` | speed along the route. The marker moves by real distance, so with `(part) => part` it keeps one speed | `ease.inOut` |
+| `follow` | `true` keeps the marker in the middle and moves the map | `false`, the whole route fits |
+| `zoom` | zoom level of MapLibre | the whole route, or two levels closer with `follow` |
+| `credit` | who made the map or the route. It is added to the credit from the map file | |
+
+- **No missing tile.** Before every picture the renderer waits until MapLibre has loaded and drawn all tiles. A tile that is missing, damaged or outside the file stops the film with its name, so no picture has a gray hole.
+  `reels check` names a map file that cannot be read.
+- **The credit is always there.** The text comes from the map file, for example `© OpenStreetMap`, and stands above the interface of the platform. When the film hides it, makes it smaller than 20 px or moves it out of the map or the safe area, the render stops.
+  Without a name in the file the film needs `credit`.
+- **Styles.** The kit knows the layers of [Protomaps](https://docs.protomaps.com/basemaps/layers) and [OpenMapTiles](https://openmaptiles.org/schema/). Change the colors in the CSS of the film with `--map-land`, `--map-water`, `--map-green`, `--map-building`, `--map-road`, `--map-main`, `--map-border`,
+  `--map-accent` for the route and `--map-ahead` for the part that is still to come. `.map-marker` and `.map-credit` can be styled too. The kit's style has no place names: add your own text with a callout, or use your own style with a local font for `glyphs`.
+- **Return value.** `ride(t)` returns `{ x, y, part, meters }`, the place of the marker and the distance so far, for example for a counter.
+- **Size.** Set the size of the map in the CSS of the film, for example `.map { inset: 420px 130px 820px }`. During the film change it only with `transform`, because the map keeps its first size.
+
+Map data made from OpenStreetMap has the ODbL license. [OpenStreetMap asks](https://www.openstreetmap.org/copyright) for a visible credit and a link to its copyright page, so add `openstreetmap.org/copyright` to the description of the post
+([guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines)). Tiles with the OpenMapTiles layers also ask for a credit to OpenMapTiles. The kit brings no map data, because every area and every source has its own terms.
+A track from a watch or a phone can show where somebody lives, so cut its start and its end.
+
+Animating a marker with MapLibre follows [its own example](https://maplibre.org/maplibre-gl-js/docs/examples/animate-a-point-along-a-route/), but as a function of time. The [PMTiles plugin](https://docs.protomaps.com/pmtiles/maplibre) is not needed, because the film server reads the file.
+(Pages of MapLibre, Protomaps, OpenMapTiles and OpenStreetMap checked 2026-12-26.)
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:

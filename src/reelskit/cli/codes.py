@@ -62,6 +62,13 @@ CATALOGUE = (
     ("score.no_sound", r"^compose\(\) in .+ returns (nothing, |no usable sound: ).+$"),
     ("score.type", rf"^{_FILE}score must be a Python file with a compose\(\) function, not .+$"),
     (
+        "map.unreadable",
+        (
+            r"(?i:\.pmtiles) (is not a map in the format PMTiles, version 3|is damaged or was not fully copied"
+            r"|is compressed .+, and the kit reads only gzip|has tiles of an unknown type, use vector tiles .+)$"
+        ),
+    ),
+    (
         "name.unknown",
         (
             rf"^({_FIELD})?unknown (content|platform|quality|resolution|size|provider|agent|align"
