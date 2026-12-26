@@ -14,6 +14,7 @@ from unittest import mock
 from urllib.parse import quote
 
 from reelskit.delivery.video_input import video_input
+from reelskit.film.clip_chain import VideoColors, to_bt709
 from reelskit.film.clip_look import Correction, Look
 from reelskit.film.clip_speed import Pace, read_ramp
 from reelskit.film.light_copy import Used
@@ -309,6 +310,7 @@ class ArgumentTests(unittest.TestCase):
         filters = arguments[arguments.index("-vf") + 1]
         steps = [filters.index(name) for name in (",fps=", ",tonemap=", ",scale=1080:1920:", ",format=yuvj444p")]
         self.assertEqual(steps, sorted(steps))
+        self.assertIn(",".join(to_bt709(VideoColors(transfer="smpte2084"))), filters)
 
     def test_shake_is_taken_away_between_the_colors_and_the_size(self) -> None:
         recording, run = Recording(1080, 1920, transfer="smpte2084"), range(3)
