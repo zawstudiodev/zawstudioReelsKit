@@ -385,7 +385,10 @@ class RealMessagesTests(unittest.TestCase):
                 ({"film": FILM | {"font": "none.ttf"}}, ["font.missing"]),
                 ({"film": FILM | {"logo": "none.png"}}, ["logo.missing"]),
                 ({"film": FILM | {"audio": {"file": "none.wav"}}}, ["audio.missing"]),
-                ({"film": FILM | {"audio": {"file": "song.wav"}}}, ["audio.license", "project.valid"]),
+                (
+                    {"film": FILM | {"audio": {"file": "song.wav"}}},
+                    ["captions.only_sound", "audio.license", "project.valid"],
+                ),
                 ({"film": FILM | {"audio": {"file": "song.wav", "volume": 2}}}, ["audio.volume"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "start_s": -1}}}, ["audio.time"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "fade_in_s": 9}}}, ["audio.fades"]),
@@ -464,6 +467,20 @@ class RealMessagesTests(unittest.TestCase):
             captions = [{"start": 0, "end": 2, "text": "A B", "speaker": "anna"}]
             self.assert_check([({"film": FILM, "captions": {"speakers": speakers, "captions": captions}}, codes)])
         self.assertEqual(self.codes("captions", PROJECT)[:1], ["captions.speakers"])
+
+    def test_sounds_in_captions(self) -> None:
+        silent = {"captions": [{"start": 0, "end": 2, "text": "door slams", "kind": "sound"}]}
+        self.assert_check([({"film": FILM, "captions": silent}, ["captions.sound"])])
+        self.write(captions={"captions": []})
+        self.assertEqual(self.codes("captions", PROJECT, "--suggest-sounds"), ["captions.no_own_sound"])
+        self.assertEqual(self.codes("captions", PROJECT, "--suggest-sounds", "--replace"), ["argument.no_effect"])
+        self.write(film=FILM | {"audio": {"file": "song.wav"}})
+        touch(Path("song.wav"))
+        for level, code in ((-10.0, "captions.suggested_sounds"), (-90.0, "captions.no_sounds")):
+            levels = Levels((level,) * 400, (level,) * 400)
+            timeline = Timeline("reel", 4, levels, (), "the audio of the film", None, "unknown", {}, Beats())
+            with mock.patch("reelskit.cli.caption_sounds.read_timeline", return_value=timeline):
+                self.assertEqual(self.codes("captions", PROJECT, "--suggest-sounds"), [code])
 
     def test_assets(self) -> None:
         root = workspace.ASSETS

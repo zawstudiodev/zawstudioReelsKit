@@ -5,9 +5,9 @@ from collections.abc import Mapping
 from contextlib import suppress
 from pathlib import Path
 
-from reelskit.cli import caption_edit, caption_keywords, console
+from reelskit.cli import caption_edit, caption_keywords, caption_sounds, console
 from reelskit.cli.arguments import Commands
-from reelskit.project import caption_formats, captions, speaker_names
+from reelskit.project import caption_formats, captions, sound_captions, speaker_names
 from reelskit.project.config import caption_notes, film_length
 from reelskit.project.speaker_notes import speaker_notes
 from reelskit.project.speakers import Speaker
@@ -26,7 +26,8 @@ def _import(source: Path, target: Path) -> tuple[captions.CaptionFile, list[str]
     if encoding != "UTF-8":
         print(f"Note: {source.name} was read as {encoding}. Check the special characters.")
     items, problems = caption_formats.parse(text, source.suffix)
-    return speaker_names.with_keys(speaker_names.read_names(items), _known_speakers(target)), problems
+    named = sound_captions.with_kinds(speaker_names.read_names(items))
+    return speaker_names.with_keys(named, _known_speakers(target)), problems
 
 
 def _save(target: Path, file: captions.CaptionFile, *, replace: bool) -> None:
@@ -39,6 +40,8 @@ def _captions(args: argparse.Namespace) -> int:
     data = args.project_dir / "data"
     if not data.is_dir():
         raise FileNotFoundError(f"no such project: {args.project_dir}")
+    if caption_sounds.requested(args):
+        return caption_sounds.run(args)
     target: Path = data / captions.FILE_NAME
     source: Path | None = args.file
     if source is None and not target.is_file():
@@ -72,4 +75,5 @@ def register(commands: Commands) -> None:
     command.add_argument("--replace", action="store_true", help="overwrite other captions in data/captions.json")
     caption_edit.add_options(command)
     caption_keywords.add_options(command)
+    caption_sounds.add_options(command)
     command.set_defaults(handler=_captions)

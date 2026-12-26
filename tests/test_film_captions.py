@@ -87,6 +87,16 @@ class DrawingTests(CaptionTestCase):
         self.assertEqual([line["y"] for line in (first, second, single)], ["1048", "1108", "1048"])
         self.assertEqual({line["y_align"] for line in (first, second, single)}, {"baseline"})
 
+    def test_a_sound_is_smaller_than_speech_at_the_same_height(self) -> None:
+        sound = Caption(1, 2, "[door slams]", kind="sound")
+        for size, expected in ((100, "80"), (18, "16")):
+            _, *layers = (options for _, options, _ in self.layers(self.film([sound, TWO[1]], size=size, y=1000)))
+            self.assertEqual([options["fontsize"] for options in layers], [expected, f"{size}"])
+        *_, box, text = (
+            options for _, options, _ in self.layers(self.film([sound], size=100, box_color="#112233", y=1000))
+        )
+        self.assertEqual((box["y"], box["boxborderw"], text["fontsize"]), ("1000", "12|28", "80"))
+
     def test_boxes_are_drawn_below_every_line_of_their_caption(self) -> None:
         layers = [options for _, options, _ in self.layers(self.film(size=100, y=1000, box_color="#112233"))]
         boxes, texts = layers[1:3], layers[3:5]
@@ -211,6 +221,12 @@ class CheckTests(CaptionTestCase):
                 (problem,) = self.check([*TWO, Caption(4, 9, "one two " + "x" * (count - 8))], **style)
                 self.assertRegex(problem, r"^film\.json: caption 3 'one two x+(\.\.\.)?': left edge at [\d.]+ px")
                 self.assertIn("minimum is 130 px, put a line break in its text or use a smaller size", problem)
+
+    def test_width_of_a_sound_is_measured_in_its_smaller_size(self) -> None:
+        touch(self.root / FONT, tiny_font("x[]ABCFS"))
+        text = "[" + "x" * 26 + "]"
+        self.assertIn("left edge at", self.check([Caption(0, 9, text)])[0])
+        self.assertEqual(self.check([Caption(0, 9, text, kind="sound")]), [])
 
     def test_width_of_a_caption_at_a_side_is_checked_there(self) -> None:
         for key, edge in (

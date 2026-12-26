@@ -7,7 +7,8 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import replace
 
-from reelskit.project.captions import Caption, CaptionFile
+from reelskit.project.caption_marks import is_sound
+from reelskit.project.captions import SOUND, Caption, CaptionFile
 from reelskit.project.speakers import Speaker, free_color, new_key
 
 TURNS = ("-", "\N{EN DASH}", "\N{EM DASH}", ">>")
@@ -30,6 +31,7 @@ def read_names(captions: list[Caption]) -> list[Caption]:
     """Move the names from the texts to ``speaker``. A name counts for the next captions too, until another one speaks.
 
     One name alone in a file is more often a word such as ``NOTE:``. A caption with the names of two people keeps them.
+    A sound such as ``[door slams]`` belongs to nobody without a name, and the same person speaks after it.
     """
     found = [_names(caption.text) for caption in captions]
     if sum(map(len, found)) < MIN_NAMES or any(caption.speaker for caption in captions):
@@ -42,6 +44,8 @@ def read_names(captions: list[Caption]) -> list[Caption]:
         elif names or caption.text.startswith(TURNS):
             result.append(caption)
             speaker = None
+        elif is_sound(caption.text):
+            result.append(caption)
         else:
             result.append(replace(caption, speaker=speaker))
         speaker = names[-1][1].strip() if names else speaker
@@ -65,6 +69,7 @@ def summary(file: CaptionFile) -> str:
     """Count the captions of every person, so that a wrong name can be seen at once."""
     counts = Counter(caption.speaker for caption in file.captions)
     people = [f"{speaker.name} {counts[key]}" for key, speaker in file.speakers.items()]
-    first = next((number for number, caption in enumerate(file.captions, start=1) if caption.speaker is None), 0)
-    rest = [f"without a speaker {counts[None]}, the first is caption {first}"] if first else []
+    speech = [(n, caption) for n, caption in enumerate(file.captions, start=1) if caption.kind != SOUND]
+    nobody = [number for number, caption in speech if caption.speaker is None]
+    rest = [f"without a speaker {len(nobody)}, the first is caption {nobody[0]}"] if nobody else []
     return f"captions of each speaker: {', '.join(people + rest)}"

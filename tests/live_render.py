@@ -57,10 +57,12 @@ from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import sequence
 from reelskit.project.sound_picture import ALERT, WIDTH
+from reelskit.project.speakers import COLORS
+from reelskit.project.speakers import contrast as color_contrast
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
-from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
+from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE, MIN_TEXT_CONTRAST
 from support import ROOT, load_script
 from test_caption_marks import CASES
 from test_motion_timeline import MISTAKES, SEQUENCES
@@ -535,6 +537,18 @@ DRAW_SPEAKERS = """(() => {
   return Array.from(document.querySelectorAll('.caption'), (node) => {
     const look = getComputedStyle(node);
     return [look.color, look.textAlign, look.getPropertyValue('--caption-accent'), node.outerHTML];
+  });
+})()"""
+DRAW_SOUND = """(() => {
+  document.body.innerHTML = '<div id="stage" style="position: relative; height: 700px; background: #fff"></div>';
+  const list = [
+    { start: 0, end: 2, text: '[*door* slams]', kind: 'sound' },
+    { start: 0, end: 2, text: 'Who is there?' },
+  ];
+  window.show = captions(document.getElementById('stage'), list, { style: STYLE });
+  return Array.from(document.querySelectorAll('.caption'), (node) => {
+    const look = getComputedStyle(node);
+    return [look.color, look.backgroundColor, Number.parseFloat(look.fontSize), node.offsetWidth];
   });
 })()"""
 BOX_COLORS = """['#FF3B30', '#FFD400', '#FFFFFF', '#14120F', '#2447E6', '#7F7F7F', '#00C853'].map((accent) => {
@@ -1366,6 +1380,17 @@ class TextFilmTests(PaletteTestCase):
         self.assertEqual(shown, [0] * 15 + [1] * 21 + [0] * 3 + [2] * 36 + [0] * 45)
         self.assertAlmostEqual(sound_start(out), 0.5, delta=1 / 30)
 
+    def test_sounds_without_a_caption_are_found_in_the_film(self) -> None:
+        silent = "+".join(f"between(t\\,{start}\\,{end})" for start, end in ((0, 0.5), (1.2, 2), (2.2, 4)))
+        self.track("voice.wav", f"volume=0:enable={silent}", seconds=4)
+        self.write("work/projects/text/data/film.json", self.film | {"voice": {"file": "voice.wav"}})
+        self.assertIn("film.json: the film has sound but no captions", self.reels("check", self.project))
+        self.write_captions([(0.5, 1.2, "MM")], voice={"file": "voice.wav"})
+        self.assertNotIn("no captions", self.reels("check", self.project))
+        found = json.loads(self.reels("captions", self.project, "--suggest-sounds", "--json"))["data"]["sounds"]
+        self.assertEqual([(item["text"], item["reason"]) for item in found], [("[...]", "a single hit")])
+        self.assertAlmostEqual(found[0]["start"], 2, delta=0.05)
+
     def test_cover_shows_the_caption_of_its_moment(self) -> None:
         self.write_captions([(0.5, 1, "MMMMMMMM"), (1, 1.5, "MMMMMMMM\nMMMMMMMM")])
         for moment, size, lines in (("0.4", "720p", 0), ("0.99", "1080p", 1), ("1", "4k", 2)):
@@ -2095,6 +2120,33 @@ class MotionFilmTests(LiveTestCase):
                             ("rgb(255, 255, 255)", "center", yellow),
                         ],
                     )
+
+    def test_sounds_are_readable_and_calm_in_every_caption_style(self) -> None:
+        pictures = set()
+        with easing_curves.library_page() as page:
+            for style in easing_curves.evaluate(page, "Object.keys(captionStyles)"):
+                sound, speech = easing_curves.evaluate(page, DRAW_SOUND.replace("STYLE", json.dumps(style)))
+                with self.subTest(style=style):
+                    self.assertEqual((sound[0], speech[1]), ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"))
+                    self.assertEqual(sound[1], "rgba(20, 18, 15, 0.8)")
+                    self.assertLess(sound[2], speech[2])
+                    self.assertLess(sound[3], 0.6 * speech[3], "the box is wider than its text")
+                page.evaluate("document.querySelectorAll('.caption')[1].remove()")
+                for moment in (0, 1.9):
+                    page.evaluate("(t) => window.show(t)", moment)
+                    pictures.add(page.locator("#stage").screenshot())
+        self.assertEqual(len(pictures), 1, "a sound looks the same in every style and at every moment")
+        on_white = "#" + "".join(f"{round(0.8 * level + 0.2 * 255):02X}" for level in (20, 18, 15))
+        for color in COLORS:
+            self.assertGreaterEqual(color_contrast(color, on_white), MIN_TEXT_CONTRAST, color)
+
+    def test_sound_without_a_style_has_a_class_and_no_highlight(self) -> None:
+        with easing_curves.library_page() as page:
+            easing_curves.evaluate(page, DRAW_SOUND.replace("STYLE", "undefined"))
+            page.evaluate("window.show(0)")
+            words = '<span class="word key spoken">[door</span> <span class="word spoken">slams]</span>'
+            html = page.locator(".sound").evaluate("(node) => node.outerHTML")
+            self.assertEqual(html, f'<p class="caption sound">{words}</p>')
 
     def test_speakers_change_nothing_without_the_option_or_a_style(self) -> None:
         words = '<span class="word">Twoją</span> <span class="word key">swoją</span>'

@@ -84,6 +84,13 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
 :where(.caption-typewriter .caret)::after {
   content: ''; position: absolute; width: 0.1em; height: 1em; margin: 0.17em 0 0 0.08em; background: var(--caption-accent);
 }
+${every}:where(.sound) {
+  justify-self: center; padding: 0.2em 0.6em; border-radius: 0.4em; background: rgb(20 18 15 / 0.8);
+  font-size: 48px; line-height: 1.35; -webkit-text-stroke: 0; text-shadow: none;
+}
+${every}:where(.sound.side-left) { justify-self: start }
+${every}:where(.sound.side-right) { justify-self: end }
+${every}:where(.sound) :where(.key) { color: inherit; font-size: 1em }
 </style>`;
 
 function mistake(style, accent) {
@@ -99,13 +106,13 @@ export function styleCaptions(blocks, { style, accent } = {}) {
   if (!style) return () => {};
   if (!document.querySelector('style.caption-look')) document.head.insertAdjacentHTML('afterbegin', LOOK);
   const { prepare, draw } = captionStyles[style];
-  for (const { node, words } of blocks) {
+  for (const { node, words, isSound } of blocks) {
     node.classList.add(`caption-${style}`);
-    if (prepare) words.forEach(prepare);
+    if (prepare && !isSound) words.forEach(prepare);
   }
   blocks.forEach(keepHighlight);
-  return ({ words }, t) => {
-    for (const item of words) {
+  return ({ words, isSound }, t) => {
+    for (const item of isSound ? [] : words) {
       item.word.classList.toggle('now', t >= item.from && t < item.to);
       draw?.(item, t);
     }

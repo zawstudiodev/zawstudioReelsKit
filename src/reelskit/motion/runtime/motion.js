@@ -117,8 +117,11 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
 
 export function captions(parent, list, { speakers, ...look } = {}) {
   const blocks = list.map((caption) => {
-    const node = el(parent, 'p.caption');
-    return { ...caption, node, words: writeWords(node, caption) };
+    const isSound = caption.kind === 'sound';
+    const node = el(parent, isSound ? 'p.caption.sound' : 'p.caption');
+    const words = writeWords(node, caption);
+    if (isSound) words.forEach((item) => (item.from = caption.start));
+    return { ...caption, node, words, isSound };
   });
   markSpeakers(blocks, speakers);
   const draw = styleCaptions(blocks, look);

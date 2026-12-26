@@ -30,7 +30,7 @@ CATALOGUE = (
             r"|--version works alone or with --note, .+|--keep saves only the whole film, .+|--(from"
             r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
             r"|--replace belongs to an import: .+|key words come from saved captions: .+"
-            r"|--suggest-keywords and --mark-keywords work alone: .+)$"
+            r"|--suggest-(keywords and --mark-keywords work|sounds works) alone: .+)$"
         ),
     ),
     (
@@ -334,6 +334,7 @@ CATALOGUE = (
     ),
     ("captions.no_empty_line", rf"^{_CAPTION}an empty line is missing before the next caption$"),
     ("captions.no_text", rf"^{_CAPTION}has no text$"),
+    ("captions.sound", rf"^{_CAPTION}describe the sound in square brackets, such as \[door slams\]$"),
     (
         "captions.words",
         (
@@ -371,6 +372,16 @@ CATALOGUE = (
     ("captions.no_key_words", r"^no key words to suggest in .+$"),
     ("captions.suggested", r"^\d+ key words suggested, nothing was saved$"),
     ("captions.marked", r"^\d+ key words marked in (?P<file>.+), the old version is in \S.*$"),
+    ("captions.only_sound", rf"^{_FILE}the film has sound but no captions for people who cannot hear it: .+$"),
+    (
+        "captions.suggested_sounds",
+        r"^\d+ sounds? without a caption, nothing was saved: listen and describe what you hear, .+ or \[door slams\]$",
+    ),
+    ("captions.no_sounds", r"^no sound without a caption was found$"),
+    (
+        "captions.no_own_sound",
+        rf"^{_FILE}no sound of its own, only the plain tone of a text film, nothing to describe$",
+    ),
     ("captions.speakers", r"^captions of each speaker: .+\.$"),
     ("captions.no_speaker", rf"^{_FILE}caption \d+(, the first of \d+)?: speaker '.*' is not in speakers, .+$"),
     ("captions.speaker_key", rf"^{_FILE}speakers: the key '.*' may have only letters from a to z, digits, - and _.*$"),

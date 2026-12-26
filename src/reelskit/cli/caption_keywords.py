@@ -6,7 +6,7 @@ from pathlib import Path
 from reelskit.cli import caption_edit, console
 from reelskit.project import caption_edit as edits
 from reelskit.project import caption_keywords
-from reelskit.project.captions import clock
+from reelskit.project.captions import SOUND, clock
 
 HEADERS = ("caption", "time", "words", "reason")
 
@@ -26,13 +26,18 @@ def _rows(captions: list[edits.Values]) -> list[tuple[str, str, str, str]]:
     return [
         (str(number), clock(values["start"]), " ".join(text[word.start : word.end].split()), word.reason)
         for number, values in enumerate(captions, start=1)
+        if values.get("kind") != SOUND
         for text in [values["text"]]
         for word in caption_keywords.suggest(text)
     ]
 
 
+def _marked(values: edits.Values) -> edits.Values:
+    return values if values.get("kind") == SOUND else values | {"text": caption_keywords.mark(values["text"])}
+
+
 def _save_marks(target: Path, document: edits.Values) -> str:
-    marked = [values | {"text": caption_keywords.mark(values["text"])} for values in document["captions"]]
+    marked = map(_marked, document["captions"])
     backup = edits.save(target, document, [edits.Part(n, n, values) for n, values in enumerate(marked, start=1)])
     console.wrote(backup)
     return f"in {target}, the old version is in {backup.name}"

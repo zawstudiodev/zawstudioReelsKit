@@ -362,6 +362,9 @@ class ConfigTests(unittest.TestCase):
         touch(self.project / "data" / "motion.json", b'{"duration": 4}')
         self.assertEqual(length_notes(self.project, 30), [])
 
+    def license_notes(self) -> list[str]:
+        return [note for note in warnings(self.project) if "license" in note]
+
     def test_audio_without_a_license_gives_a_warning(self) -> None:
         self.enterContext(contextlib.chdir(self.project))
         self.configure(duration_s=15)
@@ -374,15 +377,15 @@ class ConfigTests(unittest.TestCase):
             if license_name is not None:
                 save_manifest(assets, [AssetRecord("song", "music", "music/song.mp3", "", license_name)])
             with self.subTest(license=license_name):
-                notes = warnings(self.project)
+                notes = self.license_notes()
                 self.assertEqual(len(notes), expected)
                 self.assertTrue(all("song.mp3 has no license" in note for note in notes))
         voice = touch(Path("work/assets/music/voice.wav"))
         sounds = {"voice": {"file": voice.as_posix()}, "music": {"file": track.as_posix()}}
         self.film_problems(film | {"scenes": [scene()]} | sounds)
-        self.assertEqual([note.split()[1] for note in warnings(self.project)], [voice.as_posix()])
+        self.assertEqual([note.split()[1] for note in self.license_notes()], [voice.as_posix()])
         save_manifest(assets, [])
-        self.assertEqual([note.split()[1] for note in warnings(self.project)], [voice.as_posix(), track.as_posix()])
+        self.assertEqual([note.split()[1] for note in self.license_notes()], [voice.as_posix(), track.as_posix()])
 
     def test_clip_without_a_license_gives_one_warning(self) -> None:
         self.enterContext(contextlib.chdir(self.project))

@@ -23,6 +23,7 @@ flowchart LR
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
 | `reels captions <folder> --suggest-keywords` | captions | shows the numbers, names and words in capital letters to [mark as key words](#key-words-and-pictures); `--mark-keywords` writes the marks |
+| `reels captions <folder> --suggest-sounds` | captions | shows where the film has [sounds that no caption describes](#sounds) |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
@@ -506,6 +507,8 @@ When the text and the picture have similar colors, put a box behind the text. `r
 
 A [speaker](#speakers) with a `color` has it instead of the one above. With a `side` the captions of that person start at 130 px or end at 950 px.
 
+A [sound](#sounds) such as `[door slams]` is drawn at 0.8 × `size`.
+
 The captions are drawn last, over the scenes and the logo, in the frames from `start` up to, but not including, `end`. `reels frames` and `reels cover` show them too.
 Every caption starts at `y`, and each further line of it stands 1.2 × `size` lower. Without a `side` all lines are centered.
 The kit does not wrap a long line. Put a line break in the text of the caption, in `captions.json` or in the file that you import.
@@ -732,6 +735,7 @@ or remove the field.
 | text without a time, an unreadable time, a missing empty line | `[FAIL]`, nothing is imported |
 | words that differ from the text, or start in the wrong order or outside their caption | `[FAIL]`, nothing is imported |
 | a caption with a `speaker` that is not in `speakers`, or a wrong key, color or side of a speaker | `[FAIL]` |
+| a caption of the kind `sound` without square brackets, or an unknown `kind` | `[FAIL]` |
 | no file for a picture such as `:fire:` in an animated film | `[FAIL]` in `reels check`, the import continues |
 | more than 20 characters per second, 17 when the text has Polish letters | `[WARN]`, the import continues |
 | characters that the fonts of the film do not have | `[WARN]`, the import continues |
@@ -879,6 +883,52 @@ const show = captions(stage, file.captions, { style: 'pop', speakers: file.speak
 - A text film shows the color and the side of the speakers without any option.
 - A film without speakers looks the same as before.
 
+### Sounds
+
+Somebody who cannot hear the film also misses the door, the laughter and the mood of the music. A caption of the kind `sound` describes them in square brackets:
+
+```json
+{ "start": 4, "end": 5.5, "text": "[door slams]", "kind": "sound" }
+```
+
+- **Import and export.** SRT, WebVTT and ASS files have no field for it, but the brackets are in the text. So `reels captions` gives the kind `sound` to each caption that holds
+  nothing but such descriptions, and a file made from `captions.json` keeps the text as it is. `[laughs] Yes!` is speech, and so is a sound in parentheses or between `♪`.
+  With a voice tag or a name such as `ANNA: [laughs]` the sound belongs to that person and gets the color and side.
+- Captions that were saved before this kind existed stay speech. Import the file again with `--replace`, or add `"kind": "sound"` yourself.
+- **Look.** Every ready style shows a sound in the same calm way: small text in a dark box, whole from its start to its end, without the animation of the style. The text is white or has the
+  color of the [speaker](#speakers). The box keeps white and the four colors from the import above a contrast of 4.5 on every picture.
+- **Your own CSS.** The caption has the class `sound`, for example `.caption.sound { font-size: 36px }`. All its words have the class `spoken` from the start and none gets
+  `now`, because nobody says them one after another.
+- **Text film.** A sound is drawn at 0.8 × `size` of its [`captions`](#captions-of-a-text-film), at least 16 px, with the same color, box and place.
+- **Time.** The reading speed does not count for sounds. Keep one on screen for about a second or more. Two captions still cannot overlap, so put a sound into a pause, or write it into the
+  text of the speech: `[whispers] Is it open?`.
+- `--merge` leaves a sound alone, and `--suggest-keywords` skips it.
+
+`reels check` prints a `[WARN]` when a film has sound but no captions at all. It means a `score` in `motion.json`, and in `film.json` a sound file or a clip that is heard.
+A film with only music needs one caption, such as `[upbeat music]`. The [W3C](https://www.w3.org/WAI/media/av/captions/), checked on 2026-12-26, describes captions as a text of the speech
+and of the other sounds that somebody needs to understand the content, so background music alone can also stay without one.
+
+`reels captions` finds the places for you:
+
+```sh
+reels captions work/projects/launch --suggest-sounds
+```
+
+It measures the sound of the film. The table has the first free moment of each part with sound, until a caption describes this part there, and each single hit at least 1 s away from the others.
+Nobody listens here, so the text is only `[music]` or `[...]`, and nothing is saved. Listen to the moment and write what you hear. Hits that are close together are the rhythm of music or the syllables of speech
+and are not in the table. A sound under speech is not in it either, because a caption stands there already.
+
+| Good | Bad | Why |
+|---|---|---|
+| `[door slams]` | `[sound]`, `[loud noise]` | says what makes the sound |
+| `[tense piano music]` | `[music]`, `[beautiful music]` | says the kind and the mood, without an opinion |
+| `[Anna laughs]` | `[laughs]` when nobody sees who does it | names the person outside the picture |
+| `[phone rings]` | `[Anna picks up the phone]` | describes the sound and not the picture |
+| `[silence]` after a noise that stops | a caption for each step and rustle | only what matters for the story |
+
+Write in the language of the captions, in small letters except for names, and not in italics. Leave out a sound that everybody understands from the picture. The rules come from the
+[Netflix guide for English](https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide), checked on 2026-12-26.
+
 ### Shift, stretch and merge
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
@@ -911,6 +961,7 @@ Speakers stay as they are. Fields that the kit does not know stay in the file to
 `--merge` leaves two captions apart and says why when:
 
 - a pause above 0.2 s is between them,
+- one of them is a [sound](#sounds) such as `[door slams]`,
 - a field such as `speaker` or a color is not the same in both, another field holds a list or an object, or only one of them has `words`,
 - the second one starts like a new speaker: with a hyphen, a dash, `>>` or a name in capital letters such as `ANNA:`,
 - the text needs more than 2 lines of 42 characters, a limit from both Netflix guides, checked on 2026-12-25,

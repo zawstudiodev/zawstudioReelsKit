@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -179,6 +180,22 @@ def caption_notes(project_dir: Path, items: list[captions.Caption]) -> list[str]
     return notes + (caption_pictures.left_out(items) if path and path.name == "film.json" else [])
 
 
+def _missing_captions(project_dir: Path, spec: film.FilmSpec | None, items: Sequence[captions.Caption]) -> list[str]:
+    """Say when somebody who cannot hear the film misses its sound. A text film shows only the captions in its spec."""
+    engine = settings.engine_file(project_dir)
+    if engine is None:
+        return []
+    if spec is not None and engine.name == "film.json":
+        silent, shown, last = not spec.has_own_sound, spec.captions is not None, ", `captions` in film.json shows them"
+    else:
+        silent, shown, last = settings.read_json(engine).get("score") is None, bool(items), ""
+    if silent or shown:
+        return []
+    command = f"reels captions {project_dir}"
+    steps = f"`{command} <file>` imports them{last}, and `{command} --suggest-sounds` finds sounds to describe"
+    return [f"{engine.name}: the film has sound but no captions for people who cannot hear it: {steps}"]
+
+
 def _film_file_notes(project_dir: Path) -> list[str]:
     found = [name for name in ENGINES if (project_dir / "data" / name).is_file()]
     if not found:
@@ -205,6 +222,7 @@ def warnings(project_dir: Path) -> list[str]:
     file = captions.load_file(texts) if texts.is_file() else captions.CaptionFile(())
     found = caption_notes(project_dir, list(file.captions)) + speaker_notes(project_dir, file.speakers)
     notes = [f"{texts.name}: {note}" for note in found]
+    notes += _missing_captions(project_dir, spec, file.captions)
     notes += _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec)]

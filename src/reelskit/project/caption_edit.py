@@ -12,6 +12,7 @@ from reelskit.delivery.output import replacing
 from reelskit.project.caption_marks import plain
 from reelskit.project.captions import (
     FILE_NAME,
+    SOUND,
     STREAM_GAP_S,
     Caption,
     CaptionFile,
@@ -188,6 +189,8 @@ def _obstacle(earlier: Values, later: Values) -> str:
     pause = round(later["start"] - earlier["end"], TIME_DIGITS)
     if pause > STREAM_GAP_S:
         return f"a pause of {pause:g} s is between them"
+    if SOUND in (earlier.get("kind"), later.get("kind")):
+        return "the description of a sound stays alone"
     if separate := _separate_fields(earlier, later):
         return f"one caption cannot hold the {separate[0]} of both"
     if _starts_turn(plain(later["text"])):

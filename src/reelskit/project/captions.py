@@ -4,13 +4,13 @@ import codecs
 import json
 import re
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from reelskit.film.font import FontError, describe, load_font
-from reelskit.project.caption_marks import has_sign, plain
+from reelskit.project.caption_marks import has_sign, is_sound, plain
 from reelskit.project.speakers import Speaker, key_problem
 from reelskit.schema import build, read_object
 from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
@@ -19,6 +19,7 @@ FILE_NAME = "captions.json"
 FALLBACK_ENCODING = "cp1250"
 STREAM_WORDS = 3
 STREAM_GAP_S = 0.2
+SPEECH, SOUND = KINDS = ("speech", "sound")
 _ARROW = "-->"
 _TIME = r"(?:(\d+):)?([0-5]?\d):([0-5]?\d)[,.](\d{1,3})"
 _TIMES = re.compile(rf"\s*{_TIME}\s*{_ARROW}\s*{_TIME}(\s.*)?")
@@ -37,6 +38,7 @@ class Caption:
     """One caption. ``words`` holds the start of every word when the source file has word times.
 
     ``speaker`` is a key in the ``speakers`` of the file. Right after a file was read it is the name in that file.
+    The kind ``sound`` describes in square brackets what a viewer cannot hear, such as ``[door slams]``.
     """
 
     start: float
@@ -44,6 +46,11 @@ class Caption:
     text: str
     words: tuple[Word, ...] = ()
     speaker: str | None = None
+    kind: str = SPEECH
+
+    def __post_init__(self) -> None:
+        if self.kind not in KINDS:
+            raise ValueError(f"kind must be one of: {', '.join(KINDS)}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +150,8 @@ def text_problems(captions: list[Caption]) -> list[str]:
     for number, caption in enumerate(captions, start=1):
         if not plain(caption.text).strip():
             problems.append(f"{_label(number, caption)}: has no text")
+        elif caption.kind == SOUND and not is_sound(caption.text):
+            problems.append(f"{_label(number, caption)}: describe the sound in square brackets, such as [door slams]")
         elif not _words_fit(caption):
             marks = ", without the marks * and :name:" if any(has_sign(word.text) for word in caption.words) else ""
             problems.append(
@@ -180,7 +189,8 @@ def timing_problems(captions: list[Caption], duration: float | None) -> list[str
 
 
 def _follows(earlier: Caption, later: Caption) -> bool:
-    return later.start - earlier.end <= STREAM_GAP_S and later.speaker == earlier.speaker
+    same = (later.speaker, later.kind) == (earlier.speaker, earlier.kind)
+    return same and later.start - earlier.end <= STREAM_GAP_S
 
 
 def _phrases(captions: list[Caption]) -> Iterator[tuple[int, int, Caption]]:
@@ -207,12 +217,12 @@ def reading_speed(captions: list[Caption]) -> int:
 
 
 def reading_problems(captions: list[Caption]) -> list[str]:
-    """List captions that disappear before most people can read them."""
+    """List captions that disappear before most people can read them. Sounds do not count, the limit is for speech."""
     limit = reading_speed(captions)
     problems: list[str] = []
     for first, last, phrase in _phrases(captions):
         length, shown = len(phrase.text), phrase.end - phrase.start
-        if shown > 0 and length / shown > limit:
+        if phrase.kind == SPEECH and shown > 0 and length / shown > limit:
             name = (
                 _label(first, phrase) if first == last else f"captions {first} to {last} (from {clock(phrase.start)})"
             )
@@ -266,7 +276,9 @@ def load(path: Path) -> list[Caption]:
 
 
 def _filled(value: Any) -> dict[str, Any]:
-    return {name: item for name, item in asdict(value).items() if item is not None and item != ()}
+    """Return the fields of an object without those that hold their default."""
+    defaults = {field.name: field.default for field in fields(value)}
+    return {name: item for name, item in asdict(value).items() if item != defaults[name]}
 
 
 def save(path: Path, captions: list[Caption], speakers: Mapping[str, Speaker] | None = None) -> None:

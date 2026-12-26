@@ -156,6 +156,7 @@ reels check work/projects/my-film --json
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `captions` with `--suggest-keywords` or `--mark-keywords` | `keywords` with `caption`, `time`, `words` and `reason` |
+| `captions` with `--suggest-sounds` | `sound_source`, and `sounds` with `start`, `end`, `text`, `kind` and `reason` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
@@ -333,6 +334,7 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.no_time` | `caption 2, after 0:02.000: cannot read the time: '00:00:02 -> 00:00:04'` |
 | `captions.no_empty_line` | `caption 2 (0:02.000 to 0:04.000): an empty line is missing before the next caption` |
 | `captions.no_text` | `caption 2 (0:02.000 to 0:04.000): has no text` |
+| `captions.sound` | `captions.json: caption 2 (0:02.000 to 0:04.000): describe the sound in square brackets, such as [door slams]` |
 | `captions.words` | `captions.json: caption 1 (0:00.000 to 0:02.000): the word 'Hello' must start from 0:00.000 and before 0:02.000, not at 0:03.000` |
 | `captions.before_film` | `caption 1 (-0:01.000 to 0:02.000): starts before the film` |
 | `captions.after_film` | `caption 2 (0:02.000 to 0:09.000): ends after the film, which lasts 0:04.000` |
@@ -352,6 +354,10 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.no_key_words` | `no key words to suggest in work/projects/my-film/data/captions.json` |
 | `captions.suggested` | `5 key words suggested, nothing was saved` |
 | `captions.marked` | `5 key words marked in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
+| `captions.only_sound` | `` motion.json: the film has sound but no captions for people who cannot hear it: `reels captions work/projects/my-film <file>` imports them, and `reels captions work/projects/my-film --suggest-sounds` finds sounds to describe `` |
+| `captions.suggested_sounds` | `3 sounds without a caption, nothing was saved: listen and describe what you hear, such as [tense piano music] or [door slams]` |
+| `captions.no_sounds` | `no sound without a caption was found` |
+| `captions.no_own_sound` | `film.json: no sound of its own, only the plain tone of a text film, nothing to describe` |
 | `captions.speakers` | `captions of each speaker: Anna 6, Jan 5, without a speaker 1, the first is caption 9.` |
 | `captions.no_speaker` | `captions.json: caption 2, the first of 5: speaker 'ana' is not in speakers, it has anna, jan` |
 | `captions.speaker_key` | `captions.json: speakers: the key 'anna maria' may have only letters from a to z, digits, - and _` |

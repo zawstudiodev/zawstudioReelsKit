@@ -39,8 +39,12 @@ Text first, timing second. Captions are only as good as the text behind them.
    recording. In an animated film add the option `speakers: file.speakers`. For two people also set `"side": "left"` and
    `"side": "right"` in `speakers` of `data/captions.json`, because not every viewer can tell two colors apart. A new color
    must pass `reels check` without a `[WARN]`.
-10. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
-11. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
+10. **Sounds.** Think of a viewer who cannot hear the film. Run `reels captions work/projects/<slug> --suggest-sounds`, listen to each place
+    in the table and add the sounds that matter to the file that you import, in square brackets in a caption of their own:
+    `[door slams]`. Show one for at least about a second, in a pause of the speech. A film with only music needs one caption,
+    such as `[upbeat music]`. If you cannot listen, ask the user what the sounds are, and never guess. See the examples below.
+11. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
+12. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
 
 ## Styles
 
@@ -54,9 +58,21 @@ Text first, timing second. Captions are only as good as the text behind them.
 
 `karaoke`, `pop` and `box` follow single words, so they need word times or short captions. Take the accent from the brand.
 
+## Sounds
+
+| Good | Bad | Why |
+|---|---|---|
+| `[door slams]` | `[sound]`, `[loud noise]` | says what makes the sound |
+| `[tense piano music]` | `[music]`, `[beautiful music]` | says the kind and the mood, without an opinion |
+| `[Anna laughs]` | `[laughs]` when nobody sees who does it | names the person outside the picture |
+| `[phone rings]` | `[Anna picks up the phone]` | describes the sound and not the picture |
+
+Use small letters except for names, and the language of the captions. Leave out a sound that everybody understands from the picture.
+
 ## Report
 
 - Words with low timing confidence.
 - The key words you marked.
 - Who speaks, with the color and side of each person, and the captions where you are not sure.
+- The sounds you described, and the ones nobody could name.
 - Any emoji you added and where its picture comes from. Use one or two per reel at most, only on key words.

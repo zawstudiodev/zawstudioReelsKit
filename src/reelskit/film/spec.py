@@ -190,6 +190,11 @@ class FilmSpec:
         return {name: sound for name, sound in files.items() if sound is not None}
 
     @property
+    def has_own_sound(self) -> bool:
+        """Tell if the film plays a sound of its author. Without one it gets a plain tone."""
+        return bool(self.sounds) or any(scene.clip.volume > 0 for scene in self.scenes if scene.clip)
+
+    @property
     def recordings(self) -> list[str]:
         """Own video and sound files that the film shows or plays."""
         clips = [scene.clip.file for scene in self.scenes if scene.clip]

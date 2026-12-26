@@ -1,6 +1,7 @@
 """Reads the marks in the text of a caption: ``*word*`` for a key word and ``:name:`` for a picture.
 
-``motion/runtime/caption-marks.js`` reads them in the same way for the pages of animated films.
+``motion/runtime/caption-marks.js`` reads them in the same way for the pages of animated films. The brackets of a sound
+such as ``[door slams]`` are a sign too, but people see them.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from collections.abc import Iterable
 
 _PICTURE = re.compile(r"(?<!\w):([A-Za-z][A-Za-z0-9_-]*):(?!\w)")
 _KEY = re.compile(r"(?<![\w*:])\*(?![\s*])([^*]+)(?<!\s)\*(?![\w*])")
+_SOUND = re.compile(r"\s*(?:\[[^\[\]]+\]\s*)+")
 _PLACE = "\0"
 _LEFT_OUT = re.compile(rf"[ \t]*{_PLACE}")
 
@@ -45,3 +47,9 @@ def plain(text: str) -> str:
         return shown
     lines = [line for line in shown.split("\n") if _PLACE not in line or line.replace(_PLACE, "").strip()]
     return "\n".join(_LEFT_OUT.sub("", line).strip() if _PLACE in line else line for line in lines)
+
+
+def is_sound(text: str) -> bool:
+    """Tell if a caption describes sounds and nobody speaks in it. ``[...]`` is still without a description."""
+    shown = plain(text)
+    return _SOUND.fullmatch(shown) is not None and any(map(str.isalnum, shown))

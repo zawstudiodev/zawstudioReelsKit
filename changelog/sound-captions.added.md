@@ -1,0 +1,1 @@
+Captions describe sounds such as `[door slams]` for viewers who cannot hear them: `reels captions` reads them from SRT, WebVTT and ASS files, every caption style shows them, and `--suggest-sounds` finds places for them. `reels check` warns when a film has sound but no captions.

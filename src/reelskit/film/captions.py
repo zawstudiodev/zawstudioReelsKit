@@ -16,6 +16,7 @@ from reelskit.standards import DEFAULT_LINE_HEIGHT, LAYOUT_SIZE, MAX_TEXT_SIZE, 
 BASELINE = 0.95
 BOX_PADDING_X = 0.35
 BOX_PADDING_Y = 0.15
+SOUND_SIZE = 0.8
 NAME_LENGTH = 30
 
 
@@ -38,13 +39,20 @@ def _align(speaker: Speaker | None) -> str:
     return speaker.side if speaker and speaker.side else "center"
 
 
+def _look(style: Captions, caption: captions.Caption) -> Captions:
+    """Return the style of one caption. A sound is smaller than speech, so that nobody takes it for spoken words."""
+    if caption.kind != captions.SOUND:
+        return style
+    return replace(style, size=max(MIN_TEXT_SIZE, round(style.size * SOUND_SIZE)))
+
+
 def _scene(style: Captions, file: captions.CaptionFile, caption: captions.Caption) -> CaptionScene:
     speaker = _speaker(file, caption)
     return CaptionScene(
         start=caption.start,
         end=caption.end,
         text="\n".join(_lines(caption)),
-        size=style.size,
+        size=_look(style, caption).size,
         color=speaker.color if speaker and speaker.color else style.color,
         y=style.y,
         align=_align(speaker),
@@ -101,12 +109,12 @@ def _padding(style: Captions, ratio: float) -> int:
 
 def _elements(style: Captions, file: captions.CaptionFile, font: Font | None) -> list[Element]:
     """Return the place of each caption that has text, with its box."""
-    side, above = _padding(style, BOX_PADDING_X), _padding(style, BOX_PADDING_Y)
     elements: list[Element] = []
     for number, caption in enumerate(file.captions, start=1):
         if lines := _lines(caption):
-            align = _align(_speaker(file, caption))
-            block = TextBlock(text="\n".join(lines), size=style.size, y=style.y, align=align)
+            look, align = _look(style, caption), _align(_speaker(file, caption))
+            side, above = _padding(look, BOX_PADDING_X), _padding(look, BOX_PADDING_Y)
+            block = TextBlock(text="\n".join(lines), size=look.size, y=style.y, align=align)
             width = max(line_widths(block, font)) + 2 * side
             place = block.left(width), width, block.top - above, block.height + 2 * above
             elements.append(Element(_name(number, caption), *place))
