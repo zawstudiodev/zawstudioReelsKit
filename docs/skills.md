@@ -6,6 +6,7 @@ The skills come with the repository, not with the installed package. `reels skil
 
 | Stage | Skill | Result |
 |---|---|---|
+| Series of films | [`reel-series-planner`](../.agents/skills/reel-series-planner/SKILL.md) | approved plan of eight films with a recording plan |
 | Idea and goal | [`reel-brief`](../.agents/skills/reel-brief/SKILL.md) | `brief.md` |
 | Opening line | [`reel-hook-writer`](../.agents/skills/reel-hook-writer/SKILL.md) | three openings to choose from, the chosen one in `brief.md` |
 | Storyboard | [`reel-storyboard`](../.agents/skills/reel-storyboard/SKILL.md) | table of scenes with timing |
@@ -26,7 +27,7 @@ The skills come with the repository, not with the installed package. `reels skil
 
 ## Combining skills
 
-1. Follow the dependencies: brief, opening line, hook and pace, storyboard, sound, animation and transitions, layout, captions, render settings, render, review, CI, copy.
+1. For several films plan the series first. Then follow the dependencies for each film: brief, opening line, hook and pace, storyboard, sound, animation and transitions, layout, captions, render settings, render, review, CI, copy.
 2. The user approves each stage before the next one starts.
 3. The result of one skill is the input of the next. Do not repeat work.
 

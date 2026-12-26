@@ -7,6 +7,8 @@ description: >-
 
 # Reel brief
 
+For several films that belong together start with `reel-series-planner`. Its approved plan already answers a part of the questions.
+
 Settle six things before any storyboard. Do not guess them and do not invent numbers or results.
 
 ## Questions
