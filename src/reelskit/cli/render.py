@@ -47,7 +47,7 @@ from reelskit.film.clip_voice import loud_clips
 from reelskit.film.clips import read_parts, speed_notes, steadied
 from reelskit.film.fit import fitted
 from reelskit.film.providers import PROVIDERS, require_provider
-from reelskit.film.soundtrack import has_sound
+from reelskit.film.soundtrack import Track, has_sound
 from reelskit.film.stabilize import Plan, strength
 from reelskit.film.tracks import voice_over_music
 from reelskit.integrations.events import Event, EventLog
@@ -208,11 +208,17 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     size, quality, workers = settings.size, settings.quality, args.workers or choose("workers").value
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
     inspect = None if span else partial(safe_area.warn, spec, (settings.platform, *settings.others))
-
     render = partial(motion_render.render, spec, root, out, size=size, quality=quality, workers=workers, span=span)
+    sounds: list[Track | None] = []
 
     def job() -> Path:
-        with stems.saving(args, out, _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
+        with stems.saving(args, out, _output(args, args.chosen), spec.frames / spec.fps) as save_stems:
+
+            def on_sound(track: Track | None) -> None:
+                sounds.append(track)
+                if save_stems is not None:
+                    save_stems(track)
+
             return render(
                 on_length=warn,
                 on_steady=_report_steady,
@@ -223,7 +229,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
             )
 
     _logged(args, "motion", settings, span, job)
-    return target if _measures_loudness(args) and (spec.score is not None or has_sound(out)) else None
+    return target if any(sounds) and _measures_loudness(args) else None
 
 
 def _report_voice(spec: film.FilmSpec, root: Path) -> None:

@@ -21,6 +21,7 @@ from reelskit.delivery.picture_check import Part, allowed_parts
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL
 from reelskit.delivery.timing import Span
 from reelskit.film.providers import FfmpegProvider
+from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.film.spec import Audio, load_spec
 from reelskit.film.stabilize import Plan
 from reelskit.integrations.events import Event, EventLog
@@ -784,7 +785,6 @@ class RenderEventTests(unittest.TestCase):
 
         with (
             mock.patch("reelskit.motion.render.render", side_effect=draw),
-            mock.patch("reelskit.cli.render.has_sound", return_value=False),
             contextlib.redirect_stderr(io.StringIO()) as errors,
         ):
             self.assertEqual(main(["render", str(workspace.PROJECTS / "reel"), "--skip-picture-check"]), 0)
@@ -794,6 +794,24 @@ class RenderEventTests(unittest.TestCase):
             "9 s in the film page (duration in createFilm). "
             "The render uses motion.json, set the same length everywhere\n",
         )
+
+    def test_loudness_of_an_animated_film_is_measured_only_when_the_render_made_a_sound(self) -> None:
+        page = touch(workspace.PROJECTS / "reel" / "page.html").as_posix()
+        (self.data / "motion.json").write_text(json.dumps({"page": page, "duration": 5}), encoding="utf-8")
+        track = Track(Path("score.wav"), "anull")
+        for sound, options, count in ((None, (), 0), (track, (), 1), (track, ("--to", "2"), 0)):
+
+            def draw(*arguments: Any, on_sound: SoundReport, heard: Track | None = sound, **settings: Any) -> Path:
+                on_sound(heard)
+                return touch(arguments[2])
+
+            with (
+                self.subTest(sound=sound, options=options),
+                mock.patch("reelskit.motion.render.render", side_effect=draw),
+                mock.patch("reelskit.cli.loudness.measure", return_value=SoundLevels(-14, -1.5, 6, ())) as measure,
+            ):
+                self.assertEqual(main(["render", "work/projects/reel", "--skip-picture-check", *options]), 0)
+                self.assertEqual(measure.call_count, count)
 
     def test_animated_film_above_the_limit_is_refused_like_a_text_film(self) -> None:
         (self.data / "motion.json").write_text('{"page": "page.html", "duration": 600}', encoding="utf-8")
