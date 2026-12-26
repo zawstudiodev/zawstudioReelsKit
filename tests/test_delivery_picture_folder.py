@@ -46,3 +46,11 @@ class ReplacingFolderTests(unittest.TestCase):
         self.out.touch()
         with self.assertRaisesRegex(ValueError, "it is a file: choose another --out"):
             self.save("frame-00000.png")
+
+    def test_folder_can_hold_files_of_several_kinds(self) -> None:
+        for _ in range(2):
+            with replacing_folder(self.out, "*.otio", "shot-*.mp4") as folder:
+                (folder / "reel.otio").touch()
+                (folder / "shot-01.mp4").touch()
+        with self.assertRaisesRegex(ValueError, "other files such as reel.otio"):
+            self.save("frame-00000.png")

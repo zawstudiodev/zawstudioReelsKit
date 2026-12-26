@@ -105,6 +105,11 @@ def _checked_moments(span: Span) -> list[float]:
     return [span.frames[int((index + 0.5) * len(span.frames) / count)] / span.fps for index in range(count)]
 
 
+def is_transparent(camera: Camera, span: Span) -> bool:
+    """Tell whether a part of the film shows its background at one of the checked moments."""
+    return not all(is_solid(camera.shoot(moment)) for moment in _checked_moments(span))
+
+
 def solid_moments(camera: Camera, span: Span) -> list[float]:
     """Return the checked moments without a transparent point. A film that is never transparent is refused."""
     moments = _checked_moments(span)

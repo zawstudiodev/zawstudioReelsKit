@@ -143,6 +143,7 @@ reels check work/projects/my-film --json
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. With `--transparent` also `overlay` with the format, and nothing about size, loudness and picture |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
+| `export` | `settings`, `folder`, `shots` with `name`, `from_s` and `duration_s`, `tracks` with `name`, `kind` and `clips` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
 | `notes` | `notes_file`, `about`, `kind`, and `notes` with `second`, `text`, `scene` and `scene_text` |
@@ -310,6 +311,10 @@ A new command needs no code for this, because every message that it prints with 
 | `overlay.background` | `--transparent needs a page without a solid background, but this one is covered by body. Remove its background` |
 | `overlay.covered` | `the overlay covers the whole picture at 1.5, 2.5 s, check that it is meant so` |
 | `overlay.no_sound` | `a PNG sequence has no sound, the other formats of --transparent keep it.` |
+| `timeline.shots` | `the film was cut at the parts of timeline.json.` |
+| `timeline.transparent` | `the page has no solid background, so its shots are transparent: put a picture under them.` |
+| `timeline.no_sound` | `the film has no sound of its own, so the plain tone of a render was left out.` |
+| `timeline.composition` | `a composition has no timeline to export, because HyperFrames makes its picture and sound in one piece: import the rendered film` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
 | `picture.none` | `no unexpected black, frozen or silent parts` |

@@ -32,6 +32,7 @@ flowchart LR
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
+| `reels export <folder> --timeline otio` | publishing | saves the film as a [timeline with separate files](#timeline-for-a-video-editor), to finish it in a video editor |
 | `reels review <folder>` | review | saves one HTML page with the finished film, its scenes and a field for notes, which you can send to a client |
 | `reels notes <folder> notes.json` | review | checks and prints the notes that a client saved on that page |
 | `reels loudness <file>` | sound | measures loudness, true peak and loudness range, and names the loudest and quietest moments, see [Loudness report](#loudness-report) |
@@ -219,6 +220,37 @@ It works only with `motion.json`, because a film from `film.json` always has a b
 - **PNG files** carry the number of the frame in the whole film, so `--from 2` at 30 fps starts with `frame-00060.png`. The next render replaces the folder. A folder that holds other files is never replaced.
 - `--from`, `--to`, `--size`, `--fps` and `--quality` work as usual, and a preview goes to `out/<name>.preview` with the ending of the format. `draft` has no motion blur.
 - The [checks after a render](#checks-after-a-render) and the [earlier versions](#earlier-versions-of-a-film) are only for a film in MP4.
+
+## Timeline for a video editor
+
+`reels export <folder> --timeline otio` takes a film apart, so that an editor can finish it in a program such as DaVinci Resolve or Premiere.
+It saves the folder `out/<name>.timeline` with a timeline in the open [OpenTimelineIO](https://opentimelineio.readthedocs.io/) format and the files that it names:
+
+| Track, from the bottom | Files | Content |
+|---|---|---|
+| `Picture` | `shot-01.mp4`, `shot-02.mp4` and so on | a text film: every video clip of a scene, and the background between them; an animated film: every shot with its texts |
+| `Titles` | `titles-01.mov` and so on | only a text film: the texts, boxes and logo of each scene without a background, in ProRes 4444. Scenes that overlap get the tracks `Titles 1`, `Titles 2` and so on |
+| `Captions` | `captions.mov`, `captions.srt` | only a text film: one clip for each caption without a background, all from one file. The SRT file is not on the timeline: import it when you want subtitles that you can edit. An animated film with `data/captions.json` gets this file too |
+| `Sound` | `sound.wav` | the mixed sound of the film |
+
+Green markers name the start of every scene, and cyan markers the bars from `data/beats.json`.
+
+- **Shots of an animated film** come from the parts in `data/timeline.json`. Without this file they come from the scene changes of an up-to-date `out/<name>.mp4`, and without both the film stays in one shot.
+  A page without a [solid background](#transparent-overlay) gives transparent shots in ProRes 4444.
+- **Moving the folder:** the timeline names its files without a folder, so keep all of them together. When your editor says that media is offline, point it to this folder.
+- **Import:** DaVinci Resolve has `File > Import > Timeline`. Premiere reads the format since [version 26.0](https://helpx.adobe.com/premiere/desktop/whats-new/release-notes.html) (checked on 2026-12-26).
+- **Transparency is straight**, as in every [transparent overlay](#transparent-overlay).
+- **Another export** replaces the folder. A folder that holds other files is never replaced, so save the project of your editor somewhere else.
+
+What the export loses:
+
+- Texts are pictures. Change their words in `film.json` and export again. The boxes and the logo of a scene are in the same picture as its texts.
+- The sound is one mixed file, with the volumes, fades and quieter music of the film already in it. The plain tone of a text film without its own sound is left out.
+- A clip ends where its shot ends, so there are no spare frames for a longer transition.
+- Fades and movements are part of the pictures, so the editor shows no effects or keyframes for them.
+- A film with a `composition` has no timeline, because HyperFrames makes its picture and sound in one piece. Import the rendered MP4 file.
+
+The files have the frame rate, size and quality of the project. `--fps`, `--size` and `--quality` change them as in `reels render`. The folder needs much space: ProRes 4444 takes several MB for each second at 1080p.
 
 ## `data/reel.json`
 

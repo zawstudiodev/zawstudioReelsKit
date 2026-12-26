@@ -434,7 +434,7 @@ class EngineTests(unittest.TestCase):
             self.finish(command)
 
         for span, frames, first in ((None, 450, 0), (Span(120, 240, 30), 120, 120)):
-            with self.subTest(span=span), mock.patch.object(ffmpeg, "_run", side_effect=run):
+            with self.subTest(span=span), mock.patch.object(ffmpeg, "run", side_effect=run):
                 ffmpeg.render(film_spec(), self.root, *self.output, span)
                 self.assertEqual(self.stages.call_args.kwargs["work"](frames), frames)
                 self.assert_stages(mock.call("frames", frames, work=mock.ANY))

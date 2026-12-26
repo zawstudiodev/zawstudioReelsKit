@@ -89,7 +89,7 @@ def _logo_inputs(spec: FilmSpec) -> int:
     return 0 if spec.logo is None else 1
 
 
-def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part]) -> list[str]:
+def picture_graph(spec: FilmSpec, finish: str, parts: Sequence[Part]) -> list[str]:
     """Draw in RGB, because the drawing filters of ffmpeg convert hex colors to YUV with BT.601, not BT.709.
 
     The clips come first, so the texts of every scene stay on top.
@@ -107,10 +107,10 @@ def build_filter_graph(spec: FilmSpec, track: Track | None = None, parts: Sequen
         sound = tone(spec.duration_s, spec.audio_lufs)
     else:
         sound = [f"[{_logo_inputs(spec) + len(parts)}:a:0]{track.filters}[aout]"]
-    return ";".join([*_picture(spec, f"{video_filter(*spec.size)},{progress.FRAME_FILTER}", parts), *sound])
+    return ";".join([*picture_graph(spec, f"{video_filter(*spec.size)},{progress.FRAME_FILTER}", parts), *sound])
 
 
-def _start_command(spec: FilmSpec, parts: Sequence[Part]) -> list[str]:
+def start_command(spec: FilmSpec, parts: Sequence[Part]) -> list[str]:
     command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     if spec.logo is not None:
         command += ["-framerate", str(spec.fps), "-loop", "1", "-i", LOGO_FILE]
@@ -128,7 +128,7 @@ def build_command(
 ) -> list[str]:
     """Build the render command. A span is cut after the filters, so its sound is as loud as in the whole film."""
     spec = spec.scaled(size.scale)
-    command = _start_command(spec, parts)
+    command = start_command(spec, parts)
     if track is not None:
         command += sound_input(track.file)
     command += ["-filter_complex", build_filter_graph(spec, track, parts), "-map", "[vout]", "-map", "[aout]"]
@@ -140,16 +140,16 @@ def build_command(
 
 def build_still_command(spec: FilmSpec, frame: Span, out: Path, size: Size, parts: Sequence[Part] = ()) -> list[str]:
     spec = spec.scaled(size.scale)
-    graph = ";".join(_picture(spec, "format=rgb24", parts))
-    command = [*_start_command(spec, parts), "-filter_complex", graph, "-map", "[vout]"]
+    graph = ";".join(picture_graph(spec, "format=rgb24", parts))
+    command = [*start_command(spec, parts), "-filter_complex", graph, "-map", "[vout]"]
     return [*command, "-ss", f"{frame.start:.6f}", "-frames:v", "1", "-update", "1", str(out)]
 
 
 def build_stills_command(spec: FilmSpec, frames: list[int], folder: Path, parts: Sequence[Part] = ()) -> list[str]:
     """Build one command for all frames, because each start of ffmpeg draws the film from its beginning."""
     chosen = "+".join(f"eq(n\\,{frame})" for frame in frames)
-    graph = ";".join(_picture(spec, f"select={chosen},format=rgb24", parts))
-    command = [*_start_command(spec, parts), "-filter_complex", graph, "-map", "[vout]", "-fps_mode", "passthrough"]
+    graph = ";".join(picture_graph(spec, f"select={chosen},format=rgb24", parts))
+    command = [*start_command(spec, parts), "-filter_complex", graph, "-map", "[vout]", "-fps_mode", "passthrough"]
     return [*command, "-frames:v", str(len(frames)), str(folder).replace("%", "%%") + "/%06d.png"]
 
 
@@ -200,7 +200,7 @@ def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, 
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
         frames = span.frames if span else range(round(spec.duration_s * spec.fps))
         progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
-        _run(spec, root, build_command(spec, target, size, quality, span, track, parts), target, frames.start)
+        run(spec, root, build_command(spec, target, size, quality, span, track, parts), target, frames.start)
     return out.resolve()
 
 
@@ -208,7 +208,7 @@ def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Pat
     """Save one frame of the film as PNG, without video compression."""
     spec = with_captions(spec, root)
     command = build_still_command(spec, frame, out.resolve(), size, clips.read_parts(spec, root))
-    return _run(spec, root, command, out.resolve())
+    return run(spec, root, command, out.resolve())
 
 
 def _with_graph_file(command: list[str], folder: Path) -> list[str]:
@@ -224,11 +224,11 @@ def _with_graph_file(command: list[str], folder: Path) -> list[str]:
 def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
     """Save chosen frames, sorted and without duplicates, as PNG files of the layout size."""
     spec, folder = with_captions(spec, root), folder.resolve()
-    _run(spec, root, build_stills_command(spec, frames, folder, clips.read_parts(spec, root)), folder)
+    run(spec, root, build_stills_command(spec, frames, folder, clips.read_parts(spec, root)), folder)
     return sorted(folder.glob("*.png"))
 
 
-def _run(spec: FilmSpec, root: Path, command: list[str], out: Path, first_frame: int = 0) -> Path:
+def run(spec: FilmSpec, root: Path, command: list[str], out: Path, first_frame: int = 0) -> Path:
     if shutil.which("ffmpeg") is None:
         raise RuntimeError("ffmpeg was not found in PATH")
     out.parent.mkdir(parents=True, exist_ok=True)

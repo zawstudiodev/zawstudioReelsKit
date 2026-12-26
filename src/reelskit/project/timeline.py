@@ -72,7 +72,7 @@ def _outdated(film: Path, files: Iterable[Path]) -> str:
     return f"{film.name} is older than the project" if changed_file(files, film) else ""
 
 
-def _project_sound(spec: MotionSpec | FilmSpec, root: Path, target: Path) -> Path:
+def project_sound(spec: MotionSpec | FilmSpec, root: Path, target: Path) -> Path:
     """Make the sound of the film without its picture, as a render does."""
     if isinstance(spec, MotionSpec):
         try:
@@ -102,7 +102,7 @@ def _measure_sound(spec: MotionSpec | FilmSpec, duration: float, film: Path, rea
     if not reason:
         return measure(film, duration), f"read from the finished film {film.name}"
     with tempfile.TemporaryDirectory(prefix="reels-wave-") as folder:
-        sound = _project_sound(spec, Path.cwd(), Path(folder) / "sound.wav")
+        sound = project_sound(spec, Path.cwd(), Path(folder) / "sound.wav")
         return measure(sound, duration), f"made from the project, because {reason}"
 
 

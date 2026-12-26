@@ -1476,6 +1476,39 @@ class ClipTests(LiveTestCase):
                     distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(name[1:]), strict=True))
                     self.assertLessEqual(distance, PaletteTestCase.TOLERANCE)
 
+    def put_together(self, timeline: Path) -> Path:
+        """Lay the files of an exported timeline over each other, the way a video editor does."""
+        inputs: list[str | Path] = []
+        graph = ["color=black:s=720x1280:r=30:d=3[layer0]"]
+        for track in json.loads(timeline.read_text(encoding="utf-8"))["tracks"]["children"]:
+            frame = 0
+            for item in track["children"] if track["kind"] == "Video" else ():
+                if item["OTIO_SCHEMA"] == "Clip.2":
+                    file = timeline.parent / item["media_references"]["DEFAULT_MEDIA"]["target_url"]
+                    inputs += ["-itsoffset", str(frame / 30), "-i", file]
+                    number = len(graph)
+                    graph.append(f"[layer{number - 1}][{number - 1}]overlay=eof_action=pass[layer{number}]")
+                frame += item["source_range"]["duration"]["value"]
+        output = timeline.with_suffix(".mkv")
+        picture = ("-filter_complex", ";".join(graph), "-map", f"[layer{len(graph) - 1}]", "-c:v", "ffv1")
+        made = run("ffmpeg", "-v", "error", *inputs, *picture, output)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        return output
+
+    def test_timeline_for_an_editor_shows_the_same_film(self) -> None:
+        clip = {"file": self.video("bars.mp4", self.NUMBERS), "from_s": 1}
+        self.film(
+            {"start": 0, "end": 1, "text": "On the clip", "size": 120, "clip": clip},
+            {"start": 0.71, "end": 3, "text": "Later", "size": 160, "y": 1200, "fade_s": 0.2},
+        )
+        film = self.render()[1]
+        self.reels("export", self.project, "--timeline", "otio", *self.DRAFT)
+        exported = self.put_together(self.project / "out/clips.timeline/clips.otio")
+        pairs = zip(raw_pictures(film, (180, 320)), raw_pictures(exported, (180, 320)), strict=True)
+        likeness = [picture_likeness(*pair) for pair in pairs]
+        self.assertEqual(len(likeness), 90)
+        self.assertGreater(min(likeness), 40, likeness)
+
     def talk(self, name: str, sound: str) -> str:
         """Make a gray clip of 4 s with sound."""
         return self.video(name, "format=yuv420p", source=f"color=gray:s=144x256:r=30:d=4[out0];{sound}[out1]")

@@ -23,6 +23,7 @@ from reelskit.cli import (
     render,
     review,
     theme,
+    timeline_export,
     versions,
     wave,
 )
@@ -42,6 +43,7 @@ COMMAND_GROUPS = (
     wave,
     cover,
     preview_image,
+    timeline_export,
     review,
     agents,
     assets,

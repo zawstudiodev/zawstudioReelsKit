@@ -23,7 +23,7 @@ from reelskit.delivery import picture_check, preview_image
 from reelskit.delivery.footage import Clip, Footage
 from reelskit.delivery.profiles import PLATFORMS
 from reelskit.delivery.timing import Span
-from reelskit.film import soundtrack
+from reelskit.film import layers, soundtrack
 from reelskit.film.providers import FfmpegProvider, require_provider
 from reelskit.film.spec import Audio
 from reelskit.integrations.events import Event, EventLog
@@ -755,6 +755,13 @@ class RealMessagesTests(unittest.TestCase):
         unknown = subprocess.CompletedProcess([], 0, b"Codec 'libwebp' is not recognized by FFmpeg.\n", b"")
         with mock.patch("shutil.which", return_value="ffmpeg"), mock.patch("subprocess.run", return_value=unknown):
             self.assertEqual(self.codes("preview-image", PROJECT, "--format", "webp"), ["image.no_encoder"])
+
+    def test_timeline_for_an_editor(self) -> None:
+        self.write(film=FILM)
+        drawing = mock.patch.multiple(layers, save_pictures=mock.DEFAULT, save_texts=mock.DEFAULT)
+        with drawing, mock.patch("shutil.which", return_value="ffmpeg"):
+            arguments = ("export", PROJECT, "--timeline", "otio")
+            self.assertEqual(self.codes(*arguments), ["timeline.no_sound", "file.saved"])
 
     def test_review(self) -> None:
         self.write(film=FILM)
