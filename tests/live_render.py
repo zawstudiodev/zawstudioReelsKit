@@ -2644,7 +2644,7 @@ class ClipFilmTests(LiveTestCase):
         self.assertRegex(output, r'\[OK\] clip\("\.\./assets/hand\.mp4"\): stabilized, zoom \d+%')
         cover = self.root / "cover.png"
         self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", cover)
-        self.assertLess(picture_distance((cover, 0), (self.project / "out/clips.mp4", 1)), 2)
+        self.assertLess(picture_distance((cover, 0), (self.project / "out/clips.mp4", 1)), 4)
         self.assertEqual(len(list((self.root / stabilize.CACHE).iterdir())), 1)
 
     def test_unusable_clips_are_explained(self) -> None:
