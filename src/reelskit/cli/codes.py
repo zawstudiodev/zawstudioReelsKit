@@ -29,12 +29,13 @@ CATALOGUE = (
             r"^(--(provider|workers|yes) works only with .+|--limit and --yes work only together with --snap"
             r"|--version works alone or with --note, .+|--keep saves only the whole film, .+|--(from"
             r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
-            r"|--replace belongs to an import: .+)$"
+            r"|--replace belongs to an import: .+|--model, --language and --yes work only with --from-audio"
+            r"|--from-audio works alone: .+)$"
         ),
     ),
     (
         "argument.no_answer",
-        r"^nothing was (removed|written), because nobody answered the question\. Add --yes to skip it$",
+        r"^nothing was (removed|written|downloaded), because nobody answered the question\. Add --yes to skip it$",
     ),
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
     (
@@ -336,7 +337,7 @@ CATALOGUE = (
         "captions.words",
         (
             rf"^{_CAPTION}(words must hold every word of the text in the same order"
-            r"|the word '.*' must start from \S+ and before \S+, not at \S+)$"
+            r"|the word '.*' must (start from \S+ and before|end from \S+ to) \S+, not at \S+)$"
         ),
     ),
     ("captions.before_film", rf"^{_CAPTION}starts before the film$"),
@@ -364,6 +365,19 @@ CATALOGUE = (
         r"^\d+( captions became \d+| of \d+ captions changed) in (?P<file>.+), the old version is in \S.*$",
     ),
     ("captions.shown", r"^\d+( captions became \d+| of \d+ captions changed), only shown and not saved$"),
+    ("speech.listening", r"^Listening to .+ on this computer\. A long recording takes a while\.$"),
+    ("speech.no_words", r"^no words found in .+, check its sound, --language and --model$"),
+    ("speech.language", r"^the speech model does not know the language '.*'$"),
+    ("speech.refused", r"^Nothing was downloaded\. Answer y or add --yes to load the speech model\.$"),
+    ("speech.downloaded", r"^speech model \S+ downloaded from \S+$"),
+    ("speech.not_downloaded", r"^the speech model \S+ was not downloaded: .+$"),
+    ("speech.unknown_model", r"^unknown speech model: .+\. Use one of: tiny, .+$"),
+    ("speech.no_model", r"^the speech model \S+ is not on this computer yet, reels captions can download it$"),
+    ("speech.incomplete", r" is not a complete speech model, it needs the files [\w.*, ]+$"),
+    (
+        "speech.no_filter",
+        r"^(this build of ffmpeg has no whisper filter|the whisper filter of this ffmpeg has no word times)\. Use .+$",
+    ),
     ("beats.saved", r"^\d+ beats and \d+ first beats of bars saved in (?P<file>.+)$"),
     ("beats.bars_guessed", r"^bars: a guess with \d+ beats in each, --first-bar <second> corrects it$"),
     ("beats.music_short", r"^the music is \S+ s shorter than the film and does not repeat$"),
@@ -392,6 +406,43 @@ CATALOGUE = (
     ("beats.nothing_to_move", r"^Nothing to move, .+ stays as it is$"),
     ("beats.plan_only", r"^This is only a plan\. Add --yes to write it to .+$"),
     ("beats.moved", r"^new times saved in (?P<file>.+), the old file is \S.*$"),
+    ("cuts.missing", r"^no .+, write there which parts of a recording stay, for example \{.+\}$"),
+    (
+        "cuts.wrong_value",
+        (
+            rf"^({_FIELD})?(file must be a path in the project, for example .+, not '.*'|from must be 0 or more, not "
+            r"\S+|to must be after from \(\S+ s\), not \S+|speed must be from \S+ to \S+, not \S+"
+            r"|cuts is empty, add at least one part of a recording)$"
+        ),
+    ),
+    (
+        "cuts.no_recording",
+        r": there is no recording .+\. Put it in .+ or correct the path, which starts in the project$",
+    ),
+    ("cuts.too_long", rf"^{_FIELD}to is \S+ s, but .+ ends at \S+ s$"),
+    ("cuts.other_file", r" is not a clip from `reels cut`, so it stays as it is\. Choose another --out$"),
+    (
+        "cuts.shapes",
+        r"^the recordings have different shapes, so each one fills \d+x\d+ and loses its edges$",
+    ),
+    ("cuts.failed", r"^the cut of .+ at \S+ s failed: .*$"),
+    ("cuts.saved", r"^clip of \S+ s from \d+ parts? saved: (?P<file>[^\n]+)"),
+    ("cuts.captions_moved", r"^\d+ captions? moved to the times of the clip: (?P<file>[^\n]+)"),
+    ("cuts.captions_copy", r"^copy of the old captions saved: (?P<file>[^\n]+)"),
+    (
+        "cuts.captions_kept",
+        (
+            r" was not changed, because no recording has captions of its own\. If its times belong to a recording, "
+            r"copy it to .+ and cut again$"
+        ),
+    ),
+    (
+        "cuts.captions_text",
+        (
+            r" has no word times\. These captions lost a part of their time and keep their whole text, compare them "
+            r"with the clip: \d+(, \d+)*( and \d+ more)?$"
+        ),
+    ),
     (
         "wave.place",
         (
@@ -664,6 +715,8 @@ CATALOGUE = (
     ("doctor.packages", r"^packages: "),
     ("doctor.chromium", r"^chromium: "),
     ("doctor.hyperframes", r"^hyperframes: "),
+    ("doctor.speech", r"^speech: "),
+    ("doctor.whisper_filter", r"^whisper filter: "),
     ("doctor.engines", r"^ready engines: "),
     ("ci.result", r"^CI: "),
     ("ci.check", r"^(tests|compile|skills|projects|assets|privacy): "),

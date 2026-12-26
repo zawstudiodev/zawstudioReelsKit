@@ -346,6 +346,16 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.unchanged` | `nothing to change in work/projects/my-film/data/captions.json` |
 | `captions.changed` | `4 of 12 captions changed in work/projects/my-film/data/captions.json, the old version is in captions.backup-1.json` |
 | `captions.shown` | `12 captions became 9, only shown and not saved` |
+| `speech.listening` | `Listening to voice.wav on this computer. A long recording takes a while.` |
+| `speech.no_words` | `no words found in voice.wav, check its sound, --language and --model` |
+| `speech.language` | `the speech model does not know the language 'xx'` |
+| `speech.refused` | `Nothing was downloaded. Answer y or add --yes to load the speech model.` |
+| `speech.downloaded` | `speech model small downloaded from https://huggingface.co/Systran/faster-whisper-small` |
+| `speech.not_downloaded` | `the speech model small was not downloaded: some of its files are missing` |
+| `speech.unknown_model` | `unknown speech model: big. Use one of: tiny, base, small, medium, large-v3, a folder with a converted model or a ggml file of whisper.cpp` |
+| `speech.no_model` | `the speech model small is not on this computer yet, reels captions can download it` |
+| `speech.incomplete` | `models/own is not a complete speech model, it needs the files config.json, model.bin, tokenizer.json, vocabulary.*` |
+| `speech.no_filter` | `this build of ffmpeg has no whisper filter. Use ffmpeg 9.0 or newer with whisper, or --model with a name such as small` |
 | `beats.saved` | `32 beats and 8 first beats of bars saved in work/projects/my-film/data/beats.json` |
 | `beats.bars_guessed` | `bars: a guess with 4 beats in each, --first-bar <second> corrects it` |
 | `beats.music_short` | `the music is 2.5 s shorter than the film and does not repeat` |
@@ -358,6 +368,18 @@ A new command needs no code for this, because every message that it prints with 
 | `beats.nothing_to_move` | `Nothing to move, work/projects/my-film/data/film.json stays as it is` |
 | `beats.plan_only` | `This is only a plan. Add --yes to write it to work/projects/my-film/data/film.json` |
 | `beats.moved` | `new times saved in work/projects/my-film/data/film.json, the old file is film.backup-1.json` |
+| `cuts.missing` | `no work/projects/my-film/data/cuts.json, write there which parts of a recording stay, for example {"cuts": [{"file": "video/talk.mp4", "from": 0, "to": 4.5}]}` |
+| `cuts.wrong_value` | `cuts.json: cuts item 2: to must be after from (4.5 s), not 3` |
+| `cuts.no_recording` | `cuts.json: cuts item 1: there is no recording video/talk.mp4. Put it in work/projects/my-film/video or correct the path, which starts in the project` |
+| `cuts.too_long` | `cuts.json: cuts item 1: to is 14.2 s, but video/talk.mp4 ends at 12.000 s` |
+| `cuts.other_file` | `` work/projects/my-film/video/cut-01.mp4 is not a clip from `reels cut`, so it stays as it is. Choose another --out `` |
+| `cuts.shapes` | `the recordings have different shapes, so each one fills 1080x1920 and loses its edges` |
+| `cuts.failed` | `the cut of talk.mp4 at 3.5 s failed: Error while decoding` |
+| `cuts.saved` | `clip of 31.5 s from 15 parts saved: work/projects/my-film/video/cut-01.mp4` |
+| `cuts.captions_moved` | `12 captions moved to the times of the clip: work/projects/my-film/data/captions.json` |
+| `cuts.captions_copy` | `copy of the old captions saved: work/projects/my-film/data/captions.backup-1.json` |
+| `cuts.captions_kept` | `work/projects/my-film/data/captions.json was not changed, because no recording has captions of its own. If its times belong to a recording, copy it to work/projects/my-film/video/talk.captions.json and cut again` |
+| `cuts.captions_text` | `talk.srt has no word times. These captions lost a part of their time and keep their whole text, compare them with the clip: 2, 3` |
 | `wave.place` | `1. 0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change` |
 | `wave.no_changes` | `` scene changes are unknown, because my-film.mp4 is missing: render the film with `reels render` to compare the hits with them `` |
 | `wave.no_sound` | `the film has no sound to show: motion.json has no score, a Python file with compose()` |
@@ -471,6 +493,8 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.packages` | `packages: numpy, scipy and playwright are installed` |
 | `doctor.chromium` | `chromium: version 141.0 starts` |
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
+| `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
+| `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |

@@ -218,7 +218,7 @@ class FileTests(unittest.TestCase):
         word = {"text": "Hi", "start": 0.2, "end": 0.6, "score": 0.9}
         self.write(captions=[caption(0, 1, words=[word])])
         document = read(self.path)
-        self.assertEqual(unknown_fields(document), ["words.end", "words.score"])
+        self.assertEqual(unknown_fields(document), ["words.score"])
         moved = apply(document, Edit(shift=1), None)
         self.assertEqual(moved.problems, [])
         self.assertEqual(values(moved), [caption(1, 2, words=[word | {"start": 1.2, "end": 1.6}])])
@@ -253,7 +253,7 @@ class FileTests(unittest.TestCase):
         self.write(captions=[caption(0, 1)])
         document = read(self.path)
         with (
-            mock.patch("reelskit.project.caption_edit.replacing", side_effect=PermissionError),
+            mock.patch("reelskit.project.backup.replacing", side_effect=PermissionError),
             self.assertRaisesRegex(PermissionError, "cannot save .*close the program that has it open"),
         ):
             save(self.path, document, apply(document, Edit(shift=1), None).parts)
