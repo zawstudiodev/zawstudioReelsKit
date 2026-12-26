@@ -9,6 +9,7 @@ from unittest import mock
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film import clips
+from reelskit.film.clip_chain import to_bt709
 from reelskit.film.clips import Part, Source, chains, clip_notes, clip_problems, inputs, read_source, sound_tracks
 from reelskit.film.spec import Clip, FilmSpec
 from reelskit.film.validation import validate_film
@@ -132,6 +133,7 @@ class PictureTests(unittest.TestCase):
         graph = self.chain(part(video=source(transfer="arib-std-b67")))
         steps = [graph.index(name) for name in (",fps=", ",setparams=", ",tonemap=", ",scale=", ",crop=", ",tpad=")]
         self.assertEqual(steps, sorted(steps))
+        self.assertIn(",".join(to_bt709(is_hdr=True)), graph)
 
     def test_only_hdr_is_tone_mapped(self) -> None:
         wide = self.chain(part(video=source(primaries="smpte432")))
