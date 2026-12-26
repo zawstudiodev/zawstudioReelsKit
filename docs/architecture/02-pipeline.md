@@ -24,6 +24,7 @@ flowchart LR
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
+| `reels preview <folder>` | review | plays the film [in your browser](#preview-in-the-browser) and shows every saved change at the same second |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
@@ -894,6 +895,32 @@ much is allowed on top of the 2 frames.
 Only cuts are found in a finished film. A slow fade changes too little between two frames, so listen to it yourself.
 
 Beats and bars come from [`data/beats.json`](#databeatsjson), which `reels beats` writes. Without this file the picture shows none.
+
+## Preview in the browser
+
+`reels preview <folder>` prints an address on your computer. Open it in a browser, and the page shows the film with a bar to play it, move by one frame,
+choose a moment and shade the safe zones of the platform. It runs until you press Ctrl+C.
+
+```text
+[OK] preview of work/projects/my-film: http://127.0.0.1:8766 (Ctrl+C to stop)
+```
+
+The page follows [the files of the film](#short-preview-as-gif-webp-or-apng). After every saved change it shows the new film at the same frame, usually within a second.
+A project that cannot be read leaves the last good film on the page, with the problem above it.
+
+| | Animated film | Text film |
+|---|---|---|
+| Picture | your browser draws the film page | `ffmpeg` or HyperFrames draws a draft in 720p, and until it is ready the page shows single frames |
+| Sound | made from `score` | part of the draft |
+| Without NumPy and SciPy | the sound of the finished film in `out/`, when there is one | the same as with them |
+
+- **Save this frame** writes the shown moment to `out/frame-<second>.png` in the size of the finished film. The kit draws it as `reels cover --at` does, so it needs Chromium for an animated film.
+- The sound is made in the background. Until a changed one is ready, the page plays the old one, and a line next to the name tells what the kit is making. A changed picture alone keeps the sound.
+- An animated film has no motion blur here, and a browser other than Chromium can draw it slightly differently. A page that is hard to draw drops frames and stays with the sound.
+  Before you publish, look at the rendered film.
+- Pictures of [video clips](03-providers.md#video-clips-in-the-film) are cut at 720p when the page opens. Until they are ready, the page shows the film without them.
+- A film page has the same limits as in a render: [its network](11-security-privacy.md#network-access-of-a-film-page) and [its files](11-security-privacy.md#what-a-film-page-can-read).
+- The port is 8766, or any free one when it is taken. `--port` chooses another one, and then a taken port is an error.
 
 ## Review page for a client
 

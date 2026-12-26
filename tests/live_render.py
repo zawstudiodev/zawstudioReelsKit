@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import contextlib
 import itertools
 import json
@@ -12,15 +14,17 @@ import threading
 import time
 import unittest
 from base64 import b64decode
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, replace
 from fractions import Fraction
+from functools import partial
 from http.server import BaseHTTPRequestHandler
 from math import log10
 from pathlib import Path
 from statistics import fmean
-from typing import Any, override
+from typing import TYPE_CHECKING, Any, override
 from unittest import mock
+from urllib.request import urlopen
 
 from live_support import (
     DASH_LIST,
@@ -59,8 +63,11 @@ from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
 from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
-from support import ROOT, load_script
+from support import ROOT, load_script, touch
 from test_motion_timeline import MISTAKES, SEQUENCES
+
+if TYPE_CHECKING:
+    from playwright.sync_api import Page
 
 easing_curves = load_script("easing_curves")
 SCORE = """
@@ -543,6 +550,20 @@ STOPPED_CUT = STOPPED_RENDER.replace(
 )
 
 
+SHOWN_FILM = "#screen > iframe:not(.waiting)"
+PREVIEW_CLIP_FILM = """
+import { clip, createFilm } from 'motion';
+
+const play = clip(document.getElementById('stage'), '../assets/numbers.mp4', { at: 0.5 });
+createFilm({ duration: 3, scenes: [], always: play });
+"""
+BEEP = """
+import numpy as np
+
+
+def compose():
+    return 0.2 * np.sin(2 * np.pi * 440 * np.arange(3 * 48000) / 48000)
+"""
 REFUSED_BY_THE_PAGE = """() => new Promise((resolve) => {
   document.addEventListener('securitypolicyviolation', (event) => resolve(event.effectiveDirective));
   fetch('http://127.0.0.1:9/', { method: 'POST', body: 'notes' }).then(() => resolve('sent'), () => {});
@@ -1690,6 +1711,212 @@ class ReviewPageTests(LiveTestCase):
         )
         self.assertNotIn(b"private", film.read_bytes())
         self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1)), 4)
+
+
+class PreviewTestCase(LiveTestCase):
+    """Starts `reels preview` for one project and opens its address in Chromium."""
+
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "film")
+        self.project = self.root / "work/projects/film"
+        self.errors: list[str] = []
+
+    @contextlib.contextmanager
+    def started(self) -> Iterator[str]:
+        """Yield the address of a preview. At the end it is interrupted, and it must stop without a word."""
+        signals = self.root / "signals"
+        signals.mkdir()
+        project = self.project.relative_to(self.root)
+        process = subprocess.Popen(
+            [sys.executable, "-u", "-c", STOPPED_COMMAND, signals, "preview", project, "--port", "0"],
+            cwd=self.root,
+            env=os.environ | {"PYTHONUTF8": "1"},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            encoding="utf-8",
+        )
+        assert process.stdout is not None
+        try:
+            line = process.stdout.readline()
+            found = re.search(r"http://127\.0\.0\.1:\d+", line)
+            if found is None:
+                self.fail(line + process.stdout.read())
+            yield found[0]
+        finally:
+            touch(signals / "stop")
+            output, _ = process.communicate(timeout=120)
+        self.assertEqual((process.returncode, output), (0, ""))
+
+    @contextlib.contextmanager
+    def opened(self) -> Iterator[Page]:
+        from playwright.sync_api import sync_playwright
+
+        with (
+            self.started() as address,
+            sync_playwright() as playwright,
+            playwright.chromium.launch() as browser,
+        ):
+            page = browser.new_page(viewport={"width": 900, "height": 1000})
+            page.on("pageerror", lambda error: self.errors.append(str(error)))
+            page.goto(address)
+            yield page
+
+    def go(self, page: Page, frame: int) -> None:
+        page.locator("#time").fill(str(frame))
+        page.wait_for_selector(f"#place:text-matches('frame {frame}$')")
+
+    def frame(self, page: Page) -> int:
+        return int(page.inner_text("#place").rsplit(" ", 1)[1])
+
+    def shot(self, page: Page, name: str, is_ready: Callable[[Path], bool]) -> Path:
+        """Take a picture of the film as soon as it shows what the test waits for."""
+        file = self.root / name
+        end = time.monotonic() + 30
+        while time.monotonic() < end:
+            page.locator("#screen").screenshot(path=file)
+            if is_ready(file):
+                return file
+            page.wait_for_timeout(100)
+        self.fail(f"the page did not show the picture for {name}")
+
+    def like(self, picture: Path, limit: float) -> Callable[[Path], bool]:
+        return lambda file: picture_distance((picture, 0), (file, 0)) < limit
+
+    def assert_saved_frame(self, page: Page, frame: int, second: str) -> None:
+        """Save the shown frame, and compare it with the page and with a cover of the same second."""
+        self.go(page, frame)
+        page.click("#save")
+        page.wait_for_selector("#status:text-matches('^Saved ')", timeout=120_000)
+        saved = self.project / f"out/frame-{second}.png"
+        self.assertEqual(Path(page.inner_text("#status").removeprefix("Saved ")), saved.relative_to(self.root))
+        self.reels("cover", self.project, "--at", second, "--out", "cover.png")
+        self.assertEqual(picture_distance((saved, 0), (self.root / "cover.png", 0)), 0)
+        self.shot(page, "page.png", self.like(saved, 3))
+
+
+class AnimatedPreviewTests(PreviewTestCase):
+    def test_change_is_shown_soon_and_the_film_stays_at_its_second(self) -> None:
+        page_file = self.project / "film/index.html"
+        old = page_file.read_text("utf-8")
+        with self.opened() as page:
+            page.wait_for_selector(SHOWN_FILM)
+            self.go(page, 40)
+            times = []
+            for word in ("Raz", "Dwa", "Żółw"):
+                page_file.write_text(old.replace("</main>", f"</main><h2>{word}</h2>"), encoding="utf-8")
+                started = time.monotonic()
+                page.frame_locator(SHOWN_FILM).get_by_role("heading", name=word).wait_for(state="attached")
+                times.append(time.monotonic() - started)
+                self.assertEqual(self.frame(page), 40)
+            self.assertLess(min(times), 1, times)
+            self.assertEqual(page.inner_text("#problems"), "")
+            page.reload()
+            page.wait_for_selector(SHOWN_FILM)
+            self.assertEqual(self.frame(page), 40)
+        self.assertEqual(self.errors, [])
+
+    def test_saved_frame_is_the_one_on_the_page_and_the_one_of_a_cover(self) -> None:
+        with self.opened() as page:
+            page.wait_for_selector(SHOWN_FILM)
+            self.assert_saved_frame(page, 45, "1.50")
+            page.click("#name")
+            page.keyboard.press("ArrowRight")
+            self.assertEqual(self.frame(page), 46)
+            page.keyboard.press("ArrowLeft")
+            page.click("#back")
+            self.assertEqual(self.frame(page), 44)
+
+    def test_broken_files_are_explained_and_the_film_comes_back(self) -> None:
+        script = self.project / "film/film.js"
+        old = script.read_text("utf-8")
+        with self.opened() as page:
+            page.wait_for_selector(SHOWN_FILM)
+            for content, problem in (
+                (old.replace("createFilm({", "createFilm({{"), "SyntaxError"),
+                (f"import list from './list.json' with {{ type: 'json' }};\n{old}", "list.json: invalid JSON: "),
+                (old.replace("update(t) {", "update(t) { missing(t);"), "missing is not defined"),
+                (f"await fetch('../../../../private.txt');\n{old}", "cannot load private.txt (status 403): "),
+            ):
+                touch(self.project / "film/list.json", b"[1,]")
+                script.write_text(content, encoding="utf-8")
+                page.wait_for_selector(f"#problems:has-text('{problem}')")
+            script.write_text(old, encoding="utf-8")
+            page.wait_for_selector("#problems:empty", state="attached")
+            page.wait_for_selector(SHOWN_FILM)
+
+    def test_sound_of_the_score_plays_with_the_picture(self) -> None:
+        self.write("work/projects/film/film/score.py", BEEP)
+        motion = {"page": "work/projects/film/film/index.html", "duration": 3}
+        self.write("work/projects/film/data/motion.json", motion | {"score": "work/projects/film/film/score.py"})
+        with self.opened() as page:
+            page.wait_for_selector("#film[src]", state="attached", timeout=60_000)
+            self.go(page, 15)
+            page.click("#play")
+            page.wait_for_timeout(700)
+            page.click("#play:text('Pause')")
+            second = page.evaluate("document.getElementById('film').currentTime")
+            self.assertGreater(second, 0.6)
+            self.assertAlmostEqual(second, self.frame(page) / 30, delta=0.1)
+            self.assertAlmostEqual(page.evaluate("document.getElementById('film').duration"), 3, delta=0.05)
+
+    def has_number(self, number: int, file: Path) -> bool:
+        return stripe_number(raw_picture(file, 0, (STRIPES, 1))) == number
+
+    def test_clip_shows_the_frames_of_a_render(self) -> None:
+        numbered_clip(self.project / "assets/numbers.mp4", 3)
+        self.write("work/projects/film/film/film.js", PREVIEW_CLIP_FILM)
+        self.write("work/projects/film/data/motion.json", {"page": "work/projects/film/film/index.html", "duration": 3})
+        with self.opened() as page:
+            page.wait_for_selector(SHOWN_FILM)
+            for frame in (75, 15, 40):
+                self.go(page, frame)
+                self.shot(page, f"{frame}.png", partial(self.has_number, frame - 15))
+        self.assertEqual(self.errors, [])
+
+
+class TextPreviewTests(PreviewTestCase):
+    @override
+    def setUp(self) -> None:
+        super().setUp()
+        (self.project / "data/motion.json").unlink()
+        self.song = self.project / "assets/song.wav"
+        self.song.parent.mkdir(exist_ok=True)
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=440:r=48000:d=3", self.song)
+        self.film: dict[str, Any] = {
+            "duration_s": 3,
+            "size": [1080, 1920],
+            "background": "#101018",
+            "font": self.font(),
+            "music": {"file": self.song.relative_to(self.root).as_posix()},
+            "scenes": [{"start": 0, "end": 1.5, "text": "First"}, {"start": 1.5, "end": 3, "text": "Drugi"}],
+        }
+        self.write("work/projects/film/data/film.json", self.film)
+
+    def test_text_film_plays_its_draft_and_shows_a_change_at_the_same_second(self) -> None:
+        with self.opened() as page:
+            page.wait_for_selector("#play:enabled", timeout=60_000)
+            self.go(page, 60)
+            first = self.shot(page, "first.png", lambda _: True)
+            scenes = [self.film["scenes"][0], self.film["scenes"][1] | {"text": "Zmiana ą", "y": 300}]
+            self.write("work/projects/film/data/film.json", self.film | {"scenes": scenes})
+            page.wait_for_selector("#still:visible")
+            still = self.shot(page, "still.png", lambda file: not self.like(first, 1)(file))
+            page.wait_for_selector("#play:enabled", timeout=60_000)
+            page.locator("#still").wait_for(state="hidden")
+            self.shot(page, "draft.png", self.like(still, 1))
+            self.assertEqual(self.frame(page), 60)
+            page.click("#play")
+            page.wait_for_selector("#play:text('Play')", timeout=10_000)
+            self.assertEqual(self.frame(page), 89)
+            self.assert_saved_frame(page, 60, "2.00")
+        self.assertEqual(self.errors, [])
+
+    def test_command_that_ends_during_a_draft_leaves_nothing_behind(self) -> None:
+        with self.started() as address, urlopen(f"{address}/state?seen=0") as answer:
+            self.assertEqual(json.loads(answer.read())["name"], "film")
+        self.assertFalse((self.project / "out").exists() and any((self.project / "out").iterdir()))
 
 
 class MotionFilmTests(LiveTestCase):

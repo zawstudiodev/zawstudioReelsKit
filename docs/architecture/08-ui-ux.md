@@ -129,7 +129,7 @@ reels check work/projects/my-film --json
 - Compare the `code`, never the `text`. A text can be improved in any release, a code stays the same. It also does not depend on a
   caption, a name or an error of another program inside the text.
 - The exit codes are the same as without the option. The object is also printed for a wrong argument, an error and Ctrl+C.
-- The object comes at the end of the command. `reels webhook serve --json` prints it when the receiver stops.
+- The object comes at the end of the command. `reels webhook serve --json` and `reels preview --json` print it when their server stops.
 - Standard output holds nothing but the object, and failures and warnings are in it too. What other programs print, for example a tool
   that `score.py` starts, goes to standard error, together with the traceback of an unexpected error.
 - Characters outside ASCII are escaped (`\u017c`), so the object is read correctly in every terminal. Windows paths keep their backslashes.
@@ -144,6 +144,7 @@ reels check work/projects/my-film --json
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
+| `preview` | `address` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
 | `notes` | `notes_file`, `about`, `kind`, and `notes` with `second`, `text`, `scene` and `scene_text` |
 | `flashing` | `film`, `limit_per_s`, and `moments` with `start_s`, `end_s`, `flashes`, `red` and `loops`; `--soften` also gives `softened` with the `film` and `moments` of the copy |
@@ -390,6 +391,8 @@ A new command needs no code for this, because every message that it prints with 
 | `loop.not_checked` | `the loop check stopped: cannot check my-film.mp4: it is damaged, not fully copied or not a video` |
 | `loop.not_saved` | `the loop check saved no preview: No space left on device` |
 | `loop.own_file` | `` my-film.loop.mp4 is not a preview from `reels loop`, so it is not replaced. Rename it, or choose another file for the preview: reels loop my-film.mp4 --out <file>.mp4 `` |
+| `preview.address` | `preview of work/projects/my-film: http://127.0.0.1:8766 (Ctrl+C to stop)` |
+| `preview.port_taken` | `port 8766 is not free. Choose another one with --port, or 0 for any` |
 | `review.newer_project` | `film.json is newer than my-film.mp4: render the film again if the client should see it` |
 | `review.other_length` | `the film lasts 2.0 s and the project says 4 s, so the page lists equal parts of the film and not its scenes` |
 | `review.too_large` | `the page is larger than 20 MB, some mailboxes will refuse it` |
@@ -503,6 +506,22 @@ Render: frames 182/360, 50%, 40.6 frames/s, 0:09 left
 ## Browser
 
 The project page in `site/` is static, without scripts or external fonts. There is no dashboard. Adding one needs a separate decision and a section here.
+
+### Preview page
+
+**Decision:** `reels preview` shows one film on a local page while you change it. The page exists only as long as the command runs.
+It is not a dashboard: it has no list of projects, no history, no account and no settings of its own. A file opened from the disk cannot do this,
+because a browser does not load the modules and shared assets of a film page without a server. The page is in `src/reelskit/preview/page/`, and
+[02-pipeline.md](02-pipeline.md#preview-in-the-browser) describes what it plays.
+
+1. **The film is the page.** Above it stands its name, below it one bar: play, one frame back and forward, the time, the safe zones and a button that saves the frame.
+2. **A change never loses the place.** The new film appears at the same frame, and the old one stays visible until the new one has drawn it.
+3. **A mistake stays readable.** While a file is broken, the last good film stays on the page and the problem stands above it, in the words of `reels check`.
+4. **The kit says what it works on.** A line next to the name tells that the sound or the draft is being made, and where an old one comes from.
+5. **Everyone can use it.** Space plays and pauses, the arrow keys move by one frame, and every control has a label and a visible focus.
+   Colors follow the light or dark setting of the system.
+6. **Only this computer.** The server listens on `127.0.0.1` and has no option for another address, see
+   [the threats](11-security-privacy.md#threats-and-protection).
 
 ### Review page
 

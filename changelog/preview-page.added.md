@@ -1,0 +1,1 @@
+`reels preview <project>` plays the film in your browser and shows every saved change at the same second, usually within a second. The page also moves by single frames, shades the safe zones and saves the shown frame as a PNG.

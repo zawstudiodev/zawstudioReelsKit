@@ -47,6 +47,7 @@ Goal: a film where everything has weight, depth and a reason to move.
 
 5. Build depth: background, middle and foreground move at different speeds. The camera never stops completely.
 6. Look at frames with `reels frames work/projects/<slug> --at 0.2 0.8 1.6` and fix problems before the render.
+   A user who wants to watch while you work can run `reels preview work/projects/<slug>`. It shows every saved change in the browser until Ctrl+C.
 7. Render with `reels render work/projects/<slug> --workers 6`.
 
 ## Rules

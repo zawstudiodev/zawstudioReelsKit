@@ -483,6 +483,8 @@ CATALOGUE = (
             r"preview: reels loop .+ --out <file>\.mp4$"
         ),
     ),
+    ("preview.address", r"^preview of .+: http://127\.0\.0\.1:\d+ \(Ctrl\+C to stop\)$"),
+    ("preview.port_taken", r"^port \d+ is not free\. Choose another one with --port, or 0 for any$"),
     ("review.newer_project", r" is newer than .+: render the film again if the client should see it$"),
     ("review.other_length", r", so the page lists equal parts of the film and not its scenes$"),
     ("review.too_large", r"^the page is larger than \d+ MB, some mailboxes will refuse it$"),

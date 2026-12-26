@@ -10,7 +10,7 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, override
 
-from reelskit.loopback import LoopbackServer
+from reelskit.loopback import FileServer
 from reelskit.motion.access import Access, Refused, film_access
 from reelskit.motion.spec import MotionSpec
 
@@ -50,22 +50,11 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         return
 
 
-class _Server(LoopbackServer):
-    daemon_threads = True
-    request_queue_size = 256
-
-    @override
-    def finish_request(self, request: Any, client_address: Any) -> None:
-        """Stay quiet when the browser leaves before the end of an answer, as it does when an error stops the film."""
-        with contextlib.suppress(ConnectionError):
-            super().finish_request(request, client_address)
-
-
 @contextlib.contextmanager
 def serve(root: Path, spec: MotionSpec) -> Iterator[str]:
     """Serve the files of one film on a random loopback port while the browsers render."""
     access = film_access(root, spec.page, spec.allow_folders)
-    server = _Server(("127.0.0.1", 0), functools.partial(_Handler, access=access))
+    server = FileServer(("127.0.0.1", 0), functools.partial(_Handler, access=access))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}"

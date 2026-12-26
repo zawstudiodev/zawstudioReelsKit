@@ -71,6 +71,12 @@ def _launch(playwright: Any, guard: NetworkGuard) -> Any:
         raise MotionError(f"Chromium is installed but does not start. Run: {fix}\n{str(error)[-1500:]}") from error
 
 
+def page_scripts(root: Path) -> list[str]:
+    """Return what a film page gets before its own scripts, in a render and in the preview."""
+    brand = theme.page_script(root)
+    return [brand] if brand else []
+
+
 class Camera:
     """Headless browser tab that captures the film at arbitrary times.
 
@@ -129,9 +135,8 @@ class Camera:
         self._page.on("requestfailed", self._unanswered.discard)
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
         self._page.on("requestfailed", lambda request: self.errors.append(f"{request.url}: {request.failure}"))
-        self._page.add_init_script(_WATCH_ERRORS)
-        if brand := theme.page_script(Path.cwd()):
-            self._page.add_init_script(brand)
+        for script in (_WATCH_ERRORS, *page_scripts(Path.cwd())):
+            self._page.add_init_script(script)
         self._open_requests: set[Any] = set()
         self._page.on("request", self._open_requests.add)
         self._page.on("requestfinished", self._open_requests.discard)

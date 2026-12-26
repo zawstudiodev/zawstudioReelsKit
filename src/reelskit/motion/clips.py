@@ -10,13 +10,13 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import quote, unquote
 
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.video_input import video_input
 from reelskit.motion.access import CACHE, Access, Refused, film_access, project_folder
-from reelskit.motion.camera import Camera, MotionError
+from reelskit.motion.camera import MotionError
 from reelskit.motion.spec import MotionSpec
 
 HDR_TRANSFERS = frozenset({"arib-std-b67", "smpte2084"})
@@ -32,6 +32,12 @@ BYTES_PER_PIXEL = 1.0
 EARLY_FRAMES = 0.1
 RUN_GAP_S = 1.0
 WAIT_S = 0.1
+
+
+class ClipSource(Protocol):
+    """A film page that names the clip pictures of the given moments."""
+
+    def list_clips(self, times: Sequence[float]) -> list[dict[str, Any]]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,7 +211,7 @@ class ClipPictures:
     _turn: threading.Lock = field(default_factory=threading.Lock)
     _address: Future[str] = field(default_factory=Future)
 
-    def prepare(self, camera: Camera) -> str:
+    def prepare(self, camera: ClipSource) -> str:
         """Return the address of the pictures. The first browser has them cut, and the others wait for it."""
         if self._turn.acquire(blocking=False):
             try:
@@ -219,7 +225,7 @@ class ClipPictures:
             except TimeoutError:
                 self.check()
 
-    def _cut_all(self, camera: Camera) -> str:
+    def _cut_all(self, camera: ClipSource) -> str:
         access = film_access(self.root, self.spec.page, self.spec.allow_folders)
         cuts = [read_cut(clip, access, self.spec.fps) for clip in camera.list_clips(self.times)]
         if self.out is not None:

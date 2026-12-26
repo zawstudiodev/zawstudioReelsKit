@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Preview</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<header>
+<h1 id="name">Preview</h1>
+<p id="work" class="quiet" role="status"></p>
+</header>
+<main>
+<noscript><p class="problem">The preview needs JavaScript.</p></noscript>
+<div id="problems" role="alert"></div>
+<section id="stage" aria-label="Film">
+<div id="screen">
+<video id="film" playsinline preload="auto" hidden></video>
+<img id="still" alt="" hidden>
+<div id="zones" hidden></div>
+</div>
+</section>
+</main>
+<footer>
+<div class="row">
+<button type="button" id="play" class="main" disabled>Play</button>
+<button type="button" id="back" aria-label="One frame back">Frame -</button>
+<button type="button" id="forward" aria-label="One frame forward">Frame +</button>
+<input type="range" id="time" min="0" max="0" step="1" value="0" aria-label="Time">
+<output id="place" class="time" for="time"></output>
+</div>
+<div class="row">
+<label><input type="checkbox" id="show-zones"> <span id="zones-name">Safe zones</span></label>
+<button type="button" id="save">Save this frame</button>
+<span id="status" class="quiet" role="status"></span>
+</div>
+</footer>
+</body>
+</html>

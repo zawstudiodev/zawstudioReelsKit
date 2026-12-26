@@ -159,6 +159,7 @@ NAMED = (
         "{} is not a preview from `reels loop`, so it is not replaced. "
         "Rename it, or choose another file for the preview: reels loop my-film.mp4 --out <file>.mp4",
     ),
+    ("preview.address", "preview of {}: http://127.0.0.1:8766 (Ctrl+C to stop)"),
     ("review.newer_project", "{} is newer than my-film.mp4: render the film again if the client should see it"),
     ("review.too_long", "{} lasts 400 s, a review page holds up to 180 s"),
     ("notes.listed", "{}: 3 notes, in the order of the film"),

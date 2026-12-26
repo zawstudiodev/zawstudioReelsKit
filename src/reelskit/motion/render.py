@@ -11,8 +11,9 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
 from pathlib import Path
-from typing import BinaryIO, cast
+from typing import Any, BinaryIO, cast
 from urllib.parse import quote
 
 from reelskit import progress
@@ -316,6 +317,23 @@ def _clip_pictures(
             check=check,
             out=out,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class _ListedClips:
+    clips: list[dict[str, Any]]
+
+    def list_clips(self, times: Sequence[float]) -> list[dict[str, Any]]:
+        return self.clips
+
+
+@contextlib.contextmanager
+def clip_folder_of(
+    spec: MotionSpec, root: Path, scale: float, clips: list[dict[str, Any]], check: Callable[[], None]
+) -> Iterator[str]:
+    """Cut the clip pictures that a page has already listed. Yield the address of their folder while they exist."""
+    with _clip_pictures(spec, root, scale, (), check) as pictures:
+        yield pictures.prepare(_ListedClips(clips))
 
 
 def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
