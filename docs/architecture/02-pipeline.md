@@ -37,7 +37,7 @@ flowchart LR
 | `reels wave <folder>` | sound | saves the sound with scene changes, captions, beats and places to check as `out/wave.png` |
 | `reels sfx list` | sound | lists the [built-in sound effects](#built-in-sound-effects) and the moments that they fit |
 | `reels sfx play <name>` | sound | plays an effect on this computer; `--seed 1 2 3` plays three variants of it |
-| `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/` of the project |
+| `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/kit/` of the project |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
@@ -492,18 +492,20 @@ They need the motion packages (`python -m pip install -e ".[motion]"`), also for
 
 ```text
 > reels sfx add whoosh work/projects/shop --seed 1 2
-[OK] saved whoosh, seed 1, 0.77 s: work/projects/shop/assets/sfx/whoosh-1.wav
-[OK] saved whoosh, seed 2, 0.68 s: work/projects/shop/assets/sfx/whoosh-2.wav
+[OK] saved whoosh, seed 1, 0.77 s: work/projects/shop/assets/sfx/kit/whoosh-1.wav
+[OK] saved whoosh, seed 2, 0.68 s: work/projects/shop/assets/sfx/kit/whoosh-2.wav
 whoosh-1 is loudest 0.53 s after its start, so start it 0.53 s before its moment
 whoosh-2 is loudest 0.49 s after its start, so start it 0.49 s before its moment
-In film.json: "tracks": [{"file": "work/projects/shop/assets/sfx/whoosh-1.wav", "role": "effect", "scene": "name of the scene", "at": -0.53}]
+In film.json: "tracks": [{"file": "work/projects/shop/assets/sfx/kit/whoosh-1.wav", "role": "effect", "scene": "name of the scene", "at": -0.53}]
 ```
 
 - **Variants:** every `--seed` is another variant of the same effect, so a click that comes back ten times does not sound like a copy. Without it the seed is 1.
 - **The same name and seed give the same sound**, on condition that the versions of NumPy and SciPy are the same. The film plays the saved file, so an update of the kit does not change it.
 - **Start:** `whoosh`, `swipe` and `rise` get louder first, and the command says how long. All other effects start at their moment.
-- **Your files are safe:** when `assets/sfx/` holds another file with this name, the command stops and keeps it. Running the same command again changes nothing.
-- **License:** the folder gets its own `manifest.json`, so `reels check` and `reels credits` know the effects. They are covered by the MIT license of the kit and need no credit in the post.
+  The moment of these three must be at least that long after the start of the film, about half a second for `whoosh` and 1.5 seconds for `rise`.
+- **Your files are safe:** when `assets/sfx/kit/` holds another file with this name, the command stops and keeps it. Running the same command again changes nothing.
+- **License:** the folder `kit` gets its own `manifest.json`, so `reels check` and `reels credits` know the effects. They are covered by the MIT license of the kit and need no credit in the post.
+  Save sounds of other people outside this folder, for example in `assets/sfx/`: their entries in another manifest stay valid there.
 - **Playing** needs `ffplay` from the FFmpeg project, or `afplay`, `paplay` or `aplay` of the system.
 
 A text film plays the saved file through `tracks`. An animated film makes the same sound in its `score.py`:

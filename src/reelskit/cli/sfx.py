@@ -66,7 +66,7 @@ def _start(effect: sfx.SavedEffect) -> float:
 
 def _add(args: argparse.Namespace) -> int:
     pick(EFFECTS, args.name, "effect")
-    if not args.project_dir.is_dir():
+    if not (args.project_dir / "data").is_dir():
         raise FileNotFoundError(f"no such project: {args.project_dir}")
     saved = [sfx.add(args.name, seed, args.project_dir) for seed in args.seed]
     for effect in saved:
@@ -85,7 +85,7 @@ def register(commands: Commands) -> None:
     actions = group.add_subparsers(dest="action", required=True)
     actions.add_parser("list", help="show every effect and the moment that it fits").set_defaults(handler=_list)
     play = actions.add_parser("play", help="play an effect on this computer")
-    add = actions.add_parser("add", help="save an effect as WAV with its license in assets/sfx of a project")
+    add = actions.add_parser("add", help="save an effect as WAV with its license in assets/sfx/kit of a project")
     for action, handler in ((play, _play), (add, _add)):
         action.add_argument("name", help="name from `reels sfx list`")
         action.set_defaults(handler=handler)

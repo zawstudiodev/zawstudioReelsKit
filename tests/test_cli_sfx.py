@@ -11,6 +11,7 @@ from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.project import sfx
+from reelskit.project.assets import sha256_file
 from reelskit.project.licenses import KIT_LICENSE
 from reelskit.sound.library import EFFECTS
 from support import FONT, scene, touch
@@ -51,12 +52,15 @@ class ListTests(SfxCase):
             (("play", "woosh"), "unknown effect 'woosh'. Available: "),
             (("add", "woosh", "reel"), "unknown effect 'woosh'. Available: "),
             (("add", "whoosh", "reel"), "no such project: reel"),
+            (("add", "whoosh", "work/projects"), f"no such project: {Path('work/projects')}"),
         ):
             with self.subTest(words):
+                Path("work/projects/reel/data").mkdir(parents=True, exist_ok=True)
                 code, _, errors = self.run_command("sfx", *words)
                 self.assertEqual(code, 2)
                 self.assertIn(message, errors)
         self.assertFalse(Path("reel").exists())
+        self.assertEqual(list(Path("work/projects").iterdir()), [Path("work/projects/reel")])
 
 
 class PlayTests(SfxCase):
@@ -100,7 +104,7 @@ class AddTests(SfxCase):
         self.assertEqual(sum("is loudest" in line for line in lines), 2)
         tracks = json.loads("{" + lines[-1].removeprefix("In film.json: ") + "}")
         track = tracks["tracks"][0]
-        self.assertEqual(track["file"], "reel/assets/sfx/whoosh-1.wav")
+        self.assertEqual(track["file"], "reel/assets/sfx/kit/whoosh-1.wav")
         self.assertLess(track["at"], -0.3)
         track["scene"] = "menu"
         film.write_text(json.dumps(FILM | tracks), encoding="utf-8")
@@ -109,6 +113,27 @@ class AddTests(SfxCase):
         self.assertEqual(lines[1], "No file in this film needs a credit in the post.")
         self.assertTrue(any(KIT_LICENSE in line for line in lines))
 
+    def test_the_credit_of_another_sound_stays(self) -> None:
+        touch(Path(FONT))
+        door, name = touch(Path("reel/assets/sfx/door.wav"), b"door"), "reel/assets/sfx/door.wav"
+        manifest = Path("reel/assets/manifest.json")
+        entry = {"id": "door", "kind": "music", "path": "sfx/door.wav", "sha256": sha256_file(door)}
+        entry |= {"license": "CC BY 4.0", "title": "Door", "author": "Ada", "source": "https://example.com/door"}
+        manifest.write_text(json.dumps({"version": 1, "assets": [entry]}), encoding="utf-8")
+        film = FILM | {"tracks": [{"file": name, "role": "effect"}]}
+        touch(Path("reel/data/film.json"), json.dumps(film).encode())
+        before = self.run_command("credits", "reel", "--own")
+        self.assertEqual(before[0], 0, before)
+        self.assertTrue(any("Ada" in line for line in before[1]))
+        self.assertEqual(self.run_command("sfx", "add", "click", "reel")[0], 0)
+        self.assertEqual(self.run_command("credits", "reel", "--own"), before)
+        kit = {"file": "reel/assets/sfx/kit/click-1.wav", "role": "effect"}
+        touch(Path("reel/data/film.json"), json.dumps(film | {"tracks": [*film["tracks"], kit]}).encode())
+        code, lines, errors = self.run_command("credits", "reel", "--own")
+        self.assertEqual((code, errors), (0, ""))
+        for text in ("Ada", KIT_LICENSE):
+            self.assertTrue(any(text in line for line in lines), text)
+
     def test_an_animated_film_gets_the_line_for_its_score(self) -> None:
         touch(Path("reel/data/motion.json"), json.dumps({"page": "page.html", "duration": 4}).encode())
         _, lines, _ = self.run_command("sfx", "add", "click", "reel", "--seed", "3")
@@ -116,7 +141,7 @@ class AddTests(SfxCase):
         self.assertFalse(any("is loudest" in line for line in lines))
 
     def test_json_names_the_files_and_their_times(self) -> None:
-        Path("reel").mkdir()
+        Path("reel/data").mkdir(parents=True)
         code, lines, _ = self.run_command("sfx", "add", "rise", "reel", "--json")
         answer = json.loads("\n".join(lines))
         self.assertEqual((code, answer["ok"]), (0, True))

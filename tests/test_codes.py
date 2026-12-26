@@ -774,7 +774,7 @@ class RealMessagesTests(unittest.TestCase):
 
     def test_sfx(self) -> None:
         self.write(film=FILM)
-        saved = sfx.SavedEffect("whoosh", 1, PROJECT / "assets/sfx/whoosh-1.wav", 0.77, 0.53)
+        saved = sfx.SavedEffect("whoosh", 1, PROJECT / "assets/sfx/kit/whoosh-1.wav", 0.77, 0.53)
         self.assertEqual(self.codes("sfx", "add", "woosh", PROJECT), ["name.unknown"])
         self.assertEqual(self.codes("sfx", "add", "whoosh", "none"), ["project.missing"])
         with mock.patch("reelskit.project.sfx.add", return_value=saved):
