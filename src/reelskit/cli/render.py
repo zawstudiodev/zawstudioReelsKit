@@ -190,6 +190,8 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     provider = require_provider(spec.provider)
     span = choose_span(args.start, args.end, spec.duration_s, spec.fps) if _is_preview(args) else None
     _warn_about_length(args.project_dir, spec.fps)
+    if span is None:
+        checks.warn_about_platform(spec, settings.platform)
 
     def job() -> Path:
         _report_voice(spec, root)
@@ -290,6 +292,7 @@ def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
     spec = replace(film.load_spec(path, settings.ratio), fps=settings.fps)
     chosen = [frame_at(second, spec.duration_s, spec.fps).first for second in args.at or ()]
     checks.require_renderable(spec)
+    checks.warn_about_platform(spec, settings.platform)
     frames = chosen or sheet.review_frames(spec, REVIEW_FRAMES)
     zones = settings.platform.zones_for(settings.ratio) if args.zones else None
     sheet.contact_sheet(spec, Path.cwd(), frames, out, zones)

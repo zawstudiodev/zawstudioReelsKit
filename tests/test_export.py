@@ -251,8 +251,10 @@ class ResultTests(ExportCase):
         found = self.exports("--platform", "tiktok,facebook,snapchat", "--ratio", "4:5")
         warnings = {name: export["warnings"] for name, export in found.items()}
         self.assertEqual(warnings["tiktok"], [])
-        self.assertEqual(warnings["facebook"], ["the film is 4:5, facebook asks for 9:16"])
-        self.assertEqual(warnings["snapchat"], ["the film is 4 s long, snapchat needs at least 5 s"])
+        self.assertEqual(warnings["facebook"], ["the film is 4:5, facebook asks for 9:16 for uploads through its API"])
+        self.assertEqual(
+            warnings["snapchat"], ["the film is 4 s long, snapchat needs at least 5 s for uploads through its API"]
+        )
 
     def test_values_of_the_render_and_the_settings_of_every_platform(self) -> None:
         self.write(y=900)

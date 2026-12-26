@@ -18,7 +18,8 @@ def _recommend(args: argparse.Namespace) -> int:
         raise FileNotFoundError(f"no such project: {project}")
     shape = ratio.chosen(args)
     advice = recommend(project, args.content, args.platform, shape)
-    settings = resolve(project, Choice(ratio=shape.name), advice)
+    asked = args.content or args.platform
+    settings = resolve(project, Choice(ratio=shape.name), None if asked else advice)
     platform = PLATFORMS[args.platform] if args.platform else settings.platform
     for problem in (*advice.footage_warnings, *outdated(platform, date.today())):
         console.warning(problem)

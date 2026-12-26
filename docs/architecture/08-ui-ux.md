@@ -314,7 +314,7 @@ A new command needs no code for this, because every message that it prints with 
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |
 | `platform.bitrate` | `4k peaks at 68 Mbps, the limit for instagram is 25 Mbps.` |
-| `platform.length` | `the film is 120 s long, the limit for facebook is 90 s` |
+| `platform.length` | `the film is 120 s long, the limit for facebook is 90 s for uploads through its API` |
 | `platform.ratio` | `the film is 16:9, pinterest asks for 9:16, 4:5 or 1:1` |
 | `platform.shared` | `the platform all stands for instagram, tiktok and youtube, choose another platform for its own limits.` |
 | `platform.no_zones` | `linkedin publishes no covered zones, so the kit uses the ones of the platform all.` |

@@ -5,16 +5,20 @@ from reelskit.delivery.platform_limits import film_conflicts, origin, outdated
 from reelskit.delivery.profiles import PLATFORMS, RATIOS
 from reelskit.standards import MAX_DURATION_S, MIN_DURATION_S, PLATFORM_MAX_AGE_DAYS
 
+API = "for uploads through its API"
+
 
 class FilmTests(unittest.TestCase):
     def test_length_and_shape_are_compared_with_the_platform(self) -> None:
         for name, ratio, length, expected in (
             ("facebook", "9:16", 90, []),
-            ("facebook", "9:16", 90.5, ["the film is 90.5 s long, the limit for facebook is 90 s"]),
+            ("facebook", "9:16", 90.5, [f"the film is 90.5 s long, the limit for facebook is 90 s {API}"]),
             ("pinterest", "4:5", 4, []),
             ("pinterest", "4:5", 3, ["the film is 3 s long, pinterest needs at least 4 s"]),
             ("pinterest", "16:9", 30, ["the film is 16:9, pinterest asks for 9:16, 4:5 or 1:1"]),
-            ("facebook", "1:1", None, ["the film is 1:1, facebook asks for 9:16"]),
+            ("facebook", "1:1", None, [f"the film is 1:1, facebook asks for 9:16 {API}"]),
+            ("snapchat", "9:16", 4, [f"the film is 4 s long, snapchat needs at least 5 s {API}"]),
+            ("linkedin", "9:16", 700, ["the film is 700 s long, the limit for linkedin is 600 s for videos of a Page"]),
             ("x", "16:9", 180, []),
         ):
             with self.subTest(name, ratio=ratio, length=length):

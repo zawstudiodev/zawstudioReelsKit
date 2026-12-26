@@ -85,7 +85,7 @@ Checked on 2026-12-22. No official page with the crop was found, so `reels cover
 
 ## 6. Zones covered by the apps
 
-Instagram, YouTube and TikTok were checked on 2026-12-22, the others on 2026-12-25. Only Pinterest and Snapchat publish zones for normal posts, the other sources describe **ads**.
+Instagram, YouTube and TikTok were checked on 2026-12-22, the others on 2026-12-25. Only Pinterest publishes zones for normal posts, the other sources describe **ads**.
 Treat the zones as careful estimates and check the finished film in the app.
 
 | Platform | Source says | On 1080 × 1920 |
