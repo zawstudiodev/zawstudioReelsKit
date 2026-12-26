@@ -140,6 +140,8 @@ reels check work/projects/my-film --json
 | `check --deep` | also `texts_outside` with `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
+| `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
+| `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
@@ -212,6 +214,12 @@ A new command needs no code for this, because every message that it prints with 
 | `json.wrong_type` | `film.json: fps must be a whole number` |
 | `json.not_object` | `reel.json: must hold a JSON object` |
 | `json.wrong_value` | `reel.json: allowed_parts item 1: kind must be one of: black, frozen, silent` |
+| `config.syntax` | `reels.toml: invalid TOML: Invalid value (at line 1, column 11). Write a text in quotes, and a Windows folder with / or in single quotes` |
+| `config.unknown_name` | `reels.toml: unknown name platfrom, did you mean platform?` |
+| `config.secret` | `~/reels.toml: a secret does not belong here, move webhook_token to an environment variable, such as REELS_SERVICE_TOKEN` |
+| `config.wrong_value` | `reels.toml: workers must be a whole number, 1 or more` |
+| `config.output_folder` | `reels.toml: output puts the results of work/projects/my-film between its own files, choose another folder` |
+| `config.output_taken` | `the results folder D:/films/offer belongs to D:/shop/work/projects/offer, not to D:/school/work/projects/offer: rename one of the two project folders, or choose another output in reels.toml` |
 | `project.created` | `project created: work/projects/my-film` |
 | `project.next_steps` | `` It already has a short sample film. Next steps:\n1. run `reels render work/projects/my-film` `` |
 | `project.exists` | `project already exists: work/projects/my-film` |
@@ -225,6 +233,11 @@ A new command needs no code for this, because every message that it prints with 
 | `project.not_checked` | `` 1 of them have no valid check, run `reels list` to see them. `` |
 | `project.not_recorded` | `` the result is not saved for `reels list`: cannot write work/analytics/events.jsonl: Permission denied `` |
 | `examples.missing` | `no examples/ here: they are in the main folder of a clone of the repository` |
+| `clean.not_deleted` | `` Nothing is deleted yet. To delete what stopped commands left (2 folders, 260.4 MB): `reels clean --yes` `` |
+| `clean.nothing` | `There is nothing to delete.` |
+| `clean.deleted` | `deleted 2 folders, 260.4 MB` |
+| `clean.failed` | `cannot delete work/projects/my-film/out/.reels-1a2b3c4d: Permission denied` |
+| `clean.folder_missing` | `no such folder: Videos` |
 | `setting.format` | `reel.json: format must be 9:16` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |
@@ -237,7 +250,7 @@ A new command needs no code for this, because every message that it prints with 
 | `margin.bottom` | `title: bottom edge at 1800 px, the apps cover everything below 1248 px` |
 | `element.size` | `title: y and height must be set together` |
 | `film.missing` | `no motion.json or film.json in work/projects/my-film/data` |
-| `film.not_rendered` | `there is no work/projects/my-film/out/my-film.mp4, render the project first or give the path of a film` |
+| `film.not_rendered` | `` there is no work/projects/my-film/out/my-film.mp4, run `reels render work/projects/my-film` first or name another film `` |
 | `film.two_files` | `motion.json is rendered and film.json is not: delete data/motion.json to render film.json` |
 | `film.length_differs` | `different film lengths: 4 s in reel.json (duration_s), 6 s in motion.json (duration). The render uses motion.json, set the same length everywhere` |
 | `film.no_length` | `no length of the film in work/projects/my-film/data, find the reason: reels check work/projects/my-film` |

@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from itertools import accumulate
@@ -21,6 +20,7 @@ from reelskit.film.clips import Part
 from reelskit.film.ducking import film_sound
 from reelskit.film.soundtrack import Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
+from reelskit.work_folder import work_folder
 
 BOX_WORK = 2
 LOGO_FILE = "logo.png"
@@ -177,8 +177,7 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
 @contextmanager
 def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
     """Yield the own sound of the film mixed with the sound of the clips. A film without both gets the plain tone."""
-    with film_sound(spec, root) as own, tempfile.TemporaryDirectory(prefix="reels-sound-") as temporary:
-        folder = Path(temporary)
+    with film_sound(spec, root) as own, work_folder("reels-sound-") as folder:
         if videos := clips.sound_tracks(parts, spec.fps, spec.audio_lufs, folder):
             tracks = [own, *videos] if own else videos
             yield mix(tracks, spec.duration_s, spec.expected_lufs, folder / "mix.wav")
@@ -243,8 +242,7 @@ def _run(
         raise RuntimeError("ffmpeg was not found in PATH")
     out.parent.mkdir(parents=True, exist_ok=True)
     counted = progress.read_frames(first=first_frame)
-    with tempfile.TemporaryDirectory(prefix="reels-render-") as temporary, counted as output:
-        folder = Path(temporary)
+    with work_folder("reels-render-") as folder, counted as output:
         _collect_inputs(spec, root, folder, parts)
         result = subprocess.run(
             _with_graph_file(command, folder),

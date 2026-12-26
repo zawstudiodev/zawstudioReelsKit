@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
 import sys
 from pathlib import Path
@@ -13,17 +12,10 @@ from reelskit.delivery.file_type import require_type
 from reelskit.delivery.footage import Clip, UnusableClipError, probe
 from reelskit.delivery.freshness import changed_input
 from reelskit.project import notes
+from reelskit.project.results import claim_results, finished_film, project_name, results_folder
 from reelskit.project.review import collect, film_id, length_note
+from reelskit.shell import quoted
 from reelskit.standards import MAX_DURATION_S, REVIEW_PAGE_MEGABYTES
-
-
-def _name(project: Path) -> str:
-    """Name the project after its folder, also when the path is ``.``."""
-    return os.path.basename(os.path.abspath(project))
-
-
-def _film(project: Path, name: str) -> Path:
-    return project / "out" / f"{name}.mp4"
 
 
 def _require_project(project: Path) -> None:
@@ -53,12 +45,12 @@ def _warn_about_film(project: Path, film: Path, clip: Clip) -> None:
 def _review(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     _require_project(project)
-    name = _name(project)
-    film: Path = args.film or _film(project, name)
+    name = project_name(project)
+    film: Path = args.film or finished_film(project)
     if not film.is_file():
-        advice = f"run `reels render {project}` first or name a finished film with --film"
+        advice = f"run `reels render {quoted(project)}` first or name a finished film with --film"
         raise FileNotFoundError(f"there is no film to review at {film}: {advice}")
-    out: Path = args.out or project / "out" / f"{name}.review.html"
+    out: Path = args.out or claim_results(project) / f"{name}.review.html"
     require_type(out, ".html")
     clip = _probe(film)
     _warn_about_film(project, film, clip)
@@ -72,15 +64,16 @@ def _review(args: argparse.Namespace) -> int:
         console.warning(f"the page is larger than {REVIEW_PAGE_MEGABYTES} MB, some mailboxes will refuse it")
     console.provide(film=film, file_size_mb=megabytes, width=width, height=height)
     console.success(f"saved the review page, {megabytes:.1f} MB, film {width} x {height}: {out}")
-    console.show(f"Send the file yourself. Notes that come back are read with `reels notes {project} FILE`.")
+    console.show(f"Send the file yourself. Notes that come back are read with `reels notes {quoted(project)} FILE`.")
     return 0
 
 
 def _choose_notes(project: Path, name: str) -> Path:
-    found = notes.saved_files(project / "out", name)
+    folder = results_folder(project)
+    found = notes.saved_files(folder, name)
     if not found:
-        advice = f"save the file you got back there, or name it: `reels notes {project} FILE`"
-        raise FileNotFoundError(f"no notes in {project / 'out'}: {advice}")
+        advice = f"save the file you got back there, or name it: `reels notes {quoted(project)} FILE`"
+        raise FileNotFoundError(f"no notes in {folder}: {advice}")
     if len(found) > 1:
         newest = notes.brief(found[0].name)
         print(f"Note: {len(found)} files with notes in {found[0].parent}, this is the newest: {newest}")
@@ -90,7 +83,7 @@ def _choose_notes(project: Path, name: str) -> Path:
 def _warn_about_notes(found: notes.Notes, project: Path, name: str) -> None:
     if found.project != name:
         console.warning(f'the notes are about "{notes.brief(found.project, 40)}" and not about {name}')
-    film = _film(project, name)
+    film = finished_film(project)
     if film.is_file() and film_id(film) != found.film:
         console.warning(f"the notes are about another version of {film.name}, so their times may not match")
 
@@ -111,7 +104,7 @@ def _values(found: notes.Notes) -> list[dict[str, object]]:
 def _notes(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     _require_project(project)
-    name = _name(project)
+    name = project_name(project)
     path: Path = args.file or _choose_notes(project, name)
     found = notes.load(path)
     _warn_about_notes(found, project, name)

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import tempfile
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from reelskit.film.clip_look import Correction, Look, look_at, lut_problems
 from reelskit.motion import spec as motion
 from reelskit.project.backup import replace_file
 from reelskit.project.json_edit import set_list
+from reelskit.work_folder import work_folder
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,8 +83,7 @@ def _compare(
 ) -> Correction | None:
     """Save the picture and return the correction when there is another clip to compare with."""
     root, found = Path.cwd(), None
-    with tempfile.TemporaryDirectory(prefix="reels-match-") as temporary:
-        folder = Path(temporary)
+    with work_folder("reels-match-") as folder:
         clip, look = _column(args.clip, folder / "clip", Look()), look_at(args.clip, root, spec.corrections, lut)
         others: list[_Column] = []
         if args.to:
