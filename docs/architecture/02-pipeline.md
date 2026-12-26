@@ -19,6 +19,7 @@ flowchart LR
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
+| `reels lint <folder>` | configuration | names the file and line of film page code that gives [unstable frames](03-providers.md#code-that-gives-unstable-frames) |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |

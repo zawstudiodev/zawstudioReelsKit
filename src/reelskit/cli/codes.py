@@ -92,6 +92,19 @@ CATALOGUE = (
         "page.transitions",
         r"^a CSS transition does not play in a film, only its end is shown: .+\. Use tween\(\) or @keyframes instead$",
     ),
+    (
+        "page.unstable",
+        (
+            r"^(([A-Za-z]:)?[^:\"'\n]+\.\w+:\d+: .+, (use random\(seed\) from motion\.js|use the time t of update\(t\)"
+            r"|compare the time t of update\(t\) with a second of the film|draw in update\(t\)"
+            r"|use (tween|clip)\([^)]+\) from motion\.js( for a video and score\.py for a sound)?"
+            r"|delete it so that the picture is there from the first frame|save it next to the film page)"
+            r"|the film page depends on the clock, on chance or on the internet in .+, run `reels lint .+`)$"
+        ),
+    ),
+    ("page.stable", r"^no code that gives unstable frames in \d+ files?$"),
+    ("page.libraries", r"^libraries are not checked, the page loads .+$"),
+    ("page.text_film", r"^film\.json describes a text film, so there is no page code to check\.$"),
     ("page.allowed", r"^(motion\.json allows the film page to use|The film page may also read:) .+$"),
     ("score.failed", r'^([A-Za-z]:)?[^:"\n]+\.(?i:py)(, line \d+)?: \w+: .*$'),
     ("score.no_compose", r"\.(?i:py) has no compose\(\) function$"),

@@ -277,6 +277,17 @@ window.film = { ready: true, seek(t) { document.body.style.background = t >= 1 ?
 LATE_FAILURE = """
 window.film = { ready: true, seek(t) { if (t >= 1) throw new Error('late scene'); } };
 """
+UNSTABLE_FILM = """
+const shade = () => `hsl(${Math.random() * 360} 80% ${20 + Math.random() * 60}%)`;
+const film = document.body;
+const boxes = Array.from({ length: 12 }, () => film.appendChild(document.createElement('div')));
+window.film = {
+  seek() {
+    document.body.style.background = `hsl(${Date.now() % 360} 60% 40%)`;
+    for (const box of boxes) box.style.cssText = `height: 160px; background: ${shade()}`;
+  },
+};
+"""
 STOPPED_RENDER = """
 import _thread, sys, tempfile, threading, time
 from pathlib import Path
@@ -3128,6 +3139,20 @@ class MotionFilmTests(LiveTestCase):
         shared, named = shown_colors(out, 0, ((540, 480), (540, 1440)))
         self.assertGreater(shared[0] - shared[2], 250, "the file from work/assets is not shown")
         self.assertGreater(named[2] - named[0], 250, "the file from work/brand is not shown")
+
+    def test_page_with_chance_and_a_clock_draws_the_same_film_again(self) -> None:
+        self.write("work/projects/motion/film/film.js", UNSTABLE_FILM)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        self.assertIn("2 places", self.reels("render", self.project, *self.preview("1")))
+        first = raw_pictures(self.project / "out/motion.preview.mp4", (18, 32), "rgb24")
+        self.reels("render", self.project, *self.preview("2"))
+        second = raw_pictures(self.project / "out/motion.preview.mp4", (18, 32), "rgb24")
+        self.assertTrue(second == first, "another number of workers gives another film")
+        self.assertGreater(len(set(first)), len(first) // 2)
+
+    @staticmethod
+    def preview(workers: str) -> tuple[str, ...]:
+        return ("--quality", "draft", "--size", "720p", "--from", "0", "--to", "1", "--workers", workers)
 
     def test_page_that_breaks_during_the_film_is_explained(self) -> None:
         self.write("work/projects/motion/film/film.js", LATE_FAILURE)

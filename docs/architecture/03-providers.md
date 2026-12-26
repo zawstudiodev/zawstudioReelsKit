@@ -330,6 +330,39 @@ Tested by hand with version 0.85.0: films with one worker and with three were id
 
 **Why not a video?** A video of the animation has a fixed size, so it is soft at 4K, and an MP4 file with H.264 has no transparency.
 
+### Code that gives unstable frames
+
+A film page draws every frame alone, with several browsers and in any order. Code that depends on the clock, on chance or on the internet
+therefore shows a jump, or another film in the next render. `reels lint <folder>` reads the page and every script, style sheet, page and drawing that it loads, and names the place:
+
+```text
+[FAIL] work/projects/my-film/film/film.js:12: Math.random does not belong to a moment of the film, use random(seed) from motion.js
+[FAIL] work/projects/my-film/film/style.css:4: transition runs in real time and not in the time of the film, use tween(t, at, duration) from motion.js
+```
+
+| It finds | Use instead |
+|---|---|
+| `Math.random`, `crypto.getRandomValues`, `crypto.randomUUID` | `random(seed)` |
+| `Date.now()`, `new Date()`, `performance.now()`, `document.timeline` | the time `t` of `update(t)` |
+| `setTimeout`, `setInterval` | compare `t` with a second of the film |
+| `requestAnimationFrame`, `requestIdleCallback`, `requestVideoFrameCallback` | draw in `update(t)` |
+| `transition` in CSS or set by a script, `<animate>`, `<set>`, `<marquee>` | `tween(t, at, duration)` or [`@keyframes`](#css-animations-in-the-film) |
+| `<video>`, `<audio>`, `new Audio()`, `.play()` | [`clip(parent, file)`](#video-clips-in-the-film) for a video, `score.py` for a sound |
+| `loading="lazy"` | delete it, so the picture is there from the first frame |
+| a script, style, font or picture from the internet, without an entry in `allow_network` | a file next to the page |
+
+- **Exit code.** `reels lint` ends with `1` when it finds something. `reels check` shows the same lines as `[WARN]`, and `reels render` says in one line how many places there are.
+- **Allow a line.** Write `reels-ok` in a comment of the line, or alone in the line before it, with the reason: `const start = Date.now(); // reels-ok: only for the log`.
+  In HTML it is `<!-- reels-ok -->`, and in CSS `/* reels-ok */`.
+- **Not read.** Comments and texts are no code, so a caption with the words `Math.random` is no finding. Files in `lib`, `libs`, `vendor` and `node_modules` and files that end with `.min.js` are only named,
+  because the timers of a library may never run in the film. The command reads code and does not run it, so it cannot see a name that is put together by a script.
+
+**Second protection.** During a render the clock and chance of the page stand still, whatever the code asks for:
+
+- `Date.now()`, `new Date()` and `Date()` always give 1 January 2000, 12:00 UTC. A date with a value, such as `new Date('2026-12-24')`, works as usual. Write the date that the film should show, because today's date is not there.
+- `Math.random()` starts again at each moment of the film. A moment gets the same numbers in every render, whatever the number of workers, but the numbers change from frame to frame. `random(seed)` keeps one value for the whole film.
+- `performance.now()` and the timers of the browser are not changed, because a page or a library can wait for them while it loads. `reels lint` finds them.
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:

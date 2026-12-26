@@ -1,0 +1,1 @@
+`reels lint` finds code in the page of an animated film that depends on the clock, on chance or on the internet, and names the file, the line and the replacement. During a render `Date` and `Math.random` of the page now give the same values every time.

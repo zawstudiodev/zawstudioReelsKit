@@ -22,6 +22,7 @@ from reelskit.cli import (
     flashing,
     footage,
     integrations,
+    lint,
     loop,
     match,
     overview,
@@ -42,6 +43,7 @@ from reelskit.cli.json_output import Parser, print_json, take_option
 COMMAND_GROUPS = (
     project,
     schema,
+    lint,
     overview,
     clean,
     config,

@@ -13,6 +13,7 @@ from reelskit.cli.overview import record_check
 from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
+from reelskit.motion.lint import look_at_page
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
 from reelskit.project.config import check_project, film_length, warnings
@@ -57,11 +58,13 @@ def _check(args: argparse.Namespace) -> int:
     found = ratio.find_in(ratios, partial(check_project, project, given=given))
     problems = ratio.messages(found)
     motion = project / "data" / "motion.json"
-    if not problems and motion.is_file():
-        name_access(load_spec(motion))
     if not problems and (path := engine_file(project)):
         params.choose(args, path)
     notes = [] if problems else ratio.messages(ratio.find_in(ratios, partial(warnings, project, given=given)))
+    if not problems and motion.is_file():
+        spec = load_spec(motion)
+        name_access(spec)
+        notes += map(str, look_at_page(spec, Path.cwd()).findings)
     for note in notes:
         console.warning(note)
     target = None if problems else planned_target(project)

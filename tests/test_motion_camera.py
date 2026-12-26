@@ -383,7 +383,7 @@ class SeekTests(unittest.TestCase):
     def test_page_gets_the_moment_and_a_time_limit(self) -> None:
         self.session.send.return_value = {"result": {"type": "undefined"}}
         self.camera._seek(1.25)
-        command = {"expression": "void window.film.seek(1.25)", "timeout": SEEK_TIMEOUT_MS}
+        command = {"expression": "filmRandom(1.25); void window.film.seek(1.25)", "timeout": SEEK_TIMEOUT_MS}
         self.session.send.assert_called_once_with("Runtime.evaluate", command)
 
     def test_error_of_the_page_is_explained(self) -> None:
@@ -439,7 +439,7 @@ class ClipTests(unittest.TestCase):
         self.assertEqual(
             self.calls, ["start 30", "open /cache", "Runtime.evaluate", "draw 30000", "Page.captureScreenshot"]
         )
-        command = {"expression": "void window.filmClips.seek(1)", "timeout": SEEK_TIMEOUT_MS}
+        command = {"expression": "filmRandom(1); void window.filmClips.seek(1)", "timeout": SEEK_TIMEOUT_MS}
         self.assertEqual(self.session.send.call_args_list[0].args, ("Runtime.evaluate", command))
 
     def test_film_without_clips_is_captured_as_before(self) -> None:
@@ -450,7 +450,8 @@ class ClipTests(unittest.TestCase):
         self.assertEqual(camera.shoot(1), b"ok")
         cut.assert_not_called()
         self.assertEqual(self.calls, ["start 30"])
-        self.assertEqual(self.session.send.call_args_list[0].args[1]["expression"], "void window.film.seek(1)")
+        expression = self.session.send.call_args_list[0].args[1]["expression"]
+        self.assertEqual(expression, "filmRandom(1); void window.film.seek(1)")
 
     def test_moments_are_listed_without_a_screenshot(self) -> None:
         self.camera(lambda camera: camera.list_clips([0.5, 1.0])[0]["path"])

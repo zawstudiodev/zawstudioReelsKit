@@ -14,6 +14,7 @@ from reelskit.cli import (
     checks,
     console,
     json_data,
+    lint,
     params,
     platforms,
     ratio,
@@ -204,6 +205,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     checks.require_renderable(spec)
     target = loudness_target(args.project_dir, settings.platform)
     spec = with_target(spec, target)
+    lint.warn(args.project_dir, spec)
     span = choose_span(args.start, args.end, spec.duration, spec.fps) if _is_preview(args) else None
     size, quality, workers = settings.size, settings.quality, args.workers or choose("workers").value
     warn = partial(_warn_about_length, args.project_dir, spec.fps)

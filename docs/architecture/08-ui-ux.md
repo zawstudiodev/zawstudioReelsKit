@@ -157,6 +157,7 @@ reels check work/projects/my-film --json
 | `check --deep` | also `texts_outside` with `ratio`, `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `schema` | `schemas` with `file` and `schema_file`; with the name of a file its `schema`; with `--out` only the saved `files` |
+| `lint` | `film_file`, `files` that were read, `libraries` that were not, and `findings` with `file`, `line`, `rule`, `code` and `advice` |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, the files in the `cache` with `path`, `bytes` and `changed_at`, and `deleted` with `deleted_bytes` |
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
@@ -228,6 +229,10 @@ A new command needs no code for this, because every message that it prints with 
 | `page.network_address` | `motion.json: allow_network item 1 must be only a scheme and a host, such as https://example.com, not https://example.com/page` |
 | `page.animations` | `these animations of the page follow the film time from the start of their scene: drop, spin.` |
 | `page.transitions` | `a CSS transition does not play in a film, only its end is shown: opacity. Use tween() or @keyframes instead` |
+| `page.unstable` | `work/projects/my-film/film/film.js:12: Math.random does not belong to a moment of the film, use random(seed) from motion.js` |
+| `page.stable` | `no code that gives unstable frames in 3 files` |
+| `page.libraries` | `libraries are not checked, the page loads work/projects/my-film/film/vendor/three.module.js` |
+| `page.text_film` | `film.json describes a text film, so there is no page code to check.` |
 | `page.allowed` | `motion.json allows the film page to use https://example.com` |
 | `score.failed` | `score.py, line 12: NameError: name 'note' is not defined` |
 | `score.no_compose` | `score.py has no compose() function` |
