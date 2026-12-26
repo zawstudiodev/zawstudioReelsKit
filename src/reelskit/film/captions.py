@@ -9,6 +9,7 @@ from reelskit.film.layout import TextBlock, line_widths
 from reelskit.film.spec import Captions, FilmSpec, Scene
 from reelskit.project import captions
 from reelskit.project.margins import Element, covered, violations
+from reelskit.project.mask import shown as as_shown
 from reelskit.schema import SpecError
 from reelskit.standards import DEFAULT_LINE_HEIGHT, LAYOUT_SIZE, MAX_TEXT_SIZE, MIN_TEXT_SIZE
 
@@ -43,11 +44,11 @@ def _scene(style: Captions, caption: captions.Caption) -> CaptionScene:
 
 
 def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
-    """Add the captions as the last scenes, which paints them above everything else."""
+    """Add the captions with hidden words as the last scenes, which paints them above everything else."""
     style = spec.captions
     if style is None:
         return spec
-    shown = tuple(_scene(style, caption) for caption in captions.load(root / style.file))
+    shown = tuple(_scene(style, caption) for caption in as_shown(spec.mask, captions.load(root / style.file)))
     return replace(spec, scenes=spec.scenes + shown, captions=None)
 
 
@@ -134,7 +135,7 @@ def caption_blocks(spec: FilmSpec, root: Path) -> dict[str, CaptionScene]:
     items, _ = _load(spec.captions.file, root)
     return {
         _name(number, caption): _scene(spec.captions, caption)
-        for number, caption in enumerate(items, start=1)
+        for number, caption in enumerate(as_shown(spec.mask, items), start=1)
         if _lines(caption) and 0 <= caption.start < caption.end
     }
 
@@ -152,6 +153,7 @@ def caption_problems(spec: FilmSpec, root: Path) -> list[str]:
     items, problems = _load(style.file, root)
     found = captions.text_problems(items) + captions.timing_problems(items, spec.duration_s)
     problems += [f"{Path(style.file).name}: {problem}" for problem in found]
+    items = as_shown(spec.mask, items)
     if font is not None:
         problems += [f"captions: {problem}" for problem in captions.font_problems(items, root, [file])]
     return problems + _layout_problems(style, items, font)
@@ -161,7 +163,7 @@ def covered_captions(spec: FilmSpec, root: Path, platform: Platform) -> list[str
     """List captions under the interface of a platform. Those with the same number of lines share one message."""
     if spec.captions is None or spec.composition is not None:
         return []
-    items, _ = _load(spec.captions.file, root)
+    items = as_shown(spec.mask, _load(spec.captions.file, root)[0])
     rows: dict[float | None, list[Element]] = {}
     for element in _elements(spec.captions, items, None):
         rows.setdefault(element.height, []).append(element)

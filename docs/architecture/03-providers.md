@@ -203,6 +203,7 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
 - **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
 - **Progress** counts the captured frames, but it has no time left: HyperFrames encodes the frames afterwards, and that can take longer than the capture.
 - `scenes`, `logo`, `audio`, `voice`, `music` and `captions` are not used with a composition, and its page does not get the variables of the brand theme.
+- The kit cannot [hide words](02-pipeline.md#datamaskjson) in a composition, so `reels check` and `reels render` stop when `data/mask.json` lists words.
 - Telemetry and update checks of HyperFrames are turned off during a render. It leaves a `.hyperframes` folder next to the page.
 - **Review sheet:** `reels frames` takes all pictures with one `hyperframes snapshot`, which starts the browser once.
   The kit turns off the browser that this command would keep open in the background afterwards.

@@ -18,6 +18,7 @@ from reelskit.project.captions import (
     save,
     text_problems,
     timing_problems,
+    word_places,
 )
 from reelskit.project.config import check_project, warnings
 from support import scene, tiny_font, touch
@@ -151,6 +152,17 @@ class TextTests(unittest.TestCase):
                 caption = Caption(0, 1, " one two\nthree ", tuple(Word(text, 0) for text in texts))
                 problem = "caption 1 (0:00.000 to 0:01.000): words must hold every word of the text in the same order"
                 self.assertEqual(text_problems([caption]), [] if fits else [problem])
+
+    def test_every_word_has_a_place_in_the_text(self) -> None:
+        text = " one two\nthree "
+        for words, expected in (
+            (("one", "two", "three"), [slice(1, 4), slice(5, 8), slice(9, 14)]),
+            (("one two", "th", "ree"), [slice(1, 8), slice(9, 11), slice(11, 14)]),
+            (("one", "two"), None),
+            (("two", "one", "three"), None),
+        ):
+            with self.subTest(words=words):
+                self.assertEqual(word_places(text, words), expected)
 
 
 class ReadingTests(unittest.TestCase):

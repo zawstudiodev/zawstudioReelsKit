@@ -295,6 +295,15 @@ class ConfigTests(unittest.TestCase):
             ["film.json: scenes item 1: start must be a number"],
         )
 
+    def test_list_of_masked_words_is_checked_with_and_without_a_film(self) -> None:
+        path = touch(self.project / "data" / "mask.json", b'{"words": ["damn"], "style": "blur"}')
+        problem = "mask.json: style must be stars or first-letter, not 'blur'"
+        self.assertEqual(check_project(self.project), [problem])
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "none.ttf"}
+        self.assertEqual(self.film_problems(film | {"scenes": [scene()]}), [problem])
+        path.write_text('{"words": ["damn"]}', encoding="utf-8")
+        self.assertIn("mask.json hides nothing", "".join(warnings(self.project)))
+
     def test_valid_film_passes(self) -> None:
         self.enterContext(contextlib.chdir(self.project))
         touch(self.project / "Main.ttf")

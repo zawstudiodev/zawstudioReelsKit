@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 
 from reelskit.motion import access
 from reelskit.motion.network import address_problems
 from reelskit.project import theme
+from reelskit.project.mask import WordMask
+from reelskit.project.mask import load as load_mask
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MAX_LUFS, MIN_DURATION_S, MIN_LUFS, TARGET_LUFS
 
@@ -32,6 +34,11 @@ class MotionSpec:
     allow_folders: tuple[str, ...] = ()
 
     @property
+    def mask(self) -> WordMask | None:
+        """The words that the film hides. They have a file of their own, so ``motion.json`` cannot set them."""
+        return None
+
+    @property
     def frames(self) -> int:
         return round(self.duration * self.fps)
 
@@ -40,7 +47,13 @@ class MotionSpec:
         return [(frame + index / self.samples * self.shutter) / self.fps for index in range(self.samples)]
 
 
+@dataclass(frozen=True, slots=True)
+class MaskedMotion(MotionSpec):
+    mask: WordMask | None = None
+
+
 def load_spec(path: Path) -> MotionSpec:
+    """Read an animated film with the words that it hides."""
     spec = build(MotionSpec, read_object(path), path.name)
     rules = {
         "duration must be greater than 0": spec.duration > 0,
@@ -50,7 +63,10 @@ def load_spec(path: Path) -> MotionSpec:
     }
     if broken := [f"{path.name}: {rule}" for rule, met in rules.items() if not met]:
         raise SpecError(broken)
-    return spec
+    mask = load_mask(path)
+    if mask is None:
+        return spec
+    return MaskedMotion(**{field.name: getattr(spec, field.name) for field in fields(spec)}, mask=mask)
 
 
 def problems(spec: MotionSpec, root: Path) -> list[str]:
@@ -66,6 +82,8 @@ def problems(spec: MotionSpec, root: Path) -> list[str]:
     for source in (spec.page, spec.score):
         if source is not None and not (root / source).is_file():
             found.append(f"motion.json: missing file {source}")
+    if spec.mask:
+        found += spec.mask.problems(spec.duration)
     found += address_problems(spec.allow_network)
     if spec.score is not None and Path(spec.score).suffix.lower() != ".py":
         found.append(f"motion.json: score must be a Python file with a compose() function, not {spec.score}")

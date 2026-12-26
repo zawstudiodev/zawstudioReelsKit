@@ -18,7 +18,7 @@ from reelskit.film.soundtrack import has_sound, tone
 from reelskit.film.spec import FilmSpec
 from reelskit.motion.render import compose_score, packages_fix
 from reelskit.motion.spec import MotionSpec
-from reelskit.project import captions
+from reelskit.project import captions, mask
 from reelskit.project.assets import FILE_TYPES
 from reelskit.project.beats import FILE_NAME as BEATS_FILE
 from reelskit.project.captions import Caption
@@ -127,7 +127,7 @@ def _texts(spec: MotionSpec | FilmSpec, root: Path, data: Path) -> dict[str, lis
     file = root / own.file if own else data / captions.FILE_NAME
     texts = {
         "scenes": [Caption(block.start, block.end, block.text) for block in blocks],
-        "captions": captions.load(file) if file.is_file() else [],
+        "captions": mask.shown(spec.mask, captions.load(file)) if file.is_file() else [],
     }
     return {name: found for name, found in texts.items() if found}
 

@@ -8,7 +8,8 @@ from urllib.request import urlopen
 from reelskit.motion.access import HIDDEN, LINKED, OUTSIDE
 from reelskit.motion.render import _page_url
 from reelskit.motion.server import serve
-from reelskit.motion.spec import MotionSpec
+from reelskit.motion.spec import MaskedMotion, MotionSpec
+from reelskit.project.mask import MaskFile, WordMask
 from support import link, touch
 
 PROJECT = "work/projects/demo"
@@ -47,6 +48,23 @@ class ServerTests(unittest.TestCase):
         dns = patch.object(socket, "getfqdn", side_effect=AssertionError("the server asked DNS"))
         with dns, serve(self.root, self.spec) as base:
             self.assertTrue(base.startswith("http://127.0.0.1:"))
+
+    def test_page_gets_the_captions_without_the_masked_words(self) -> None:
+        source = '{"captions": [{"text": "damn żółć", "start": 1}]}'.encode()
+        captions = touch(self.root / PROJECT / "data/captions.json", source)
+        touch(self.root / PROJECT / "data/words.json", b'["damn"]')
+        touch(self.root / PROJECT / "film.js", b"damn")
+        spec = MaskedMotion(self.spec.page, 1, mask=WordMask(MaskFile(("damn",)), captions))
+        base = f"{self.enterContext(serve(self.root, spec))}/{PROJECT}"
+        with urlopen(f"{base}/data/captions.json?v=2") as answer:
+            self.assertEqual(answer.read(), '{"captions": [{"text": "**** żółć", "start": 1}]}'.encode())
+            self.assertEqual(answer.headers["Content-Type"], "application/json")
+        for name, content in (("data/words.json", b'["damn"]'), ("film.js", b"damn")):
+            with self.subTest(name), urlopen(f"{base}/{name}") as answer:
+                self.assertEqual(answer.read(), content)
+        self.assertEqual(captions.read_bytes(), source)
+        with serve(self.root, self.spec) as plain, urlopen(f"{plain}/{PROJECT}/data/captions.json") as answer:
+            self.assertEqual(answer.read(), source)
 
     def test_browser_that_leaves_early_is_not_reported_as_an_error(self) -> None:
         page = _page_url(self.enterContext(serve(self.root, self.spec)), self.spec)

@@ -14,9 +14,9 @@ from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
 from reelskit.film.captions import with_captions
 from reelskit.film.clips import Part, Source
-from reelskit.film.spec import Clip, FilmSpec
+from reelskit.film.spec import Clip, FilmSpec, load_spec
 from reelskit.film.validation import overlapping_texts
-from reelskit.project.captions import Caption, Word, save
+from reelskit.project.captions import Caption, Word, load, save
 from reelskit.project.config import check_project, warnings
 from reelskit.schema import SpecError
 from support import FONT, film_spec, scene, tiny_font, touch
@@ -291,6 +291,17 @@ class CheckTests(CaptionTestCase):
     def test_wrong_platform_has_only_its_own_message(self) -> None:
         (problem,) = self.check(platform="myspace", y=1300)
         self.assertIn("unknown platform 'myspace'", problem)
+
+    def test_masked_words_are_hidden_in_the_picture_and_in_the_messages(self) -> None:
+        touch(self.root / "reel/data/mask.json", b'{"words": ["words", "Leeds"]}')
+        self.assertIn("characters missing in", self.check()[0])
+        touch(self.root / FONT, tiny_font("abcdefghijklmnopqrstuvwxyzABCFS* 0123456789"))
+        self.assertEqual(self.check(y=1100), [])
+        spec = load_spec(self.root / "reel/data/film.json")
+        *_, first, second = with_captions(spec, self.root).scenes
+        self.assertEqual((first.lines, second.lines), (["First *****", "of the voice"], ["Second"]))
+        self.assertIn("caption 1 'First ***** of the voice'", self.check(y=1300)[0])
+        self.assertEqual(load(self.root / FILE), list(TWO))
 
     def test_captions_need_a_file(self) -> None:
         with self.assertRaisesRegex(SpecError, "captions: missing fields: file"):

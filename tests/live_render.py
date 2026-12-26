@@ -28,6 +28,7 @@ from live_support import (
     STRIPES,
     LiveTestCase,
     bright_rows,
+    distances_where_different,
     numbered_clip,
     picture_distance,
     picture_likeness,
@@ -1281,6 +1282,36 @@ class TextFilmTests(PaletteTestCase):
         self.assertEqual(shown, [0] * 15 + [1] * 21 + [0] * 3 + [2] * 36 + [0] * 45)
         self.assertAlmostEqual(sound_start(out), 0.5, delta=1 / 30)
 
+    def test_masked_word_is_not_seen_and_not_heard(self) -> None:
+        self.track("voice.wav", "volume=0.5", seconds=4)
+        times = {"Some": (0.5, 1.1), "damn": (1.2, 1.6), "bread": (1.7, 2.5)}
+        words = [{"text": word, "start": start, "end": end} for word, (start, end) in times.items()]
+        spoken = {"start": 0.5, "end": 2.5, "text": "Some damn bread", "words": words}
+        typed = {"start": 0.5, "end": 2.5, "text": "Some **** bread"}
+        self.write_captions([], audio={"file": "voice.wav"})
+        captions, listed = "work/projects/text/data/captions.json", "work/projects/text/data/mask.json"
+        pictures: list[Path] = []
+        for caption, hidden in ((spoken, []), (typed, []), (spoken, ["damn"])):
+            self.write(listed, {"words": hidden})
+            sources = [self.write(captions, {"captions": [caption]}), self.root / "voice.wav"]
+            pictures.append(self.root / f"{len(pictures)}.png")
+            self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", pictures[-1])
+        plain, stars, masked = (picture.read_bytes() for picture in pictures)
+        self.assertEqual((masked == plain, masked == stars), (False, True))
+        before = [file.read_bytes() for file in sources]
+        output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
+        self.assertIn("Words are masked at 1 moment", output)
+        self.assertIn("[OK] loudness", output)
+        self.assertEqual([file.read_bytes() for file in sources], before)
+        out = self.project / "out/text.mp4"
+        unmasked, starred = distances_where_different((out, 1), pictures[:2])
+        self.assertLess(starred, unmasked / 5)
+        voice, bleep = (sound_levels(out, ",".join([f"{side}=f=600"] * 6)) for side in ("lowpass", "highpass"))
+        self.assertLess(max(voice[112:168]), voice[50] - 40)
+        self.assertGreater(min(bleep[112:168]), max(bleep[20:105]) + 30)
+        for part in (voice[20:106], voice[175:280]):
+            self.assertLess(max(part) - min(part), 1)
+
     def test_cover_shows_the_caption_of_its_moment(self) -> None:
         self.write_captions([(0.5, 1, "MMMMMMMM"), (1, 1.5, "MMMMMMMM\nMMMMMMMM")])
         for moment, size, lines in (("0.4", "720p", 0), ("0.99", "1080p", 1), ("1", "4k", 2)):
@@ -1996,6 +2027,32 @@ class MotionFilmTests(LiveTestCase):
         self.assertGreater(bright_2, bright_1 * 1.5)
         self.assertLess(dim_2, dim_1 / 3)
         self.assertEqual((bright_3, dim_3), (0, 0), "a caption stays after its time")
+
+    def test_masked_word_is_not_seen_and_not_heard(self) -> None:
+        score = "work/projects/motion/film/score.py"
+        self.write(score, SHORT_SCORE.replace("(48000)", "(3 * 48000)"))
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "score": score})
+        self.write("work/projects/motion/film/film.js", CAPTION_FILM)
+        self.write("work/projects/motion/film/style.css", CAPTION_STYLE)
+        pictures: list[Path] = []
+        for word, hidden in (("damn", []), ("d***", []), ("damn", ["damn"])):
+            words = [{"text": "Oh", "start": 0.2, "end": 0.6}, {"text": word, "start": 0.8, "end": 1.1}]
+            caption = {"start": 0.2, "end": 1.2, "text": f"Oh {word}", "words": words}
+            self.write("work/projects/motion/data/captions.json", {"captions": [caption]})
+            rules = {"words": hidden, "style": "first-letter", "sound": "mute"}
+            self.write("work/projects/motion/data/mask.json", rules)
+            pictures.append(self.root / f"{len(pictures)}.png")
+            self.reels("cover", self.project, "--at", "1", "--size", "720p", "--out", pictures[-1])
+        plain, stars, masked = (picture.read_bytes() for picture in pictures)
+        self.assertEqual((masked == plain, masked == stars), (False, True))
+        part = ("--from", "0.5", "--to", "1.5", "--quality", "draft", "--size", "720p", "--workers", "2")
+        self.assertIn("Words are masked at 1 moment", self.reels("render", self.project, *part))
+        film = self.project / "out/motion.preview.mp4"
+        unmasked, starred = distances_where_different((film, 0.5), pictures[:2])
+        self.assertLess(starred, unmasked / 5)
+        sound = sound_levels(film, "anull")
+        self.assertLess(max(sound[23:67]), -90)
+        self.assertGreater(min(*sound[5:16], *sound[74:95]), -25)
 
     def test_split_keeps_each_visible_character_whole(self) -> None:
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})

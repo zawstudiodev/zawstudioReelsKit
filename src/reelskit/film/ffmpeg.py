@@ -19,6 +19,7 @@ from reelskit.film import clips
 from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clips import Part
 from reelskit.film.ducking import film_sound
+from reelskit.film.masked_sound import without_words
 from reelskit.film.soundtrack import Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
 
@@ -174,7 +175,7 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path) -> None:
 
 
 @contextmanager
-def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
+def _whole_sound(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
     """Yield the own sound of the film mixed with the sound of the clips. A film without both gets the plain tone."""
     with film_sound(spec, root) as own, tempfile.TemporaryDirectory(prefix="reels-sound-") as temporary:
         folder = Path(temporary)
@@ -183,6 +184,13 @@ def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Tr
             yield mix(tracks, spec.duration_s, spec.expected_lufs, folder / "mix.wav")
         else:
             yield own
+
+
+@contextmanager
+def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
+    """Yield the finished sound of the film without its masked words."""
+    with _whole_sound(spec, root, parts) as track, tempfile.TemporaryDirectory(prefix="reels-masked-") as folder:
+        yield track and without_words(track, spec.mask, spec.duration_s, spec.expected_lufs, Path(folder))
 
 
 def _work(spec: FilmSpec, frames: range) -> list[float]:

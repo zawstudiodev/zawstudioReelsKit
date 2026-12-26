@@ -120,6 +120,18 @@ def picture_distance(first: tuple[Path, float], second: tuple[Path, float]) -> f
     return statistics.fmean(abs(a - b) for a, b in zip(*pictures, strict=True))
 
 
+def distances_where_different(film: tuple[Path, float], pictures: Iterable[Path]) -> list[float]:
+    """Return how far one moment of a film is from each picture, only at the places where the pictures differ.
+
+    A film and a picture can differ by 2 in the whole frame, because ffmpeg rounds their colors differently on macOS.
+    That is more than one changed word makes in the mean of a whole frame.
+    """
+    shown = raw_picture(*film, (90, 160))
+    drawn = [raw_picture(picture, 0, (90, 160)) for picture in pictures]
+    places = [place for place, values in enumerate(zip(*drawn, strict=True)) if len(set(values)) > 1]
+    return [statistics.fmean(abs(shown[place] - picture[place]) for place in places) for picture in drawn]
+
+
 def picture_likeness(first: bytes, second: bytes) -> float:
     """Return the PSNR of two raw pictures in dB. Above 30 dB they are hard to tell apart."""
     noise = statistics.fmean((a - b) ** 2 for a, b in zip(first, second, strict=True))

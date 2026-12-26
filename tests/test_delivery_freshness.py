@@ -36,6 +36,11 @@ class ChangedInputTests(unittest.TestCase):
         self.file("shared/logo.png", 0)
         self.assertIsNone(self.changed())
 
+    def test_new_list_of_masked_words_makes_the_film_old(self) -> None:
+        self.assertIsNone(self.changed())
+        words = self.file("projects/reel/data/mask.json", 5, '{"words": ["damn"]}')
+        self.assertEqual(self.changed(), words)
+
     def test_newest_changed_file_of_the_project_is_named(self) -> None:
         self.file("projects/reel/data/captions.json", 5)
         page = self.file("projects/reel/film/parts/zażółć.js", 9)

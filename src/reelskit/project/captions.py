@@ -3,7 +3,7 @@ from __future__ import annotations
 import codecs
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -104,14 +104,24 @@ def parse_srt(text: str) -> tuple[list[Caption], list[str]]:
     return captions, problems
 
 
+def word_places(text: str, words: Sequence[str]) -> list[slice] | None:
+    """Return where each word stands in a text, or None when the words do not make up the text in their order.
+
+    Only spaces and line breaks may stand between them.
+    """
+    places: list[slice] = []
+    end = 0
+    for word in words:
+        start = len(text) - len(text[end:].lstrip())
+        if not word or not text.startswith(word, start):
+            return None
+        end = start + len(word)
+        places.append(slice(start, end))
+    return None if text[end:].strip() else places
+
+
 def _words_fit(caption: Caption) -> bool:
-    """Tell if the words make up the text in their order. Only spaces and line breaks may stand between them."""
-    rest = caption.text.lstrip()
-    for word in caption.words:
-        if not word.text or not rest.startswith(word.text):
-            return False
-        rest = rest.removeprefix(word.text).lstrip()
-    return not (caption.words and rest)
+    return not caption.words or word_places(caption.text, [word.text for word in caption.words]) is not None
 
 
 def text_problems(captions: list[Caption]) -> list[str]:

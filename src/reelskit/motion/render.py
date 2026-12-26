@@ -21,6 +21,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
+from reelskit.film.masked_sound import save_without_words
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.score import run_score
@@ -319,6 +320,7 @@ def _clip_pictures(
 
 
 def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
+    """Save the sound of the film without its masked words, or return None for a film without a score."""
     if spec.score is None:
         return None
     progress.start("sound")
@@ -326,9 +328,11 @@ def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
 
     sound = run_score(root / spec.score, spec.score)
     try:
-        return write_wav(target, sound)
+        saved = write_wav(target, sound)
     except (TypeError, ValueError) as error:
         raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
+    save_without_words(saved, spec.mask, spec.duration)
+    return saved
 
 
 def render(

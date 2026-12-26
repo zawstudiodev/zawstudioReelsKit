@@ -6,7 +6,9 @@ from typing import Any
 
 from reelskit.film.validation import validate_film
 from reelskit.motion.spec import MotionSpec, load_spec, problems
+from reelskit.project.captions import Caption, save
 from reelskit.project.config import warnings
+from reelskit.project.mask import MaskFile, WordMask
 from support import ROOT, film_spec, scene, touch
 
 
@@ -46,6 +48,19 @@ class MotionSpecTests(unittest.TestCase):
         for value, message in (("brand", "must be a list"), ([1], "item 1 must be text")):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, f"allow_folders {message}$"):
                 self.load(page="a.html", duration=1, allow_folders=value)
+
+    def test_list_of_masked_words_next_to_the_film_belongs_to_it(self) -> None:
+        touch(self.root / "a.html")
+        self.assertIsNone(self.load(page="a.html", duration=4).mask)
+        touch(self.root / "mask.json", b'{"words": ["damn"]}')
+        spec = self.load(page="a.html", duration=4, fps=30)
+        self.assertEqual(spec.mask, WordMask(MaskFile(("damn",)), self.root / "captions.json"))
+        self.assertEqual((spec.page, spec.fps, problems(spec, self.root)), ("a.html", 30, []))
+        save(self.root / "captions.json", [Caption(3, 5, "damn")])
+        [problem] = problems(spec, self.root)
+        self.assertRegex(problem, r"^captions\.json: caption 1 .* ends after")
+        with self.assertRaisesRegex(ValueError, "unknown field"):
+            self.load(page="a.html", duration=4, mask={"words": ["damn"]})
 
     def test_samples_stay_inside_the_open_shutter(self) -> None:
         times = MotionSpec("a.html", 1, fps=60, samples=5, shutter=0.5).sample_times(30)

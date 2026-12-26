@@ -2,10 +2,12 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from reelskit.motion.render import compose_score
 from reelskit.motion.score import run_score
-from reelskit.motion.spec import MotionSpec
+from reelskit.motion.spec import MaskedMotion, MotionSpec
+from reelskit.project.mask import MaskFile, WordMask
 from support import touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
@@ -38,6 +40,16 @@ class ScoreTests(unittest.TestCase):
         touch(self.file, b"volume = 1\ndef compose(:\n    pass\n")
         with self.assertRaisesRegex(ValueError, r"\(score\.py, line 2\)"):
             run_score(self.file, "film/score.py")
+
+    @unittest.skipUnless(HAS_NUMPY, "numpy is not installed")
+    def test_masked_words_leave_the_saved_sound(self) -> None:
+        touch(self.file, b"def compose():\n    return [0.1, 0.2]\n")
+        target = self.file.with_suffix(".wav")
+        mask = WordMask(MaskFile(("damn",)), self.file.with_name("captions.json"))
+        with mock.patch("reelskit.motion.render.save_without_words") as save_without_words:
+            spec = MaskedMotion("film.html", 3, score="score.py", mask=mask)
+            self.assertEqual(compose_score(spec, self.file.parent, target), target)
+        save_without_words.assert_called_once_with(target, mask, 3)
 
     @unittest.skipUnless(HAS_NUMPY, "numpy is not installed")
     def test_result_that_is_not_a_sound_is_explained(self) -> None:

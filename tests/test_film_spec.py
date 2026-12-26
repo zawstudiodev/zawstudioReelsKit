@@ -5,7 +5,8 @@ from math import log10
 from pathlib import Path
 from typing import Any
 
-from reelskit.film.spec import FilmSpec, Scene, load_spec
+from reelskit.film.spec import FilmSpec, MaskedFilm, Scene, load_spec
+from reelskit.project.mask import MaskFile, WordMask
 from reelskit.schema import SpecError
 from support import FONT, film_spec, scene, touch
 
@@ -125,6 +126,33 @@ class TextsTests(unittest.TestCase):
         spec = film_spec(scenes=[{"start": 0, "end": 2, "texts": texts}, scene()]).scaled(2)
         shown = [(block.size, block.top, block.line_height) for block in spec.blocks.values()]
         self.assertEqual(shown, [(80, 600, 1.5), (192, 576, 1.2), (192, 1720, 1.2)])
+
+
+class MaskTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.data = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.write()
+
+    def write(self, **changes: Any) -> None:
+        film = {"duration_s": 2, "size": [1080, 1920], "background": "#000000", "font": FONT, "scenes": [scene()]}
+        touch(self.data / "film.json", json.dumps(film | changes).encode())
+
+    def test_list_next_to_the_film_belongs_to_it(self) -> None:
+        plain = load_spec(self.data / "film.json")
+        self.assertIsNone(plain.mask)
+        touch(self.data / "mask.json", b'{"words": ["damn"], "sound": "mute"}')
+        rules = MaskFile(("damn",), sound="mute")
+        masked = load_spec(self.data / "film.json")
+        self.assertIsInstance(masked, MaskedFilm)
+        self.assertEqual(masked.mask, WordMask(rules, self.data / "captions.json"))
+        self.assertEqual((masked.scenes, masked.fps), (plain.scenes, plain.fps))
+        self.write(captions={"file": "voice.json"})
+        self.assertEqual(load_spec(self.data / "film.json").mask, WordMask(rules, Path.cwd() / "voice.json"))
+
+    def test_film_file_cannot_hold_the_list(self) -> None:
+        self.write(mask={"words": ["damn"]})
+        with self.assertRaisesRegex(SpecError, "unknown fields: mask"):
+            load_spec(self.data / "film.json")
 
 
 class PlaceTests(unittest.TestCase):

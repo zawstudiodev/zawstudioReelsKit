@@ -119,6 +119,13 @@ QUOTED = (
         "cuts.wrong_value",
         "cuts.json: cuts item 1: file must be a path in the project, for example video/a.mp4, not '{}'",
     ),
+    ("mask.wrong_value", "mask.json: every word needs a letter or a digit, not '{}'"),
+    ("mask.wrong_value", "mask.json: style must be stars or first-letter, not '{}'"),
+    (
+        "mask.not_found",
+        "mask.json: no caption holds '{}', so nothing was hidden for it. Write a word as it stands in captions.json, "
+        "or with a * for any ending",
+    ),
     ("captions.unknown_fields", "captions.json has fields that this version does not know, they stay as they are: {}"),
     ("versions.left_out", "a version is left out: {}"),
     ("flashing.frames", "Frames of these moments (3): {}"),
@@ -142,6 +149,7 @@ NAMED = (
     ("footage.soft_crop", "{}: a full-screen vertical crop is enlarged 1.8 times and looks soft"),
     ("captions.encoding", "{} was read as Windows-1250. Check the special characters."),
     ("cuts.other_file", "{} is not a clip from `reels cut`, so it stays as it is. Choose another --out"),
+    ("mask.other_text", "{} holds 'damn'. Only captions and the sound are masked, so change this text"),
     ("speech.no_words", "no words found in {}, check its sound, --language and --model"),
     ("speech.incomplete", "{} is not a complete speech model, it needs the files config.json, model.bin"),
     (
@@ -489,6 +497,31 @@ class RealMessagesTests(unittest.TestCase):
         ):
             with self.subTest(refused=refused):
                 self.assertEqual(self.codes("captions", PROJECT, *refused), codes)
+
+    def test_masked_words(self) -> None:
+        words = [{"text": "A", "start": 0}, {"text": "B", "start": 1}]
+        spoken = {"captions": [{"start": 0, "end": 2, "text": "A B", "words": words}]}
+        plain, rules = {"captions": [{"start": 0, "end": 2, "text": "A B"}]}, {"words": ["b"]}
+        touch(Path("main.ttf"), tiny_font("AB* "))
+        page = {"film": {"duration_s": 4, "composition": "reel/page.html"}}
+        other = {"film": FILM | {"scenes": [scene(size=90, y=900, text="B")]}}
+        self.assert_check(
+            (
+                ({"mask": {"words": ["*"]}}, ["mask.wrong_value"]),
+                ({"mask": rules | {"style": "x"}}, ["mask.wrong_value"]),
+                ({"mask": rules | {"sound": "x"}}, ["mask.wrong_value"]),
+                (page | {"mask": rules}, ["mask.composition"]),
+                ({"film": FILM, "mask": rules}, ["mask.no_captions", "project.valid"]),
+                ({"film": FILM, "captions": plain}, ["mask.no_times", "project.valid"]),
+                (other | {"captions": spoken}, ["mask.other_text", "project.valid"]),
+                ({"film": FILM, "captions": spoken}, ["project.valid"]),
+            )
+        )
+        self.assertEqual(self.codes("mask", PROJECT), ["mask.moments"])
+        self.write(mask={"words": ["c"]})
+        self.assertEqual(self.codes("mask", PROJECT), ["mask.not_found"])
+        self.write(mask=None)
+        self.assertEqual(self.codes("mask", PROJECT), ["mask.missing"])
 
     def test_speech_models(self) -> None:
         self.enterContext(mock.patch.object(speech_model, "missing_packages", return_value=[]))

@@ -1,12 +1,15 @@
 import struct
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
 from reelskit.film.layout import CHAR_WIDTH_RATIO
-from reelskit.film.spec import FilmSpec
+from reelskit.film.spec import FilmSpec, MaskedFilm, load_spec
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
+from reelskit.project.captions import Caption, Word, save
+from reelskit.project.mask import MaskFile, WordMask
 from reelskit.standards import (
     DEFAULT_FADE_S,
     DEFAULT_LINE_HEIGHT,
@@ -165,6 +168,24 @@ class FilmValidationTests(unittest.TestCase):
         touch(self.root / "film/index.html")
         composed = FilmSpec.from_dict({"duration_s": 5, "composition": "film/index.html"})
         self.assertEqual(validate_film(composed, self.root), [])
+
+    def test_words_cannot_be_hidden_in_a_composition(self) -> None:
+        touch(self.root / "film/index.html")
+        touch(self.root / "film.json", b'{"duration_s": 5, "composition": "film/index.html"}')
+        touch(self.root / "mask.json", b'{"words": ["damn"]}')
+        [problem] = validate_film(load_spec(self.root / "film.json"), self.root)
+        self.assertTrue(problem.startswith("the words of mask.json cannot be hidden in a composition: "), problem)
+
+    def test_masked_film_needs_correct_times_also_without_shown_captions(self) -> None:
+        spoken = Caption(1, 2, "damn good", (Word("damn", 1), Word("good", 1.5)))
+        save(self.root / "captions.json", [spoken])
+        spec = MaskedFilm(15, (1080, 1920), "#000000", FONT, film_spec().scenes)
+        masked = replace(spec, mask=WordMask(MaskFile(("damn",)), self.root / "captions.json"))
+        self.assertEqual(validate_film(masked, self.root), [])
+        save(self.root / "captions.json", [replace(spoken, start=20, end=21)])
+        self.assertEqual(validate_film(spec, self.root), [])
+        self.assertTrue(all(problem.startswith("captions.json: ") for problem in validate_film(masked, self.root)))
+        self.assertNotEqual(validate_film(masked, self.root), [])
 
     def test_box_outside_the_frame_is_reported(self) -> None:
         box = {"x": 1000, "y": 0, "w": 200, "h": 10, "color": "#FFFFFF"}

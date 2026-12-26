@@ -93,6 +93,7 @@ HyperFrames compositions are served by HyperFrames, so these rules do not apply 
 - No telemetry. Events stay on the local disk.
 - An agent does not send data to external services without consent.
 - `reels captions --from-audio` hears a recording on this computer. The only connection it can make is the download of a speech model, after a question.
+- [`data/mask.json`](02-pipeline.md#datamaskjson) hides names and numbers in the film. The recordings, `captions.json` and the list itself still hold them, so do not share these files.
 - Email addresses, phone numbers and client data do not reach the repository or the logs.
 
 ## Limits

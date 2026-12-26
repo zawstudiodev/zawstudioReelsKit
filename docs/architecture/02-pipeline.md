@@ -24,6 +24,7 @@ flowchart LR
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
+| `reels mask <folder>` | captions | lists where the film hides the words of [`data/mask.json`](#datamaskjson), in its captions and in its sound |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
@@ -914,6 +915,67 @@ Fields that the kit does not know, such as `speaker`, stay in the file, although
 The kit does not hear who speaks. `Anna:` does not stop it either, because a sentence can start in the same way: "Remember: check the chain".
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
+
+## `data/mask.json`
+
+A list of words that the film neither shows nor plays, for example a swear word, a surname or a phone number:
+
+```json
+{ "words": ["damn", "Smith*", "555 01 99"], "style": "first-letter", "sound": "bleep" }
+```
+
+| Field | Rule |
+|---|---|
+| `words` | the words to hide. An empty list hides nothing |
+| `style` | what the captions show: `stars` (default) gives `****`, `first-letter` gives `d***` |
+| `sound` | what people hear instead: `bleep` (default) is a short tone, `mute` is silence |
+
+`reels mask <folder>` lists every hidden moment and changes nothing. Compare the list with the film, because a speech model can write a word in another way
+or miss it:
+
+```text
+[WARN] captions.json: masked words without an exact time, so the sound of their whole captions is taken out. `reels captions` with --from-audio finds the time of every word. Captions: 2
+caption  from      to        word       in the film  time
+-------  --------  --------  ---------  -----------  --------------------
+1        0:04.100  0:04.460  damn       d***         of the word
+2        0:08.200  0:09.700  Smith      S****        of the whole caption
+3        0:11.300  0:12.600  555 01 99  *** ** **    of the word
+[OK] words are masked at 3 moments, compare the list with the film
+```
+
+**Only the film changes.** The recordings, `captions.json` and the files that you import keep every word. `reels render`, `frames`, `cover`, `wave` and `review`
+hide the words each time they run, so a shorter list brings a word back.
+
+How a word is found:
+
+- Write a word as it stands in the captions. Capital letters, the signs between words and the line breaks do not matter.
+- Only whole words count, so `damn` does not find `goddamn`. A `*` stands for the rest of a word: `Smith*` also finds `Smithson`, and `*damn*` finds `goddamn`.
+- An entry can have several words, such as `Anna Smith`, also when a new caption starts between them.
+- The digits of a number are found with any signs between them, so `5550199` finds `555 01 99` and `555-01-99`. A number in words needs an entry of its own.
+- A number shows only stars in both styles.
+
+How the sound changes:
+
+- Captions with [word times](#captions-from-a-recording) give the moment. A masked word without an exact time takes the sound of its whole caption with it, with a `[WARN]`.
+- 0.1 s before and after the word is hidden too, because the times of words are never exact. The sound around it fades in 0.02 s.
+- The finished sound is masked, so the music and the clips stop for that moment as well, and no second track still plays the word.
+- The tone has 1000 Hz and is about 6 dB quieter than the film.
+- A short film gets quieter when it loses a loud word, so the rest is raised to the loudness that the film had. When that needs more than 12 dB, nearly nothing but noise is left.
+  The rest then stays as it is, and the [check of the loudness](#checks-after-a-render) reports a quiet film.
+- When you still hear a part of a word, correct its `start` or `end` in `captions.json`.
+
+What it cannot do:
+
+| Case | Result |
+|---|---|
+| a listed word that no caption holds, also because the film has no captions | `[WARN]`, nothing is hidden for it |
+| a listed word in a scene of `film.json`, or in the HTML and JavaScript files of an animated film | `[WARN]` with the place; change that text yourself |
+| a [composition](03-providers.md) in HTML | `[FAIL]`, the kit does not draw its captions |
+| wrong times in `captions.json` | `[FAIL]`, because a word could stay in the sound |
+| a word inside a picture or a video clip, or on the lips of a person | not found |
+
+An animated film gets its captions through the kit: in every `.json` file with a `captions` list that the page reads, the words are already hidden.
+A text film needs a font with the character `*`, and `reels check` names it when it is missing.
 
 ## `data/timeline.json`
 

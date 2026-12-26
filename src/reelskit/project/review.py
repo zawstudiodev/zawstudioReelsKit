@@ -10,7 +10,7 @@ from reelskit.delivery.review_page import SCENE_TEXT_LENGTH, Check, Part, Review
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.film import spec as film
 from reelskit.motion import spec as motion
-from reelskit.project import captions
+from reelskit.project import captions, mask
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.sound.loudness import NoSoundTrackError, analyse, within_target
 from reelskit.standards import MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
@@ -71,7 +71,7 @@ def parts(project: Path, duration: float) -> tuple[str, tuple[Part, ...]]:
     path = engine_file(project)
     if path and path.name == "film.json" and (found := _scenes(film.load_spec(path).scenes, duration)):
         return "scene", found
-    if texts.is_file() and (found := _captions(captions.load(texts), duration)):
+    if texts.is_file() and (found := _captions(mask.shown(mask.load(texts), captions.load(texts)), duration)):
         return "caption", found
     return "part", steps(duration)
 

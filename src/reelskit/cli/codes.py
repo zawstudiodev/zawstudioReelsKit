@@ -443,6 +443,33 @@ CATALOGUE = (
             r"with the clip: \d+(, \d+)*( and \d+ more)?$"
         ),
     ),
+    ("mask.missing", r"^no words in .+, write there what the film hides, for example \{.+\}$"),
+    (
+        "mask.wrong_value",
+        (
+            rf"^({_FIELD})?(every word needs a letter or a digit, not '.*'|style must be \S+ or \S+, not '.*'"
+            r"|sound must be \S+ or \S+, not '.*')$"
+        ),
+    ),
+    (
+        "mask.composition",
+        rf"^{_FILE}the words of mask\.json cannot be hidden in a composition: .+$",
+    ),
+    ("mask.no_captions", r"^mask\.json hides nothing: the film has no captions in .+, make them with .+$"),
+    (
+        "mask.not_found",
+        r"^mask\.json: no caption holds '.+', so nothing was hidden for it\. Write a word as it stands in .+$",
+    ),
+    (
+        "mask.no_times",
+        (
+            r": masked words without an exact time, so the sound of their whole captions is taken out\. .+ "
+            r"Captions: \d+(, \d+)*( and \d+ more)?$"
+        ),
+    ),
+    ("mask.other_text", r" holds '.+'\. Only captions and the sound are masked, so change this text$"),
+    ("mask.moments", r"^words are masked at \d+ moments?, compare the list with the film$"),
+    ("mask.rendered", r"^Words are masked at \d+ moments?, list them with `reels mask .+`$"),
     (
         "wave.place",
         (

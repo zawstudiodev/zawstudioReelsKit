@@ -14,7 +14,7 @@ from reelskit.film.providers import get_provider
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, theme
+from reelskit.project import captions, cut_list, mask, mask_notes, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
@@ -154,10 +154,20 @@ def _cut_list_problems(path: Path) -> list[str]:
     return []
 
 
+def _mask_problems(path: Path) -> list[str]:
+    """Check the list also in a project without a film. A film already reports everything about its own list."""
+    mask.load(path)
+    return []
+
+
 def _engine_problems(data: Path) -> list[str]:
-    """Check each engine, the captions and the cut list. A text film already reports the captions that it shows."""
+    """Check each engine, the captions and the lists. A text film already reports the captions that it shows."""
     problems: list[str] = []
-    others = {captions.FILE_NAME: _captions_problems, cut_list.FILE_NAME: _cut_list_problems}
+    others = {
+        captions.FILE_NAME: _captions_problems,
+        cut_list.FILE_NAME: _cut_list_problems,
+        mask.FILE_NAME: _mask_problems,
+    }
     for name, find in (ENGINES | others).items():
         if (data / name).is_file():
             try:
@@ -205,12 +215,12 @@ def warnings(project_dir: Path) -> list[str]:
     spec = film.load_spec(path) if path.is_file() else None
     if spec and spec.captions:
         texts = Path(spec.captions.file)
-    items = captions.load(texts) if texts.is_file() else []
+    items = mask.shown(mask_notes.mask_of(project_dir), captions.load(texts)) if texts.is_file() else []
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
     notes += cut_sources.notes(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec)]
-    return notes + length_notes(project_dir, _written_fps(project_dir))
+    return notes + mask_notes.notes(project_dir) + length_notes(project_dir, _written_fps(project_dir))
 
 
 def check_project(project_dir: Path) -> list[str]:

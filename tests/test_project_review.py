@@ -70,6 +70,12 @@ class ProjectReviewTests(unittest.TestCase):
             [(1, 0, 1.6, "one two"), (3, 1.6, 5, "three four"), (5, 5, 6, "five")],
         )
 
+    def test_client_does_not_read_the_masked_words(self) -> None:
+        self.write("motion.json", {"page": "film/index.html", "duration": 4})
+        self.write_captions((0, 2, "damn good"), (2, 4, "bread"))
+        self.write("mask.json", {"words": ["damn"]})
+        self.assertEqual([part.text for part in parts(self.project, 4)[1]], ["**** good", "bread"])
+
     def test_film_without_scenes_is_cut_into_equal_steps(self) -> None:
         self.write("motion.json", {"page": "film/index.html", "duration": 4})
         kind, found = parts(self.project, 4)

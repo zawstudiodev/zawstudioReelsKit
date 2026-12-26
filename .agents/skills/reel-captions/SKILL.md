@@ -32,7 +32,12 @@ Text first, timing second. Captions are only as good as the text behind them.
    `.caption`, `.word` and `.word.spoken`. In a text film add `captions` with the path of the file to `film.json`. It shows
    whole captions without a highlight. When `reels check` names a caption that is too wide, put a line break in its text.
 8. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
-9. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
+9. **Hide words** that must not be seen or heard, such as a swear word, a surname or a phone number. Write them in
+   `data/mask.json`: `{"words": ["damn", "Smith*"], "style": "stars", "sound": "bleep"}`. Never change the recording or the
+   captions for this. `reels mask work/projects/<slug>` lists every hidden moment. Show the user the list and every `[WARN]`: a
+   word without an exact time, in no caption, or in another text of the film. After the render listen to these moments, or say
+   that nobody did.
+10. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
 
 ## Report
 

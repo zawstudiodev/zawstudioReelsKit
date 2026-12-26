@@ -11,6 +11,8 @@ from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.project import theme
+from reelskit.project.mask import WordMask
+from reelskit.project.mask import load as load_mask
 from reelskit.schema import SpecError, build, read_object
 from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
 
@@ -184,6 +186,11 @@ class FilmSpec:
     composition: str | None = None
 
     @property
+    def mask(self) -> WordMask | None:
+        """The words that the film hides. They have a file of their own, so ``film.json`` cannot set them."""
+        return None
+
+    @property
     def sounds(self) -> dict[str, Audio]:
         """Return the sound files of the film by the name of their field."""
         files = {"audio": self.audio, "voice": self.voice, "music": self.music}
@@ -248,10 +255,23 @@ class FilmSpec:
         return {path: f"font{index}.ttf" for index, path in enumerate(paths)}
 
 
+@dataclass(frozen=True, slots=True)
+class MaskedFilm(FilmSpec):
+    mask: WordMask | None = None
+
+
+def _masked(spec: FilmSpec, path: Path) -> FilmSpec:
+    mask = load_mask(path, Path.cwd() / spec.captions.file if spec.captions else None)
+    if mask is None:
+        return spec
+    return MaskedFilm(**{field.name: getattr(spec, field.name) for field in fields(spec)}, mask=mask)
+
+
 def load_spec(path: Path) -> FilmSpec:
-    """Read a film. The platform in ``reel.json`` next to it moves the named places.
+    """Read a film with the words that it hides. The platform in ``reel.json`` next to it moves the named places.
 
     A wrong platform counts as all of them, because every command reports it anyway.
     """
     name = str(read_json(path.with_name("reel.json")).get("platform"))
-    return FilmSpec.from_dict(theme.apply(read_object(path), Path.cwd()), PLATFORMS.get(name, PLATFORMS["all"]))
+    data = theme.apply(read_object(path), Path.cwd())
+    return _masked(FilmSpec.from_dict(data, PLATFORMS.get(name, PLATFORMS["all"])), path)

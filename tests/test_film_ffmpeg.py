@@ -192,6 +192,21 @@ class SoundtrackTests(unittest.TestCase):
                 self.assertEqual(track, expected)
                 self.assertEqual([call.args[0] for call in mix.call_args_list], [tracks] if tracks else [])
 
+    def test_words_leave_the_finished_sound(self) -> None:
+        own, rest = Track(Path("song.mp3"), "anull"), Track(Path("rest.wav"), "anull")
+        audio = {"file": "song.mp3", "volume": 0.5}
+        for whole in (own, None):
+            with (
+                self.subTest(whole=whole),
+                mock.patch("reelskit.film.ffmpeg.film_sound", return_value=nullcontext(whole)),
+                mock.patch("reelskit.film.clips.sound_tracks", return_value=[]),
+                mock.patch("reelskit.film.ffmpeg.without_words", return_value=rest) as without_words,
+                ffmpeg.soundtrack(spec := film_spec(audio=audio), Path(), []) as track,
+            ):
+                self.assertEqual(track, rest if whole else None)
+                calls = [call.args[:4] for call in without_words.call_args_list]
+                self.assertEqual(calls, [(own, spec.mask, 15, spec.expected_lufs)] if whole else [])
+
 
 class CommandTests(unittest.TestCase):
     def test_encoding_settings_are_social_ready(self) -> None:

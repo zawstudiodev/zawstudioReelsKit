@@ -10,10 +10,11 @@ from unittest import mock
 
 from reelskit.film.soundtrack import Track
 from reelskit.film.spec import FilmSpec
-from reelskit.motion.spec import MotionSpec
+from reelskit.motion.spec import MaskedMotion, MotionSpec
 from reelskit.project import beats, captions
 from reelskit.project.beats import BeatFile
 from reelskit.project.captions import Caption
+from reelskit.project.mask import MaskFile, WordMask
 from reelskit.project.timeline import Beats, Timeline, load_beats, read_timeline
 from reelskit.schema import SpecError
 from reelskit.sound.levels import Hit, Levels
@@ -195,6 +196,18 @@ class TimelineTests(unittest.TestCase):
         timeline = self.read()
         self.assertEqual(timeline.texts, {"captions": spoken})
         self.assertEqual(timeline.beats, Beats((0.5,)))
+
+    def test_masked_words_stay_hidden_and_a_new_list_makes_the_film_old(self) -> None:
+        captions.save(PROJECT / "data/captions.json", [Caption(1, 2, "Zażółć")])
+        os.utime(PROJECT / "data/captions.json", (999_900, 999_900))
+        self.save("out/reel.mp4", age=50)
+        self.assertEqual(self.read().changes, (2,))
+        self.save("data/mask.json", 10, '{"words": ["zażółć"]}')
+        rules = WordMask(MaskFile(("zażółć",)), PROJECT / "data/captions.json")
+        timeline = self.read(MaskedMotion(MOTION.page, 15, score=MOTION.score, mask=rules))
+        self.assertEqual(timeline.texts, {"captions": [Caption(1, 2, "******")]})
+        self.assertIn("older than the project", timeline.sound_source)
+        self.assertIsNone(timeline.changes)
 
     def test_film_without_sound_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "motion.json has no score"):

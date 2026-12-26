@@ -155,6 +155,7 @@ reels check work/projects/my-film --json
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
+| `mask` | `words`, `style` and `sound` of the list, and `moments` with `caption`, `start`, `end`, `word`, `shown` and `exact` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
@@ -380,6 +381,15 @@ A new command needs no code for this, because every message that it prints with 
 | `cuts.captions_copy` | `copy of the old captions saved: work/projects/my-film/data/captions.backup-1.json` |
 | `cuts.captions_kept` | `work/projects/my-film/data/captions.json was not changed, because no recording has captions of its own. If its times belong to a recording, copy it to work/projects/my-film/video/talk.captions.json and cut again` |
 | `cuts.captions_text` | `talk.srt has no word times. These captions lost a part of their time and keep their whole text, compare them with the clip: 2, 3` |
+| `mask.missing` | `no words in work/projects/my-film/data/mask.json, write there what the film hides, for example {"words": ["damn", "Smith"], "style": "stars", "sound": "bleep"}` |
+| `mask.wrong_value` | `mask.json: every word needs a letter or a digit, not '***'` |
+| `mask.composition` | `film.json: the words of mask.json cannot be hidden in a composition: take them out of its HTML file and its sound, and delete data/mask.json` |
+| `mask.no_captions` | `` mask.json hides nothing: the film has no captions in captions.json, make them with `reels captions`, because their words and times say what to hide `` |
+| `mask.not_found` | `mask.json: no caption holds 'Smith', so nothing was hidden for it. Write a word as it stands in captions.json, or with a * for any ending` |
+| `mask.no_times` | `` captions.json: masked words without an exact time, so the sound of their whole captions is taken out. `reels captions` with --from-audio finds the time of every word. Captions: 2, 5 `` |
+| `mask.other_text` | `film.json: scene 1 holds 'Smith'. Only captions and the sound are masked, so change this text` |
+| `mask.moments` | `words are masked at 3 moments, compare the list with the film` |
+| `mask.rendered` | `` Words are masked at 3 moments, list them with `reels mask work/projects/my-film` `` |
 | `wave.place` | `1. 0:01.000 to 0:01.200: hit 0.20 s (6 frames) after the scene change` |
 | `wave.no_changes` | `` scene changes are unknown, because my-film.mp4 is missing: render the film with `reels render` to compare the hits with them `` |
 | `wave.no_sound` | `the film has no sound to show: motion.json has no score, a Python file with compose()` |

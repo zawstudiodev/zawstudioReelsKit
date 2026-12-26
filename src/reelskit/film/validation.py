@@ -49,7 +49,16 @@ def _composition_problems(spec: FilmSpec, page: Path) -> list[str]:
     media = ("scenes", "logo", "audio", "voice", "music", "captions")
     if unused := [name for name in media if getattr(spec, name)]:
         problems.append(f"{', '.join(unused)}: not used with a composition, put them in its HTML file")
+    if spec.mask:
+        advice = "take them out of its HTML file and its sound, and delete data/mask.json"
+        problems.append(f"the words of mask.json cannot be hidden in a composition: {advice}")
     return problems
+
+
+def _mask_problems(spec: FilmSpec, known: Sequence[str]) -> list[str]:
+    """Check the captions for the sound too. A film that shows the same captions already has their problems."""
+    found = spec.mask.problems(spec.duration_s) if spec.mask else []
+    return [problem for problem in found if problem not in known]
 
 
 def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
@@ -180,7 +189,8 @@ def validate_film(spec: FilmSpec, root: Path) -> list[str]:
         if _has_valid_size(block):
             width = max(line_widths(block, fonts[block.font or spec.font]))
             elements.append(Element(name=name, x=block.left(width), width=width))
-    return problems + violations(elements) + caption_problems(spec, root)
+    problems += violations(elements) + caption_problems(spec, root)
+    return problems + _mask_problems(spec, problems)
 
 
 @dataclass(frozen=True, slots=True)
