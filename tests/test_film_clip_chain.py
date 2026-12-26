@@ -26,7 +26,8 @@ class ColorTests(unittest.TestCase):
         filters = to_bt709(is_hdr=True)
         self.assertIn("zscale=t=linear:npl=203", filters)
         self.assertEqual(
-            filters[-3:], [f"tonemap=mobius:peak={1000 / 203:.4f}", "zscale=t=bt709:r=full", "format=gbrp"]
+            filters[-3:],
+            [f"tonemap=mobius:param=0.6:desat=0:peak={1000 / 203:.4f}", "zscale=t=bt709:r=full", "format=gbrp"],
         )
 
     def test_wide_colors_keep_their_highlights(self) -> None:
