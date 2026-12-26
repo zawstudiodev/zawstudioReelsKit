@@ -1,20 +1,34 @@
 const moved = new Set();
 const skipped = new Set();
 
-function refuse(animation, label) {
+const SCROLL =
+  'follows the scroll position, and a film does not scroll. ' +
+  'Remove its scroll or view timeline, then it follows the film time';
+const PAUSE =
+  'is paused after it ran, and nothing remembers when, because the frames are drawn in any order. ' +
+  'Let it run, or pause it before the first frame and move it with currentTime';
+
+const nameOf = (animation) => animation.animationName ?? 'element.animate()';
+
+function refuse(animation, reason) {
   const { target, pseudoElement } = animation.effect;
   const element = `<${target.localName}${target.id && ` id="${target.id}"`}>${pseudoElement ?? ''}`;
-  const reason = 'follows the scroll position, and a film does not scroll';
-  throw new Error(`${label} of ${element} ${reason}. Remove its scroll or view timeline, then it follows the film time`);
+  throw new Error(`${nameOf(animation)} of ${element} ${reason}`);
+}
+
+function pausedByStyle({ animationName, effect }) {
+  if (!animationName) return false;
+  const style = getComputedStyle(effect.target, effect.pseudoElement);
+  const states = style.animationPlayState.split(', ');
+  return states[style.animationName.split(', ').lastIndexOf(animationName) % states.length] === 'paused';
 }
 
 function hold(animation, scenes, held) {
   if (held.has(animation) || animation.playState === 'paused') return;
-  const label = animation.animationName ?? 'element.animate()';
-  if (animation.timeline && !(animation.timeline instanceof DocumentTimeline)) refuse(animation, label);
+  if (animation.timeline && !(animation.timeline instanceof DocumentTimeline)) refuse(animation, SCROLL);
   const around = scenes.filter(({ root }) => root.contains(animation.effect.target));
-  held.set(animation, Math.max(0, ...around.map(({ from }) => from)));
-  moved.add(label);
+  held.set(animation, { start: Math.max(0, ...around.map(({ from }) => from)), runs: !pausedByStyle(animation) });
+  moved.add(nameOf(animation));
 }
 
 function place(animation, elapsed) {
@@ -40,10 +54,11 @@ export function followTime(scenes) {
   window.filmAnimations = { list: () => ({ moved: [...moved], skipped: [...skipped] }) };
   return (t) => {
     for (const animation of document.getAnimations()) if (!isTransition(animation)) hold(animation, scenes, held);
-    for (const [animation, start] of held) {
+    for (const [animation, { runs }] of held) {
       if (animation.playState === 'idle') held.delete(animation);
-      else place(animation, t - start);
+      else if (runs && pausedByStyle(animation)) refuse(animation, PAUSE);
     }
+    for (const [animation, { start }] of held) place(animation, t - start);
     endTransitions();
   };
 }

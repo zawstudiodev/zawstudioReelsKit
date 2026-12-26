@@ -2329,6 +2329,15 @@ class AnimationFilmTests(LiveTestCase):
         output = self.reels("frames", self.project, "--at", "0.5", "1.5", code=2)
         self.assertIn("failed at 1.5 s: Error: slide of <div> follows the scroll position, and a film does not", output)
 
+    def test_animation_that_is_paused_after_it_ran_stops_the_render(self) -> None:
+        self.write_film(CSS_FILM, ".dark { animation-play-state: paused; }")
+        for options in (("--workers", "1"), ("--workers", "3")):
+            with self.subTest(options=options):
+                output = self.reels("render", self.project, *options, "--size", "720p", "--quality", "draft", code=2)
+                self.assertRegex(
+                    output, r"failed at [12][.\d]* s: Error: slide of <div> is paused after it ran, and nothing"
+                )
+
 
 class LoudnessTests(LiveTestCase):
     """Compares the printed levels with the results of ffmpeg itself."""
