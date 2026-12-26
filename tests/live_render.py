@@ -505,6 +505,101 @@ REVEAL_LETTERS = """async (delays) => {
     return letters.map((letter) => letter.style.transform);
   });
 }"""
+SVG_LINES = """async () => {
+  const { along, draw, el, svg } = await import('/@reelskit/motion.js');
+  const stage = el(document.body, 'div');
+  stage.style.cssText = 'position: absolute; left: 0; top: 0; transform: scale(0.5); transform-origin: 0 0';
+  const drawing = svg(stage, 'svg', { viewBox: '0 0 200 200', width: 400, height: 400 });
+  drawing.style.cssText = 'position: absolute; left: 50px; top: 100px; rotate: 90deg; stroke: red';
+  drawing.style.strokeLinecap = 'round';
+  const lines = svg(drawing, 'path', { d: 'M10 10h100m-100 20l0 0h40' });
+  const seen = (y) => Array.from({ length: 12 }, (_, i) => 5 + 10 * i).filter((x) => lines.isPointInStroke({ x, y }));
+  const drawn = [[1], [0.5], [0.6, 0.2], [0], [0.5, 0.5]].map((ends) => {
+    draw(drawing, 0);
+    draw(lines, ...ends);
+    return [seen(10), seen(30)];
+  });
+  const road = svg(svg(drawing, 'g', { transform: 'translate(20 20)' }), 'path', { d: 'M0 0H100V100' });
+  const [boxes, places] = [[el(stage, 'i'), svg(drawing, 'rect', { x: 7, width: 20, height: 10 })], []];
+  boxes[0].style.cssText = 'position: absolute; width: 40px; height: 20px';
+  for (const p of [0.25, 0.75, 0.75]) {
+    places.push(boxes.map((box) => {
+      along(road, box, p);
+      const { x, y, width, height } = box.getBoundingClientRect();
+      return [x + width / 2, y + height / 2, width, height].map(Math.round);
+    }));
+  }
+  return { drawn, places };
+}"""
+MORPHED_SHAPES = """async () => {
+  const { morph, svg } = await import('/@reelskit/motion.js');
+  const drawing = svg(document.body, 'svg', { viewBox: '0 0 24 24' });
+  const ring = 'M12 2a10 10 0 1 1 0 20 10 10 0 010-20zm0 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10z';
+  const frame = 'M2 2H22V22H2zM8 8H16V16H8z';
+  const picture = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  picture.scale(12, 12);
+  const pixels = (shape) => {
+    picture.clearRect(0, 0, 24, 24);
+    picture.fill(new Path2D(shape.getAttribute('d')), getComputedStyle(shape).fillRule);
+    return picture.getImageData(0, 0, 288, 288).data.filter((_, i) => i % 4 === 3);
+  };
+  const change = (one, other) => one.reduce((sum, value, i) => sum + Math.abs(value - other[i]), 0) / 255 / 288 ** 2;
+  return [[ring, frame, 'evenodd'], [frame, ring, 'evenodd'], [ring, 'M12 21L2 8 7 3l5 3 5-3 5 5z', 'nonzero']].map(
+    ([from, to, rule]) => {
+      const [shape, target] = [from, to].map((d) => svg(drawing, 'path', { d }));
+      const [first, last] = [from, to].map((d) => pixels(svg(drawing, 'path', { d, 'fill-rule': rule })));
+      for (const part of [shape, target]) part.setAttribute('fill-rule', rule);
+      const at = (p) => (morph(shape, target, p), pixels(shape));
+      const ends = [at(0), at(1)].map((shown, i) => change(shown, [first, last][i]));
+      const exact = [0, 1].map((p) => (morph(shape, target, p), shape.getAttribute('d') === [from, to][p]));
+      const steps = [change(at(0), at(0.001)), change(at(0.999), at(1))];
+      const inside = [0, 0.001, 0.25, 0.5, 0.75].map((p) => [at(p)[144 * 288 + 144], at(p)[144 * 288 + 48]]);
+      return { ends, exact, steps, inside };
+    },
+  );
+}"""
+SVG_LOGO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" id="logo" onload="window.touched = 1">
+<style>.a { fill: url(#sky); stroke: #COLOR }</style>
+<defs><linearGradient id="sky"><stop stop-color="#COLOR" /></linearGradient></defs>
+<circle id="sun" class="a" cx="10" cy="10" r="5" />
+<rect id="sea" class="a" x="2" y="20" width="30" height="10" rx="3" />
+<script>window.touched = 1</script></svg>"""
+TWO_LOGOS = """async () => {
+  const { draw, svgFile } = await import('/@reelskit/motion.js');
+  const logos = [await svgFile(document.body, 'red.svg'), await svgFile(document.body, 'blue.svg')];
+  draw(logos[1].node, 0.5);
+  const parts = logos.flatMap(({ part }) => ['sun', 'sea'].map(part));
+  return {
+    names: parts.map((part) => part.localName),
+    lengths: parts.map((part) => Math.round(part.getTotalLength())),
+    strokes: parts.map((part) => getComputedStyle(part).stroke),
+    fills: parts.map((part) => getComputedStyle(part).fill.slice(5, -2))
+      .map((link) => document.querySelector(link).closest('svg').dataset.svg),
+    ids: new Set(logos.flatMap(({ node }) => Array.from(node.querySelectorAll('[id]'), ({ id }) => id))).size,
+    touched: window.touched ?? 'no',
+  };
+}"""
+SVG_CALL = """async (call) => {
+  const library = await import('/@reelskit/motion.js');
+  const drawing = library.svg(document.body, 'svg');
+  const path = library.svg(drawing, 'path', { d: 'M0 0L9 9' });
+  const run = new Function('library', 'drawing', 'path', `return (async () => { ${call} })()`);
+  return run(library, drawing, path).then(() => 'fine', (error) => error.message);
+}"""
+WRONG_SVG_CALLS = {
+    "library.draw(path, 0.5)": "draw(): <path> has no line, give it a stroke in CSS",
+    "library.draw(document.body.appendChild(new Image()), 1)": "draw(): the first value must be an SVG shape or an "
+    "element with shapes inside",
+    "library.along(drawing, path, 0)": "along(): the first value must be an SVG shape",
+    "library.along(path, library.svg(library.svg(document.body, 'svg'), 'g'), 0)": "along(): the path and the element "
+    "must be in the same SVG",
+    "library.morph(drawing, path, 0)": "morph(): each shape must be a <path>, or the second one its d text",
+    "library.morph(path, '', 0)": "morph(): one of the shapes is empty",
+    "await library.svgFile(document.body, 'lost.svg')": 'svgFile("lost.svg"): cannot load the file (status 404)',
+    "await library.svgFile(document.body, 'index.html')": 'svgFile("index.html"): this is not an SVG file',
+    "(await library.svgFile(document.body, 'red.svg')).part('moon')": 'svgFile("red.svg"): no element has the id moon. '
+    "The ids are: logo, sky, sun, sea",
+}
 CLIP_FILM = """
 import { clip, createFilm, el } from 'motion';
 
@@ -560,6 +655,18 @@ class ExampleTests(LiveTestCase):
                 streams = probe(self.root / f"examples/{name}/out/{name}.mp4")
                 self.assertEqual((streams["video"]["width"], streams["video"]["nb_frames"]), (1080, frames))
                 self.assertEqual(streams["audio"]["sample_rate"], "48000")
+
+    def test_logo_film_draws_the_file_and_ends_with_an_open_pin(self) -> None:
+        shutil.copytree(ROOT / "examples", self.root / "examples", ignore=shutil.ignore_patterns("out"))
+        self.reels("frames", "examples/logo-film", "--at", "0", "0.4", "1", "4.8", "--out", "sheet.png")
+        empty, half, whole, pin = (
+            raw_picture(self.root / "sheet.png", 0, (360, 640), f"360:640:{tile * 368}:0") for tile in range(4)
+        )
+        bright = [sum(value > 128 for value in picture) for picture in (empty, half, whole)]
+        self.assertEqual(bright[0], 0)
+        self.assertLess(100 + bright[1], bright[2])
+        middle, rim = (pin[row * 360 + 180] for row in (195, 236))
+        self.assertLess(middle + 100, rim, "the hole of the pin must show the background")
 
 
 class PaletteTestCase(LiveTestCase):
@@ -2108,6 +2215,42 @@ class MotionFilmTests(LiveTestCase):
             REVEAL_LETTERS, [[0, 0.1, 0.2, 0.3, 0.4], [0, 0.1, 0.2, 0.3, 0.4, 0.5]]
         )
         self.assertEqual(longer, exact)
+
+    def test_svg_lines_are_drawn_by_length_and_carry_other_elements(self) -> None:
+        result = self.film_page().evaluate(SVG_LINES)
+        long, short = list(range(15, 110, 10)), [15, 25, 35, 45]
+        self.assertEqual(
+            result["drawn"], [[long, short], [long[:5], short], [long[2:6], short[2:]], [[], []], [[], []]]
+        )
+        first, second, again = result["places"]
+        self.assertEqual(first, [[205, 120, 10, 20]] * 2, "the drawing is turned by 90 degrees and half as large")
+        self.assertEqual((second, again), ([[155, 170, 20, 10]] * 2,) * 2)
+
+    def test_shapes_morph_without_a_jump_and_keep_their_holes(self) -> None:
+        for name, shape in zip(
+            ("ring to frame", "frame to ring", "ring to heart"),
+            self.film_page().evaluate(MORPHED_SHAPES),
+            strict=True,
+        ):
+            with self.subTest(name):
+                self.assertEqual((shape["ends"], shape["exact"]), ([0, 0], [True, True]))
+                self.assertLess(max(shape["steps"]), 0.002)
+                self.assertEqual(shape["inside"], [[0, 255]] * 5, "the hole must stay open and its rim filled")
+
+    def test_two_svg_files_with_the_same_ids_keep_their_own_parts(self) -> None:
+        for name, color in (("red", "ff0000"), ("blue", "0000ff")):
+            self.write(f"work/projects/motion/film/{name}.svg", SVG_LOGO.replace("COLOR", color))
+        logos = self.film_page().evaluate(TWO_LOGOS)
+        self.assertEqual((logos["names"], logos["lengths"]), (["path"] * 4, [31, 75] * 2))
+        self.assertEqual(logos["strokes"], ["rgb(255, 0, 0)"] * 2 + ["rgb(0, 0, 255)"] * 2)
+        self.assertEqual((logos["fills"], logos["ids"], logos["touched"]), (["1", "1", "2", "2"], 6, "no"))
+
+    def test_wrong_svg_calls_are_explained(self) -> None:
+        self.write("work/projects/motion/film/red.svg", SVG_LOGO.replace("COLOR", "ff0000"))
+        page = self.film_page()
+        for call, message in WRONG_SVG_CALLS.items():
+            with self.subTest(call):
+                self.assertEqual(page.evaluate(SVG_CALL, call), message)
 
     def test_one_list_of_parts_moves_captions_and_sound(self) -> None:
         score = "work/projects/motion/film/score.py"

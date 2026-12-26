@@ -185,6 +185,42 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 But browsers do not have to support any codec, and the [Chromium of Playwright](https://playwright.dev/python/docs/browsers) has fewer of them than Google Chrome (checked 2026-12-25).
 The kit needs `ffmpeg` anyway, and `ffmpeg` treats codecs, rotation and HDR the same way on every computer and needs no extra library in the page.
 
+### SVG paths
+
+Four helpers draw, change and use the lines of an SVG file. No library is needed.
+
+```js
+import { along, createFilm, draw, ease, morph, svgFile, tween } from 'motion';
+
+const { part } = await svgFile(stage, '../assets/logo.svg');
+createFilm({
+  duration: 4,
+  scenes: [],
+  always: (t) => {
+    draw(part('mark'), tween(t, 0, 1.2, ease.inOutCubic));
+    morph(part('sun'), part('pin'), tween(t, 2, 0.8, ease.inOutCubic));
+    along(part('route'), part('boat'), tween(t, 1, 2));
+  },
+});
+```
+
+| Helper | Use |
+|---|---|
+| `await svgFile(parent, file)` | puts the drawing into the page and returns `{ node, part }`. `part('sun')` is the element with this id |
+| `draw(node, end, start = 0)` | shows the line from `start` to `end`, both from 0 to 1. The node is a shape, or a group whose shapes are all drawn at once |
+| `morph(from, to, p)` | turns one `<path>` into another. `to` is a `<path>` or the text of its `d` |
+| `along(path, node, p, { turn })` | puts the middle of an element on the line and turns it in the direction of the movement. `{ turn: false }` keeps it upright |
+
+- **`svgFile`** turns circles, rectangles, polygons and lines into paths, so all of them can be drawn and changed. Scripts and animations of the file are removed, because the film sets every moment itself.
+  Two files can use the same ids and class names. An id that the page already has gets a new name, and `part()` still finds it by the old one. The styles of a file stay inside its drawing. The path of a picture that the drawing links to starts at the page.
+- **`draw`** needs a `stroke`. In a path with several outlines, for example a ring, all outlines are drawn with the same speed and the longest one is ready last. To fill the shape after the line, animate `node.style.fillOpacity`.
+- **`morph`** shows exactly the original shapes at 0 and 1. Between them both shapes have the same number of points, and all corners are among these points. Outlines turn into outlines and holes into holes.
+  An outline or a hole without a partner grows from a point or shrinks to it. A curve that goes over 1, for example a spring, carries the shape a little past its goal.
+  Colors and line widths do not change by themselves. Hide the second shape in `<defs>`, or give only its `d`.
+- **`along`** works with elements of the same SVG and with elements of the page, such as a `<div>`. It sets the `transform` of the element, so put the element into a wrapper when `pose` has to move it too.
+
+The film [logo-film](../../examples/logo-film/) uses all four.
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:

@@ -1,0 +1,15 @@
+{
+  "slug": "logo-film",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 5,
+  "elements": [
+    { "name": "picture", "x": 190, "width": 700, "y": 310, "height": 700 },
+    { "name": "title", "x": 132, "width": 816, "y": 1060, "height": 180 }
+  ],
+  "lines": []
+}

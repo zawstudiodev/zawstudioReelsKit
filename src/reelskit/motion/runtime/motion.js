@@ -153,6 +153,9 @@ export function captions(parent, list) {
 }
 
 export { clip } from './clip.js';
+export { morph } from './morph.js';
+export { along, draw } from './paths.js';
+export { svgFile } from './svg-file.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   window.film = {

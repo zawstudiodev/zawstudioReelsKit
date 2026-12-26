@@ -2,6 +2,17 @@
   "version": 1,
   "assets": [
     {
+      "id": "brand-regatta-logo",
+      "kind": "brand",
+      "path": "brand/regatta.svg",
+      "sha256": "09868f5464da22a890f994a4fe97859744da27092324c23203143dc27ac7775f",
+      "license": "MIT",
+      "source": "drawn for this repository, the brand is invented",
+      "tags": [
+        "logo"
+      ]
+    },
+    {
       "id": "font-archivo-black",
       "kind": "font",
       "path": "fonts/ArchivoBlack-Regular.ttf",

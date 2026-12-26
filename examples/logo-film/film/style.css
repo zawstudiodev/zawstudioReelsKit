@@ -1,0 +1,9 @@
+@font-face { font-family: 'Archivo Black'; src: url('../../assets/fonts/ArchivoBlack-Regular.ttf'); }
+* { box-sizing: border-box; margin: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; background: #10212f; color: #f3ead7; font-family: 'Archivo Black', sans-serif; letter-spacing: -0.02em; }
+body > * { position: absolute; }
+.logo { left: 190px; top: 310px; width: 700px; height: 700px; }
+.logo svg { display: block; overflow: visible; }
+.gull { fill: none; stroke: #f3ead7; stroke-width: 5; stroke-linecap: round; }
+.title { left: 132px; top: 1060px; width: 816px; font-size: 150px; font-weight: 400; line-height: 1.2; text-align: center; }
+.place { font-size: 96px; }

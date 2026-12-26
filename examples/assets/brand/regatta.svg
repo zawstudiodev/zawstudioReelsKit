@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <g stroke="#f3ead7" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path id="sun" fill="#ffc93c" d="M312 44a46 46 0 1 1 0 92 46 46 0 0 1 0-92zm0 23a23 23 0 1 0 0 46 23 23 0 0 0 0-46z" />
+    <path id="main-sail" fill="#ff5a3c" d="M186 30c28 80 30 164 12 240H52c62-62 108-142 134-240z" />
+    <path id="front-sail" fill="#f3ead7" d="M216 104c50 50 80 104 88 166h-84c12-56 12-110-4-166z" />
+    <path id="hull" fill="#3f8ec9" d="M34 292h296c-16 38-44 58-84 58H118c-42 0-70-20-84-58z" />
+    <path id="wave" fill="none" d="M8 378c32-20 64-20 96 0s64 20 96 0 64-20 96 0 64 20 96 0" />
+  </g>
+</svg>

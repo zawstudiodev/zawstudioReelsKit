@@ -1,15 +1,17 @@
 # Examples
 
-Two finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
+Finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
 
 | Example | Engine | What it shows |
 |---|---|---|
 | [text-film](text-film/) | `ffmpeg` | scenes, fades, colored backgrounds and captions from JSON files, without any code |
 | [animated-film](animated-film/) | `motion` | five animated scenes cut to the beat, music written in Python and highlighted captions |
+| [logo-film](logo-film/) | `motion` | a logo from an SVG file that draws itself, and a sun that turns into a map pin |
 
 ```sh
 reels render examples/text-film
 reels render examples/animated-film
+reels render examples/logo-film
 ```
 
 Each film is saved in the `out/` folder of its example, which git ignores.
@@ -32,4 +34,4 @@ The scenes of the animated film follow the lengths in `data/timeline.json`. One 
 
 ## Licenses
 
-The graphics are drawn by the code and the sound is made by `film/score.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).
+The graphics are drawn by the code, the sound is made by `film/score.py`, and the logo in `assets/brand/` is drawn for this repository with an invented name, so all of them have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).

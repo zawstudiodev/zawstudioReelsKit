@@ -1,0 +1,1 @@
+Animated films can load an SVG file, draw its lines, turn one shape into another and move an element along a path, with `svgFile`, `draw`, `morph` and `along`. The new example `logo-film` shows all four.
