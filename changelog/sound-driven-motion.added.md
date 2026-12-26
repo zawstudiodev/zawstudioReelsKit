@@ -1,0 +1,1 @@
+Elements of an animated film can move with its sound: `film.audio(t)` gives the page the level, the bass, middle and high range and the hits of the finished sound at any moment. The values are the same in every render and are saved in `out/audio-data.json`.

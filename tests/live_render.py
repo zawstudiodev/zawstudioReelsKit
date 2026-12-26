@@ -85,6 +85,36 @@ def compose():
 """
 
 
+TONES_SCORE = """
+import numpy as np
+
+
+def compose():
+    second = np.arange(48000) / 48000
+    return 0.2 * np.concatenate([np.sin(2 * np.pi * hertz * second) for hertz in (80, 800, 8000)])
+"""
+SOUND_BARS = """
+import { createFilm, el } from 'motion';
+
+const stage = document.getElementById('stage');
+stage.style.cssText = 'position: absolute; inset: 0; background: #000';
+const bars = ['bass', 'middle', 'high', 'level'].map((range, row) => {
+  const node = el(stage, 'div');
+  node.style.cssText = `position: absolute; top: ${row * 480}px; width: 1080px; height: 480px;
+    background: #fff; transform-origin: left`;
+  return { node, range };
+});
+
+createFilm({
+  duration: 3,
+  scenes: [],
+  always(t) {
+    for (const { node, range } of bars) node.style.transform = `scaleX(${film.audio(t)[range]})`;
+  },
+});
+"""
+
+
 CLICK = """
 from reelskit.sound import mix, synth
 
@@ -1734,6 +1764,39 @@ class MotionFilmTests(LiveTestCase):
         self.assertEqual((streams["video"]["width"], streams["video"]["nb_frames"]), (720, "90"))
         self.assertEqual(streams["audio"]["channels"], 2)
         self.assertGreater(picture_distance((out, 0), (out, 1.5)), 2)
+
+    def test_bars_move_with_the_ranges_of_the_sound(self) -> None:
+        score = "work/projects/motion/film/score.py"
+        self.write(score, TONES_SCORE)
+        self.write("work/projects/motion/film/film.js", SOUND_BARS)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "score": score})
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", "2")
+        points = [(850, 240 + row * 480) for row in range(4)]
+        for moment, lit in ((0.6, "bass"), (1.6, "middle"), (2.6, "high")):
+            colors = shown_colors(self.project / "out/motion.mp4", moment, points)
+            for bar, color in zip(("bass", "middle", "high", "level"), colors, strict=True):
+                with self.subTest(moment=moment, bar=bar):
+                    self.assertEqual(color[0] > 128, bar in (lit, "level"))
+        saved, sheet = self.project / "out/audio-data.json", self.project / "out/frames.png"
+        values = saved.read_bytes()
+        pictures = []
+        for _ in range(2):
+            saved.unlink()
+            self.reels("frames", self.project, "--at", "0.6", "1", "1.03", "2.02")
+            self.assertEqual(saved.read_bytes(), values)
+            pictures.append(sheet.read_bytes())
+        self.assertEqual(*pictures)
+
+    def test_film_without_a_sound_moves_with_zeros(self) -> None:
+        self.write("work/projects/motion/film/film.js", SOUND_BARS)
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3})
+        self.reels("cover", self.project, "--at", "1")
+        cover = self.project / "out/cover.png"
+        self.assertEqual(shown_colors(cover, 0, [(2, 240 + row * 480) for row in range(4)]), [(0, 0, 0)] * 4)
+        hidden = SOUND_BARS.replace("film.audio(t)", "film[['au', 'dio'].join('')](t)")
+        self.write("work/projects/motion/film/film.js", hidden)
+        output = self.reels("cover", self.project, "--at", "1", code=2)
+        self.assertIn("audio(t): the sound was not measured, because no file of the page names audio", output)
 
     def test_score_that_prints_does_not_break_the_json(self) -> None:
         score = "work/projects/motion/film/score.py"

@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
+from functools import partial
 from pathlib import Path
 from typing import BinaryIO, cast
 from urllib.parse import quote
@@ -21,6 +22,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
+from reelskit.motion import audio_data
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.score import run_score
@@ -216,6 +218,7 @@ def _capture(
     out: Path,
     on_length: LengthReport | None = None,
     inspect: Inspection[None] | None = None,
+    sound: str = "",
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
@@ -238,7 +241,7 @@ def _capture(
     def work(url: str) -> None:
         try:
             with sync_playwright() as playwright, stop.reaching(asyncio.get_running_loop()):
-                camera = Camera(playwright, url, spec, scale, clips.prepare)
+                camera = Camera(playwright, url, spec, scale, clips.prepare, sound)
                 with contextlib.suppress(queue.Empty):
                     while True:
                         chunk, target = jobs.get_nowait()
@@ -331,6 +334,10 @@ def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
         raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
 
 
+def _page_sound(spec: MotionSpec, root: Path) -> str:
+    return audio_data.page_script(spec, root, partial(compose_score, spec, root))
+
+
 def render(
     spec: MotionSpec,
     root: Path,
@@ -349,8 +356,9 @@ def render(
     with replacing(out) as target, _render_folder() as temporary:
         folder = Path(temporary)
         audio = compose_score(spec, root, folder / "score.wav")
+        sound = audio_data.page_script(spec, root, lambda _: audio)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect, sound)
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:
@@ -367,9 +375,10 @@ def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) ->
     _require_tools()
     from playwright.sync_api import sync_playwright
 
+    sound = _page_sound(spec, root)
     pictures = _clip_pictures(spec, root, size.scale, [second])
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
-        camera = Camera(playwright, _page_url(base, spec), spec, size.scale, clips.prepare)
+        camera = Camera(playwright, _page_url(base, spec), spec, size.scale, clips.prepare, sound)
         picture = camera.photograph(second)
         camera.close()
     out.write_bytes(picture)
@@ -384,8 +393,9 @@ def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:
     _require_tools()
     from playwright.sync_api import sync_playwright
 
+    sound = _page_sound(spec, root)
     with serve(root, spec) as base, sync_playwright() as playwright:
-        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=lambda _: "")
+        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=lambda _: "", sound=sound)
         result = inspect(camera)
         camera.close()
     return result
@@ -399,9 +409,10 @@ def contact_sheet(
     from playwright.sync_api import sync_playwright
 
     out.parent.mkdir(parents=True, exist_ok=True)
+    sound = _page_sound(spec, root)
     pictures = _clip_pictures(spec, root, 1.0, times)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
-        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
+        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare, sound=sound)
         shots = [camera.shoot(time) for time in times]
         camera.close()
     tiles = sheet_filter(len(times), zones, columns)

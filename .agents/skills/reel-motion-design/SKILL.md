@@ -42,6 +42,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `sequence(parts)` | start and end of named parts, so one new length moves all later ones |
    | `stagger(count, { each, from })` | delays of a list, grid or letters from the start, end, center or in a random order |
    | `clip(parent, file, { at, from, duration, speed })` | a video inside the film, see `docs/architecture/03-providers.md` |
+   | `film.audio(t).bass`, `.level`, `.middle`, `.high`, `.hit` | a bar, light or logo that follows the finished sound, each value from 0 to 1 |
 
    Keep the parts in `data/timeline.json` when the score needs the same times, as `docs/architecture/02-pipeline.md` shows.
 

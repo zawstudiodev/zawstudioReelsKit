@@ -185,6 +185,42 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 But browsers do not have to support any codec, and the [Chromium of Playwright](https://playwright.dev/python/docs/browsers) has fewer of them than Google Chrome (checked 2026-12-25).
 The kit needs `ffmpeg` anyway, and `ffmpeg` treats codecs, rotation and HDR the same way on every computer and needs no extra library in the page.
 
+### Movement that follows the sound
+
+`film.audio(t)` tells the page what the sound of the film does at a moment, so that a bar, a light or a logo can move with it:
+
+```js
+createFilm({
+  duration: 12,
+  scenes,
+  always(t) {
+    const { bass, hit } = film.audio(t);
+    pose(bar, { sy: 0.2 + 0.8 * bass });
+    pose(logo, { s: 1 + 0.1 * hit });
+  },
+});
+```
+
+| Value | What it follows |
+|---|---|
+| `level` | the whole sound |
+| `bass` | from 20 to 200 Hz, for example a kick drum or a bass line |
+| `middle` | from 200 to 4000 Hz, for example a voice, a guitar or a piano |
+| `high` | above 4000 Hz, for example a hi-hat or a hiss |
+| `hit` | sudden rises of the sound: it jumps up on each one and fades out |
+
+- Every value is from 0 to 1. For a range, 1 is its loudest moment in this film and 0.5 is 6 dB less. For `hit`, 1 is the strongest hit of the film.
+- `t` is the time of the film. A scene gets it as the second argument, `update(local, t)`.
+- The kit measures the sound of `score` in steps of 10 ms before the first frame and saves the values as `out/audio-data.json`. A frame between two steps gets a value between them.
+  So the same film has the same values in every render, and `reels frames`, `reels cover` and `reels check --deep` show the same picture as the render.
+- The values rise within two frames and fall to about a third in 0.15 s, so that a small element does not shake.
+- A range that is more than 40 dB below the whole sound stays low, because its noise would look like music.
+- A film without a `score`, and a silent part, give zeros.
+- Only a page that names `audio` in its HTML or in a script pays for this: the three commands above then compose the score too. A name that the code builds from parts is not found, and the film stops with `the sound was not measured`.
+- Outside `createFilm`, import the function: `import { audio } from '/@reelskit/motion.js'`.
+- To move something on a beat that you know, `pulse(t, at, decay)` is simpler. The times of the beats come from [`reels beats`](02-pipeline.md#databeatsjson).
+- The measurement is in `sound/envelopes.py`, and the first bar in the second scene of [`examples/animated-film`](../../examples/animated-film/) shows it.
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:

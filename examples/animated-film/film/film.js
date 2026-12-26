@@ -70,12 +70,13 @@ function cutOnTheBar() {
     root,
     from: parts.cut.start,
     to: parts.cut.end,
-    update(t) {
+    update(t, filmTime) {
       const step = Math.floor(t / (BEAT / 2));
       const move = tween(t % (BEAT / 2), 0, BEAT / 2);
+      const { bass } = film.audio(filmTime);
       bars.forEach((bar, i) => {
         const height = (k) => (k < 0 ? 0 : 0.18 + 0.78 * random(k * 7 + i));
-        pose(bar, { sy: lerp(height(step - 1), height(step), move) });
+        pose(bar, { sy: i === 0 ? 0.18 + 0.78 * bass : lerp(height(step - 1), height(step), move) });
       });
       lines.forEach((line, i) => reveal(line, t, { at: i * 0.1 - 0.05, stagger: 0.015, duration: 0.45, rotate: 12 }));
     },

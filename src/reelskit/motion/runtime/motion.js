@@ -1,3 +1,6 @@
+import { audio } from './audio.js';
+
+export * from './audio.js';
 export * from './easing.js';
 export * from './timeline.js';
 
@@ -156,6 +159,7 @@ export { clip } from './clip.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   window.film = {
+    audio,
     duration,
     ready,
     seek(t) {

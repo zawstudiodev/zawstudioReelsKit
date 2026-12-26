@@ -75,14 +75,22 @@ class Camera:
     """Headless browser tab that captures the film at arbitrary times.
 
     ``cut_clips`` is called when the page plays video clips. It returns the address of the folder with their pictures.
+    ``sound`` is the script with the values of ``film.audio()``.
     """
 
     _plays_clips = False
 
     def __init__(
-        self, playwright: Any, url: str, spec: MotionSpec, scale: float = 1.0, cut_clips: ClipCutter | None = None
+        self,
+        playwright: Any,
+        url: str,
+        spec: MotionSpec,
+        scale: float = 1.0,
+        cut_clips: ClipCutter | None = None,
+        sound: str = "",
     ) -> None:
         self.errors: list[str] = []
+        self._sound = sound
         self._url = url
         self._missing: set[str] = set()
         self._unanswered: set[Any] = set()
@@ -132,6 +140,8 @@ class Camera:
         self._page.add_init_script(_WATCH_ERRORS)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
+        if self._sound:
+            self._page.add_init_script(self._sound)
         self._open_requests: set[Any] = set()
         self._page.on("request", self._open_requests.add)
         self._page.on("requestfinished", self._open_requests.discard)
