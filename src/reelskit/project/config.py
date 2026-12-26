@@ -6,7 +6,7 @@ from typing import Any
 
 from reelskit.delivery import settings
 from reelskit.delivery.picture_check import Part
-from reelskit.delivery.profiles import AUTO
+from reelskit.delivery.profiles import AUTO, Ratio
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
@@ -64,10 +64,7 @@ def default_config(slug: str, content: str = AUTO, platform: str = "all") -> dic
 
 def validate_config(config: dict[str, Any]) -> list[str]:
     """Return every wrong field at once: unknown and missing names, wrong types and wrong values."""
-    errors: list[str] = []
-    if config.get("format", "9:16") != "9:16":
-        errors.append("format must be 9:16")
-    errors += settings.problems(config)
+    errors = settings.problems(config)
     duration = config.get("duration_s", MIN_DURATION_S)
     if not isinstance(duration, (int, float)) or not MIN_DURATION_S <= duration <= MAX_DURATION_S:
         errors.append(f"duration_s must be a number from {MIN_DURATION_S} to {MAX_DURATION_S}")
@@ -80,12 +77,12 @@ def validate_config(config: dict[str, Any]) -> list[str]:
 
 
 def margin_problems(config: dict[str, Any]) -> list[str]:
-    elements = build(ReelConfig, config, "reel.json").elements
-    return violations(elements) + covered(elements, settings.target_platform(config))
+    elements, ratio = build(ReelConfig, config, "reel.json").elements, settings.own_ratio(config)
+    return violations(elements, ratio=ratio) + covered(elements, settings.target_platform(config), ratio)
 
 
-def _motion_problems(path: Path) -> list[str]:
-    return motion.problems(motion.load_spec(path), Path.cwd())
+def _motion_problems(path: Path, ratio: Ratio) -> list[str]:
+    return motion.problems(motion.load_spec(path, ratio), Path.cwd())
 
 
 def _covered_captions(spec: film.FilmSpec, config: dict[str, Any]) -> list[str]:
@@ -93,8 +90,8 @@ def _covered_captions(spec: film.FilmSpec, config: dict[str, Any]) -> list[str]:
     return [] if settings.problems(config) else covered_captions(spec, Path.cwd(), settings.target_platform(config))
 
 
-def _film_problems(path: Path) -> list[str]:
-    spec = film.load_spec(path)
+def _film_problems(path: Path, ratio: Ratio) -> list[str]:
+    spec = film.load_spec(path, ratio)
     problems = validate_film(spec, Path.cwd())
     problems += _covered_captions(spec, settings.read_json(path.with_name("reel.json")))
     try:
@@ -142,19 +139,19 @@ def _written_fps(project_dir: Path) -> int:
     return next((int(fps) for fps in choices if fps != AUTO), min(FRAME_RATES))
 
 
-def _captions_problems(path: Path) -> list[str]:
+def _captions_problems(path: Path, _: Ratio) -> list[str]:
     items = captions.load(path)
     found = captions.text_problems(items) + captions.timing_problems(items, film_length(path.parents[1]))
     return [f"{path.name}: {problem}" for problem in found]
 
 
-def _engine_problems(data: Path) -> list[str]:
+def _engine_problems(data: Path, ratio: Ratio) -> list[str]:
     """Check each engine and the captions. A text film already reports the captions that it shows."""
     problems: list[str] = []
     for name, find in (ENGINES | {captions.FILE_NAME: _captions_problems}).items():
         if (data / name).is_file():
             try:
-                found = find(data / name)
+                found = find(data / name, ratio)
             except SpecError as error:
                 found = error.problems
             problems += [problem for problem in found if not any(problem in earlier for earlier in problems)]
@@ -191,10 +188,10 @@ def _film_notes(spec: film.FilmSpec) -> list[str]:
     return notes + [f"{file} has no license in an asset manifest, {advice}" for file in unlicensed]
 
 
-def warnings(project_dir: Path) -> list[str]:
+def warnings(project_dir: Path, ratio: Ratio | None = None) -> list[str]:
     """Return what a person should look at in a project without problems. It does not stop a render."""
     texts, path = (project_dir / "data" / name for name in (captions.FILE_NAME, "film.json"))
-    spec = film.load_spec(path) if path.is_file() else None
+    spec = film.load_spec(path, ratio) if path.is_file() else None
     if spec and spec.captions:
         texts = Path(spec.captions.file)
     items = captions.load(texts) if texts.is_file() else []
@@ -205,8 +202,11 @@ def warnings(project_dir: Path) -> list[str]:
     return notes + length_notes(project_dir, _written_fps(project_dir))
 
 
-def check_project(project_dir: Path) -> list[str]:
-    """Return every problem found in the project's configuration files."""
+def check_project(project_dir: Path, ratio: Ratio | None = None) -> list[str]:
+    """Return every problem found in the project's configuration files, for one ratio or the own one of the project.
+
+    The elements in ``reel.json`` are written for the ``format`` next to them, so another ratio leaves them out.
+    """
     path = project_dir / "data" / "reel.json"
     if not path.exists():
         return [f"missing file: {path}"]
@@ -214,5 +214,6 @@ def check_project(project_dir: Path) -> list[str]:
         config = read_object(path)
     except SpecError as error:
         return error.problems
-    problems = validate_config(config) or margin_problems(config)
-    return problems + _engine_problems(path.parent)
+    own = settings.own_ratio(config)
+    problems = validate_config(config) or (margin_problems(config) if ratio in (None, own) else [])
+    return problems + _engine_problems(path.parent, ratio or own)
