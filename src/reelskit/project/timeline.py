@@ -12,6 +12,7 @@ from reelskit.delivery.runner import require_ffmpeg, run_ffmpeg
 from reelskit.delivery.video_input import sound_input, video_input
 from reelskit.film import clips
 from reelskit.film.ffmpeg import soundtrack
+from reelskit.film.fit import fitted
 from reelskit.film.soundtrack import has_sound, tone
 from reelskit.film.spec import FilmSpec
 from reelskit.motion.camera import MotionError
@@ -111,7 +112,7 @@ def _project_sound(spec: MotionSpec | FilmSpec, root: Path, target: Path, cues: 
         if sound is None:
             raise ValueError("the film has no sound to show: none of the cues in its page can be heard")
         return sound
-    with soundtrack(spec, root, clips.read_parts(spec, root)) as track:
+    with fitted(spec, root) as (played, _), soundtrack(played, root, clips.read_parts(played, root)) as track:
         if track is None:
             source, graph = [], ";".join(tone(spec.duration_s, spec.lufs))
         else:

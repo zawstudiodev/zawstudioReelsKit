@@ -227,6 +227,15 @@ class PlaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "corrections item 2: contrast must be from 0.5 to 2"):
             film_spec(corrections=[{"file": "a.mp4"}, {"file": "b.mp4", "contrast": 9}])
 
+    def test_music_can_be_repeated_or_shortened(self) -> None:
+        for fit in ("loop", "ending", None):
+            sound = {"file": "song.mp3", "fit": fit}
+            spec = film_spec(music=sound, tracks=[sound | {"role": "music"}])
+            self.assertEqual([spec.sounds["music"].fit, spec.tracks[0].fit], [fit, fit])
+        with self.assertRaises(SpecError) as caught:
+            film_spec(audio={"file": "song.mp3", "fit": "repeat"})
+        self.assertEqual(caught.exception.problems, ["film.json: audio: fit must be loop or ending, not 'repeat'"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -161,7 +161,7 @@ reels check work/projects/my-film --json
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
-| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
+| `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music, and with a `fit` also `fitted_music` with `music`, `file`, `fit`, `from_s` and `joins` with `at_s`, `leave_s` and `enter_s`. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
 | `render`, `export`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
 | `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
@@ -175,7 +175,7 @@ reels check work/projects/my-film --json
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
 | `sfx list` | `effects` with `name` and `moment` |
 | `sfx add` | `effects` with `name`, `seed`, `file`, `length_s` and `loudest_s`, the time of its loudest part after its start |
-| `beats` | `music` with `file`, `from_s`, `to_s` and `at_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
+| `beats` | `music` with `file`, `from_s`, `to_s`, `at_s`, `fit` and `fit_s`, where `to_s` is null for music with a `fit`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `match` | `correction` with `file`, `exposure`, `contrast`, `red` and `blue`, when there is a clip with `--to` |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
@@ -343,6 +343,14 @@ A new command needs no code for this, because every message that it prints with 
 | `stems.one_sound` | `compose() returns one finished sound, so there are no stems to save. Return a dictionary with a sound for each role: {"voice": ..., "music": ..., "effect": ...}` |
 | `stems.composition` | `--stems does not work with a composition, because HyperFrames gives one finished sound` |
 | `stems.old_file` | `out/my-film.music.wav is from an earlier render, so it does not belong to the new film. Delete it` |
+| `fit.unknown` | `film.json: audio: fit must be loop or ending, not 'lopp'` |
+| `fit.only_music` | `film.json: track 2: fit repeats or shortens only music, remove it` |
+| `fit.joins` | `music: work/assets/music/song.wav goes back from 16.00 to 8.00 s of the file at 16.0, 24.0 and 32.0 s of the film` |
+| `fit.no_joins` | `music: work/assets/music/song.wav is long enough, so nothing repeats` |
+| `fit.no_beat` | `music: work/assets/music/song.wav has no clear beat, so every join has a longer crossfade of 1.5 s: listen to it at 19.2 and 35.5 s of the film` |
+| `fit.different` | `music: no two places of work/assets/music/song.wav sound alike, the best differ by 9 dB: listen to it at 16.0 s of the film, or choose another track` |
+| `fit.impossible` | `cannot make song.wav 45 s long: it has only 0.50 s of sound, and fit needs at least 5 s` |
+| `fit.too_long` | `cannot find the ending of song.wav, it plays more than 600 s: raise start_s or save a shorter file` |
 | `footage.skipped` | `footage/clip.mov is left out of the recommendation: the file is empty` |
 | `footage.unusable` | `no clip can be used, so the recommendation is the same as without footage` |
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |

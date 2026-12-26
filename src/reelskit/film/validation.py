@@ -13,7 +13,7 @@ from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
 from reelskit.film.spec import MUSIC, VOICE, FilmSpec, Logo, Scene, is_hex_color
-from reelskit.film.track_checks import track_problems
+from reelskit.film.track_checks import FIT_NEEDS_MUSIC, track_problems
 from reelskit.film.tracks import all_tracks
 from reelskit.project.margins import Element, violations
 from reelskit.standards import (
@@ -73,6 +73,8 @@ def _sound_problems(spec: FilmSpec, root: Path) -> list[str]:
     for name, sound in spec.sounds.items():
         if not (root / sound.file).is_file():
             problems.append(f"missing {name} file: {sound.file} (put it in work/assets/music)")
+        if name == VOICE and sound.fit:
+            problems.append(f"{name}: {FIT_NEEDS_MUSIC}")
         if sound.fade_in_s + sound.fade_out_s > spec.duration_s:
             problems.append(f"{name}: the fades are longer than the film")
     roles = {track.role for track in all_tracks(replace(spec, audio=None))}

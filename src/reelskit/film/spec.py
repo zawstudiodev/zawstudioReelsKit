@@ -23,6 +23,7 @@ from reelskit.standards import LAYOUT_SIZE
 
 CLIP_FITS = ("cover", "contain")
 VOICE, MUSIC, EFFECT = TRACK_ROLES = ("voice", "music", "effect")
+LOOP, ENDING = MUSIC_FITS = ("loop", "ending")
 COMPOSITION_DEFAULTS = {
     "provider": "hyperframes",
     "size": list(LAYOUT_SIZE),
@@ -179,12 +180,15 @@ class Audio:
     volume: float = 1
     fade_in_s: float = 0
     fade_out_s: float = 0
+    fit: str | None = None
 
     def __post_init__(self) -> None:
         if not 0 < self.volume <= 1:
             raise ValueError("volume must be above 0 and at most 1")
         if min(self.start_s, self.fade_in_s, self.fade_out_s) < 0:
             raise ValueError("start_s, fade_in_s and fade_out_s cannot be negative")
+        if self.fit not in (None, *MUSIC_FITS):
+            raise ValueError(f"fit must be {LOOP} or {ENDING}, not '{self.fit}'")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

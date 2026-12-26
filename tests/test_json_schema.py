@@ -97,7 +97,7 @@ FILM = {
     "provider": "ffmpeg",
     "audio_lufs": -14,
     "logo": "logo.png",
-    "audio": SOUND,
+    "audio": SOUND | {"fit": "loop"},
 }
 SHOWN = {
     "file": "captions.json",
@@ -110,7 +110,7 @@ SHOWN = {
 MIXED = {name: FILM[name] for name in ("duration_s", "size", "background", "font")} | {
     "scenes": [{"start": 0, "end": 5, "text": "A"}],
     "voice": SOUND,
-    "music": SOUND,
+    "music": SOUND | {"fit": "ending"},
     "duck_db": 12,
     "captions": SHOWN,
 }
@@ -119,7 +119,10 @@ TRACKED = MIXED | {
     "voice": None,
     "music": None,
     "duck_db": None,
-    "tracks": [SOUND | {"role": "effect", "at": 0.5}, SOUND | {"role": "music", "scene": "menu", "at": -0.5}],
+    "tracks": [
+        SOUND | {"role": "effect", "at": 0.5},
+        SOUND | {"role": "music", "fit": "loop", "scene": "menu", "at": -0.5},
+    ],
 }
 COMPOSITION = {"duration_s": 5, "composition": "reel/page.html"}
 TIMELINE = {"parts": [["intro", 1], ["price", 0.5, {"overlap": 0.2, "gap": 0}]]}
@@ -144,6 +147,7 @@ LEFT_TO_REELS_CHECK = re.compile(
     r"|has no (color|font|size|duration) named|only a scene with a clip can go without it"
     r"|the overlap of|overlaps caption|not in the font|must be .+ of the file"
     r"|no scene has the name|have the same name|before the film|but the film ends at|Only a sound tied to a scene"
+    r"|fit repeats or shortens only music"
 )
 
 

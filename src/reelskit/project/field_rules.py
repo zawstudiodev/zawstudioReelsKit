@@ -17,6 +17,7 @@ from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
 from reelskit.film.spec import (
     CLIP_FITS,
+    MUSIC_FITS,
     TRACK_ROLES,
     Audio,
     Box,
@@ -285,6 +286,10 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "volume": _about("Volume, above 0 and at most 1 (full).", exclusiveMinimum=0, maximum=1),
         "fade_in_s": _about("Seconds from silence to full sound at the start.", minimum=0),
         "fade_out_s": _about("Seconds from full sound to silence at the end.", minimum=0),
+        "fit": _about(
+            "loop repeats a part of the music until the film ends, ending makes the film end with its last note.",
+            enum=list(MUSIC_FITS),
+        ),
     },
     SoundTrack: {
         "role": _about("What the sound is. The music gets quieter under a voice.", enum=list(TRACK_ROLES)),

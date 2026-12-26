@@ -95,6 +95,8 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
 - Several sounds: the used part of every file in `tracks` is cut and measured once. `adelay` moves it to its start, exact to one sample, and `amix` adds the sounds of a role, 32 at a time.
   The kit adds voice, lowered music, effects and clips and brings the sum to the target. The peaks of this mix stay 1 dB lower than those of `audio`, because AAC lifts the sharp peaks of effects.
 - Stems: every sound of the mix keeps its own filters and the gain of the mix, so `film/stems.py` can play the sounds of one role again without the others and without the limiter.
+- Music with `fit`: ffmpeg decodes the file, numpy finds the bars and compares the notes of every two places, and the kit writes the fitted music to a temporary WAV.
+  From there it is a sound like any other, so its loudness, `music` under a voice and the check after the render stay the same.
 - Positions and font sizes are multiplied by the output size, so text stays sharp in 4K.
 - Fonts and texts are copied to a temporary folder, so a Windows drive colon cannot break the filter graph.
   Sound and clips are inputs, so they are read from their own place and never copied.

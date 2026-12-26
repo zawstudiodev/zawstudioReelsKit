@@ -11,6 +11,7 @@ from pathlib import Path
 from reelskit import progress
 from reelskit.cli import checks, console, json_data, params, platforms, ratio, safe_area, stems, versions
 from reelskit.cli.arguments import Commands, positive
+from reelskit.cli.fit import show_fit
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import (
     explain_quiet,
@@ -33,6 +34,7 @@ from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.film.clip_voice import loud_clips
 from reelskit.film.clips import read_parts, speed_notes, steadied
+from reelskit.film.fit import fitted
 from reelskit.film.providers import PROVIDERS, require_provider
 from reelskit.film.soundtrack import has_sound
 from reelskit.film.stabilize import Plan, strength
@@ -259,13 +261,15 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
         checks.warn_about_platform(spec, settings.platform)
 
     def job() -> Path:
-        _report_voice(spec, root)
-        _warn_about_loud_clips(spec, root)
-        _warn_about_speed(speed_notes(spec, root))
-        _report_steady_scenes(spec, root)
         length = round(spec.duration_s * spec.fps) / spec.fps
-        with stems.saving(args, out, _output(args, args.chosen), length, recordings) as on_sound:
-            return provider.render(spec, root, out, settings.size, settings.quality, span, on_sound)
+        with fitted(spec, root) as (played, music):
+            show_fit(music)
+            _report_voice(played, root)
+            _warn_about_loud_clips(played, root)
+            _warn_about_speed(speed_notes(played, root))
+            _report_steady_scenes(played, root)
+            with stems.saving(args, out, _output(args, args.chosen), length, recordings) as on_sound:
+                return provider.render(played, root, out, settings.size, settings.quality, span, on_sound)
 
     _logged(args, provider.name, settings, span, job)
     return after_volume(target, spec) if _measures_loudness(args) and has_sound(out) else None
