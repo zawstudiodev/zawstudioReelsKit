@@ -5,8 +5,8 @@ const SCROLL =
   'follows the scroll position, and a film does not scroll. ' +
   'Remove its scroll or view timeline, then it follows the film time';
 const PAUSE =
-  'is paused after it ran, and nothing remembers when, because the frames are drawn in any order. ' +
-  'Let it run, or pause it before the first frame and move it with currentTime';
+  'changes between paused and running, and nothing remembers when, because the frames are drawn in any order. ' +
+  'Let it run and use animation-delay, or keep it paused and move it with currentTime';
 
 const nameOf = (animation) => animation.animationName ?? 'element.animate()';
 

@@ -2335,7 +2335,7 @@ class AnimationFilmTests(LiveTestCase):
             with self.subTest(options=options):
                 output = self.reels("render", self.project, *options, "--size", "720p", "--quality", "draft", code=2)
                 self.assertRegex(
-                    output, r"failed at [12][.\d]* s: Error: slide of <div> is paused after it ran, and nothing"
+                    output, r"failed at [12][.\d]* s: Error: slide of <div> changes between paused and running, and"
                 )
 
 
