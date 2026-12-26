@@ -48,6 +48,17 @@ class FolderTests(unittest.TestCase):
             touch(self.folder / name)
         self.assertEqual(self.names(), ["a.mkv", "b.mp4", "clips.mp4/one.mp4", "dzień 2/a.MOV"])
 
+    def test_hidden_folders_are_left_out(self) -> None:
+        for name in (".cache/proxy.mp4", "day/.Trashes/501/old.mp4", "day/take.mp4", "clips.old/b.mp4"):
+            touch(self.folder / name)
+        link(self.folder / ".day", self.folder / "day")
+        self.assertEqual(self.names(), ["clips.old/b.mp4", "day/take.mp4"])
+
+    def test_project_in_a_hidden_folder_has_its_videos(self) -> None:
+        self.folder = self.folder / ".work" / "video"
+        touch(self.folder / "take.mp4")
+        self.assertEqual(self.names(), ["take.mp4"])
+
     def test_missing_folder_has_no_videos(self) -> None:
         self.assertEqual(self.names(), [])
 

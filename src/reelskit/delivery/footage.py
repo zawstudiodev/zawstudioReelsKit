@@ -166,7 +166,7 @@ def _try_probe(path: Path) -> Clip | UnusableClipError:
 
 
 def find_videos(folder: Path) -> list[Path]:
-    """Return the recordings in a folder and its subfolders, without hidden files and without previews of a loop.
+    """Return the recordings in a folder and its subfolders, without hidden ones and without previews of a loop.
 
     A folder can hold links to other folders. Each folder is read once, so links in a circle come to an end.
     """
@@ -177,7 +177,7 @@ def find_videos(folder: Path) -> list[Path]:
             folders.clear()
             continue
         seen.add(real)
-        folders.sort()
+        folders[:] = sorted(name for name in folders if not name.startswith("."))
         found += [place / name for name in names if not name.startswith(".")]
     return sorted(path for path in found if path.suffix.lower() in VIDEO_SUFFIXES and not is_loop_preview(path))
 
