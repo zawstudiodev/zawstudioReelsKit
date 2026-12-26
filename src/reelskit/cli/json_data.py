@@ -7,7 +7,7 @@ from pathlib import Path
 
 from reelskit.delivery.advice import Advice
 from reelskit.delivery.profiles import PLATFORMS, Size
-from reelskit.delivery.settings import Settings, engine_file, read_json
+from reelskit.delivery.settings import Settings, default_for, engine_file, read_json
 from reelskit.schema import SpecError
 from reelskit.standards import LAYOUT_SIZE, SAFE_MARGIN
 
@@ -25,6 +25,7 @@ def render_settings(settings: Settings) -> dict[str, object]:
         **_size(settings.size),
         "size_source": settings.size_source,
         "quality": settings.quality.name,
+        "quality_source": settings.quality_source,
         "platform": settings.platform.name,
     }
 
@@ -34,9 +35,9 @@ def recommendation(advice: Advice) -> dict[str, object]:
     return {"fps": advice.fps, **_size(advice.size), **reasons}
 
 
-def _safe_area(platform: object) -> dict[str, int] | None:
+def _safe_area(platform: str) -> dict[str, int] | None:
     """Return the edges, in layout pixels, between which a project of this platform keeps its elements."""
-    known = PLATFORMS.get(str(platform))
+    known = PLATFORMS.get(platform)
     if known is None:
         return None
     width, height = LAYOUT_SIZE
@@ -56,5 +57,5 @@ def checked_project(project: Path, problems: Sequence[str], warnings: Sequence[s
         "warnings": len(warnings),
         "film_file": engine_file(project),
         "reel": {name: config[name] for name in REEL_FIELDS if name in config},
-        "safe_area": _safe_area(config.get("platform", "all")),
+        "safe_area": _safe_area(default_for(config, "platform").value),
     }

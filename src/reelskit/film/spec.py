@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.profiles import PLATFORMS, Platform
-from reelskit.delivery.settings import read_json
+from reelskit.delivery.settings import default_for, read_json
 from reelskit.delivery.timing import first_frame
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.project import theme
@@ -253,5 +253,5 @@ def load_spec(path: Path) -> FilmSpec:
 
     A wrong platform counts as all of them, because every command reports it anyway.
     """
-    name = str(read_json(path.with_name("reel.json")).get("platform"))
+    name = default_for(read_json(path.with_name("reel.json")), "platform").value
     return FilmSpec.from_dict(theme.apply(read_object(path), Path.cwd()), PLATFORMS.get(name, PLATFORMS["all"]))
