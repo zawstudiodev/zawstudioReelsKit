@@ -42,6 +42,8 @@ flowchart LR
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |
 | `reels credits <folder>` | publishing | writes the [credits](09-store-assets.md#credits-of-a-film) and licenses of the files that the film uses; stops when a license or its author is missing |
+| `reels pack <folder>` | sharing | saves the project and the shared files that it uses as one [ZIP file](09-store-assets.md#passing-a-project-on), after it shows the list of files |
+| `reels unpack <file>` | sharing | checks the paths and sums of such a file and unpacks it; replaces nothing without a question |
 | `reels events --last N` | analytics | shows the latest events |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
@@ -53,7 +55,7 @@ is accepted in the files below and in `manifest.json`. The kit saves its files w
 In PowerShell 5.1 use `Set-Content -Encoding utf8`, because `>` saves UTF-16, which every command refuses.
 
 `--out` saves the result somewhere else: `render` and `loop` need a name that ends with `.mp4`, `frames` and `wave` one that ends with `.png`, `cover` one that ends with `.png`, `.jpg` or `.jpeg`,
-`preview-image` one that ends like its format, `review` one that ends with `.html`, and `credits` one that ends with `.txt`.
+`preview-image` one that ends like its format, `review` one that ends with `.html`, `credits` one that ends with `.txt`, and `pack` one that ends with `.zip`.
 Another name or a folder stops the command before any work starts.
 
 During a render one line shows the stage, the finished frames, the speed and the time left. See [08-ui-ux.md](08-ui-ux.md#progress-of-a-render).

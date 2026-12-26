@@ -220,7 +220,7 @@ def _new_id(record: AssetRecord, taken: Container[str]) -> str:
     return next(option for option in chain((name, typed), (f"{typed}-{n}" for n in count(2))) if option not in taken)
 
 
-def _with_unique_ids(records: Sequence[AssetRecord]) -> list[AssetRecord]:
+def with_unique_ids(records: Sequence[AssetRecord]) -> list[AssetRecord]:
     owners = {record.id: record for record in reversed(records) if record.id}
     result: list[AssetRecord] = []
     for record in records:
@@ -266,4 +266,4 @@ def scan(root: Path) -> ScanResult:
     lost = [record for record in entries if record not in used]
     missing = [record for record in lost if record.notes and record.path not in files]
     removed = [record for record in lost if record not in missing]
-    return ScanResult(_with_unique_ids([*records, *missing]), moved, missing, removed)
+    return ScanResult(with_unique_ids([*records, *missing]), moved, missing, removed)

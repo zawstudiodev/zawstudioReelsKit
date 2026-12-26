@@ -119,6 +119,13 @@ QUOTED = (
     ("theme.skipped", "theme.json: skipped the type {}, which reels does not use: background.hero"),
     ("text.outside", '"{}" leaves the safe area by 30 px at 1.5 s: its left edge is at 100 px, the limit is 130 px'),
     ("text.not_checked", "the safe area was not checked: {}"),
+    (
+        "pack.license_terms",
+        'read the license "{}", licenses for desktop fonts often forbid you to pass on the file itself. '
+        "If this one does, add --leave-out work/assets/fonts/Title.ttf",
+    ),
+    ("pack.no_file", '--leave-out "{}" is not a path from the list of files'),
+    ("unpack.changed", "these files are already here with other contents:\n{}"),
 )
 NAMED = (
     ("file.missing", "{}: missing file music/song.wav"),
@@ -177,6 +184,17 @@ NAMED = (
         "credits.license_terms",
         "{}: CC BY-NC 4.0 does not allow commercial use, such as an advert or a film for a client",
     ),
+    ("pack.stays_here", "{} stays here, because it looks like a secret or an old copy"),
+    ("pack.no_license", "{} has no license, so nobody knows whether you may pass it on"),
+    (
+        "pack.license_terms",
+        "{}: CC BY-NC 4.0 does not let you pass it on for commercial use, such as work for a client",
+    ),
+    ("pack.place", "{} would become a part of the next package, choose a place outside of the project or in out/"),
+    ("unpack.merged", "{} has new entries from the package, your own ones stay"),
+    ("unpack.left_out", "{} was left out by the sender, put your own copy there"),
+    ("unpack.folder", "{} cannot be unpacked, there is a folder with this name"),
+    ("unpack.space", "{} is on a disk with too little free space for this package"),
 )
 REEL = {"slug": "reel", "format": "9:16", "fps": "auto", "resolution": "auto", "duration_s": 4, "elements": []}
 
@@ -222,6 +240,7 @@ class CatalogueTests(unittest.TestCase):
             ("new times saved in data/film.json, the old file is film.json.bak1", "data/film.json"),
             ("saved as version 2, the same film is in out/reel.mp4", "out/reel.mp4"),
             ("9 values imported to work/assets/brand/theme.json", "work/assets/brand/theme.json"),
+            ("saved the package, 7 files, 4.2 MB: out/reel.zip", "out/reel.zip"),
             ("cannot replace out/film.mp4: close the program that has it open", None),
         ):
             with self.subTest(text):

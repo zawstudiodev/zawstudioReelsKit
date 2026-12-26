@@ -16,6 +16,8 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | film page that loads or sends something over the internet | blocked unless `motion.json` allows the address | `motion/network.py` |
 | film page that reads private files | only its project, `work/assets/` and the folders in `allow_folders` are open | `motion/access.py` |
 | path traversal in assets | relative paths without `..` | `project/assets.py` |
+| package that writes outside of the project folders | only paths in `work/projects/` and `work/assets/` without hidden parts, and every file must match its SHA-256 before the first one is written | `project/package.py`, `project/unpack.py` |
+| secrets in a package for another person | hidden files, keys, cookies and the event log are left out, a text with the value of a token stops the command | `project/pack.py` |
 | publishing private projects | `work/` is outside git, `privacy` check in `reels ci` | `.gitignore`, `ci.py` |
 | review page that sends or loads something | no address in the page, a Content Security Policy that allows only its own script and style by hash | `delivery/review_page.py` |
 | commands for an agent or a terminal hidden in the notes of a client | size and type limits, control and invisible characters removed, every line printed as a quote, also when it is longer than the terminal | `project/notes.py` |

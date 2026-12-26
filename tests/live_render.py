@@ -1024,6 +1024,12 @@ class TextFilmTests(PaletteTestCase):
             distance = max(abs(a - b) for a, b in zip(shown, bytes.fromhex(expected[1:]), strict=True))
             self.assertLessEqual(distance, self.TOLERANCE)
 
+    def assert_brand_film(self, film: Path, colors: dict[str, str]) -> None:
+        for part, point in BRAND_POINTS.items():
+            self.assert_color(film, point, colors[part])
+        letters = raw_picture(film, 0.3, (108, 30), "iw:ih*200/1920:0:ih*700/1920")
+        self.assertGreater(max(letters) - min(letters), 60, "no text")
+
     def test_one_change_in_the_theme_changes_two_projects(self) -> None:
         self.write_brand_films()
         films: dict[str, list[Path]] = {"text": [], "motion": []}
@@ -1032,14 +1038,26 @@ class TextFilmTests(PaletteTestCase):
             for name, made in films.items():
                 made.append(self.root / f"{name}-{version}.mp4")
                 self.reels("render", f"work/projects/{name}", *self.SHORT, "--out", made[-1])
-                for part, point in BRAND_POINTS.items():
-                    self.assert_color(made[-1], point, colors[part])
-                letters = raw_picture(made[-1], 0.3, (108, 30), "iw:ih*200/1920:0:ih*700/1920")
-                self.assertGreater(max(letters) - min(letters), 60, "no text")
+                self.assert_brand_film(made[-1], colors)
             self.assert_color(films["motion"][-1], (540, 1800), "#1E7F4F")
         for name, (before, after) in films.items():
             with self.subTest(film=name):
                 self.assertGreater(picture_distance((before, 0.3), (after, 0.3)), 40)
+
+    def test_packed_projects_render_in_an_empty_folder(self) -> None:
+        """The first folder gets another name, so a path that leads back to it cannot help."""
+        self.write_brand_films()
+        self.write_theme(BRAND_COLORS[0])
+        for name in ("text", "motion"):
+            self.reels("pack", f"work/projects/{name}", "--out", f"{name}.zip", "--yes")
+        sent = self.root
+        (sent / "work").rename(sent / "sender")
+        self.root = sent / "receiver"
+        self.root.mkdir()
+        for name in ("text", "motion"):
+            self.reels("unpack", sent / f"{name}.zip")
+            self.reels("render", f"work/projects/{name}", *self.SHORT, "--out", f"{name}.mp4")
+            self.assert_brand_film(self.root / f"{name}.mp4", BRAND_COLORS[0])
 
     def test_cover_has_the_exact_hex_values(self) -> None:
         self.write_palette_film()

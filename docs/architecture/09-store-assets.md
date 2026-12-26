@@ -265,6 +265,45 @@ For projects in another folder add `--projects-root <folder>`, the same option a
 Two pictures look the same when they share 90 % of their edges (`SIMILAR_PICTURE_SHARE` in `standards.py`) in a small copy of 17 x 17 pixels.
 A cropped picture and a picture that is almost empty are not found, and two shades of one color or two screens of one app can look the same.
 
+## Passing a project on
+
+`reels pack work/projects/<slug>` saves the project as one ZIP file for another computer or person.
+It has the files of the project and only the shared files that the film uses: fonts, music, pictures, clips and the brand theme.
+The command first shows the list of files with their licenses, and it writes nothing before you answer the question.
+
+```text
+Size     License          File
+-------  ---------------  --------------------------------------
+1.0 MB   Desktop license  work/assets/fonts/Title.ttf
+40.6 kB  CC BY 4.0        work/assets/music/song.mp3
+160 B                     work/projects/my-film/brief.md
+94 B                      work/projects/my-film/data/motion.json
+216 B                     work/projects/my-film/data/reel.json
+900 B                     work/projects/my-film/film/film.js
+416 B                     work/projects/my-film/film/index.html
+748 B                     work/projects/my-film/film/style.css
+533 B                     work/assets/manifest.json
+[WARN] read the license "Desktop license", licenses for desktop fonts often forbid you to pass on the file itself. If this one does, add --leave-out work/assets/fonts/Title.ttf
+Pack 9 files? [y/N]
+```
+
+- The package is saved as `out/<slug>.zip` in the project. `--out` chooses another place and `--yes` skips the question.
+- A license for the finished film is often not a license to give away the file itself. The command names files without a license, with a license that it does not know and with one that forbids commercial use. This is help and not legal advice.
+- `--leave-out <path>` packs everything but this file. The other person sees its path and adds an own copy.
+- Finished films in `out/`, hidden files such as `.env`, old copies such as `film.json.bak1`, keys, cookies and the event log are never packed. A text that holds the value of a `REELS_<NAME>_TOKEN` variable stops the command.
+- The packed `work/assets/manifest.json` has only the entries of the packed files. The field `prompt` is left out, because it can hold private data.
+- The project must be in `work/projects/`, and every shared file in `work/assets/` or in another project.
+- Your notes, the brief and all footage in the project folder are packed too. Read the list before you answer.
+
+The root of the package has a `manifest.json` with the path, the size, the SHA-256 and the license of every file.
+
+`reels unpack <file>` puts the files into the same places of the current folder, or of the folder given with `--into`.
+
+- Before anything is written, the command checks all paths and all sums. It refuses a package with a path outside of `work/projects/` and `work/assets/`, with a hidden file or a name that Windows or macOS cannot save, and with files that are not in its list.
+- A file that is already here with other contents is replaced only after a question, or with `--yes`.
+- Your entries in `work/assets/manifest.json` stay. The licenses of the new files are added to them.
+- The checks find damage and wrong paths, but they do not tell who made the package. A film can hold code, such as `score.py` and the scripts of its page. Read [Limits](11-security-privacy.md#limits) and render only projects from people you trust.
+
 ## Protection
 
 - Absolute paths, drives and `..` are rejected by `safe_relative_path`.

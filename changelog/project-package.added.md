@@ -1,0 +1,1 @@
+`reels pack` saves a project and only the shared files that it uses as one ZIP file, after it shows the list with the licenses. `reels unpack` checks every path and sum of such a file and replaces nothing without a question.

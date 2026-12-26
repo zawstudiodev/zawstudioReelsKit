@@ -6,6 +6,7 @@ from pathlib import Path
 
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
+from reelskit.cli.columns import counted, file_size
 from reelskit.project import asset_report, workspace
 from reelskit.project.asset_report import Asset, AssetReport
 
@@ -13,14 +14,7 @@ SHORT_LIST = 20
 
 
 def _size(assets: Sequence[Asset]) -> str:
-    size = asset_report.total_size(assets)
-    if size < 1e3:
-        return f"{size} B"
-    return f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{size / 1e3:.1f} kB"
-
-
-def _count(number: int, noun: str) -> str:
-    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+    return file_size(asset_report.total_size(assets))
 
 
 def _users(report: AssetReport, asset: Asset) -> str:
@@ -31,7 +25,7 @@ def _users(report: AssetReport, asset: Asset) -> str:
 def _section(title: str, headers: Sequence[str], rows: Sequence[Sequence[str]], total: int) -> str:
     text = f"{title}\n\n{console.table(headers, rows)}\n"
     if hidden := total - len(rows):
-        text += f"... and {_count(hidden, 'more file')}, add --all to see everything\n"
+        text += f"... and {counted(hidden, 'more file')}, add --all to see everything\n"
     return text
 
 
@@ -46,7 +40,7 @@ def _groups(report: AssetReport, title: str, groups: Sequence[Sequence[Asset]], 
         return []
     cut = rows[limit][0] if limit < len(rows) else ""
     shown = [row for row in rows[:limit] if row[0] != cut or cut == "1"]
-    title = f"{title} ({_count(len(groups), 'group')})"
+    title = f"{title} ({counted(len(groups), 'group')})"
     return [_section(title, ("Group", "Size", "File", "Used by"), shown, len(rows))]
 
 
@@ -57,7 +51,7 @@ def _files(title: str, assets: Sequence[Asset], limit: int, report: AssetReport 
         (_size([asset]), asset.path, _users(report, asset)) if report else (_size([asset]), asset.path)
         for asset in assets[:limit]
     ]
-    title = f"{title} ({_count(len(assets), 'file')}, {_size(assets)})"
+    title = f"{title} ({counted(len(assets), 'file')}, {_size(assets)})"
     return [_section(title, headers, rows, len(assets))] if rows else []
 
 
@@ -108,8 +102,8 @@ def _report(args: argparse.Namespace) -> int:
         "Nothing was deleted. Look at a file before you delete it: a film that is packed, "
         "in another folder (--projects-root) or on another computer can still use it."
     )
-    total = f"{_count(len(report.assets), 'asset')} ({_size(report.assets)})"
-    console.success(f"compared {total}, searched {_count(report.projects, 'project')}")
+    total = f"{counted(len(report.assets), 'asset')} ({_size(report.assets)})"
+    console.success(f"compared {total}, searched {counted(report.projects, 'project')}")
     return 0
 
 

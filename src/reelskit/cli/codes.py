@@ -16,6 +16,10 @@ _FILE = rf"({_JSON})?"
 _FIELD = rf"{_JSON}(\w+( (item )?\d+)*: )*"
 _KIND = r"(text|a (whole )?number|true or false|an object|a list( of [\w ]+)?)"
 _CAPTION = rf"{_FILE}captions? \d+( to \d+)? \([^()]+\): "
+_PATH_PROBLEM = (
+    r"(it is outside of|its name is hidden or not allowed on|Windows and macOS cannot keep it next to"
+    r"|a project must be in) .+"
+)
 CATALOGUE = (
     ("command.stopped", r"^stopped by the user$"),
     ("command.crashed", r"^unexpected error: \w+: .*$"),
@@ -639,6 +643,35 @@ CATALOGUE = (
             r"program that uses it|the file changed after the last scan, so its entry in .+)$"
         ),
     ),
+    ("pack.film_problems", r"^`reels check` finds \d+ problems? in this project, so the film may not render on "),
+    ("pack.stays_here", r" stays here, because it looks like a secret or an old copy$"),
+    ("pack.no_license", r" has no license, so nobody knows whether you may pass it on$"),
+    (
+        "pack.license_terms",
+        (
+            r"^(read the license \".*\", licenses for .+ add --leave-out .+"
+            r"|.+: .+ does not let you pass it on for commercial use, such as work for a client)$"
+        ),
+    ),
+    ("pack.unknown_files", r"^no manifest knows these files: .+\. Pack them only when you may pass them on$"),
+    ("pack.not_allowed", rf"^cannot pack .+: ({_PATH_PROBLEM}|it holds the token from .+)$"),
+    ("pack.no_file", r"^--leave-out \".*\" is not a path from the list of files$"),
+    ("pack.place", r" would become a part of the next package, choose a place outside of the project or in out/$"),
+    ("pack.nothing_written", r"^Nothing was written\.$"),
+    ("unpack.done", r"^unpacked, [\w, ]+: .+\. Next step: reels check .+$"),
+    ("unpack.changed", r"^these files are already here with other contents:\n.+$"),
+    ("unpack.merged", r" has new entries from the package, your own ones stay$"),
+    ("unpack.left_out", r" was left out by the sender, put your own copy there$"),
+    (
+        "unpack.refused",
+        (
+            r"^the package is refused, (its files are not the ones in its list"
+            rf"|.+: ({_PATH_PROBLEM}|SHA-256 does not match its list))$"
+        ),
+    ),
+    ("unpack.newer", r"^the package was made by a newer version of the kit, "),
+    ("unpack.folder", r" cannot be unpacked, there is a folder with this name$"),
+    ("unpack.space", r" is on a disk with too little free space for this package$"),
     ("skills.valid", r"^\d+ skills$"),
     ("skills.copied", r"^copied: (?P<file>[^\n]+)"),
     ("skills.not_needed", r"^\w+ reads \.agents/skills directly, "),

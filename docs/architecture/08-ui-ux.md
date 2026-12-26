@@ -152,6 +152,8 @@ reels check work/projects/my-film --json
 | `wave` | `sound_source`, `scene_changes`, `change_source`, and `places` with `start`, `end`, `label` and `reason` |
 | `beats` | `music` with `file`, `from_s` and `to_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
+| `pack` | `project`, `files` with `path`, `bytes` and `license`, and `left_out` |
+| `unpack` | `project`, and the lists of paths `new`, `same`, `changed` and `left_out` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
@@ -446,6 +448,23 @@ A new command needs no code for this, because every message that it prints with 
 | `credits.incomplete` | `` Song needs its author for CC BY 4.0: write the name in the `author` field of its entry in work/assets/manifest.json `` |
 | `credits.license_terms` | `work/assets/music/song.wav: CC BY-NC 4.0 does not allow commercial use, such as an advert or a film for a client` |
 | `credits.file_changed` | `` work/assets/music/song.wav: the file changed after the last scan, so its entry in work/assets/manifest.json and this credit may belong to another file. Check the title, author, source and license there, then run `reels assets scan` `` |
+| `pack.film_problems` | `` `reels check` finds 2 problems in this project, so the film may not render on another computer `` |
+| `pack.stays_here` | `work/projects/my-film/data/film.json.bak1 stays here, because it looks like a secret or an old copy` |
+| `pack.no_license` | `work/assets/music/song.wav has no license, so nobody knows whether you may pass it on` |
+| `pack.license_terms` | `read the license "Desktop license", licenses for desktop fonts often forbid you to pass on the file itself. If this one does, add --leave-out work/assets/fonts/Title.ttf` |
+| `pack.unknown_files` | `no manifest knows these files: work/projects/my-film/film/shop.mp4. Pack them only when you may pass them on` |
+| `pack.not_allowed` | `cannot pack work/projects/my-film/film/page.html: it holds the token from REELS_WEBHOOK_TOKEN, remove it there` |
+| `pack.no_file` | `--leave-out "song.wav" is not a path from the list of files` |
+| `pack.place` | `work/projects/my-film/my-film.zip would become a part of the next package, choose a place outside of the project or in out/` |
+| `pack.nothing_written` | `Nothing was written.` |
+| `unpack.done` | `unpacked, 6 new, 1 already here: work/projects/my-film. Next step: reels check work/projects/my-film` |
+| `unpack.changed` | `these files are already here with other contents:\nwork/projects/my-film/data/film.json` |
+| `unpack.merged` | `work/assets/manifest.json has new entries from the package, your own ones stay` |
+| `unpack.left_out` | `work/assets/fonts/Title.ttf was left out by the sender, put your own copy there` |
+| `unpack.refused` | `the package is refused, ../notes.txt: it is outside of work/assets and work/projects` |
+| `unpack.newer` | `the package was made by a newer version of the kit, update reelskit first` |
+| `unpack.folder` | `work/assets/music/song.wav cannot be unpacked, there is a folder with this name` |
+| `unpack.space` | `work is on a disk with too little free space for this package` |
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |

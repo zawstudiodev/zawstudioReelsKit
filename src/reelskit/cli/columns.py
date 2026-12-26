@@ -19,6 +19,16 @@ def width(text: str) -> int:
     return sum(map(_char_width, text))
 
 
+def counted(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
+def file_size(size: float) -> str:
+    if size < 1e3:
+        return f"{size:.0f} B"
+    return f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{size / 1e3:.1f} kB"
+
+
 def printable(text: str) -> str:
     """Replace line breaks and control characters, and drop hidden marks that change the direction of a line."""
     shown = (char for char in normalize("NFC", text) if category(char) != "Cf")
