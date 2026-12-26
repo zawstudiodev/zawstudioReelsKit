@@ -154,14 +154,14 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     size, quality, workers = settings.size, settings.quality, args.workers or DEFAULT_WORKERS
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
     inspect = None if span else partial(safe_area.warn, spec, settings.platform)
+    render = partial(motion_render.render, spec, root, out, size=size, quality=quality, workers=workers, span=span)
+    sounds: list[Path | None] = []
 
     def job() -> Path:
-        return motion_render.render(
-            spec, root, out, size=size, quality=quality, workers=workers, span=span, on_length=warn, inspect=inspect
-        )
+        return render(on_length=warn, inspect=inspect, on_sound=sounds.append)
 
     _logged(args, "motion", settings, span, job)
-    return spec.audio_lufs if _measures_loudness(args) and (spec.score is not None or has_sound(out)) else None
+    return spec.audio_lufs if any(sounds) and _measures_loudness(args) else None
 
 
 def _report_voice(spec: film.FilmSpec, root: Path) -> None:

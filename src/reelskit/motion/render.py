@@ -42,6 +42,7 @@ FFMPEG = ["ffmpeg", "-v", "error", "-y"]
 
 type LengthReport = Callable[[float | None], None]
 type Inspection[T] = Callable[[Camera], T]
+type SoundReport = Callable[[Path | None], None]
 
 
 @contextlib.contextmanager
@@ -359,6 +360,7 @@ def render(
     span: Span | None = None,
     on_length: LengthReport | None = None,
     inspect: Inspection[None] | None = None,
+    on_sound: SoundReport | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
@@ -367,6 +369,8 @@ def render(
         folder = Path(temporary)
         progress.start("sound")
         audio = compose_score(spec, root, folder / "score.wav", read_cues(spec, root))
+        if on_sound is not None:
+            on_sound(audio)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
         segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
         progress.start("joining", len(span.frames))

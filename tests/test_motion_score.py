@@ -4,6 +4,7 @@ import unittest
 import warnings
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from reelskit.motion.render import compose_score
 from reelskit.motion.score import load_score
@@ -104,9 +105,13 @@ class ScoreTests(unittest.TestCase):
     @unittest.skipUnless(HAS_SCIPY, "numpy and scipy are not installed")
     def test_riser_to_the_end_of_the_film_gives_no_warning(self) -> None:
         spec, target = MotionSpec("film.html", 3), self.file.with_name("score.wav")
-        with warnings.catch_warnings():
+        with (
+            mock.patch.multiple("reelskit.motion.cue_sound", level_effects=mock.DEFAULT, save_sound=mock.DEFAULT),
+            warnings.catch_warnings(),
+        ):
             warnings.simplefilter("error", CueWarning)
             self.assertEqual(compose_score(spec, self.file.parent, target, (Cue(3, "riser"),)), target)
+        self.assertTrue(target.with_name("score-cues.wav").is_file())
 
 
 if __name__ == "__main__":
