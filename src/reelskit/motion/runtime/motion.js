@@ -1,6 +1,6 @@
 import { picturesReady, writeWords } from './caption-marks.js';
 import { markSpeakers } from './caption-speakers.js';
-import { styleCaptions } from './caption-styles.js';
+import { checkOptions, styleCaptions } from './caption-styles.js';
 
 export { captionStyles } from './caption-styles.js';
 export * from './easing.js';
@@ -115,7 +115,9 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
   });
 }
 
-export function captions(parent, list, { speakers, ...look } = {}) {
+export function captions(parent, list, options = {}) {
+  checkOptions(options);
+  const { speakers, ...look } = options;
   const blocks = list.map((caption) => {
     const isSound = caption.kind === 'sound';
     const node = el(parent, isSound ? 'p.caption.sound' : 'p.caption');
