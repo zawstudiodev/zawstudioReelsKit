@@ -1,5 +1,7 @@
+import { styleCaptions } from './caption-styles.js';
 import { film } from './film.js';
 
+export { captionStyles } from './caption-styles.js';
 export * from './cues.js';
 export * from './easing.js';
 export * from './film.js';
@@ -142,16 +144,19 @@ function timedWords(node, { text, words: timed }) {
   });
 }
 
-export function captions(parent, list) {
+export function captions(parent, list, options) {
   const blocks = list.map((caption) => {
     const node = el(parent, 'p.caption');
     return { ...caption, node, words: (caption.words?.length ? timedWords : words)(node, caption) };
   });
+  const draw = styleCaptions(blocks, options);
   return (t) => {
     for (const block of blocks) {
       const shown = t >= block.start && t < block.end;
       block.node.style.display = shown ? '' : 'none';
-      if (shown) for (const { word, from } of block.words) word.classList.toggle('spoken', t >= from);
+      if (!shown) continue;
+      for (const { word, from } of block.words) word.classList.toggle('spoken', t >= from);
+      draw(block, t);
     }
   };
 }
