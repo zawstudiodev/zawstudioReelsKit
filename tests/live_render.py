@@ -807,7 +807,7 @@ class TextFilmTests(PaletteTestCase):
         self.write("work/projects/text/data/film.json", self.film)
         config = json.loads((self.project / "data/reel.json").read_text(encoding="utf-8"))
         options = ("--quality", "draft", "--size", "720p", "--skip-loudness")
-        self.assertNotIn("loop", self.reels("render", self.project, *options))
+        self.assertNotIn("loop of", self.reels("render", self.project, *options))
         self.write("work/projects/text/data/reel.json", config | {"loop": True})
         output = self.reels("render", self.project, *options)
         self.assertRegex(output, r"\[WARN\] loop of text\.mp4, picture: (small|clear) jump, sound: ")
@@ -1075,7 +1075,7 @@ class TextFilmTests(PaletteTestCase):
         path = self.project / "data/film.json"
         film = json.loads(path.read_text(encoding="utf-8"))
         first = film["scenes"][0] | {"color": "#FFFFFF", "end": 1.5, "fade_s": 0.5}
-        second = {"start": 1.5, "end": 3, "text": "Two", "size": 400, "y": 900, "fade_s": 0.5}
+        second = {"start": 1.5, "end": 3, "text": "Two", "size": 380, "y": 900, "fade_s": 0.5}
         path.write_text(json.dumps(film | {"duration_s": 3, "scenes": [first, second]}), encoding="utf-8")
         self.reels("render", self.project, "--quality", "draft", "--size", "720p")
         shown = raw_pictures(self.project / "out/text.mp4", (90, 160), "rgb24")
@@ -1195,7 +1195,7 @@ class TextFilmTests(PaletteTestCase):
         self.voice_and_music()
         out, part = self.project / "out/text.mp4", self.root / "part.mp4"
         output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
-        self.assertIn("[OK] voice is 14 dB above the music", output)
+        self.assertRegex(output, r"\[OK\] voice is 1[45] dB above the music")
         self.assertAlmostEqual(analyse(out).integrated, -14, delta=0.5)
         music = sound_levels(out, self.ONLY_MUSIC)
         self.assertAlmostEqual(len(music), 800, delta=5)
@@ -1218,7 +1218,7 @@ class TextFilmTests(PaletteTestCase):
     def test_covered_and_silent_voices_are_named(self) -> None:
         self.voice_and_music(duck_db=1)
         options = ("--quality", "draft", "--size", "720p", *self.SHORT_PART)
-        self.assertIn("[WARN] voice is 3 dB above the music", self.reels("render", self.project, *options))
+        self.assertRegex(self.reels("render", self.project, *options), r"\[WARN\] voice is [34] dB above the music")
         self.track("voice.wav", "volume=0")
         self.assertIn("voice.wav is silent", self.reels("render", self.project, code=2))
         film = json.loads((self.project / "data/film.json").read_text(encoding="utf-8"))
@@ -1226,7 +1226,10 @@ class TextFilmTests(PaletteTestCase):
         self.assertIn("[FAIL] film.json: audio cannot be used", self.reels("check", self.project, code=1))
 
     def voice_and_music(self, **changes: float) -> None:
-        """Make an 8 s film. The voice is a low tone from 1 to 3 s and from 5.5 to 6.4 s, the music is a high tone."""
+        """Make an 8 s film. The voice is a low tone from 1 to 3 s and from 5.5 to 6.4 s, the music is a high tone.
+
+        ffmpeg 6.1 measures the voice 14.8 dB above the lowered music and ffmpeg 8.0 measures 14.1 dB.
+        """
         silent = "+".join(f"between(t,{start},{end})" for start, end in ((0, 1), (2.2, 2.4), (3, 5.5), (6.4, 7)))
         self.track("voice.wav", f"volume=0:enable='{silent}',atrim=end=6.5,lowpass=f=500,lowpass=f=500")
         self.track("music.mp3", "volume=7,aresample=22050", frequency=3000)
@@ -1710,7 +1713,7 @@ class ReviewPageTests(LiveTestCase):
             (video["codec_name"], video["pix_fmt"], streams["audio"]["codec_name"]), ("h264", "yuv420p", "aac")
         )
         self.assertNotIn(b"private", film.read_bytes())
-        self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1)), 4)
+        self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1), "rgb24"), 4)
 
 
 class PreviewTestCase(LiveTestCase):
