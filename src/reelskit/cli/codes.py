@@ -170,7 +170,7 @@ CATALOGUE = (
     ("composition.unused_fields", rf"^{_FILE}[\w, ]+: not used with a composition, put them in its HTML file$"),
     ("composition.length", r"^the composition ends at "),
     ("composition.no_picture", r"^the composition has no picture at "),
-    ("composition.shape", rf"^{_FILE}the composition is a \d+:\d+ page and cannot change its shape, make .+$"),
+    ("composition.shape", rf"^{_FILE}the composition is a \d+:\d+ page and cannot change its shape: .+$"),
     ("scene.time", rf"^({_FIELD})?scene '.*': start must be lower than end$"),
     ("scene.after_film", rf"^{_FILE}scene \d+ ends after the film \("),
     ("scene.empty", rf"^({_FIELD})?text cannot be empty(, only a scene with a clip can go without it)?$"),

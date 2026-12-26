@@ -102,8 +102,9 @@ class PlatformCommandTests(unittest.TestCase):
             self.write(name, align=align)
             with mock.patch("reelskit.film.sheet.contact_sheet"), self.subTest("frames", name=name, align=align):
                 self.assertEqual(self.warnings("frames", "reel"), expected)
+            installed = mock.patch.object(FfmpegProvider, "available", return_value=True)
             drawn = mock.patch.object(FfmpegProvider, "render", side_effect=ValueError("drawn"))
-            with drawn, self.subTest("render", name=name, align=align):
+            with installed, drawn, self.subTest("render", name=name, align=align):
                 self.assertEqual(self.warnings("render", "reel"), expected)
                 self.assertEqual(self.warnings("render", "reel", "--to", "1"), [])
 

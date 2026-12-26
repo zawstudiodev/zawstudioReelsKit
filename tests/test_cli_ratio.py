@@ -177,10 +177,11 @@ class OutputTests(RatioCase):
     def render(self, *options: str) -> list[str]:
         self.drawn: list[tuple[str, int, int]] = []
         with (
+            mock.patch("shutil.which", return_value="ffmpeg"),
             mock.patch("reelskit.film.ffmpeg.render", side_effect=self.draw),
             mock.patch("reelskit.cli.checks.require_renderable"),
         ):
-            code = main(["render", "reel", "--skip-picture-check", *options])
+            code = main(["render", "reel", "--skip-picture-check", "--skip-loudness", *options])
         self.assertEqual(code, 0, self.errors.getvalue())
         return sorted(path.name for path in (self.project / "out").glob("*.mp4"))
 
