@@ -15,7 +15,7 @@ The project requires **Python 3.14**. The core has no external dependencies.
 
 ## Install without a clone
 
-The package works in any folder. It holds the sample project, the animation library and the skills. Three commands give the first film:
+The package works in any folder. It holds the sample project, the animation library and the skills. Three commands give the first film on every system:
 
 ```sh
 uv tool install "reelskit[motion]"
@@ -25,6 +25,22 @@ reels render work/projects/first-film
 
 Run the last one in a new terminal in the folder `films`. [uv](https://docs.astral.sh/uv/getting-started/installation/) downloads Python 3.14 when the computer does not have it.
 
+### One command for each system
+
+| System | Install | Update | Remove |
+|---|---|---|---|
+| Windows | `winget install ZAWStudio.ReelsKit` | `winget upgrade ZAWStudio.ReelsKit` | `winget uninstall ZAWStudio.ReelsKit` |
+| macOS with Apple silicon | `brew install zawstudiodev/tap/reelskit` | `brew upgrade zawstudiodev/tap/reelskit` | `brew uninstall zawstudiodev/tap/reelskit` |
+| Linux | `uv tool install "reelskit[motion]"` | `uv tool upgrade reelskit` | `uv tool uninstall reelskit` |
+
+The commands for Windows and macOS also install ffmpeg, Python and the packages for animations, and `reels setup films` gets Chromium. They work after the first release that is published there.
+
+- With [Scoop](https://scoop.sh/) on Windows: `scoop install https://github.com/zawstudiodev/zawstudioReelsKit/releases/latest/download/reelskit.json`, later `scoop update reelskit` or `scoop uninstall reelskit`.
+- On a Mac with an Intel processor use uv.
+- An update replaces the whole installation. When a message told you to add a Python package, run that command again after the update.
+
+### Other ways
+
 | Way | Install | Update | Remove |
 |---|---|---|---|
 | uv | `uv tool install "reelskit[motion]"` | `uv tool upgrade reelskit` | `uv tool uninstall reelskit` |
@@ -33,7 +49,7 @@ Run the last one in a new terminal in the folder `films`. [uv](https://docs.astr
 | one run without an installation | `uvx reelskit profiles` | | |
 
 - pipx and pip need Python 3.14 that is already installed.
-- Removing the package leaves your folder with `work/` as it is. Chromium stays in the cache of Playwright.
+- Removing the kit leaves your folder with `work/` as it is, whatever installed it. Chromium stays in the cache of Playwright.
 - A message about a missing part names the command for the way that you used.
 - Only `reels ci` and `reels list --examples` need a clone, and both say so.
 - The address of a wheel works like the name, also before a version is on PyPI: `uv tool install "reelskit[motion] @ https://github.com/zawstudiodev/zawstudioReelsKit/releases/download/v<version>/reelskit-<version>-py3-none-any.whl"`. Releases after 0.3.0 have this file.

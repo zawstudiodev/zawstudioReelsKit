@@ -1,0 +1,1 @@
+Releases bring a formula for Homebrew and manifests for Scoop and winget, so one command installs the kit together with FFmpeg and its own Python on Windows and macOS. Removing it leaves your work folder as it is.

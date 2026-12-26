@@ -1,0 +1,24 @@
+# yaml-language-server: $$schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+PackageIdentifier: ZAWStudio.ReelsKit
+PackageVersion: $version
+PackageLocale: en-US
+Publisher: ZAWStudio
+PublisherUrl: https://github.com/zawstudiodev
+PublisherSupportUrl: https://github.com/zawstudiodev/zawstudioReelsKit/issues
+PackageName: ZAWStudio Reels Kit
+PackageUrl: https://github.com/zawstudiodev/zawstudioReelsKit
+License: MIT
+LicenseUrl: https://github.com/zawstudiodev/zawstudioReelsKit/blob/v$version/LICENSE
+ShortDescription: Make vertical 9:16 reels on your own computer
+Moniker: reelskit
+Tags:
+- captions
+- cli
+- ffmpeg
+- reels
+- shorts
+- video
+ReleaseNotesUrl: https://github.com/zawstudiodev/zawstudioReelsKit/releases/tag/v$version
+InstallationNotes: "Create a folder with a first film and get Chromium for animations: reels setup films"
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

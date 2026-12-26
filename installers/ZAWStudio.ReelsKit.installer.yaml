@@ -1,0 +1,23 @@
+# yaml-language-server: $$schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+PackageIdentifier: ZAWStudio.ReelsKit
+PackageVersion: $version
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: reels.exe
+  PortableCommandAlias: reels
+ArchiveBinariesDependOnPath: true
+Commands:
+- reels
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Gyan.FFmpeg
+Installers:
+- Architecture: x64
+  InstallerUrl: $windows_url
+  InstallerSha256: $windows_sha256
+ManifestType: installer
+ManifestVersion: 1.28.0

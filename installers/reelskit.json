@@ -1,0 +1,15 @@
+{
+    "version": "$version",
+    "description": "Make vertical 9:16 reels on your own computer",
+    "homepage": "https://github.com/zawstudiodev/zawstudioReelsKit",
+    "license": "MIT",
+    "notes": "Create a folder with a first film and get Chromium for animations: reels setup films",
+    "depends": "ffmpeg",
+    "architecture": {
+        "64bit": {
+            "url": "$windows_url",
+            "hash": "$windows_sha256"
+        }
+    },
+    "bin": "reels.exe"
+}

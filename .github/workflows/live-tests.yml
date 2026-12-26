@@ -116,3 +116,9 @@ jobs:
           stream="$(ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,nb_frames -of default=nw=1:nk=1 work/projects/first-film/out/first-film.mp4 | tr -d '\r' | paste -sd, -)"
           echo "${stream}"
           [ "${stream}" = "h264,720,1280,120" ]
+
+  package-managers:
+    if: >-
+      (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
+      && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    uses: ./.github/workflows/package-managers.yml

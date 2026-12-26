@@ -22,6 +22,7 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | committed recordings or secrets | ignored `out/`, `*.mp4`, `*.wav`, `cookies.txt`, `.env` | `.gitignore` |
 | program installed without consent | `reels doctor --fix` and `reels setup` show every command and wait for a yes, or need `--yes` | `cli/doctor.py` |
 | package on PyPI that does not come from this repository | `release.yml` uploads without a stored token and adds a signed proof of origin to each file | `release.yml` |
+| changed file in Homebrew, Scoop or winget | every manifest holds the SHA-256 of the built file, and the Python in the archive for Windows has to match a fixed checksum | `scripts/package_managers.py`, `scripts/windows_package.py` |
 | unwanted publishing | no publishing code, consent required by the skills | `AGENTS.md` |
 
 ## Network access of a film page

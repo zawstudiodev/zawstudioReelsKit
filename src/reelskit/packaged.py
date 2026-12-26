@@ -9,13 +9,14 @@ from reelskit import __version__
 
 NAME = "reelskit"
 FILES = f"https://github.com/zawstudiodev/zawstudioReelsKit/blob/v{__version__}"
-RECEIPTS = {"uv": "uv-receipt.toml", "pipx": "pipx_metadata.json"}
+RECEIPTS = {"uv": "uv-receipt.toml", "pipx": "pipx_metadata.json", "bundle": "reels-bundle.txt"}
 UV_CACHE = "archive-v"
 
 
 def manager() -> str:
-    """Return the program that keeps the kit as a tool: ``uv``, ``pipx``, ``uvx`` for one run, or an empty text.
+    """Return what keeps the kit as a tool: ``uv``, ``pipx``, ``uvx`` for one run, ``bundle``, or an empty text.
 
+    ``bundle`` is the folder with its own Python that winget, Scoop and Homebrew install.
     Only the commands of the kit itself are in PATH then, not the ones of its packages such as playwright.
     """
     prefix = Path(sys.prefix)
@@ -36,4 +37,6 @@ def add_extra(extra: str) -> str:
             return f'uv tool install "{tool}"'
         case "pipx":
             return f'pipx install --force "{tool}"'
+        case "bundle":
+            return f'"{sys.executable}" -m pip install "{NAME}[{extra}]"'
     return f'python -m pip install "{NAME}[{extra}]"'

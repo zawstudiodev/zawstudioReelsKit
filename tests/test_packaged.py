@@ -37,6 +37,12 @@ class ManagerTests(unittest.TestCase):
                 self.assertEqual(packaged.add_extra("motion"), f'{command} "reelskit[motion]"')
                 self.assertEqual(packaged.add_extra("other"), f'{command} "reelskit[motion,other]"')
 
+    def test_folder_of_a_package_manager_uses_its_own_python(self) -> None:
+        touch(self.root / "python" / "reels-bundle.txt")
+        self.inside(self.root / "python")
+        self.assertEqual(packaged.manager(), "bundle")
+        self.assertEqual(packaged.add_extra("other"), f'"{sys.executable}" -m pip install "reelskit[other]"')
+
     def test_one_run_of_uvx_leads_to_an_installation(self) -> None:
         self.inside(self.root / "archive-v0" / "Xy12")
         self.assertEqual(packaged.manager(), "uvx")

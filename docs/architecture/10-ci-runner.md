@@ -29,6 +29,7 @@ reels ci --skip-tests
 |---|---|---|
 | `ci.yml` | push to `master`, pull request | `ruff`, `mypy` for three systems, `actionlint` and `zizmor`; unit tests with coverage, `reels ci` and a CLI smoke test on Linux, Windows and macOS; builds the package, installs it on the three systems with pip, uv, uvx and pipx, and uses the commands in an empty folder with `scripts/try_package.py` |
 | `live-tests.yml` | render code changes, every Monday, by hand | real renders with ffmpeg and Chromium, then checks of the picture, sound, loudness and webhook receiver; a first film from the installed package after `reels setup` on a clean system |
+| `package-managers.yml` | with the live tests on all three systems, before a release, by hand | builds two versions; installs the first with Homebrew, Scoop and winget, renders a film, updates to the second, removes it and compares the work folder, with `scripts/try_package_manager.py` |
 | `installer-e2e.yml` | README, package or template changes, every Monday, by hand | unpacks the release archive on a clean system and runs the commands copied from the README |
 | `security.yml` | push to `master`, pull request, every Monday | searches the git history for secrets, checks dependencies for known vulnerabilities, runs CodeQL when the repository is public |
 | `review.yml` | pull request | checks the rules from `CONTRIBUTING.md` and keeps one comment with the result |
@@ -59,13 +60,13 @@ A tag starts these steps, and each one has to pass before the next:
 
 1. The tag matches `pyproject.toml`, `src/reelskit/__init__.py` and a section in `CHANGELOG.md`, nothing is left in `changelog/` or under `[Unreleased]`, and its commit is on `master`.
 2. CI, the live tests and the installer test pass on every system.
-3. The packages, `zawstudioReelsKit.zip` and `SHA256SUMS.txt` are built once and published. `scripts/release_notes.py` writes What's Changed: one line for every pull request merged since the previous release, with its author and number.
+3. The packages, `zawstudioReelsKit.zip`, the archive for Windows, the files for [package managers](#homebrew-scoop-and-winget) and `SHA256SUMS.txt` are built once and published. `scripts/release_notes.py` writes What's Changed: one line for every pull request merged since the previous release, with its author and number.
 
 In a public repository the files also get a signed proof of origin, which `gh attestation verify` checks. Pull requests that change the release files run the build without publishing.
 
 ### PyPI
 
-The last job of `release.yml` uploads the same wheel and source archive to PyPI as `reelskit`. It runs only for a tag, after the release is published, and only when the
+The job `pypi` of `release.yml` uploads the same wheel and source archive to PyPI as `reelskit`. It runs only for a tag, after the release is published, and only when the
 repository variable `PUBLISH_TO_PYPI` is `true`. Without the variable, a release works as before.
 
 The job signs in with [Trusted Publishing](https://docs.pypi.org/trusted-publishers/), so no token is stored: GitHub proves with a short-lived identity which repository, workflow and environment
@@ -78,6 +79,31 @@ The owner prepares it once:
 3. Set the variable `PUBLISH_TO_PYPI` to `true` and push the tag of the next release.
 
 When the upload fails, run only this job again. The release on GitHub stays as it is.
+
+### Homebrew, Scoop and winget
+
+The templates are in `installers/`. Nobody changes a version in them by hand: `release.yml` runs these two scripts and adds the results to the release.
+
+| Script | Result |
+|---|---|
+| `scripts/windows_package.py` | `reelskit-<version>-windows-x64.zip`: `reels.exe` with its own Python from python.org, the packages for animations and pip. winget and Scoop use the same archive |
+| `scripts/package_managers.py` | the formula for Homebrew, the manifest for Scoop and the three files for winget, with the version and the checksums of the built files |
+
+All three name FFmpeg as a dependency, so it is installed together with the kit. Homebrew uses `ffmpeg-full`, because its smaller [`ffmpeg`](https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/f/ffmpeg.rb) has no library for text (checked on 2026-12-26).
+
+What the owner does for each of them:
+
+- **Scoop:** nothing. The command reads the manifest from the latest release.
+- **Homebrew:** once, create the public repository `homebrew-tap` and give it a [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) with write access. In this repository, create the environment `homebrew` with the private half of the key as the secret `HOMEBREW_TAP_KEY`, and set the variable `HOMEBREW_TAP` to `<owner>/homebrew-tap`. The key can only write to the tap. Without the variable, the job does not run.
+- **winget:** with every release, send the three `ZAWStudio.ReelsKit*.yaml` files to [the repository of winget](https://learn.microsoft.com/en-us/windows/package-manager/package/repository), where Microsoft checks them. No token for it is stored here.
+
+Try the files on your own computer without publishing them:
+
+```sh
+python -m build --wheel
+python scripts/windows_package.py dist/reelskit-<version>-py3-none-any.whl
+python scripts/package_managers.py dist
+```
 
 ### Rules for workflows
 
