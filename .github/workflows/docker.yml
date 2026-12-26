@@ -1,0 +1,133 @@
+name: Docker image
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docker/**
+      - .github/workflows/docker.yml
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  image:
+    name: Build the image (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86, os: ubuntu-24.04 }
+          - { arch: arm, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build with private files next to the code
+        run: |
+          mkdir -p work/projects/client
+          for file in .env cookies.txt work/projects/client/notes.txt; do echo "private-marker" > "${file}"; done
+          docker build --tag reelskit .
+
+      - name: Look for private files, tokens and the user in the image
+        run: |
+          docker create --name content reelskit
+          docker export content --output content.tar
+          docker history --no-trunc reelskit > about.txt
+          docker inspect reelskit >> about.txt
+          cat about.txt
+          if grep --text --quiet "private-marker" content.tar about.txt; then echo "::error::A private file is in the image"; exit 1; fi
+          if tar --list --file content.tar | grep -E '(^|/)(\.git|\.env|cookies\.txt|\.netrc|\.pypirc|\.docker)(/|$)|^films/.'; then
+            echo "::error::The image has a file that does not belong there"; exit 1
+          fi
+          if grep --extended-regexp --ignore-case '"[A-Z_]*(TOKEN|SECRET|PASSWORD|API_KEY)[A-Z_]*=' about.txt; then echo "::error::The image has a token"; exit 1; fi
+          [ "$(docker run --rm reelskit id -u)" = 1000 ]
+          if docker run --rm reelskit reels init lost; then echo "::error::A film was saved inside of the container"; exit 1; fi
+
+      - name: Save the image
+        run: docker save reelskit | zstd -T0 -o image.tar.zst
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: image.tar.zst
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  render:
+    name: Render the examples (${{ matrix.arch }}, computer ${{ matrix.computer }})
+    needs: image
+    runs-on: ${{ matrix.arch == 'arm' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, arm]
+        computer: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-${{ matrix.arch }}
+
+      - name: Render without a network as a normal user
+        env:
+          FRAMES: frames-${{ matrix.arch }}-${{ matrix.computer }}.txt
+        run: |
+          zstd --decompress --stdout image.tar.zst | docker load
+          mkdir work
+          kit() {
+            docker run --rm --network none --cpuset-cpus 0-3 --user "$(id -u):$(id -g)" \
+              --volume "${PWD}/work:/films/work" --volume "${PWD}/examples:/films/examples" reelskit "$@"
+          }
+          kit reels doctor
+          kit fc-list : family | sort --unique
+          model="$(lscpu | sed -n 's/^ *Model name: *//p')"
+          [ -n "${model}" ]
+          for film in text-film animated-film; do
+            kit reels render "examples/${film}"
+            file="examples/${film}/out/${film}.mp4"
+            [ "$(stat --format %u "${file}")" = "$(id -u)" ]
+            echo "${model} | ${film} | $(kit ffmpeg -v error -i "${file}" -map 0:v -f md5 -)" | tee -a "${FRAMES}"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frames-${{ matrix.arch }}-${{ matrix.computer }}
+          path: |
+            frames-*.txt
+            examples/*/out/*.mp4
+          if-no-files-found: error
+          retention-days: 3
+
+  compare:
+    name: Same frames on two computers
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: frames-*
+          path: frames
+
+      - name: Compare the frames of computers with the same processor
+        run: |
+          sort frames/*/frames-*.txt | uniq --count | tee -a "${GITHUB_STEP_SUMMARY}"
+          different="$(sort --unique frames/*/frames-*.txt | sed 's/ | [^|]*$//' | uniq --repeated)"
+          if [ -n "${different}" ]; then echo "::error::Different frames: ${different}"; exit 1; fi
+          if [ -z "$(sort frames/*/frames-*.txt | uniq --repeated)" ]; then echo "::warning::All computers had different processors, so nothing was compared"; fi

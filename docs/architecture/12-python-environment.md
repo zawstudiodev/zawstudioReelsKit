@@ -38,6 +38,47 @@ Run the last one in a new terminal in the folder `films`. [uv](https://docs.astr
 - Only `reels ci` and `reels list --examples` need a clone, and both say so.
 - The address of a wheel works like the name, also before a version is on PyPI: `uv tool install "reelskit[motion] @ https://github.com/zawstudiodev/zawstudioReelsKit/releases/download/v<version>/reelskit-<version>-py3-none-any.whl"`. Releases after 0.3.0 have this file.
 
+## Docker
+
+The image holds the kit, Python, FFmpeg, Chromium and fonts, each in one fixed version, for x86 and ARM. A server, a CI job and your computer then render with the same programs. It is not published, so build it once. The address of a tag works for releases after 0.3.0, and `docker build --tag reelskit .` does the same in a clone:
+
+```sh
+docker build --tag reelskit "https://github.com/zawstudiodev/zawstudioReelsKit.git#v<version>"
+```
+
+Run every command in the folder that holds `work/`:
+
+```sh
+mkdir -p work
+docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD/work:/films/work" reelskit reels init my-film
+docker run --rm --user "$(id -u):$(id -g)" --volume "$PWD/work:/films/work" reelskit reels render work/projects/my-film
+```
+
+- In PowerShell leave out `--user "$(id -u):$(id -g)"`. On Linux it makes you the owner of the films. Without it the container uses the normal user number 1000, never root.
+- The container sees only the folders after `--volume`. Without one it cannot save anything and says so, so no film disappears together with the container.
+- The examples of a clone need `--volume "$PWD/examples:/films/examples"`, and then `reels render examples/text-film`.
+- Rendering needs no internet. Add `--network none` when a film comes from somebody else.
+- `docker run --rm reelskit reels doctor` prints the version of every part.
+
+### Fonts in the container
+
+The container does not see the fonts that are installed on your computer. A film that asks for one of them by name gets another font and looks different.
+
+- Keep the font file in `work/assets/fonts/` and name the file: in `font` of `film.json`, or with `@font-face` in the style of a film page. Such a film looks the same with and without the container.
+- `docker run --rm reelskit fc-list : family` lists the fonts of the image. They cover Latin, Greek and Cyrillic letters, Chinese, Japanese, Thai and emoji.
+- An own image can add fonts or Python packages:
+
+```dockerfile
+FROM reelskit
+USER root
+COPY my-fonts /usr/local/share/fonts
+USER reels
+```
+
+### The same frames on two computers
+
+One image gives the same frames on computers with the same type of processor and the same number of processor cores. The number matters because x264 shares the work among them, and that changes single pixels. Give the container the same cores everywhere, for example the first four with `--cpuset-cpus 0-3`. Between different processors, such as Intel and ARM, single pixels can differ.
+
 ## Setup in a clone (Windows PowerShell)
 
 ```powershell

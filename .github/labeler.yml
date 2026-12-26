@@ -10,7 +10,7 @@ github_actions:
       - any-glob-to-any-file: [".github/**", "scripts/**"]
 dependencies:
   - changed-files:
-      - any-glob-to-any-file: [pyproject.toml]
+      - any-glob-to-any-file: [pyproject.toml, Dockerfile, "docker/**"]
 tests:
   - changed-files:
       - any-glob-to-any-file: ["tests/**"]

@@ -1,11 +1,13 @@
 import contextlib
+import importlib.metadata
 import io
+import platform
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from reelskit import doctor
+from reelskit import __version__, doctor
 from reelskit.cli.app import main
 from reelskit.doctor import Finding
 from reelskit.motion import render
@@ -15,23 +17,31 @@ SYSTEMS = ("win32", "darwin", "linux")
 FILTER_LIST = " T.. drawtext          V->V       Draw text.\n ... loudnorm          A->A       EBU R128.\n"
 TMIX = " TSC tmix              V->V       Mix frames.\n"
 ENCODER_LIST = " V....D libx264              H.264\n A....D aac                  AAC\n"
+BUILD = "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2025 the FFmpeg developers\n"
 
 
 class FfmpegTests(unittest.TestCase):
-    def check(self, filters: str, system: str = "linux") -> Finding:
+    def check(self, filters: str, system: str = "linux", build: str = BUILD) -> Finding:
+        answers = {"-filters": filters, "-encoders": ENCODER_LIST, "-version": build}
+
         def run(command: list[str], **_: object) -> mock.Mock:
-            return mock.Mock(stdout=filters if "-filters" in command else ENCODER_LIST)
+            return mock.Mock(stdout=answers[command[-1]])
 
         with mock.patch("reelskit.doctor.subprocess.run", run), mock.patch("shutil.which"):
             return doctor.check_ffmpeg(system)
 
     def test_complete_build_is_accepted(self) -> None:
-        self.assertTrue(self.check(FILTER_LIST + TMIX).ok)
+        finding = self.check(FILTER_LIST + TMIX)
+        self.assertTrue(finding.ok)
+        self.assertEqual(finding.message, "version 7.1.5-0+deb13u1 has every needed filter and encoder")
+
+    def test_build_that_does_not_name_its_version(self) -> None:
+        self.assertIn("unknown version has every", self.check(FILTER_LIST + TMIX, build="").message)
 
     def test_missing_filter_is_named(self) -> None:
         finding = self.check(FILTER_LIST, "darwin")
         self.assertFalse(finding.ok)
-        self.assertIn("no tmix", finding.message)
+        self.assertEqual(finding.message, "version 7.1.5-0+deb13u1 has no tmix")
         self.assertIn("ffmpeg-full", finding.fix)
 
     def test_missing_program_gives_the_command_for_each_system(self) -> None:
@@ -44,6 +54,26 @@ class FfmpegTests(unittest.TestCase):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_versions_of_the_kit_and_python_are_named(self) -> None:
+        self.assertEqual(doctor.check_kit().message, f"version {__version__}")
+        self.assertTrue(doctor.check_python("linux").message.startswith(f"{platform.python_version()} "))
+
+    def test_versions_of_the_packages_are_named(self) -> None:
+        versions = {"numpy": "2.5.5", "playwright": "1.66.1"}
+
+        def version(name: str) -> str:
+            if name not in versions:
+                raise importlib.metadata.PackageNotFoundError(name)
+            return versions[name]
+
+        with (
+            mock.patch("reelskit.doctor.importlib.util.find_spec"),
+            mock.patch("reelskit.doctor.importlib.metadata.version", version),
+        ):
+            finding = doctor.check_packages()
+        self.assertTrue(finding.ok)
+        self.assertEqual(finding.message, "numpy 2.5.5, scipy, playwright 1.66.1")
+
     def test_missing_packages_are_named_and_block_the_browser_check(self) -> None:
         with mock.patch("reelskit.doctor.importlib.util.find_spec", return_value=None):
             self.assertIn("numpy, scipy, playwright", doctor.check_packages().message)

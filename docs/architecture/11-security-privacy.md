@@ -22,6 +22,7 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | committed recordings or secrets | ignored `out/`, `*.mp4`, `*.wav`, `cookies.txt`, `.env` | `.gitignore` |
 | program installed without consent | `reels doctor --fix` and `reels setup` show every command and wait for a yes, or need `--yes` | `cli/doctor.py` |
 | package on PyPI that does not come from this repository | `release.yml` uploads without a stored token and adds a signed proof of origin to each file | `release.yml` |
+| private files or tokens in the Docker image | Docker gets only the code that `.dockerignore` allows, and `docker.yml` searches the finished image | `.dockerignore`, `docker.yml` |
 | unwanted publishing | no publishing code, consent required by the skills | `AGENTS.md` |
 
 ## Network access of a film page

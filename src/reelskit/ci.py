@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import platform
 import shutil
 import subprocess
 import sys
@@ -28,9 +29,9 @@ def _run(command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
 
 
 def check_python() -> CheckResult:
-    major, minor = sys.version_info[:2]
     required = ".".join(map(str, MIN_PYTHON))
-    return CheckResult("python", (major, minor) >= MIN_PYTHON, f"{major}.{minor} (requires {required}+)")
+    message = f"{platform.python_version()} (requires {required}+)"
+    return CheckResult("python", sys.version_info[:2] >= MIN_PYTHON, message)
 
 
 def check_tests(root: Path) -> CheckResult:

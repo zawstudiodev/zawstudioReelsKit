@@ -1,0 +1,10 @@
+*
+!.agents/skills
+!.gitignore
+!LICENSE
+!docker
+!docs/package.md
+!pyproject.toml
+!src
+!templates/project
+**/__pycache__

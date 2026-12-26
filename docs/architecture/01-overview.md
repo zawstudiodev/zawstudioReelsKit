@@ -65,6 +65,7 @@ Specs do not know how they are rendered, and engines do not know about the comma
 
 ```text
 .agents/skills/  agent skills, also packed into the package
+docker/          fixed versions of the Python packages in the Docker image
 docs/            documentation
 examples/        two finished films, one for each main engine
 site/            project page

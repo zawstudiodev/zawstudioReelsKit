@@ -467,10 +467,11 @@ A new command needs no code for this, because every message that it prints with 
 | `chromium.missing` | `Chromium is not installed. Run: playwright install chromium` |
 | `chromium.broken` | `Chromium is installed but does not start. Run: playwright install chromium` |
 | `packages.missing` | `missing packages: numpy, scipy. Run: python -m pip install "reelskit[motion]"` |
-| `doctor.python` | `python: 3.14 (requires 3.14+)` |
-| `doctor.ffmpeg` | `ffmpeg: found, with every needed filter and encoder` |
+| `doctor.kit` | `reelskit: version 0.3.0` |
+| `doctor.python` | `python: 3.14.4 (requires 3.14+)` |
+| `doctor.ffmpeg` | `ffmpeg: version 8.0.1 has every needed filter and encoder` |
 | `doctor.work_folder` | `work folder: can be written` |
-| `doctor.packages` | `packages: numpy, scipy and playwright are installed` |
+| `doctor.packages` | `packages: numpy 2.5.5, scipy 1.18.1, playwright 1.66.1` |
 | `doctor.chromium` | `chromium: version 141.0 starts` |
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
 | `doctor.optional_filters` | `optional filters: missing libplacebo, whisper` |

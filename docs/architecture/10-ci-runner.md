@@ -29,6 +29,7 @@ reels ci --skip-tests
 |---|---|---|
 | `ci.yml` | push to `master`, pull request | `ruff`, `mypy` for three systems, `actionlint` and `zizmor`; unit tests with coverage, `reels ci` and a CLI smoke test on Linux, Windows and macOS; builds the package, installs it on the three systems with pip, uv, uvx and pipx, and uses the commands in an empty folder with `scripts/try_package.py` |
 | `live-tests.yml` | render code changes, every Monday, by hand | real renders with ffmpeg and Chromium, then checks of the picture, sound, loudness and webhook receiver; a first film from the installed package after `reels setup` on a clean system |
+| `docker.yml` | changes of the Docker image, with the live tests on all three systems, before a release, by hand | builds the [image](#docker-image) for x86 and ARM next to planted private files and searches it for them; renders both examples as a normal user without a network on two computers for each processor and compares the frames |
 | `installer-e2e.yml` | README, package or template changes, every Monday, by hand | unpacks the release archive on a clean system and runs the commands copied from the README |
 | `security.yml` | push to `master`, pull request, every Monday | searches the git history for secrets, checks dependencies for known vulnerabilities, runs CodeQL when the repository is public |
 | `review.yml` | pull request | checks the rules from `CONTRIBUTING.md` and keeps one comment with the result |
@@ -78,6 +79,27 @@ The owner prepares it once:
 3. Set the variable `PUBLISH_TO_PYPI` to `true` and push the tag of the next release.
 
 When the upload fails, run only this job again. The release on GitHub stays as it is.
+
+### Docker image
+
+[`Dockerfile`](../../Dockerfile) builds the image, and nothing publishes it. [How to use it](12-python-environment.md#docker) is a separate page. Every version has one place:
+
+| Part | Fixed by |
+|---|---|
+| Python and the system | the SHA-256 of the base image in the first line of `Dockerfile` |
+| FFmpeg, libraries and fonts | the archive of Debian from the day that the base image names, [snapshot.debian.org](https://snapshot.debian.org/) |
+| numpy, scipy and Playwright | `docker/requirements.txt` with the SHA-256 of every file |
+| Chromium | the version of Playwright |
+| hatchling, which builds the package | `docker/build.txt` with the SHA-256 of every file |
+
+Dependabot proposes a new base image and new versions in both files. After a change of the `motion` extra, write the files again with uv:
+
+```sh
+uv pip compile pyproject.toml --extra motion --python-version 3.14 --universal --generate-hashes --no-header --no-annotate --output-file docker/requirements.txt
+echo "hatchling>=1.27" | uv pip compile - --python-version 3.14 --universal --generate-hashes --no-header --no-annotate --output-file docker/build.txt
+```
+
+Docker gets only the files that `.dockerignore` allows. A new file that the package needs has to be added there.
 
 ### Rules for workflows
 

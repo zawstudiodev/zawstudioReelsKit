@@ -665,6 +665,7 @@ CATALOGUE = (
     ("chromium.missing", r"^Chromium is not installed\. "),
     ("chromium.broken", r"^Chromium is installed but does not start\. Run: playwright install [^\n]+(\n.*)?$"),
     ("packages.missing", r"^missing packages?: "),
+    ("doctor.kit", r"^reelskit: "),
     ("doctor.python", r"^python: "),
     ("doctor.ffmpeg", r"^ffmpeg: "),
     ("doctor.work_folder", r"^work folder: "),
