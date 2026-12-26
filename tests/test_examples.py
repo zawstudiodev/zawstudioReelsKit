@@ -12,7 +12,7 @@ from reelskit.project import assets, captions, config
 from support import ROOT, touch
 
 EXAMPLES = ROOT / ci.EXAMPLES
-TEXT_FILES = frozenset({".css", ".html", ".js", ".json", ".md", ".py", ".srt"})
+TEXT_FILES = frozenset({".css", ".html", ".js", ".json", ".md", ".py", ".srt", ".toml"})
 GENERATED = frozenset({"out", "__pycache__"})
 
 

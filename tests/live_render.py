@@ -17,6 +17,7 @@ from dataclasses import asdict, replace
 from fractions import Fraction
 from http.server import BaseHTTPRequestHandler
 from math import log10
+from operator import sub
 from pathlib import Path
 from statistics import fmean
 from typing import Any, override
@@ -59,7 +60,7 @@ from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
 from reelskit.standards import KERNING_RESERVE, LAYOUT_SIZE
-from support import ROOT, load_script
+from support import ROOT, install_sample_plugin, load_script
 from test_motion_timeline import MISTAKES, SEQUENCES
 
 easing_curves = load_script("easing_curves")
@@ -1323,6 +1324,24 @@ class TextFilmTests(PaletteTestCase):
             )
             with self.subTest(text=text):
                 self.assertGreater(special, single * 1.3)
+
+    def test_engine_of_a_plugin_draws_the_film_the_cover_and_the_sheet(self) -> None:
+        """The sample adds a red word to a film without any red."""
+        install_sample_plugin(self.root)
+        self.write("work/projects/text/data/film.json", self.film | {"provider": "draft-mark"})
+        for command, options, picture in (
+            ("render", ("--quality", "draft", "--size", "720p", "--skip-loudness"), "text.mp4"),
+            ("cover", ("--at", "1"), "cover.png"),
+            ("frames", ("--at", "1"), "frames.png"),
+        ):
+            with self.subTest(command=command):
+                self.assertIn(
+                    "The plugin provider draft-mark from reelskit-sample-plugin 1.0.0 draws this film",
+                    self.reels(command, self.project, *options),
+                )
+                moment = 1 if picture.endswith(".mp4") else 0
+                pixels = raw_picture(self.project / "out" / picture, moment, (216, 384), pixels="rgb24")
+                self.assertGreater(max(map(sub, pixels[::3], pixels[1::3], strict=True)), 80)
 
     def test_missing_font_gives_a_readable_error(self) -> None:
         self.write("work/projects/text/data/film.json", self.film | {"font": "work/assets/fonts/None.ttf"})

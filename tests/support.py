@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import json
 import struct
 import sys
+import tomllib
 import unittest
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -82,6 +84,26 @@ def link(path: Path, target: Path) -> None:
         path.symlink_to(target.resolve(), target_is_directory=target.is_dir())
     except OSError as error:
         raise unittest.SkipTest(f"this computer does not allow links to files: {error}") from None
+
+
+def install_package(
+    folder: Path, name: str, version: str, entry_points: Mapping[str, Mapping[str, str]], code: str
+) -> None:
+    """Install a package of one module as pip does it: the code and a folder with the entry points next to it."""
+    info = folder / f"{name}-{version}.dist-info"
+    module = next(iter(next(iter(entry_points.values())).values())).partition(":")[0]
+    groups = ["\n".join([f"[{group}]", *map(" = ".join, names.items())]) for group, names in entry_points.items()]
+    touch(folder / f"{module}.py", code.encode())
+    touch(info / "METADATA", f"Metadata-Version: 2.4\nName: {name}\nVersion: {version}\n".encode())
+    touch(info / "entry_points.txt", "\n".join(groups).encode())
+    importlib.invalidate_caches()
+
+
+def install_sample_plugin(folder: Path) -> None:
+    sample = ROOT / "examples" / "plugin"
+    project = tomllib.loads((sample / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    code = (sample / "reelskit_sample_plugin.py").read_text(encoding="utf-8")
+    install_package(folder, project["name"], project["version"], project["entry-points"], code)
 
 
 def character_table(characters: str) -> bytes:

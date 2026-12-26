@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "reelskit-sample-plugin"
+version = "1.0.0"
+description = "A sample plugin for the ZAWStudio Reels Kit: one render engine, one check and one command."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "MIT" }
+
+[project.entry-points."reelskit.providers"]
+draft-mark = "reelskit_sample_plugin:draft_mark"
+
+[project.entry-points."reelskit.checks"]
+placeholder-text = "reelskit_sample_plugin:placeholder_text"
+
+[project.entry-points."reelskit.commands"]
+script = "reelskit_sample_plugin:script"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["reelskit_sample_plugin.py"]

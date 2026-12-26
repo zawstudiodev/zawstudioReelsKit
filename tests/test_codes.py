@@ -119,6 +119,9 @@ QUOTED = (
     ("theme.skipped", "theme.json: skipped the type {}, which reels does not use: background.hero"),
     ("text.outside", '"{}" leaves the safe area by 30 px at 1.5 s: its left edge is at 100 px, the limit is 130 px'),
     ("text.not_checked", "the safe area was not checked: {}"),
+    ("plugin.problem", "plugin placeholder-text: {}"),
+    ("plugin.not_used", "the plugin provider ffmpeg from other-engines 2.1 is not used: {}"),
+    ("plugin.not_ready", "the plugin provider paper from other-engines 2.1 is not ready: {}"),
 )
 NAMED = (
     ("file.missing", "{}: missing file music/song.wav"),

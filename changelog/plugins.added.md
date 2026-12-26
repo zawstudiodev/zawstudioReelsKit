@@ -1,0 +1,1 @@
+Other Python packages can add render engines, checks and commands to the kit, and `reels plugins` shows which ones are installed and whether they work. A plugin never replaces a built-in part, and a broken one is left out with a warning. A sample is in `examples/plugin`.

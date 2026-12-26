@@ -9,6 +9,7 @@ from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
 from reelskit.cli.overview import record_check
+from reelskit.cli.plugins import project_problems
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
@@ -54,6 +55,8 @@ def _check(args: argparse.Namespace) -> int:
         show_distances(args.project_dir)
     if args.deep and not problems:
         problems = safe_area.film_problems(args.project_dir)
+    if not problems:
+        problems = project_problems(args.project_dir)
     console.provide(**json_data.checked_project(args.project_dir, problems, notes))
     record_check(args.project_dir, problems)
     return console.report(problems, "configuration and margins are valid")

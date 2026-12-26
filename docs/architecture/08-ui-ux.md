@@ -158,6 +158,7 @@ reels check work/projects/my-film --json
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
+| `plugins` | `plugins` with `kind`, `name`, `package`, `version` and `state`: `ready`, `not ready` or `not used`. `check` and every command that draws a film also give `plugins`, the ones that took part |
 | `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
@@ -185,6 +186,11 @@ A new command needs no code for this, because every message that it prints with 
 | `argument.no_answer` | `nothing was removed, because nobody answered the question. Add --yes to skip it` |
 | `program.missing` | `ffmpeg was not found in PATH. Install it and try again.` |
 | `program.failed` | `ffmpeg failed: Error opening output file` |
+| `plugin.none` | `No plugins are installed` |
+| `plugin.used` | `The plugin provider draft-mark from reelskit-sample-plugin 1.0.0 draws this film` |
+| `plugin.problem` | `plugin placeholder-text: film.json still shows 'Your text here'` |
+| `plugin.not_used` | `the plugin provider ffmpeg from other-engines 2.1 is not used: the kit has its own provider ffmpeg` |
+| `plugin.not_ready` | `the plugin provider paper from other-engines 2.1 is not ready: install Paper 4` |
 | `page.blocked` | `the film page did not start: blocked https://example.com/a.css (save it next to the film page). Or allow it in motion.json with "allow_network": ["https://example.com"]` |
 | `page.not_ready` | `the film page did not start: window.film.ready did not finish within 30 s. No request is open, so check the promises in ready` |
 | `page.not_started` | `the film page did not start: window.film is missing` |

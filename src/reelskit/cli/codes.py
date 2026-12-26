@@ -41,6 +41,11 @@ CATALOGUE = (
         "program.failed",
         r"^((ffmpeg|ffprobe|hyperframes) failed(: |$)|ffmpeg cannot (make the small film|mix the voice) .+: ).*$",
     ),
+    ("plugin.none", r"^No plugins are installed$"),
+    ("plugin.used", r"^The plugin \w+ .+ (draws this film|looked at this project, problems: \d+)$"),
+    ("plugin.problem", r"^plugin [^:\n]+: .*$"),
+    ("plugin.not_used", r"^(film\.json: )?the plugin \w+ [^:\n]+ is not used: .*$"),
+    ("plugin.not_ready", r"^the plugin provider [^:\n]+ is not ready: .*$"),
     (
         "page.blocked",
         (
@@ -654,7 +659,7 @@ CATALOGUE = (
     ("webhook.not_local", r"^the receiver only binds to .+; use a proxy for external access$"),
     ("token.missing", r"^missing token\. "),
     ("token.short", r"^the token in \w+ is too short "),
-    ("provider.unavailable", r"^provider \w+ is not available on this computer: "),
+    ("provider.unavailable", r"^provider \S+ is not available on this computer: "),
     ("chromium.missing", r"^Chromium is not installed\. "),
     ("chromium.broken", r"^Chromium is installed but does not start\. Run: playwright install [^\n]+(\n.*)?$"),
     ("packages.missing", r"^missing packages?: "),

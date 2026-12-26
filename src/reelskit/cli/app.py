@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Sequence
 from functools import partial
 
 from reelskit import __version__
@@ -17,6 +18,7 @@ from reelskit.cli import (
     integrations,
     loop,
     overview,
+    plugins,
     preview_image,
     project,
     quality,
@@ -57,7 +59,8 @@ def _version(_: argparse.Namespace) -> int:
     return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(arguments: Sequence[str] = ()) -> argparse.ArgumentParser:
+    """Describe every command. Only the plugin command named in the arguments is loaded, the others stay a name."""
     parser: argparse.ArgumentParser = Parser(
         prog="reels", description="Tools for vertical 9:16 reels (ZAWStudio Reels Kit)."
     )
@@ -65,12 +68,13 @@ def build_parser() -> argparse.ArgumentParser:
     for group in COMMAND_GROUPS:
         group.register(commands)
     commands.add_parser("version", help="show the version").set_defaults(handler=_version)
+    plugins.register(commands, arguments)
     return parser
 
 
 def _run(argv: list[str]) -> int:
-    args = build_parser().parse_args(argv)
     try:
+        args = build_parser(argv).parse_args(argv)
         code: int = args.handler(args)
     except KeyboardInterrupt:
         console.warning("stopped by the user")

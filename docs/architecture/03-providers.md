@@ -219,3 +219,58 @@ The live tests render a short film with it on every system in CI. On your comput
 2. Add it to `PROVIDERS`.
 3. Test at least `available` and the error for a missing program.
 4. Describe it here and in a file in `changelog/`.
+
+These steps are for an engine that belongs to the kit. An engine for one studio, or one with its own release dates, fits better in a plugin.
+
+## Plugins
+
+A plugin is a normal Python package that adds an engine, a check or a command to the kit. The kit finds it through its [entry points](https://packaging.python.org/en/latest/specifications/entry-points/) (checked on 2026-12-26), so no file of the kit changes.
+A finished one with all three kinds is in [examples/plugin](../../examples/plugin/).
+
+| Kind | Entry point group | What the entry point names |
+|---|---|---|
+| engine | `reelskit.providers` | an object with every part of `RenderProvider`, whose `name` is the name of the entry point. A film chooses it with `provider` in `film.json` or `--provider` |
+| check | `reelskit.checks` | a function `(project: Path) -> Iterable[str]` that returns the problems it finds. `reels check` runs it |
+| command | `reelskit.commands` | a function `(parser: ArgumentParser) -> handler` that adds its arguments. The handler gets the parsed arguments and returns the exit code |
+
+```toml
+[project.entry-points."reelskit.checks"]
+placeholder-text = "reelskit_sample_plugin:placeholder_text"
+```
+
+```sh
+pip install ./examples/plugin
+reels plugins
+```
+
+`reels plugins` loads every installed plugin and shows its package, its version and whether it works.
+
+### Interface version
+
+The module that an entry point names sets the version it was made for:
+
+```python
+REELSKIT_INTERFACE = 1
+```
+
+The kit does not use a plugin without this line or with another number, and says so. Version 1 covers the three signatures above and these names:
+
+| Module | Names |
+|---|---|
+| `reelskit.film.providers` | `RenderProvider`, `FfmpegProvider` |
+| `reelskit.film.spec` | `FilmSpec`, `Scene`, `load_spec` |
+| `reelskit.cli.console` | `show`, `success`, `warning`, `failure`, `table`, `provide` |
+
+A change that breaks one of them raises the number. Every other module can change in any release, so a plugin that imports one should name the version of the kit in its own `dependencies`.
+An engine that builds on `FfmpegProvider` passes the arguments it does not know on, as the sample does, because `render` can get new ones with a default value.
+
+### Rules
+
+- **A built-in part always wins.** When a plugin has the name of an engine or a command of the kit, the kit uses its own and says so in a `[WARN]` line. A check of a plugin can only add problems, it cannot turn off or change a check of the kit.
+- **Two plugins with the same kind and name** are both left out, with a line that names the two packages.
+- **A broken plugin never stops the kit.** Its check is left out with a warning, and the other commands work as before. Only a film that asks for a broken engine, or a call of the broken command, ends with an error that names the package and the reason.
+- **You can see when a plugin takes part.** A render, a cover and a review sheet name the plugin that draws the film. `reels check` names each check and the number of its problems, and a problem starts with `plugin <name>:`. With `--json` the plugins are in `data.plugins`.
+- **The code of a plugin runs only when it is needed:** its engine for a film that names it, its command when it is called, its check in `reels check`, and all of them in `reels plugins`.
+- Checks of plugins run after the ones of the kit and only when those found nothing, so they can read the files of the project without guards. `reels ci` and `reels review` use only the checks of the kit.
+
+A plugin has the same rights as the kit itself. Read [Plugins and trust](11-security-privacy.md#plugins-and-trust) before you install one.

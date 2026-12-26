@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from reelskit.cli import console
+from reelskit.cli.plugins import name_provider
 from reelskit.delivery.settings import engine_file
 from reelskit.film.spec import FilmSpec
 from reelskit.film.validation import validate_film
@@ -25,6 +26,8 @@ def require_renderable(spec: motion.MotionSpec | FilmSpec) -> None:
         raise SpecError(problems)
     if isinstance(spec, motion.MotionSpec):
         name_access(spec)
+    else:
+        name_provider(spec.provider)
 
 
 def name_access(spec: motion.MotionSpec) -> None:

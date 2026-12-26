@@ -19,6 +19,7 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | publishing private projects | `work/` is outside git, `privacy` check in `reels ci` | `.gitignore`, `ci.py` |
 | review page that sends or loads something | no address in the page, a Content Security Policy that allows only its own script and style by hash | `delivery/review_page.py` |
 | commands for an agent or a terminal hidden in the notes of a client | size and type limits, control and invisible characters removed, every line printed as a quote, also when it is longer than the terminal | `project/notes.py` |
+| code of a plugin that the user did not expect | only installed packages are found, a project file cannot name code, a render and a check name the plugin that takes part | `plugins.py` |
 | committed recordings or secrets | ignored `out/`, `*.mp4`, `*.wav`, `cookies.txt`, `.env` | `.gitignore` |
 | unwanted publishing | no publishing code, consent required by the skills | `AGENTS.md` |
 
@@ -79,6 +80,19 @@ Every other address gets the status 403, whether a file is there or not. The ren
 
 Read `allow_folders` and `allow_network` before you render a project from somebody else, because its author wrote these lists too. The page can send what it reads to every address in `allow_network`.
 HyperFrames compositions are served by HyperFrames, so these rules do not apply to them.
+
+## Plugins and trust
+
+A [plugin](03-providers.md#plugins) is Python code that runs inside `reels`, with every right of your account: it can read your files, the tokens in the environment and the internet. The kit does not limit it, and the version of the plugin interface is no sign of quality. Trust a plugin like any other package that you install with `pip`: check who made it and read its code.
+
+What the kit does:
+
+- It never installs, updates or downloads a plugin. Only `pip` or a similar tool does, and only when you run it.
+- It finds plugins only among the installed packages. No file of a project can name code: `provider` in `film.json` chooses one of the engines that are already installed, so a project from somebody else cannot bring its own.
+- It loads a plugin only when a command needs it, and names the plugin in the output of a render, a cover, a review sheet and a check. `reels plugins` shows all of them.
+- A plugin cannot take the name of a built-in engine or command. This protects from mistakes, not from an attack: code that runs inside the kit can change everything in it.
+
+`python -m reelskit` also looks for packages in the folder where you start it, as Python does for every `-m`. The command `reels` does not, so use it in a folder with files from somebody else.
 
 ## Rules for contributors
 
