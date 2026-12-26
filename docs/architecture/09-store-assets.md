@@ -11,7 +11,7 @@ work/
     data/              reel.json, motion.json, cuts.json
     film/              scenes, animation, music
     assets/            images used only by this reel
-    assets/sfx/        built-in sound effects with their own manifest.json
+    assets/sfx/kit/    built-in sound effects with their own manifest.json
     video/             source footage and the clip from reels cut
     out/               finished films, their versions and previews
     .cache/            pictures of video clips, only during a render

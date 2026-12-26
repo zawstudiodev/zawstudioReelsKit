@@ -1,6 +1,6 @@
 """Saves built-in sound effects in a project, each with the manifest entry that `reels check` and `reels credits` read.
 
-The folder has a manifest of its own, so it never stands between another file of the project and its manifest.
+Only this command uses the folder, so its manifest never stands between another file and the manifest of that file.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from reelskit.project.assets import MANIFEST_NAME, AssetRecord, load_manifest, s
 from reelskit.project.licenses import KIT_LICENSE
 from reelskit.work_folder import work_folder
 
-FOLDER = Path("assets") / "sfx"
+FOLDER = Path("assets") / "sfx" / "kit"
 MANIFEST = FOLDER / MANIFEST_NAME
 AUTHOR = "ZAWStudio contributors"
 PACKAGES = ("numpy", "scipy")

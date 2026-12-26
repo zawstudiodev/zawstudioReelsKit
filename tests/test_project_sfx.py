@@ -47,7 +47,7 @@ class PackageTests(SfxCase):
 class AddTests(SfxCase):
     def test_the_effect_is_saved_with_its_license(self) -> None:
         saved = sfx.add("whoosh", 2, PROJECT)
-        self.assertEqual(saved.file, PROJECT / "assets/sfx/whoosh-2.wav")
+        self.assertEqual(saved.file, PROJECT / "assets/sfx/kit/whoosh-2.wav")
         with wave.open(str(saved.file)) as sound:
             self.assertEqual((sound.getnchannels(), sound.getframerate()), (2, 48000))
             self.assertAlmostEqual(sound.getnframes() / 48000, saved.length_s, delta=0.001)

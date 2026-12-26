@@ -507,9 +507,9 @@ A new command needs no code for this, because every message that it prints with 
 | `wave.no_font` | `no font for the labels of the picture was found, install DejaVu Sans and try again` |
 | `sfx.played` | `played click, seed 2` |
 | `sfx.no_player` | `` no program that plays sound was found: install ffmpeg with ffplay, or save the effect with `reels sfx add` and open the file `` |
-| `sfx.other_file` | `work/projects/my-film/assets/sfx/click-1.wav is another file and stays as it is, choose another --seed or rename that file` |
+| `sfx.other_file` | `work/projects/my-film/assets/sfx/kit/click-1.wav is another file and stays as it is, choose another --seed or rename that file` |
 | `sfx.start` | `whoosh-1 is loudest 0.53 s after its start, so start it 0.53 s before its moment` |
-| `sfx.film_line` | `In film.json: "tracks": [{"file": "work/projects/my-film/assets/sfx/click-1.wav", "role": "effect", "scene": "name of the scene", "at": 0}]` |
+| `sfx.film_line` | `In film.json: "tracks": [{"file": "work/projects/my-film/assets/sfx/kit/click-1.wav", "role": "effect", "scene": "name of the scene", "at": 0}]` |
 | `image.source` | `Source: a new draft of 0 to 3 s, because the finished film my-film.mp4 does not exist` |
 | `image.no_encoder` | `this ffmpeg has no libwebp_anim encoder, so it cannot save WebP: use --format gif or --format apng, or install an ffmpeg build that has it` |
 | `image.setting` | `--fps 60 is too high: choose 30 or less, as in the film` |
