@@ -261,7 +261,7 @@ A new command needs no code for this, because every message that it prints with 
 | `composition.unused_fields` | `film.json: scenes, font: not used with a composition, put them in its HTML file` |
 | `composition.length` | `the composition ends at 5 s, but duration_s in film.json is 6` |
 | `composition.no_picture` | `the composition has no picture at 5.5 s` |
-| `composition.shape` | `film.json: the composition is a 9:16 page and cannot change its shape, make a film of its own for 1:1, with an HTML file and size [1080, 1080]` |
+| `composition.shape` | `film.json: the composition is a 9:16 page and cannot change its shape: "format" in reel.json has to be "9:16" too, and 1:1 needs a film of its own with an HTML file, size [1080, 1080] and "format": "1:1"` |
 | `scene.time` | `film.json: scenes item 1: scene 'Hello': start must be lower than end` |
 | `scene.after_film` | `film.json: scene 2 ends after the film (9 s > 4 s)` |
 | `scene.empty` | `film.json: scenes item 2: text cannot be empty` |
