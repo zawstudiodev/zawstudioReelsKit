@@ -13,7 +13,8 @@ flowchart LR
 
 | Command | Stage | Purpose |
 |---|---|---|
-| `reels doctor` | start | checks Python, ffmpeg, the motion packages, Chromium and write access, and names the ready engines |
+| `reels doctor` | start | checks Python, ffmpeg, the motion packages, Chromium and write access, and names the ready engines and the [optional filters](12-python-environment.md#optional-filters) of ffmpeg |
+| `reels doctor --fix` | start | [installs a missing part](12-python-environment.md#install-a-missing-part) after a question for every command |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |

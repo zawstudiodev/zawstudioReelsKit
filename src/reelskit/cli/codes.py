@@ -34,7 +34,10 @@ CATALOGUE = (
     ),
     (
         "argument.no_answer",
-        r"^nothing was (removed|written), because nobody answered the question\. Add --yes to skip it$",
+        (
+            r"^(nothing was (removed|written)|\w+ was not installed), because nobody answered the question\."
+            r" Add --yes to skip it$"
+        ),
     ),
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
     (
@@ -664,7 +667,15 @@ CATALOGUE = (
     ("doctor.packages", r"^packages: "),
     ("doctor.chromium", r"^chromium: "),
     ("doctor.hyperframes", r"^hyperframes: "),
+    ("doctor.optional_filters", r"^optional filters: "),
     ("doctor.engines", r"^ready engines: "),
+    ("doctor.fix", r"^`reels doctor --fix` installs a missing part "),
+    ("doctor.command", r"^command for \w+: "),
+    ("doctor.installed", r"^installed: \w+$"),
+    ("doctor.not_found_yet", r"^\w+ was installed, but does not work yet\. "),
+    ("doctor.no_installer", r"^\w+ was not installed, because this computer has no "),
+    ("doctor.install_failed", r"^this command ended with code -?\d+, so no other command was started: "),
+    ("doctor.nothing_to_install", r"^nothing to install: "),
     ("ci.result", r"^CI: "),
     ("ci.check", r"^(tests|compile|skills|projects|assets|privacy): "),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),

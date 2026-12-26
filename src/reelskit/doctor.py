@@ -9,7 +9,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from reelskit import ci
+from reelskit import ci, optional_filters
 from reelskit.film.hyperframes import INSTALL, PROGRAM
 from reelskit.motion.camera import CHROMIUM_FIX, NOT_INSTALLED
 from reelskit.motion.render import PACKAGES, packages_fix
@@ -23,8 +23,9 @@ PYTHON_FIX = {
 FFMPEG_FIX = {
     "win32": "winget install Gyan.FFmpeg",
     "darwin": "brew install ffmpeg-full && brew link --overwrite --force ffmpeg-full",
-    "linux": "sudo apt install ffmpeg",
+    "linux": "sudo apt update && sudo apt install ffmpeg",
 }
+FULL_FFMPEG = FFMPEG_FIX | {"linux": FFMPEG_FIX["darwin"]}
 
 FILTERS = ("drawtext", "loudnorm", "tmix")
 ENCODERS = ("libx264", "aac")
@@ -115,8 +116,16 @@ def check_hyperframes() -> Finding:
     return Finding(PROGRAM, ok, message, INSTALL, optional=True)
 
 
+def check_filters() -> list[optional_filters.OptionalFilter]:
+    return optional_filters.examine(_listed("filters") if shutil.which("ffmpeg") else set())
+
+
+def current_system() -> str:
+    return sys.platform if sys.platform in FFMPEG_FIX else "linux"
+
+
 def examine(root: Path) -> list[Finding]:
-    system = sys.platform if sys.platform in FFMPEG_FIX else "linux"
+    system = current_system()
     return [
         check_python(system),
         check_ffmpeg(system),

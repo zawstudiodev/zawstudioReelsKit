@@ -20,6 +20,7 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | review page that sends or loads something | no address in the page, a Content Security Policy that allows only its own script and style by hash | `delivery/review_page.py` |
 | commands for an agent or a terminal hidden in the notes of a client | size and type limits, control and invisible characters removed, every line printed as a quote, also when it is longer than the terminal | `project/notes.py` |
 | committed recordings or secrets | ignored `out/`, `*.mp4`, `*.wav`, `cookies.txt`, `.env` | `.gitignore` |
+| program installed without consent | `reels doctor --fix` shows every command and waits for a yes, or needs `--yes` | `cli/doctor.py` |
 | unwanted publishing | no publishing code, consent required by the skills | `AGENTS.md` |
 
 ## Network access of a film page

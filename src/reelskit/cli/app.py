@@ -13,6 +13,7 @@ from reelskit.cli import (
     console,
     cover,
     delivery,
+    doctor,
     flashing,
     integrations,
     loop,
@@ -48,6 +49,7 @@ COMMAND_GROUPS = (
     theme,
     film_credits,
     integrations,
+    doctor,
     quality,
 )
 

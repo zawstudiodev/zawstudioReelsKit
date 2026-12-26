@@ -2818,5 +2818,18 @@ class FootageTests(LiveTestCase):
         self.assertNotIn("[WARN]", self.reels("cover", project, "--at", "1", "--size", "720p"))
 
 
+class DoctorTests(LiveTestCase):
+    def test_ready_filters_are_the_ones_that_ffmpeg_can_explain(self) -> None:
+        content = json.loads(self.reels("doctor", "--json"))
+        states = {item["name"]: item for item in content["data"]["optional_filters"]}
+        self.assertEqual(list(states), ["vidstabdetect", "zscale", "libvmaf", "libplacebo", "whisper"])
+        for name, state in states.items():
+            with self.subTest(name):
+                known = run("ffmpeg", "-hide_banner", "-h", f"filter={name}").stdout.startswith(f"Filter {name}")
+                self.assertEqual(state["in_build"], known)
+                self.assertLessEqual(state["ready"], known)
+        self.assertIn("ffmpeg", content["data"]["ready_engines"])
+
+
 if __name__ == "__main__":
     unittest.main()

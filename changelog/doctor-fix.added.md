@@ -1,0 +1,1 @@
+`reels doctor --fix` installs a missing ffmpeg, the motion packages and Chromium. It shows every command first and runs it only after a yes. `reels doctor` also has a table of the optional filters of ffmpeg, with what each of them allows.

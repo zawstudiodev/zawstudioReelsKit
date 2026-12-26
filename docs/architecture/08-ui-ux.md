@@ -155,7 +155,7 @@ reels check work/projects/my-film --json
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
-| `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
+| `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines`, and `optional_filters` with `name`, `in_build`, `ready` and `allows`; after `--fix` they show the state after the last installation |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `profiles`, `skills list` | their tables as objects |
 | `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
@@ -471,7 +471,15 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.packages` | `packages: numpy, scipy and playwright are installed` |
 | `doctor.chromium` | `chromium: version 141.0 starts` |
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
+| `doctor.optional_filters` | `optional filters: missing libplacebo, whisper` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
+| `doctor.fix` | `` `reels doctor --fix` installs a missing part after a question `` |
+| `doctor.command` | `command for ffmpeg: winget install Gyan.FFmpeg` |
+| `doctor.installed` | `installed: ffmpeg` |
+| `doctor.not_found_yet` | `` ffmpeg was installed, but does not work yet. Open a new terminal and run `reels doctor` `` |
+| `doctor.no_installer` | `ffmpeg was not installed, because this computer has no winget. Install App Installer from the Microsoft Store` |
+| `doctor.install_failed` | `this command ended with code 1, so no other command was started: winget install Gyan.FFmpeg` |
+| `doctor.nothing_to_install` | `nothing to install: ffmpeg, the packages and Chromium work` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |

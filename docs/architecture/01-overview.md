@@ -45,6 +45,8 @@ src/reelskit/
   standards.py     production rules shared by all modules
   ci.py            CI Runner checks
   doctor.py        checks of the programs a render needs
+  doctor_fix.py    commands that install a missing part after a question
+  optional_filters.py  filters of ffmpeg that a film can do without
   progress.py      stage, speed and time left of a render
   cli/             the reels command, one module per command group
   project/         scaffold, configuration, margins, workspace, assets
