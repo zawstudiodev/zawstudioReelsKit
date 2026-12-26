@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from reelskit.cli.app import main
+from reelskit.project import caption_formats
 from reelskit.project.captions import (
     Caption,
     Word,
@@ -84,14 +85,32 @@ class ExportTests(unittest.TestCase):
         items = [Caption(1, 2, "A & B --> <b>")]
         text = export(items, webvtt=True)
         self.assertIn("A &amp; B --&gt; &lt;b&gt;", text)
-        self.assertEqual(parse_srt(text, webvtt=True), (items, []))
+        self.assertEqual(caption_formats.parse(text, ".vtt"), (items, []))
         with self.assertRaisesRegex(ValueError, "use WebVTT"):
             export(items, webvtt=False)
 
-    def test_vtt_file_needs_a_header(self) -> None:
-        items, problems = parse_srt(SRT, webvtt=True)
-        self.assertEqual(items, [])
-        self.assertIn("WEBVTT", problems[0])
+    def test_webvtt_keeps_word_times(self) -> None:
+        words = (Word("First", 0.5), Word("<b>", 0.5), Word("words", 1.25))
+        items = [Caption(0.5, 2, "First <b>\nwords", words), Caption(2, 3, "Late", (Word("Late", 2.4),))]
+        text = export(items, webvtt=True)
+        self.assertIn("\nFirst &lt;b&gt;\n<00:00:01.250>words\n", text)
+        self.assertIn("\n<00:00:02.400>Late\n", text)
+        self.assertEqual(caption_formats.parse(text, ".vtt"), (items, []))
+
+    def test_rounding_keeps_a_word_inside_its_caption(self) -> None:
+        text = export([Caption(0, 1, "a b", (Word("a", 0), Word("b", 0.9998)))], webvtt=True)
+        items, problems = caption_formats.parse(text, ".vtt")
+        self.assertEqual((problems, timing_problems(items, 1)), ([], []))
+        self.assertEqual(items[0].words[1], Word("b", 0.999))
+
+    def test_rounding_does_not_move_an_end_after_the_film(self) -> None:
+        length = 128 / 30
+        for webvtt, suffix in ((False, ".srt"), (True, ".vtt")):
+            with self.subTest(suffix=suffix):
+                text = export([Caption(1, length, "Last")], webvtt=webvtt, duration=length)
+                items, problems = caption_formats.parse(text, suffix)
+                self.assertEqual((problems, timing_problems(items, length)), ([], []))
+                self.assertEqual(items[0].end, 4.266)
 
     def test_unusable_cues_are_refused(self) -> None:
         for items, message in (
@@ -280,11 +299,26 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(main([*command, "text.srt", "--export", "srt"]), 2)
         self.assertEqual(main([*command, "--language", "pl"]), 2)
         self.assertEqual(main([*command, "--export", "vtt", "--language", "../../outside"]), 2)
+        saved = self.target.read_bytes()
+        self.assertEqual(main([*command, "--export", "srt", "--shift", "0.5"]), 2)
+        self.assertIn("change the captions first", self.errors.getvalue())
+        self.assertEqual(self.target.read_bytes(), saved)
         self.assertIn("language code", self.errors.getvalue())
         self.target.write_text('{"captions": [{"start": 0, "end": 31, "text": "Hi"}]}', encoding="utf-8")
         self.assertEqual(main([*command, "--export", "srt"]), 1)
         self.assertIn("ends after the film", self.errors.getvalue())
         self.assertEqual(list((self.project / "out").iterdir()), [])
+
+    def test_srt_export_tells_that_word_times_are_lost(self) -> None:
+        words = [{"text": "Hi", "start": 1.5}]
+        item = {"start": 1, "end": 2, "text": "Hi", "words": words}
+        self.target.write_text(json.dumps({"captions": [item]}), encoding="utf-8")
+        for kind, told in (("vtt", False), ("srt", True)):
+            with self.subTest(kind=kind):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(main(["captions", str(self.project), "--export", kind]), 0)
+                self.assertEqual("SRT cannot hold word times" in output.getvalue(), told)
 
     def test_captions_written_by_hand_are_checked_by_both_commands(self) -> None:
         wrong = [{"start": -5, "end": 1, "text": "A"}, {"start": 1, "end": 2, "text": ""}]

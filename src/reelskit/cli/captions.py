@@ -12,7 +12,7 @@ from reelskit.project import caption_formats, captions
 from reelskit.project.config import caption_notes, film_length
 
 
-def _export(args: argparse.Namespace, items: list[captions.Caption]) -> int:
+def _export(args: argparse.Namespace, items: list[captions.Caption], duration: float | None) -> int:
     project: Path = args.project_dir
     name = os.path.basename(os.path.abspath(project))
     if args.language is not None:
@@ -20,7 +20,7 @@ def _export(args: argparse.Namespace, items: list[captions.Caption]) -> int:
             raise ValueError("--language needs a language code such as pl or en-GB")
         name += f".{args.language}"
     out = project / "out" / f"{name}.{args.export}"
-    content = captions.export(items, webvtt=args.export == "vtt").encode("utf-8")
+    content = captions.export(items, webvtt=args.export == "vtt", duration=duration).encode("utf-8")
     if out.is_symlink() or out.parent.resolve() != project.resolve() / "out":
         raise ValueError(f"cannot export through a link: {out}")
     if not args.replace and out.is_file():
@@ -29,6 +29,8 @@ def _export(args: argparse.Namespace, items: list[captions.Caption]) -> int:
     else:
         with replacing(out) as temporary:
             temporary.write_bytes(content)
+    if args.export == "srt" and any(caption.words for caption in items):
+        print("Note: SRT cannot hold word times. Use --export vtt to keep them.")
     return console.report([], f"{len(items)} captions exported to {out}")
 
 
@@ -37,6 +39,8 @@ def _captions(args: argparse.Namespace) -> int:
         raise ValueError("--export uses saved captions, omit the input file")
     if args.language is not None and not args.export:
         raise ValueError("--language needs --export")
+    if args.export and caption_edit.requested(args):
+        raise ValueError("--export cannot be used with --shift, --scale or --merge, change the captions first")
     data = args.project_dir / "data"
     if not data.is_dir():
         raise FileNotFoundError(f"no such project: {args.project_dir}")
@@ -57,11 +61,12 @@ def _captions(args: argparse.Namespace) -> int:
             print(f"Note: {source.name} was read as {encoding}. Check the special characters.")
         items, problems = caption_formats.parse(text, source.suffix)
     console.provide(captions=len(items))
-    problems += captions.timing_problems(items, film_length(args.project_dir))
+    duration = film_length(args.project_dir)
+    problems += captions.timing_problems(items, duration)
     for note in caption_notes(args.project_dir, items):
         console.warning(note)
     if args.export and not problems:
-        return _export(args, items)
+        return _export(args, items, duration)
     if source is not None and not problems:
         if not args.replace and target.is_file() and captions.load(target) != items:
             raise FileExistsError(f"{target} holds other captions, add --replace to overwrite them")

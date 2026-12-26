@@ -1,1 +1,1 @@
-`reels captions` exports a project's captions as UTF-8 SRT or WebVTT files with an optional language code in the file name.
+`reels captions <project> --export srt` or `--export vtt` saves the captions of a film as a separate UTF-8 file, for platforms where viewers switch captions on. `--language pl` adds the language to the file name, and WebVTT keeps the word times.

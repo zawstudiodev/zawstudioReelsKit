@@ -731,9 +731,11 @@ reels captions work/projects/launch --export vtt
 ```
 
 These commands write `out/launch.pl.srt` and `out/launch.vtt` inside the project. The optional language code
-changes only the file name. Times are rounded to milliseconds. Export stops if a check fails, a caption becomes
-too short to display or a blank line would split it. Use `--replace` to overwrite a file with different captions.
-Both exports can be imported again with `reels captions <folder> <file>`. Use WebVTT for literal tags or arrows that would be read as SRT formatting.
+changes only the file name. Times are rounded to milliseconds, but no end moves after the film. Export stops if a
+check fails, a caption becomes too short to display or a blank line would split it. Use `--replace` to overwrite a file
+with different captions. Both exports can be imported again with `reels captions <folder> <file>`. WebVTT keeps the word
+times, SRT cannot hold them. Use WebVTT also for literal tags or arrows that would be read as SRT formatting. To move or
+join captions, do that first and export afterwards.
 
 | Problem | Result |
 |---|---|
