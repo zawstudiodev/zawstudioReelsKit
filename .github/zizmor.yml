@@ -3,7 +3,6 @@ rules:
     disable: true
   dangerous-triggers:
     ignore:
-      - labeler.yml
       - retry.yml
   adhoc-packages:
     ignore:
