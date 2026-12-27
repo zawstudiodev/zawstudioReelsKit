@@ -87,11 +87,11 @@ A write-protected film is refused before the render starts. The same happens on 
 It starts no check and no render, so it is quick and changes nothing.
 
 ```text
-Name              Engine    Length  Last render      Last check   Platform
-----------------  --------  ------  ---------------  -----------  --------
-autumn-sale       text      12 s    2026-12-20, old  passed, old  tiktok
-opening-hours     animated  -       never            damaged      all
-summer-in-gdansk  animated  4 s     2026-12-22       passed       all
+Name              Engine    Length  Last render      Last check   Platform  Size
+----------------  --------  ------  ---------------  -----------  --------  --------
+autumn-sale       text      12 s    2026-12-20, old  passed, old  tiktok    48.2 MB
+opening-hours     animated  -       never            damaged      all       12.4 kB
+summer-in-gdansk  animated  4 s     2026-12-22       passed       all       6.3 MB
 
 old: the project changed after this render or check, so do it again.
 [WARN] opening-hours: motion.json: duration must be a number
@@ -104,6 +104,7 @@ old: the project changed after this render or check, so do it again.
 | Last render | the day of the last full render, `failed` when the last one failed, `never` when none is known |
 | Last check | `passed`, `failed` or `never`: the result of the last `reels check` |
 | Platform | `platform` in `reel.json` |
+| Size | what the project folder takes on the disk, with renders and versions; a film with two names counts once and links are not followed. A window too narrow for it leaves the column out, except with `--sort size` |
 
 - **`, old`** means that a file of the film is newer than the start of the render or the check. These are the files that [count for a short preview](#short-preview-as-gif-webp-or-apng) too,
   so a shared font, clip or song counts, and `brief.md` does not. A deleted file and an older file copied over a newer one are not noticed.
@@ -115,7 +116,7 @@ old: the project changed after this render or check, so do it again.
 
 | Option | Result |
 |---|---|
-| `--sort` | `name` from A to Z (default), `date` with the newest render first, `length` with the shortest film first, `status` with damaged and failed projects first, then old, unchecked and passed ones |
+| `--sort` | `name` from A to Z (default), `date` with the newest render first, `length` with the shortest film first, `size` with the biggest project folder first, `status` with damaged and failed projects first, then old, unchecked and passed ones |
 | `--failed` | only damaged projects and those whose last check or render failed and is not old |
 | `--examples` | also the shared samples in `examples/` |
 | `--projects-root <folder>` | projects in another folder, as in `reels init` |

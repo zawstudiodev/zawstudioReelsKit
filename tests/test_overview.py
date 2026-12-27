@@ -11,7 +11,7 @@ from typing import Any
 from unittest import mock
 
 from reelskit.cli.app import main
-from reelskit.cli.columns import width
+from reelskit.cli.columns import size_text, width
 from reelskit.film.providers import FfmpegProvider
 from reelskit.integrations.events import Event, EventLog
 from reelskit.project import workspace
@@ -63,6 +63,9 @@ class OverviewTestCase(unittest.TestCase):
             stream.truncate()
         self.assertEqual(main(list(options)), 0, self.errors.getvalue())
         return self.output.getvalue()
+
+    def size(self, name: str) -> list[str]:
+        return size_text(self.read(name).size_bytes).split()
 
     def rows(self, *options: str) -> list[str]:
         return self.run_list("list", *options).split("\n\n")[0].splitlines()[2:]
@@ -283,7 +286,9 @@ class DamagedTests(OverviewTestCase):
 
     def test_the_parts_found_before_the_problem_are_shown(self) -> None:
         (self.reel / "data" / "reel.json").unlink()
-        self.assertEqual(self.rows()[0].split(), ["reel", "animated", "4", "s", "never", "damaged", "-"])
+        self.assertEqual(
+            self.rows()[0].split(), ["reel", "animated", "4", "s", "never", "damaged", "-", *self.size("reel")]
+        )
 
 
 class ListTests(OverviewTestCase):
@@ -295,8 +300,8 @@ class ListTests(OverviewTestCase):
         day = f"{datetime.fromtimestamp(NOON + HOUR):%Y-%m-%d}"
         lines = self.run_list("list").splitlines()
         self.assertEqual(lines[0].split("  ")[0], "Name")
-        self.assertEqual(lines[2].split(), ["autumn", "animated", "4", "s", day, "passed", "all"])
-        self.assertEqual(lines[3].split(), ["reel", "animated", "4", "s", "never", "failed", "all"])
+        self.assertEqual(lines[2].split(), ["autumn", "animated", "4", "s", day, "passed", "all", *self.size("autumn")])
+        self.assertEqual(lines[3].split(), ["reel", "animated", "4", "s", "never", "failed", "all", *self.size("reel")])
         note = "[WARN] reel: 1 problem in the last check, run `reels check work/projects/reel`\n"
         self.assertEqual(self.errors.getvalue(), note)
 
@@ -392,6 +397,25 @@ class ListTests(OverviewTestCase):
         ):
             self.rows()
         self.assertEqual((read.call_count, check.call_count, program.call_count), (1, 0, 0))
+
+
+class SizeTests(OverviewTestCase):
+    def test_the_size_counts_every_file_once(self) -> None:
+        before = self.read().size_bytes
+        film = touch(self.reel / "out" / "reel.mp4", b"x" * 5000)
+        os.link(film, film.with_name("second.mp4"))
+        self.assertEqual(self.read().size_bytes, before + 5000)
+        self.assertEqual(self.json()["data"]["projects"][0]["size_bytes"], before + 5000)
+
+    def test_the_biggest_project_is_first(self) -> None:
+        self.create("big")
+        touch(workspace.PROJECTS / "big" / "out" / "reel.mp4", b"x" * 2_000_000)
+        self.assertEqual(self.names("--sort", "size"), ["big", "reel"])
+
+    def test_a_narrow_window_leaves_the_size_out_unless_it_sorts(self) -> None:
+        with mock.patch.dict(os.environ, {"COLUMNS": "60"}):
+            self.assertNotIn("Size", self.run_list("list"))
+            self.assertIn("Size", self.run_list("list", "--sort", "size"))
 
 
 class OrderTests(OverviewTestCase):

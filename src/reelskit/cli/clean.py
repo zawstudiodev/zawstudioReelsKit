@@ -12,7 +12,8 @@ from reelskit.cli import console
 from reelskit.cli.arguments import Commands
 from reelskit.cli.columns import printable, size_text
 from reelskit.project import leftovers, workspace
-from reelskit.project.leftovers import Found, Item, Leftover
+from reelskit.project.disk import Item
+from reelskit.project.leftovers import Found, Leftover
 from reelskit.shell import quoted
 from reelskit.work_folder import State
 
