@@ -72,7 +72,9 @@ class ScaffoldTests(unittest.TestCase):
         self.assertIn(f"const DURATION = {film['duration']};", (target / "film" / "film.js").read_text("utf-8"))
 
     def test_sample_comes_from_the_package_or_the_clone(self) -> None:
-        self.assertEqual(sample_folder(), ROOT / CLONED_SAMPLE)
+        code = ROOT / "src" / "reelskit" / "project" / "scaffold.py"
+        with mock.patch.object(scaffolding, "__file__", str(code)):
+            self.assertEqual(sample_folder(), ROOT / CLONED_SAMPLE)
         packed = self.root / "reelskit" / PACKED_SAMPLE
         packed.mkdir(parents=True)
         with mock.patch.object(scaffolding, "__file__", str(self.root / "reelskit" / "project" / "scaffold.py")):
