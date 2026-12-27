@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import BinaryIO, cast
 from urllib.parse import quote
@@ -19,11 +19,16 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
+from reelskit.film.soundtrack import SoundReport, Track
+from reelskit.film.stabilize import SteadyReport
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
-from reelskit.motion.score import run_score
+from reelskit.motion.cue_labels import strip_filter
+from reelskit.motion.cue_sound import save_cue_sound
+from reelskit.motion.score import level_score, load_score
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
+from reelskit.sound.cues import Cue, warn, warn_about_late
 from reelskit.work_folder import shielded, work_folder
 
 PACKAGES = ("numpy", "scipy", "playwright")
@@ -45,11 +50,13 @@ def _await_interrupt() -> None:
 
 
 @contextlib.contextmanager
-def _ffmpeg(command: list[str], stdin: int | None = None) -> Iterator[subprocess.Popen[bytes]]:
+def _ffmpeg(
+    command: list[str], stdin: int | None = None, folder: Path | None = None
+) -> Iterator[subprocess.Popen[bytes]]:
     """Run ffmpeg. An error or a stop in the block ends the process first, so it holds no file afterwards."""
     with (
         progress.read_frames() as output,
-        subprocess.Popen(command, stdin=stdin, stdout=output, stderr=subprocess.PIPE) as process,
+        subprocess.Popen(command, stdin=stdin, stdout=output, stderr=subprocess.PIPE, cwd=folder) as process,
     ):
         try:
             yield process
@@ -76,19 +83,24 @@ def _errors(
             check()
 
 
-def _run(command: list[str], data: bytes | None = None, check: Callable[[], None] = lambda: None) -> None:
-    with _ffmpeg(command, stdin=None if data is None else subprocess.PIPE) as process:
+def _run(
+    command: list[str],
+    data: bytes | None = None,
+    check: Callable[[], None] = lambda: None,
+    folder: Path | None = None,
+) -> None:
+    with _ffmpeg(command, stdin=None if data is None else subprocess.PIPE, folder=folder) as process:
         errors = _errors(process, data, check)
     if process.returncode != 0:
         _await_interrupt()
         raise MotionError(f"ffmpeg failed: {errors}" if errors else "ffmpeg failed")
 
 
-def packages_fix() -> str:
+def packages_fix(extra: str = "motion") -> str:
     root = Path.cwd().resolve()
     if (root / "pyproject.toml").is_file() and Path(__file__).resolve() == root / "src/reelskit/motion/render.py":
-        return PACKAGES_FIX
-    return 'python -m pip install "zawstudioReelsKit[motion]"'
+        return PACKAGES_FIX.replace("motion", extra)
+    return f'python -m pip install "zawstudioReelsKit[{extra}]"'
 
 
 def _require_tools() -> None:
@@ -197,6 +209,7 @@ def _capture(
     scale: float,
     out: Path,
     on_length: LengthReport | None = None,
+    on_steady: SteadyReport | None = None,
     inspect: Inspection[None] | None = None,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
@@ -237,7 +250,8 @@ def _capture(
             stop.request()
 
     times = shown_moments(spec, frames)
-    with serve(root, spec) as base, _clip_pictures(spec, root, scale, times, stop.check, out) as clips:
+    pictures = _clip_pictures(spec, root, scale, times, stop.check, out, on_steady)
+    with serve(root, spec) as base, pictures as clips:
         url = _page_url(base, spec)
         _supervise([threading.Thread(target=work, args=(url,), daemon=True) for _ in range(workers)], stop)
         if failures:
@@ -267,6 +281,7 @@ def _clip_pictures(
     times: Sequence[float],
     check: Callable[[], None] = lambda: None,
     out: Path | None = None,
+    on_steady: SteadyReport | None = None,
 ) -> Iterator[ClipPictures]:
     """Pictures of the video clips. A film without clips creates no folder and starts no ffmpeg here."""
     with contextlib.ExitStack() as folders:
@@ -275,24 +290,42 @@ def _clip_pictures(
             root,
             scale,
             times,
-            run=lambda arguments: _run([*FFMPEG, *arguments], check=check),
+            run=lambda arguments, folder: _run([*FFMPEG, *arguments], check=check, folder=folder),
             open_folder=lambda cache: folders.enter_context(_clip_folder(cache)),
             check=check,
             out=out,
+            on_steady=on_steady,
         )
 
 
-def compose_score(spec: MotionSpec, root: Path, target: Path) -> Path | None:
+def compose_score(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue] = ()) -> Path | None:
+    track = compose_track(spec, root, target, cues)
+    return None if track is None else track.file
+
+
+def compose_track(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue] = ()) -> Track | None:
+    """Save the sound of the film: its score, which can take the cues of the page, or the cues alone.
+
+    One finished sound keeps the loudness that ``compose()`` gave it, unless the project chose a target. The kit mixes
+    a dictionary itself, so its sum always gets a target.
+    """
+    warn_about_late(cues, spec.duration)
     if spec.score is None:
-        return None
-    progress.start("sound")
+        return save_cue_sound(cues, spec, target)
+    from reelskit.motion.score_tracks import save_mix
     from reelskit.sound.mix import write_wav
 
-    sound = run_score(root / spec.score, spec.score)
+    score = load_score(root / spec.score, spec.score)
+    if cues and not score.takes_cues:
+        warn(f"the sounds of cue() in the film page are not heard, write compose(cues) in {spec.score} to get them")
+    sound, level = score.sound(cues), spec.chosen_lufs
     try:
-        return write_wav(target, sound)
+        if isinstance(sound, Mapping):
+            return save_mix(sound, spec.duration, spec.lufs, target)
+        composed = write_wav(target if level is None else target.with_stem(f"{target.stem}-composed"), sound)
     except (TypeError, ValueError) as error:
         raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
+    return Track(composed if level is None else level_score(composed, spec.duration, level, target), "anull")
 
 
 def render(
@@ -305,19 +338,25 @@ def render(
     workers: int = 6,
     span: Span | None = None,
     on_length: LengthReport | None = None,
+    on_steady: SteadyReport | None = None,
     inspect: Inspection[None] | None = None,
+    on_sound: SoundReport | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
     span = span or Span(0, spec.frames, spec.fps)
     with replacing(out) as target, work_folder() as folder:
-        audio = compose_score(spec, root, folder / "score.wav")
+        progress.start("sound")
+        audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
+        if on_sound is not None:
+            on_sound(audio)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, on_steady, inspect)
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:
-            command += ["-ss", f"{span.start:.6f}", "-i", str(audio), "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
+            command += ["-ss", f"{span.start:.6f}", "-i", str(audio.file)]
+            command += ["-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
         picture = f"{video_filter(size.width, size.height)},{progress.FRAME_FILTER}"
         command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
         command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(target)]
@@ -354,10 +393,18 @@ def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:
     return result
 
 
+def read_cues(spec: MotionSpec, root: Path) -> tuple[Cue, ...]:
+    """Open the page only for the sounds that it asks for."""
+    return survey(spec, root, Camera.cues)
+
+
 def contact_sheet(
     spec: MotionSpec, root: Path, times: list[float], out: Path, zones: Zones | None = None, columns: int = 6
 ) -> Path:
-    """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded."""
+    """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded.
+
+    The names and times of the cues stand under the pictures.
+    """
     _require_tools()
     from playwright.sync_api import sync_playwright
 
@@ -365,9 +412,10 @@ def contact_sheet(
     pictures = _clip_pictures(spec, root, 1.0, times)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
-        shots = [camera.shoot(time) for time in times]
+        shots, cues = [camera.shoot(time) for time in times], camera.cues()
         camera.close()
-    tiles = sheet_filter(len(times), zones, columns)
-    command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", tiles, "-frames:v", "1", str(out)]
-    _run(command, b"".join(shots))
+    with work_folder() as folder:
+        tiles = sheet_filter(len(times), zones, columns, strip_filter(cues, times, spec, folder))
+        command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-i", "-", "-vf", tiles, "-frames:v", "1"]
+        _run([*command, str(out.absolute())], b"".join(shots), folder=folder)
     return out

@@ -15,11 +15,12 @@ from reelskit.project import versions
 from reelskit.project.results import claim_results, results_folder
 from reelskit.project.sources import Sources, differences, not_compared, snapshot
 from reelskit.project.versions import Description, RenderSettings, SavedVersion
+from reelskit.sound.target import LoudnessTarget
 
-type Engine = Callable[[argparse.Namespace, Path, Path, Settings], float | None]
+type Engine = Callable[[argparse.Namespace, Path, Path, Settings], LoudnessTarget | None]
 
 SHOWN_DIFFERENCES = 5
-RENDER_OPTIONS = ("provider", "fps", "size", "quality", "workers")
+RENDER_OPTIONS = ("provider", "fps", "size", "ratio", "quality", "workers", "platform")
 
 
 def _wanted(args: argparse.Namespace, settings: Settings) -> bool:
@@ -38,8 +39,9 @@ def _wanted(args: argparse.Namespace, settings: Settings) -> bool:
 
 
 def _render_settings(args: argparse.Namespace, path: Path, settings: Settings) -> RenderSettings:
-    engine = "motion" if path.name == "motion.json" else args.provider or film_spec.load_spec(path).provider
-    given = {name: getattr(args, name) for name in RENDER_OPTIONS}
+    animated = path.name == "motion.json"
+    engine = "motion" if animated else args.provider or film_spec.load_spec(path, settings.ratio).provider
+    given = {name: getattr(args, name, None) for name in RENDER_OPTIONS}
     options = tuple(f"--{name} {value}" for name, value in given.items() if value is not None)
     size = settings.size
     return RenderSettings(engine, settings.fps, size.name, size.width, size.height, settings.quality.name, options)
@@ -63,7 +65,7 @@ def _snapshot(project: Path) -> Sources:
 
 def run_engine(
     engine: Engine, name: str, args: argparse.Namespace, path: Path, out: Path, settings: Settings
-) -> float | None:
+) -> LoudnessTarget | None:
     """Render the film, and save it as a version when the user or the project asks for it.
 
     A version is rendered to its numbered file. The finished film then gets its usual name as well, so two renders at
