@@ -25,6 +25,21 @@ _TIME = r"(?:(\d+):)?([0-5]?\d):([0-5]?\d)[,.](\d{1,3})"
 _TIMES = re.compile(rf"\s*{_TIME}\s*{_ARROW}\s*{_TIME}(\s.*)?")
 _STYLE = re.compile(r"</?[a-zA-Z][^<>]*>|\{\\[^{}]*\}")
 _POLISH = re.compile("[ąćęłńóśźż]", re.IGNORECASE)
+_ASS_MARKUP = re.compile(r"[{}]|\\[Nnh]")
+_ASS_HEADER = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 384
+PlayResY: 288
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, \
+Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, \
+MarginV, Encoding
+Style: Default,Arial,16,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,6 +162,35 @@ def export(captions: list[Caption], *, webvtt: bool, duration: float | None = No
         times = f"{_timestamp(start, separator)} {_ARROW} {_timestamp(end, separator)}"
         blocks.append(f"{index}{times}\n{_cue_text(caption, start, end) if webvtt else caption.text}")
     return "\n\n".join(blocks) + "\n"
+
+
+def _ass_time(centiseconds: int) -> str:
+    seconds, fraction = divmod(centiseconds, 100)
+    return f"{seconds // 3600}:{seconds // 60 % 60:02d}:{seconds % 60:02d}.{fraction:02d}"
+
+
+def export_ass(captions: list[Caption], *, duration: float | None = None) -> str:
+    """Write captions as ASS with one default style. Rounding never moves an end after the film."""
+    if not captions:
+        raise ValueError("the file has no captions")
+    last = math.inf if duration is None else math.floor(round(duration * 100, 6))
+    lines: list[str] = []
+    for number, caption in enumerate(captions, 1):
+        start, end = round(caption.start * 100), int(min(round(caption.end * 100), last))
+        if end <= start:
+            raise ValueError(f"{_label(number, caption)}: too short after rounding to centiseconds")
+        if _ASS_MARKUP.search(caption.text):
+            raise ValueError(f"{_label(number, caption)}: use WebVTT for literal braces or ASS codes")
+        text = r"\N".join(caption.text.splitlines()).replace("\N{NO-BREAK SPACE}", r"\h")
+        lines.append(f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},Default,,0,0,0,,{text}\n")
+    return _ASS_HEADER + "".join(lines)
+
+
+def transcript(captions: list[Caption]) -> str:
+    """Write only the words, one caption on each line."""
+    if not captions:
+        raise ValueError("the file has no captions")
+    return "".join(f"{' '.join(caption.text.splitlines())}\n" for caption in captions)
 
 
 def _words_fit(caption: Caption) -> bool:

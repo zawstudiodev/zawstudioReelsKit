@@ -13,6 +13,7 @@ from reelskit.project.captions import (
     Word,
     decode,
     export,
+    export_ass,
     font_problems,
     load,
     parse_srt,
@@ -20,6 +21,7 @@ from reelskit.project.captions import (
     save,
     text_problems,
     timing_problems,
+    transcript,
 )
 from reelskit.project.config import check_project, warnings
 from support import scene, tiny_font, touch
@@ -300,6 +302,31 @@ class CommandTests(unittest.TestCase):
                 self.assertEqual(main(["captions", str(self.project), str(exported)]), 0)
                 self.assertEqual(self.target.read_bytes(), before)
 
+    def test_ass_export_reimports_text_and_times(self) -> None:
+        self.assertEqual(self.captions(SRT), 0)
+        before = self.target.read_bytes()
+        self.assertEqual(main(["captions", str(self.project), "--export", "ass"]), 0)
+        exported = self.project / "out" / "reel.ass"
+        text = exported.read_text(encoding="utf-8")
+        self.assertIn("Dialogue: 0,0:00:00.50,0:00:02.00,Default,,0,0,0,,", text)
+        self.assertIn("jaźń\\Ndruga linia\n", text)
+        self.target.unlink()
+        self.assertEqual(main(["captions", str(self.project), str(exported)]), 0)
+        self.assertEqual(self.target.read_bytes(), before)
+
+    def test_ass_export_keeps_ends_in_the_film_and_refuses_ass_codes(self) -> None:
+        self.assertIn(",0:00:01.00,0:00:02.99,", export_ass([Caption(1, 2.999, "Last")], duration=2.999))
+        for caption in (Caption(1, 1.001, "Hi"), Caption(0, 1, "{a}"), Caption(0, 1, "a\\Nb")):
+            with self.subTest(text=caption.text), self.assertRaises(ValueError):
+                export_ass([caption])
+
+    def test_text_export_has_one_line_for_every_caption(self) -> None:
+        self.assertEqual(transcript([Caption(0, 1, "a\nb"), Caption(1, 2, "c")]), "a b\nc\n")
+        self.assertEqual(self.captions(SRT), 0)
+        self.assertEqual(main(["captions", str(self.project), "--export", "txt"]), 0)
+        text = (self.project / "out" / "reel.txt").read_text(encoding="utf-8")
+        self.assertIn("jaźń druga linia\n", text)
+
     def test_export_creates_the_folder_and_only_replaces_other_text_on_request(self) -> None:
         self.captions(SRT)
         folder = self.project / "out"
@@ -338,12 +365,12 @@ class CommandTests(unittest.TestCase):
         words = [{"text": "Hi", "start": 1.5}]
         item = {"start": 1, "end": 2, "text": "Hi", "words": words}
         self.target.write_text(json.dumps({"captions": [item]}), encoding="utf-8")
-        for kind, told in (("vtt", False), ("srt", True)):
+        for kind, told in (("vtt", False), ("srt", True), ("ass", True), ("txt", False)):
             with self.subTest(kind=kind):
                 output = io.StringIO()
                 with contextlib.redirect_stdout(output):
                     self.assertEqual(main(["captions", str(self.project), "--export", kind]), 0)
-                self.assertEqual("SRT cannot hold word times" in output.getvalue(), told)
+                self.assertEqual("cannot hold word times" in output.getvalue(), told)
 
     def test_captions_written_by_hand_are_checked_by_both_commands(self) -> None:
         wrong = [{"start": -5, "end": 1, "text": "A"}, {"start": 1, "end": 2, "text": ""}]
