@@ -32,7 +32,7 @@ CASES: dict[tuple[str, ...], set[str]] = {
     ("check", "--deep", ""): PROJECTS,
     ("frames", "--at", "1", "2.5", "--out", "a.png", ""): PROJECTS,
     ("frames", "--at", "1", "2.5", "--o"): {"--out"},
-    ("theme", ""): {"import", "show", "export"},
+    ("theme", ""): {"check", "import", "show", "export"},
     ("version", ""): {"-h", "--help", "--json", "--quiet"},
     ("odd", ""): set(ODD_WORDS),
     ("odd", "b"): {"back\\slash"},

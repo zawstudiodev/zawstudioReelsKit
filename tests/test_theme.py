@@ -638,6 +638,57 @@ class CheckTests(ThemeTestCase):
         self.assertEqual([record.path for record in scanned.records], ["brand/logo.png", "fonts/Zażółć Bold.ttf"])
 
 
+class ContrastTests(ThemeTestCase):
+    def check(self, colors: dict[str, str], *options: str) -> tuple[int, str, str]:
+        self.write(THEME, {"color": {name: {"$type": "color", "$value": value} for name, value in colors.items()}})
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["theme", "check", *options])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_ratio_of_known_colors(self) -> None:
+        self.assertAlmostEqual(theme.contrast("#000000", "#FFFFFF"), 21)
+        self.assertAlmostEqual(theme.contrast("#FFFFFF", "#000000"), 21)
+        self.assertAlmostEqual(theme.contrast("#777777", "#FFFFFF"), 4.48, places=2)
+
+    def test_limits(self) -> None:
+        self.assertEqual(theme.Pair("a", "b", 4.5).readable, theme.ANY_TEXT)
+        self.assertEqual(theme.Pair("a", "b", 4.49).readable, theme.LARGE_TEXT)
+        self.assertEqual(theme.Pair("a", "b", 3.0).readable, theme.LARGE_TEXT)
+        self.assertEqual(theme.Pair("a", "b", 2.99).readable, theme.NO_TEXT)
+
+    def test_weak_pairs_are_named_and_the_check_passes(self) -> None:
+        code, out, err = self.check({"paper": "#FFFFFF", "ink": "#000000", "grey": "#777777", "yellow": "#FFFF00"})
+        self.assertEqual(code, 0)
+        self.assertIn("21.00:1", out)
+        self.assertIn("color pairs checked: 3, weak: 2", out)
+        self.assertIn("brand.grey on brand.paper has a contrast of 4.47:1, enough only for large text", err)
+        self.assertIn("brand.yellow on brand.paper has a contrast of 1.07:1, too weak for any text", err)
+        self.assertNotIn("brand.ink on", err)
+
+    def test_names_tell_text_from_background(self) -> None:
+        colors = {"pageBackground": "#000000", "on-surface": "#FFFFFF", "shade": "#00000080", "bg": "#111111"}
+        code, out, _ = self.check(colors, "--json")
+        self.assertEqual(code, 0)
+        pairs = json.loads(out)["data"]["pairs"]
+        self.assertEqual(
+            [(pair["text"], pair["background"]) for pair in pairs],
+            [("brand.on-surface", "brand.pageBackground"), ("brand.on-surface", "brand.bg")],
+        )
+        self.assertEqual({pair["readable"] for pair in pairs}, {theme.ANY_TEXT})
+
+    def test_theme_without_a_background_is_told_how_to_name_one(self) -> None:
+        code, _, err = self.check({"accent": "#FF3B30"})
+        self.assertEqual(code, 0)
+        self.assertIn("no color pair to check", err)
+
+    def test_missing_theme_fails(self) -> None:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(main(["theme", "check"]), 2)
+        self.assertIn("reels theme import", err.getvalue())
+
+
 class ImportTests(ThemeTestCase):
     def setUp(self) -> None:
         super().setUp()

@@ -852,6 +852,12 @@ CATALOGUE = (
             r"|has \d+ notes, the limit is \d+)$"
         ),
     ),
+    ("theme.checked", r"^color pairs checked: \d+, weak: \d+$"),
+    (
+        "theme.low_contrast",
+        r"^theme\.json: .+ on .+ has a contrast of \d+\.\d\d:1, (enough only for large text|too weak for any text)$",
+    ),
+    ("theme.no_pairs", r": no color pair to check, give a background one of these words: [a-z, ]+$"),
     ("theme.imported", r"^\d+ values imported to (?P<file>.+)$"),
     ("theme.exported", r"^theme exported to (?P<file>.+)$"),
     ("theme.none_saved", r"^there is no work/assets/brand/theme\.json yet, run "),
