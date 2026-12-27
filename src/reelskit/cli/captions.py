@@ -12,13 +12,21 @@ from reelskit.project.config import caption_notes, film_length
 from reelskit.shell import quoted
 
 
+def _content(kind: str, items: list[captions.Caption], duration: float | None) -> str:
+    if kind == "ass":
+        return captions.export_ass(items, duration=duration)
+    if kind == "txt":
+        return captions.transcript(items)
+    return captions.export(items, webvtt=kind == "vtt", duration=duration)
+
+
 def _export(args: argparse.Namespace, items: list[captions.Caption], duration: float | None) -> int:
     project: Path = args.project_dir
     name = os.path.basename(os.path.abspath(project))
     if args.language is not None:
         name += f".{args.language}"
     out = project / "out" / f"{name}.{args.export}"
-    content = captions.export(items, webvtt=args.export == "vtt", duration=duration).encode("utf-8")
+    content = _content(args.export, items, duration).encode("utf-8")
     if out.is_symlink() or out.parent.resolve() != project.resolve() / "out":
         raise ValueError(f"cannot export through a link: {out}")
     if not args.replace and out.is_file():
@@ -27,8 +35,9 @@ def _export(args: argparse.Namespace, items: list[captions.Caption], duration: f
     else:
         with replacing(out) as temporary:
             temporary.write_bytes(content)
-    if args.export == "srt" and any(caption.words for caption in items):
-        print("Note: SRT cannot hold word times. Use --export vtt to keep them.")
+    if args.export in ("srt", "ass") and any(caption.words for caption in items):
+        name = "SRT" if args.export == "srt" else "ASS export"
+        print(f"Note: {name} cannot hold word times. Use --export vtt to keep them.")
     return console.report([], f"{len(items)} captions exported to {out}")
 
 
@@ -99,7 +108,9 @@ def register(commands: Commands) -> None:
     command.add_argument(
         "file", type=Path, nargs="?", help=".srt, .vtt or .ass file (default: check data/captions.json)"
     )
-    command.add_argument("--export", choices=("srt", "vtt"), help="save checked captions in the project out folder")
+    command.add_argument(
+        "--export", choices=("srt", "vtt", "ass", "txt"), help="save checked captions in the project out folder"
+    )
     command.add_argument("--replace", action="store_true", help="overwrite other captions on import or export")
     spoken_captions.add_options(command)
     caption_edit.add_options(command)

@@ -536,7 +536,7 @@ CATALOGUE = (
     ("loudness.no_result", r"^ffmpeg printed no (loudnorm result|ebur128 result|loudness of .+)$"),
     ("captions.imported", r"^\d+ captions imported to (?P<file>[^\n]+)"),
     ("captions.exported", r"^\d+ captions exported to (?P<file>[^\n]+)"),
-    ("captions.no_word_times", r"^SRT cannot hold word times\. Use --export vtt to keep them\.$"),
+    ("captions.no_word_times", r"^(SRT|ASS export) cannot hold word times\. Use --export vtt to keep them\.$"),
     ("captions.valid", r"^\d+ captions have correct times$"),
     ("captions.encoding", r" was read as \S+\. Check the special characters\.$"),
     ("captions.not_imported", r"^no .+, import an SRT, WebVTT or ASS file first: "),

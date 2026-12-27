@@ -30,7 +30,7 @@ flowchart LR
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
-| `reels captions <folder> --export srt` | captions | saves the checked captions as a separate SRT or WebVTT file in `out/` |
+| `reels captions <folder> --export srt` | captions | saves the checked captions as a separate SRT, WebVTT, ASS or text file in `out/` |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels render <folder>` | render | validates the spec, renders the MP4 to `out/`, [checks](#checks-after-a-render) its size, looks for black, frozen and silent parts and measures loudness |
@@ -1420,14 +1420,20 @@ To offer captions that viewers can turn on and off, export a separate UTF-8 file
 ```sh
 reels captions work/projects/launch --export srt --language pl
 reels captions work/projects/launch --export vtt
+reels captions work/projects/launch --export ass
+reels captions work/projects/launch --export txt
 ```
 
-These commands write `out/launch.pl.srt` and `out/launch.vtt` inside the project. The optional language code
+These commands write `out/launch.pl.srt`, `out/launch.vtt`, `out/launch.ass` and `out/launch.txt` inside the project. The optional language code
 changes only the file name. Times are rounded to milliseconds, but no end moves after the film. Export stops if a
 check fails, a caption becomes too short to display or a blank line would split it. Use `--replace` to overwrite a file
-with different captions. Both exports can be imported again with `reels captions <folder> <file>`. WebVTT keeps the word
+with different captions. SRT, WebVTT and ASS exports can be imported again with `reels captions <folder> <file>`. WebVTT keeps the word
 times, SRT cannot hold them. Use WebVTT also for literal tags or arrows that would be read as SRT formatting. To move or
 join captions, do that first and export afterwards.
+
+ASS is for editors with styled subtitles. The file has one default style, times rounded to centiseconds and no word
+times. A caption with braces or with `\N`, `\n` or `\h` cannot be exported to ASS. The text file holds only the words,
+one caption on each line, for example for a post description. It cannot be imported again.
 
 | Problem | Result |
 |---|---|
