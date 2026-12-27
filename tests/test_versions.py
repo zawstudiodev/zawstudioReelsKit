@@ -5,11 +5,11 @@ import os
 import shutil
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.delivery.output import replacing

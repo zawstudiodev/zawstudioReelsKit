@@ -5,12 +5,12 @@ import json
 import struct
 import sys
 import unittest
+import unittest.mock as mock
 from collections.abc import Mapping, Sequence
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
 from typing import Any
-from unittest import mock
 
 from reelskit import defaults
 from reelskit.film.spec import FilmSpec
@@ -83,6 +83,11 @@ def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
 def movements(path: Sequence[Move]) -> list[Move | None]:
     """Return the movement of a camera from each picture to the next one, as ``film/stabilize.py`` reads it."""
     return [None, *((x - a, y - b, turn - c) for (a, b, c), (x, y, turn) in pairwise(path))]
+
+
+def raise_error(problem: BaseException | type[BaseException]) -> None:
+    """Raise from a call, so that code checkers see that the lines after an expected error still run."""
+    raise problem
 
 
 def touch(path: Path, content: bytes = b"x") -> Path:

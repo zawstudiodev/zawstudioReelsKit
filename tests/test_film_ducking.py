@@ -1,4 +1,5 @@
 import unittest
+import unittest.mock as mock
 import wave
 from array import array
 from collections.abc import Iterable
@@ -8,7 +9,6 @@ from math import log10
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
-from unittest import mock
 
 from reelskit import standards
 from reelskit.film.ducking import (

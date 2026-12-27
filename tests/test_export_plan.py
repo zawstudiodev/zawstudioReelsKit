@@ -4,9 +4,9 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli import export_plan
 from reelskit.delivery.footage import Clip, Footage

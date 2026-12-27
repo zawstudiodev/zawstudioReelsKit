@@ -2,11 +2,11 @@ import contextlib
 import os
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
-from unittest import mock
 
 from reelskit.sound import speech_model
 from reelskit.sound.speech_model import MODELS

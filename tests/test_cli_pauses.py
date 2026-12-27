@@ -4,12 +4,12 @@ import json
 import shutil
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Sequence
 from fractions import Fraction
 from math import inf
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.delivery import cut_freshness, cut_sources

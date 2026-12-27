@@ -3,10 +3,10 @@ import importlib.util
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 import wave
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.project import sfx
 from reelskit.project.assets import load_manifest, verify

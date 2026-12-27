@@ -1,9 +1,9 @@
 import math
 import unittest
+import unittest.mock as mock
 from itertools import pairwise
 from pathlib import Path
 from subprocess import CompletedProcess
-from unittest import mock
 
 from reelskit.film.soundtrack import MIX_ATTEMPTS, Track, _length, cut, mix, prepare, save_sound
 from reelskit.film.spec import Audio

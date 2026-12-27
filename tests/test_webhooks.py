@@ -6,12 +6,12 @@ import struct
 import threading
 import time
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.client import HTTPConnection
 from typing import Any
-from unittest import mock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 

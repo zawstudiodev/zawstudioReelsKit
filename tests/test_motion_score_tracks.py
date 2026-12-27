@@ -1,11 +1,11 @@
 import importlib.util
 import tempfile
 import unittest
+import unittest.mock as mock
 import wave
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import TYPE_CHECKING, Any
-from unittest import mock
 
 from reelskit.film.soundtrack import Track
 from reelskit.motion.render import compose_track

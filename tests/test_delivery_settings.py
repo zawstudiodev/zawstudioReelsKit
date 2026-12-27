@@ -2,10 +2,10 @@ import contextlib
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.footage import Clip, Footage

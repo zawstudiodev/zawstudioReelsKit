@@ -3,10 +3,10 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock as mock
 from contextlib import nullcontext
 from dataclasses import replace
 from pathlib import Path
-from unittest import mock
 
 from reelskit.film.soundtrack import Track
 from reelskit.film.spec import FilmSpec

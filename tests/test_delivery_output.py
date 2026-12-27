@@ -3,10 +3,10 @@ import os
 import subprocess
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.output import replacing, require_unused
 from reelskit.delivery.profiles import QUALITIES, SIZES
@@ -14,7 +14,7 @@ from reelskit.film import ffmpeg, hyperframes
 from reelskit.film.spec import FilmSpec
 from reelskit.motion import render as motion
 from reelskit.motion.spec import MotionSpec
-from support import FONT, film_spec, touch
+from support import FONT, film_spec, raise_error, touch
 
 OLD, NEW = b"old film", b"new film"
 
@@ -58,7 +58,7 @@ class ReplacingTests(OutputTestCase):
             with self.subTest(problem=problem.__name__):
                 with self.assertRaises(problem), replacing(self.film) as target:
                     target.write_bytes(b"half")
-                    raise problem
+                    raise_error(problem)
                 self.assert_only_film(OLD)
 
     def test_missing_new_film_keeps_the_old_one(self) -> None:
@@ -81,7 +81,7 @@ class ReplacingTests(OutputTestCase):
             replacing(self.film) as target,
         ):
             target.write_bytes(b"half")
-            raise KeyboardInterrupt
+            raise_error(KeyboardInterrupt)
         self.assert_only_film(OLD)
 
     def test_file_that_stays_busy_does_not_hide_the_reason(self) -> None:
@@ -90,7 +90,7 @@ class ReplacingTests(OutputTestCase):
             self.assertRaises(KeyboardInterrupt),
             replacing(self.film),
         ):
-            raise KeyboardInterrupt
+            raise_error(KeyboardInterrupt)
 
     def test_protected_film_is_refused_before_the_work(self) -> None:
         self.film.chmod(0o444)

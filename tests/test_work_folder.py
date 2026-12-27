@@ -6,11 +6,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.work_folder import MARKER, State, _create, remove, shielded, state, work_folder
-from support import ROOT, left_behind, link, touch
+from support import ROOT, left_behind, link, raise_error, touch
 
 HOLD = """
 import os, sys
@@ -45,7 +45,7 @@ class LifeTests(WorkFolderCase):
             with self.subTest(problem.__name__):
                 with self.assertRaises(problem), work_folder() as folder:
                     touch(folder / "part.wav")
-                    raise problem
+                    raise_error(problem)
                 self.assertEqual(list(self.root.iterdir()), [])
 
     def test_stop_right_after_the_folder_was_made_removes_it(self) -> None:
@@ -63,7 +63,7 @@ class LifeTests(WorkFolderCase):
     def test_file_that_stays_open_does_not_hide_the_reason(self) -> None:
         busy = mock.patch("reelskit.work_folder.remove", side_effect=PermissionError)
         with self.assertRaises(ZeroDivisionError), busy, work_folder() as folder:
-            raise ZeroDivisionError
+            raise_error(ZeroDivisionError)
         self.assertEqual(state(folder), State.STOPPED)
 
     def test_marker_goes_last(self) -> None:

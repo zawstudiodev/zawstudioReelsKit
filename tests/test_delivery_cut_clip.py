@@ -1,9 +1,9 @@
 import io
 import subprocess
 import unittest
+import unittest.mock as mock
 from fractions import Fraction
 from pathlib import Path
-from unittest import mock
 
 from reelskit import standards
 from reelskit.delivery import cut_clip

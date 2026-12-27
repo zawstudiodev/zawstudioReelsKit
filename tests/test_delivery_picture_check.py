@@ -1,9 +1,9 @@
 import re
 import subprocess
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.picture_check import Part, allowed_parts, parse_parts, unexpected_parts
 from reelskit.schema import SpecError

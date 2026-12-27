@@ -3,11 +3,11 @@ import json
 import re
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Sequence
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.profiles import QUALITIES, SIZES, Size
 from reelskit.delivery.timing import Span

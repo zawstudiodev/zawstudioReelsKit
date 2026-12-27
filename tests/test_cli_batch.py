@@ -1,10 +1,10 @@
 import csv
 import json
 import unittest
+import unittest.mock as mock
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.film.providers import FfmpegProvider
 from reelskit.project import finished_films
