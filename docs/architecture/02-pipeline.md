@@ -432,6 +432,7 @@ It uploads and publishes nothing, and needs no account. Without `--platform` it 
   and one with a smaller size gets the film encoded again, with the same sound. That takes seconds, also when the render took minutes.
 - **More than one render:** the [named places](#position-of-the-texts) of a text film move with the zones that a platform covers. Platforms where a text stands somewhere else get their own render, and a note says how many there are.
 - **Settings:** `--fps`, `--size`, `--ratio`, `--quality`, `--provider`, `--workers` and `--keep` work as in `reels render`. A value that is still open is [recommended](13-render-settings.md#who-decides) for each platform.
+- **Values:** `--set` and `--params` give [parameters](#parameters) their values as in `reels render`. The film and the cover have the values in their names, for example `out/tiktok/my-film.price-49.mp4`, and `out/cover.price-49.png` counts as your own cover. `captions.srt` and `publish.md` keep their names.
 - **Checks:** before the first render the project is checked for every platform, and a problem on one of them stops the command. The [checks after a render](#checks-after-a-render) run once for each picture, and the file size is checked for each platform.
   When one render fails, the platforms that do not need it still get their files.
 

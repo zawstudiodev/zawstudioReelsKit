@@ -69,7 +69,7 @@ class ExportCase(unittest.TestCase):
     def make_small(self, film: Path, out: Path, _: int, size: Any, __: Any) -> Path:
         return touch(out, f"{size.name} from {film.read_text()}".encode())
 
-    def draw_cover(self, _: Path, second: float, picture: Path, settings: Settings) -> None:
+    def draw_cover(self, _: Path, second: float, picture: Path, settings: Settings, *__: Any) -> None:
         touch(picture, f"{second} {settings.size.name}".encode())
 
     def run_reels(self, *arguments: str, code: int = 0) -> str:
@@ -183,6 +183,28 @@ class FilesTests(ExportCase):
         save = self.replace("reelskit.cli.loop", "save_preview", lambda _, preview: preview)
         self.run_reels("--platform", "tiktok,x")
         save.assert_called_once_with(smooth, OUT / "reel.loop.mp4")
+
+    def test_values_of_the_command_make_files_of_their_own(self) -> None:
+        touch(Path("Main.ttf"), tiny_font("0123456789"))
+        self.write(y=900, text="{price}")
+        film = PROJECT / "data" / "film.json"
+        price = {"price": {"type": "number", "default": 1}}
+        touch(film, json.dumps(json.loads(film.read_text(encoding="utf-8")) | {"params": price}).encode())
+        offer = touch(Path("offer.json"), b'{"price": 45}')
+        own = touch(OUT / "cover.price-49.png", b"by hand")
+        output = self.run_reels("--platform", "tiktok,x", "--params", str(offer), "--set", "price=49")
+        self.assertEqual(self.engine.call_args.args[0].scenes[0].text, "49")
+        self.assertIn("Values: price = 49\n", output)
+        self.assertEqual((OUT / "x" / "cover.price-49.png").read_bytes(), own.read_bytes())
+        self.assertIn("tiktok/reel.price-49.mp4", self.files())
+        self.run_reels("--platform", "tiktok", "--params", str(offer))
+        self.assertEqual(self.cover.call_args.args[4]["price"].value, 45)
+        self.assertLessEqual({"tiktok/reel.price-45.mp4", "tiktok/cover.price-45.png"}, set(self.files()))
+
+    def test_wrong_value_stops_before_the_first_render(self) -> None:
+        output = self.run_reels("--set", "price=49", code=2)
+        self.assertIn("has no parameters", output)
+        self.engine.assert_not_called()
 
 
 class ResultTests(ExportCase):

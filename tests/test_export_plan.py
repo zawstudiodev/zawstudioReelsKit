@@ -10,6 +10,7 @@ from unittest import mock
 
 from reelskit.cli import export_plan
 from reelskit.delivery.footage import Clip, Footage
+from reelskit.project.params import Chosen
 from reelskit.schema import SpecError
 from support import scene, tiny_font, touch
 
@@ -31,7 +32,14 @@ class PlanTests(unittest.TestCase):
 
     def targets(self, platforms: str | None, **options: Any) -> list[export_plan.Target]:
         names = platforms and export_plan.platform_list(platforms)
-        given = {"fps": None, "size": None, "quality": None, "ratio": None, "platform": names} | options
+        given = {
+            "fps": None,
+            "size": None,
+            "quality": None,
+            "ratio": None,
+            "platform": names,
+            "chosen": Chosen(),
+        } | options
         return export_plan.targets(argparse.Namespace(project_dir=self.project, **given))
 
     def groups(self, platforms: str) -> list[list[str]]:
