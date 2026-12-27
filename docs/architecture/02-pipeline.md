@@ -1705,6 +1705,22 @@ A cue after the end of the film gives a warning too.
 
 `reels frames` writes the cues [under its pictures](#review-sheet), and `reels wave` shows them in a row under the sound.
 
+## Countdown
+
+`countdown(parent, seconds, options)` shows the numbers from `seconds` down to 1, one for each second of the film:
+
+```js
+import { countdown, createFilm } from 'motion';
+
+const count = countdown(document.getElementById('stage'), 3, { at: 1, tick: 'tick' });
+createFilm({ duration: 6, scenes: [], always: count });
+```
+
+It returns a function of the film time. `at` is the second of the film where the count starts, 0 without it.
+`tick` is the name of a [sound cue](#sound-cues) for each number. Without it the countdown is silent.
+Call `countdown()` while the page loads. The number is in the middle of the frame, in `--brand-accent` or white.
+Your own CSS for `.countdown` is stronger.
+
 ## Picture of the sound
 
 `reels wave <folder>` saves `out/wave.png`, or another PNG file with `--out`. It shows the peaks and the average level of the sound with a time axis,
