@@ -7,7 +7,8 @@ from math import log10
 from pathlib import Path
 
 from reelskit.film.ducking import Pause
-from reelskit.film.spec import VOICE, FilmSpec, Scene
+from reelskit.film.scene import Scene
+from reelskit.film.spec import VOICE, FilmSpec
 from reelskit.film.tracks import all_tracks, voice_pauses
 from reelskit.standards import MIN_VOICE_OVER_MUSIC_DB
 from reelskit.work_folder import work_folder

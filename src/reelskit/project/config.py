@@ -8,10 +8,12 @@ from typing import Any
 from reelskit.delivery import cut_freshness, cut_sources, settings
 from reelskit.delivery.picture_check import Part
 from reelskit.delivery.platform_limits import film_conflicts
+from reelskit.delivery.post_text import post_notes
 from reelskit.delivery.profiles import AUTO, Platform, Ratio
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
+from reelskit.film.enlargement import enlargement_notes
 from reelskit.film.providers import get_provider
 from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
@@ -225,6 +227,11 @@ def _film_file_notes(project_dir: Path) -> list[str]:
     return []
 
 
+def _source_notes(project_dir: Path, spec: film.FilmSpec) -> list[str]:
+    size = settings.planned_size(settings.read_json(project_dir / "data" / "reel.json"), spec.ratio)
+    return enlargement_notes(spec, Path.cwd(), size)
+
+
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
     notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
@@ -249,7 +256,8 @@ def _platform_notes(project_dir: Path, ratio: Ratio | None) -> list[str]:
     if platform is None:
         return []
     shape = ratio or settings.own_ratio(settings.read_json(project_dir / "data" / "reel.json"))
-    return film_conflicts(platform, shape, film_length(project_dir))
+    texts = post_notes(project_dir, platform.covers or (platform.name,))
+    return film_conflicts(platform, shape, film_length(project_dir)) + texts
 
 
 def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given = params.NOTHING) -> list[str]:
@@ -263,7 +271,7 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:
-        notes += [f"film.json: {note}" for note in _film_notes(spec)]
+        notes += [f"film.json: {note}" for note in _film_notes(spec) + _source_notes(project_dir, spec)]
     return (
         notes
         + length_notes(project_dir, _written_fps(project_dir))

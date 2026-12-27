@@ -6,6 +6,7 @@ from pathlib import Path
 
 from reelskit.cli import asset_report, console
 from reelskit.cli.arguments import Commands
+from reelskit.project import asset_report as usage_search
 from reelskit.project import assets, workspace
 
 
@@ -80,6 +81,34 @@ def _scan(_: argparse.Namespace) -> int:
     return 0
 
 
+def _remove(args: argparse.Namespace) -> int:
+    root = Path.cwd() / workspace.ASSETS
+    record, file = assets.removable(root, args.id)
+    path = (workspace.ASSETS / record.path).as_posix()
+    use = usage_search.find_use(Path.cwd(), path, args.projects_root)
+    for problem in dict.fromkeys(use.problems):
+        console.warning(problem)
+    if not use.projects:
+        console.warning(
+            f"found no projects in {workspace.PROJECTS.as_posix()}/, so the assets look unused. "
+            "Add --projects-root with the folder that holds your projects"
+        )
+    certain, maybe = use.usage
+    if certain:
+        console.failure(f"{record.id} is used by {', '.join(sorted(certain))}, so it was not removed")
+        return 1
+    if maybe:
+        console.warning(f"{record.id} may be used by {', '.join(sorted(maybe))}, look there before you delete it")
+    what = f"{path} and its entry" if file.is_file() else f"the entry of the missing file {path}"
+    if not args.yes and not console.confirmed(f"Delete {what}?", "nothing was removed"):
+        console.show(f"kept: {path}")
+        return 0
+    assets.remove(root, record, file)
+    console.wrote(workspace.ASSETS / assets.MANIFEST_NAME)
+    console.success(f"deleted {what}")
+    return 0
+
+
 def register(commands: Commands) -> None:
     group = commands.add_parser("assets", help="shared assets in work/assets")
     actions = group.add_subparsers(dest="action", required=True)
@@ -93,4 +122,9 @@ def register(commands: Commands) -> None:
         "--kind", choices=sorted(assets.KINDS), help="kind of the file (default: from its type, a picture is a photo)"
     )
     add.set_defaults(handler=_add)
+    remove = actions.add_parser("remove", help="delete an asset that no film uses, with its manifest entry")
+    remove.add_argument("id", help="id of the entry in the manifest")
+    remove.add_argument("--projects-root", type=Path, help="one more folder with projects that use the assets")
+    remove.add_argument("--yes", action="store_true", help="delete without a question")
+    remove.set_defaults(handler=_remove)
     asset_report.register(actions)

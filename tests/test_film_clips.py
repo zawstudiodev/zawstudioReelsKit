@@ -22,7 +22,8 @@ from reelskit.film.clips import (
     scaled,
     sound_tracks,
 )
-from reelskit.film.spec import Clip, FilmSpec
+from reelskit.film.scene import Clip
+from reelskit.film.spec import FilmSpec
 from reelskit.film.stabilize import Plan
 from reelskit.film.validation import validate_film
 from reelskit.sound.loudness import Loudness

@@ -6,6 +6,7 @@ import unittest
 import unittest.mock as mock
 from collections.abc import Callable
 from pathlib import Path
+from subprocess import CompletedProcess
 from typing import Any
 
 from reelskit.cli import console
@@ -14,6 +15,7 @@ from reelskit.delivery.loop import Loop
 from reelskit.delivery.output import replacing
 from reelskit.delivery.settings import Settings
 from reelskit.film.providers import FfmpegProvider
+from reelskit.film.soundtrack import Track
 from reelskit.project.versions import FilmFacts
 from reelskit.sound.meter import SoundLevels
 from support import scene, tiny_font, touch
@@ -80,6 +82,121 @@ class ExportCase(unittest.TestCase):
 
     def files(self) -> dict[str, str]:
         return {file.relative_to(OUT).as_posix(): file.read_text() for file in OUT.rglob("*") if file.is_file()}
+
+
+class DryRunTests(ExportCase):
+    def test_dry_run_lists_the_files_and_writes_nothing(self) -> None:
+        touch(PROJECT / "publish.tiktok.md", b"for TikTok")
+        output = self.run_reels("--platform", "x,tiktok", "--dry-run")
+        self.engine.assert_not_called()
+        self.assertFalse(OUT.exists())
+        self.assertIn("reel.mp4, cover.png, publish.md", output)
+        self.assertIn("nothing was rendered, an export would make 5 files", output)
+
+    def test_dry_run_gives_the_plan_as_json(self) -> None:
+        data = json.loads(self.run_reels("--platform", "x", "--dry-run", "--json"))["data"]
+        plan = data["exports"][0]
+        self.assertEqual((plan["platform"], plan["captions"], plan["post_text"]), ("x", None, None))
+        self.assertEqual(Path(plan["film"]), OUT / "x" / "reel.mp4")
+
+
+class OutTests(ExportCase):
+    def test_out_takes_the_files_of_every_platform(self) -> None:
+        output = self.run_reels("--platform", "x,tiktok", "--out", "shared")
+        self.assertTrue(Path("shared/x/reel.mp4").is_file())
+        self.assertTrue(Path("shared/tiktok/cover.png").is_file())
+        self.assertEqual(self.files(), {})
+        self.assertIn("2 of 2 platforms are ready in shared", output)
+
+    def test_a_file_in_the_folder_is_replaced_only_after_a_yes(self) -> None:
+        film = touch(Path("shared/x/reel.mp4"), b"other")
+        with mock.patch("builtins.input", return_value="n"):
+            output = self.run_reels("--platform", "x", "--out", "shared", code=1)
+        self.assertIn("Nothing was written.", output)
+        self.assertEqual(film.read_bytes(), b"other")
+        self.engine.assert_not_called()
+        self.run_reels("--platform", "x", "--out", "shared", "--yes")
+        self.assertNotEqual(film.read_bytes(), b"other")
+
+    def test_json_needs_yes_to_replace_a_file(self) -> None:
+        touch(Path("shared/x/reel.mp4"), b"other")
+        output = self.run_reels("--platform", "x", "--out", "shared", "--json", code=2)
+        self.assertIn("argument.no_answer", output)
+
+    def test_out_that_is_a_file_is_refused_before_the_render(self) -> None:
+        touch(Path("shared"), b"")
+        self.run_reels("--out", "shared", code=2)
+        self.engine.assert_not_called()
+
+    def test_yes_needs_out(self) -> None:
+        self.assertIn("--yes works only with --out", self.run_reels("--yes", code=2))
+
+
+class DryRunWithOutTests(ExportCase):
+    def test_dry_run_with_out_names_the_folder_and_writes_and_asks_nothing(self) -> None:
+        film = touch(Path("shared/x/reel.mp4"), b"other")
+        with mock.patch("builtins.input") as asked:
+            output = self.run_reels("--platform", "x,tiktok", "--out", "shared", "--dry-run")
+        asked.assert_not_called()
+        self.engine.assert_not_called()
+        self.assertEqual(film.read_bytes(), b"other")
+        self.assertFalse(Path("shared/tiktok").exists())
+        self.assertFalse(OUT.exists())
+        self.assertIn("in the folders of shared", output)
+
+
+class SoundCase(ExportCase):
+    def draw_film(self, spec: Any, _: Path, out: Path, size: Any, *arguments: Any) -> Path:
+        report = arguments[2]
+        if report is not None:
+            tracks = tuple(Track(Path(f"{role}.wav"), "anull", role) for role in ("voice", "music"))
+            report(Track(Path("mix.wav"), "anull", sources=tracks))
+        return super().draw_film(spec, _, out, size)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(mock.patch("subprocess.run", side_effect=self.ffmpeg))
+
+    @staticmethod
+    def ffmpeg(command: list[str], **_: Any) -> CompletedProcess[str]:
+        touch(Path(command[-1]), b"sound")
+        return CompletedProcess(command, 0, "", "")
+
+
+class StemsTests(SoundCase):
+    def test_every_folder_gets_the_stems_of_its_film(self) -> None:
+        self.run_reels("--platform", "x,instagram,tiktok", "--stems")
+        self.engine.assert_called_once()
+        for platform in ("x", "instagram", "tiktok"):
+            names = {file.name for file in (OUT / platform).iterdir()}
+            self.assertLessEqual({"reel.voice.wav", "reel.music.wav", "reel.no-music.mp4"}, names, platform)
+        self.assertFalse((OUT / "reel.voice.wav").exists())
+        self.assertTrue((OUT / "x/reel.no-music.mp4").read_text().startswith("720p from "))
+
+    def test_without_the_option_there_are_no_stems(self) -> None:
+        self.run_reels("--platform", "instagram,tiktok")
+        self.assertEqual(list(OUT.rglob("*.wav")), [])
+
+
+class StemsWithOtherOptionsTests(SoundCase):
+    def test_dry_run_with_stems_writes_nothing_and_says_that_they_are_not_counted(self) -> None:
+        output = self.run_reels("--platform", "x", "--stems", "--dry-run")
+        self.engine.assert_not_called()
+        self.assertFalse(OUT.exists())
+        self.assertIn("they are not counted here", output)
+
+    def test_stems_go_to_the_folder_of_out(self) -> None:
+        self.run_reels("--platform", "x,tiktok", "--stems", "--out", "shared")
+        self.assertTrue(Path("shared/x/reel.voice.wav").is_file())
+        self.assertTrue(Path("shared/tiktok/reel.no-music.mp4").is_file())
+        self.assertFalse(OUT.exists())
+
+    def test_a_stem_in_the_folder_of_out_is_replaced_only_after_a_yes(self) -> None:
+        voice = touch(Path("shared/x/reel.voice.wav"), b"other")
+        with mock.patch("builtins.input", return_value="n"):
+            self.run_reels("--platform", "x", "--stems", "--out", "shared", code=1)
+        self.engine.assert_not_called()
+        self.assertEqual(voice.read_bytes(), b"other")
 
 
 class FilesTests(ExportCase):

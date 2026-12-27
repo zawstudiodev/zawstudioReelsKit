@@ -14,20 +14,8 @@ from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATI
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
-from reelskit.film.spec import (
-    CLIP_FITS,
-    TRACK_ROLES,
-    Audio,
-    Box,
-    CaptionPosition,
-    Captions,
-    Clip,
-    FilmSpec,
-    Logo,
-    Scene,
-    ScenePosition,
-    SoundTrack,
-)
+from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip, Logo, Scene, ScenePosition
+from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
 from reelskit.project.captions import Caption, CaptionFile, Word
@@ -197,6 +185,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             anyOf=[{"type": "number", "minimum": 0, "maximum": MAX_DURATION_S}, _BRAND],
         ),
         "font": _about(f"Font file of this text, {_RUN_FOLDER}, or a brand font. Without it the font of the film."),
+        "fit": _about("Makes the size smaller until the widest line fits between the sides of the frame."),
         "ratios": _about("Size and place of this text in another shape, such as 1:1."),
     },
     Scene: {

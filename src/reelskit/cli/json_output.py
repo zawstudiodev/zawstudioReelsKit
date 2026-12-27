@@ -18,7 +18,7 @@ from dataclasses import fields, is_dataclass
 from datetime import datetime
 from typing import Any, Literal, NoReturn
 
-from reelskit.cli import codes
+from reelskit.cli import codes, quiet
 from reelskit.progress import leave_closed_pipe
 
 type Level = Literal["ok", "warn", "fail", "note"]
@@ -124,11 +124,12 @@ def active() -> Report | None:
 
 
 class Parser(argparse.ArgumentParser):
-    """Gives ``--json`` to every command and puts help and wrong arguments into the report."""
+    """Gives ``--json`` and ``--quiet`` to every command and puts help and wrong arguments into the report."""
 
     def __init__(self, *args: Any, **options: Any) -> None:
         super().__init__(*args, **options)
         self.add_argument(OPTION, action="store_true", help="print one JSON object instead of text")
+        self.add_argument(quiet.OPTION, action="store_true", help="print only warnings and errors")
 
     def print_help(self, file: Any = None) -> None:
         if _active is None:
@@ -144,14 +145,14 @@ class Parser(argparse.ArgumentParser):
         self.exit(2)
 
 
-def take_option(arguments: Sequence[str]) -> tuple[bool, list[str]]:
+def take_option(arguments: Sequence[str], option: str = OPTION, shortest: int = 3) -> tuple[bool, list[str]]:
     """Look for the option, also shortened, and return the other arguments. After ``--`` it is a name, not an option.
 
     ``--json=true`` stays among them, so its error is about this argument, but the error is printed as JSON.
     """
     end = arguments.index("--") if "--" in arguments else len(arguments)
     names = [argument.partition("=")[0] for argument in arguments[:end]]
-    found = [len(name) > 2 and OPTION.startswith(name) for name in names]
+    found = [len(name) >= shortest and option.startswith(name) for name in names]
     others = [text for text, chosen in zip(arguments[:end], found, strict=True) if not chosen or "=" in text]
     return any(found), [*others, *arguments[end:]]
 

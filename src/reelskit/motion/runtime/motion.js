@@ -92,6 +92,22 @@ export function fit(node, width) {
   node.style.fontSize = `${(100 * width) / node.offsetWidth}px`;
 }
 
+export function shrinkToFit(node, { min = 40 } = {}) {
+  if (!node.clientWidth) throw new Error('shrinkToFit(): the element must be shown and have a width, use a block');
+  if (!Number.isInteger(min) || min < 1) throw new Error(`shrinkToFit(): min must be a whole number of px, not ${min}`);
+  const fits = () => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1;
+  if (fits()) return;
+  let size = Math.floor(Number.parseFloat(getComputedStyle(node).fontSize));
+  do {
+    size -= 1;
+    if (size < min) {
+      const text = node.textContent.trim().slice(0, 40);
+      throw new Error(`shrinkToFit(): '${text}' does not fit at ${min} px, shorten it or make its box larger`);
+    }
+    node.style.fontSize = `${size}px`;
+  } while (!fits());
+}
+
 export function pose(node, { x = 0, y = 0, z = 0, s = 1, sx = 1, sy = 1, rx = 0, ry = 0, rz = 0, skew = 0, o, blur }) {
   node.style.transform =
     `translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) ` +
@@ -166,7 +182,9 @@ export function captions(parent, list, options = {}) {
 }
 
 export { clip } from './clip.js';
+export { compare } from './compare.js';
 export { lottie } from './lottie.js';
+export { namePlate } from './name-plate.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   const moveAnimations = followTime(scenes);

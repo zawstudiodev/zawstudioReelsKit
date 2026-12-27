@@ -4,7 +4,7 @@ import hashlib
 import json
 import shutil
 import unicodedata
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from itertools import chain, count
 from pathlib import Path, PurePosixPath
@@ -158,6 +158,36 @@ def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     kept = read_object(path) if path.exists() else {}
     payload = kept | {"version": 1, "assets": [record.to_dict() for record in records]}
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def removable(root: Path, asset_id: str) -> tuple[AssetRecord, Path]:
+    """Return the one entry with this id and its file, which must not lead out of the assets folder."""
+    found = [record for record in load_manifest(root) if record.id == asset_id]
+    if not found:
+        raise ValueError(f"no asset has the id '{asset_id}', the ids are in {MANIFEST_NAME}")
+    if len(found) > 1:
+        raise ValueError(f"{len(found)} entries have the id '{asset_id}', give each one its own id first")
+    file = root / Path(*safe_relative_path(found[0].path).parts)
+    if not file.parent.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"{found[0].path} is behind a link that leads out of the assets folder, delete it yourself")
+    return found[0], file
+
+
+def remove(root: Path, record: AssetRecord, file: Path) -> None:
+    """Delete the file first, so that the entry stays when the file cannot be deleted."""
+    file.unlink(missing_ok=True)
+    save_manifest(root, [other for other in load_manifest(root) if other.id != record.id])
+
+
+def note_files(root: Path, kind: str, files: Iterable[Path]) -> None:
+    """Note new files in the manifest without a license. An entry that a person filled in stays."""
+    records = load_manifest(root)
+    known = {record.path for record in records}
+    for file in files:
+        path = file.relative_to(root).as_posix()
+        if path not in known:
+            records.append(AssetRecord("", kind, path, sha256_file(file)))
+    save_manifest(root, _with_unique_ids(records))
 
 
 def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -> list[str]:

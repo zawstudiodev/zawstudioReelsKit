@@ -328,6 +328,30 @@ class SecondRunTests(BatchTestCase):
         self.assertEqual(self.rendered(), ["first.mp4"])
 
 
+class PlatformTests(BatchTestCase):
+    def test_every_platform_has_its_own_folder_and_results(self) -> None:
+        output = self.batch("--platform", "instagram,tiktok")
+        self.assertEqual(len(self.rendered()), 6)
+        for name in ("instagram", "tiktok"):
+            self.assertTrue((FILMS / name / "first.mp4").is_file())
+            self.assertTrue((FILMS / name / "results.csv").is_file())
+        self.assertIn("Film 4 of 6: row 2, tiktok, first.mp4\n", output)
+        self.assertIn(f"[OK] 6 of 6 films are ready in {FILMS}\n", output)
+        self.batch("--platform", "instagram,tiktok")
+        self.assertEqual(self.rendered(), [])
+
+    def test_question_counts_the_films_of_all_platforms(self) -> None:
+        self.table(rows_of(6))
+        with mock.patch("reelskit.cli.console.confirmed", return_value=False) as asked:
+            self.batch("--platform", "instagram,tiktok")
+        self.assertIn("Render 12 films?", asked.call_args.args[0])
+        self.assertEqual(self.rendered(), [])
+
+    def test_films_in_json_name_their_platform(self) -> None:
+        films = json.loads(self.batch("--platform", "tiktok", "--json"))["data"]["films"]
+        self.assertEqual({film["platform"] for film in films}, {"tiktok"})
+
+
 class FailureTests(BatchTestCase):
     def break_film(self, name: str, error: BaseException) -> None:
         def draw(spec: Any, root: Path, out: Path, *_: object, **__: object) -> Path:
@@ -413,6 +437,14 @@ class RowsTests(BatchTestCase):
             with self.subTest(text), contextlib.redirect_stderr(output), self.assertRaises(SystemExit):
                 main(["batch", str(PROJECT), "offers.csv", f"--rows={text}"])
             self.assertIn("must be row numbers such as 2,5-8", output.getvalue())
+
+
+class RowsWithPlatformsTests(BatchTestCase):
+    def test_the_same_rows_are_rendered_for_every_platform(self) -> None:
+        self.table(rows_of(3))
+        output = self.batch("--rows", "3", "--platform", "instagram,tiktok", "--json")
+        data = json.loads(output)["data"]["films"]
+        self.assertEqual([(film["platform"], film["row"]) for film in data], [("instagram", 3), ("tiktok", 3)])
 
 
 class QuestionTests(BatchTestCase):

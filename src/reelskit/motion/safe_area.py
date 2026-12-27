@@ -97,6 +97,19 @@ def look(spec: MotionSpec, camera: Camera, zones: Zones) -> list[Moment]:
     return [seen.get(index, Moment(time, ())) for index, time in enumerate(times)]
 
 
+def moment_at(spec: MotionSpec, camera: Camera, second: float) -> Moment:
+    """Read the boxes of the texts that are visible at one moment."""
+    answer = camera.ask(second, SCRIPT.read_text(encoding="utf-8"), VISIBLE_OPACITY)
+    return Moment(second, tuple(TextBox(**box) for box in answer["boxes"]), answer["unread"])
+
+
+def outside_at(moment: Moment, platform: Platform, ratio: Ratio) -> list[Edge]:
+    """Return the worst edge of each text that is outside at this moment, however short it stays there."""
+    zones = platform.zones_for(ratio)
+    edges = (_worst_edge(box, moment.time, zones, ratio) for box in moment.boxes)
+    return [edge for edge in edges if edge.distance > OUTSIDE_TOLERANCE]
+
+
 def _outside(moment: Moment, zones: Zones, ratio: Ratio) -> set[str]:
     edges = ((box.element, _worst_edge(box, moment.time, zones, ratio)) for box in moment.boxes)
     return {element for element, edge in edges if edge.distance > OUTSIDE_TOLERANCE}

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
-from reelskit.defaults import FILE_NAME, SETTINGS, Value, load
+from reelskit.defaults import FILE_NAME, SETTINGS, Value, load, save
 from reelskit.delivery.settings import default_for, problems, read_json
 from reelskit.project.results import results_place
 from reelskit.schema import SpecError
@@ -36,17 +36,37 @@ def _table(values: Mapping[str, Value], files: tuple[Path, ...]) -> str:
     return f"{console.table(('Setting', 'Value', 'Source', 'What it is'), rows)}\n\n{read}\n{order}"
 
 
+def _set(words: list[str]) -> int:
+    if len(words) != 2:
+        raise ValueError(f"write `reels config set KEY VALUE`, KEY can be {', '.join(SETTINGS)}")
+    name, text = words
+    value = save(name, text)
+    console.success(f"{name} = {value} saved in {FILE_NAME}")
+    return 0
+
+
 def _config(args: argparse.Namespace) -> int:
+    project: Path | None = args.project_dir
+    if project == Path("set"):
+        return _set(args.assignment)
+    if args.assignment:
+        raise ValueError("give one project folder, or write `reels config set KEY VALUE`")
     defaults = load()
     values = dict(defaults.values)
-    if args.project_dir is not None:
-        values |= _of_project(args.project_dir)
-        values["output"] = Value(results_place(args.project_dir), values["output"].source)
+    if project is not None:
+        values |= _of_project(project)
+        values["output"] = Value(results_place(project), values["output"].source)
     console.show(_table(values, defaults.files), settings=values, config_files=defaults.files)
     return 0
 
 
 def register(commands: Commands) -> None:
-    config = commands.add_parser("config", help=f"show your defaults from {FILE_NAME} and where each value comes from")
+    config = commands.add_parser("config", help=f"show or set your defaults in {FILE_NAME}")
     config.add_argument("project_dir", type=Path, nargs="?", help="also use the file of this project")
+    config.add_argument(
+        "assignment",
+        nargs="*",
+        metavar="KEY VALUE",
+        help=f"after the word set: the change of {FILE_NAME} in this folder",
+    )
     config.set_defaults(handler=_config)

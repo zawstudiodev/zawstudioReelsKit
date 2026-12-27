@@ -42,7 +42,7 @@ CATALOGUE = (
             r"|--version works alone or with --note, .+|--(keep|stems) saves only the whole film, .+|--(from"
             r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
             r"|--replace belongs to an import: .+|--model, --language and --yes work only with --from-audio, .+"
-            r"|--from-audio works alone: .+)$"
+            r"|--from-audio works alone: .+|--zones works only with the sheet, .+)$"
         ),
     ),
     (
@@ -133,6 +133,12 @@ CATALOGUE = (
             r"|language must be a language code, .+|output (must be a folder, |cannot start with ).+)$"
         ),
     ),
+    ("config.saved", r"^\w+ = .+ saved in (?P<file>reels\.toml)$"),
+    ("config.usage", r"^(write `reels config set KEY VALUE`, |give one project folder, or write )"),
+    (
+        "config.edit_by_hand",
+        rf"^{_TOML}(\w+ cannot be changed without damage to the file, change it by hand|is a link, .+)$",
+    ),
     ("config.output_folder", rf"^{_TOML}output puts the results of .+ between its own files, choose another folder$"),
     (
         "config.output_taken",
@@ -185,6 +191,7 @@ CATALOGUE = (
     ("project.exists", r"^project already exists: "),
     ("project.missing", r"^(no such project|the project folder does not exist): "),
     ("project.slug", r"^a slug may contain only "),
+    ("project.inside", r" is inside .+, choose another --projects-root$"),
     ("project.valid", r"^configuration and margins are valid( for [\d:, ]+)?$"),
     ("project.passed", r"^project [^:]+: passed the check$"),
     ("project.failed", r"^project [^:]+: "),
@@ -192,8 +199,24 @@ CATALOGUE = (
     ("project.damaged", r"^the project .+ is damaged: .*$"),
     ("project.check_failed", r": [\w ]*in the last check, run `reels check .+`$"),
     ("project.render_failed", r": the last render failed: [\w ]*$"),
-    ("project.none", r"^No (projects in .+\. Create one with .+|failed projects in \d+\.)$"),
+    ("project.from_script", r"^It has a text film of \d+ scenes, .+ s\. Next steps:"),
+    ("project.no_name", r"^name the new project, for example "),
+    ("script.empty", r"^the script .+ has no text, write a heading or a paragraph$"),
+    ("script.too_long", r"^the script .+ needs \d+ s of reading and a film takes at most \d+ s, shorten it$"),
+    ("project.from_photos", r"^It has a slideshow of \d+ pictures, .+ s\. Next steps:"),
+    ("photos.no_folder", r"^no folder with pictures: .+, check the path$"),
+    ("photos.none", r"^there are no pictures in .+, use JPG, PNG, WebP, AVIF or SVG files$"),
+    ("photos.too_many", r"^\d+ pictures give a film of .+ s and a film takes at most \d+ s, leave at most \d+$"),
+    ("photos.folder_exists", r"^the folder .+ already exists, choose another name for the project$"),
+    ("photos.left_out", r"^left out, the film cannot show these files: .+\.(?i:gif|heic|heif)$"),
+    ("photos.no_license", r"^\d+ pictures have no license yet, do not publish the film before you know it$"),
+    (
+        "project.none",
+        r"^No (projects in .+\. Create one with .+|failed projects in \d+\.|projects with the status \w+ in \d+\.)$",
+    ),
     ("project.not_checked", r"^\d+ of them have no valid check, run `reels list` to see them\.$"),
+    ("project.status", r"^the status of .+ is (draft|review|approved|published|not set)$"),
+    ("project.status_saved", r"^saved the status (draft|review|approved|published): (?P<file>.+status\.json)$"),
     ("project.not_recorded", r"^the result is not saved for `reels list`: .*$"),
     ("examples.missing", r"^no examples/ here: "),
     (
@@ -288,6 +311,7 @@ CATALOGUE = (
     ("scene.place_and_y", rf"^({_FIELD})?place and y both set the height of the text, use only one of them$"),
     ("scene.line_height", rf"^({_FIELD})?line_height is \S+, it must be from \S+ to \S+$"),
     ("scene.text_size", rf"^{_FILE}(scene \d+(, text \d+)?|captions): size is -?\d+, it must be from "),
+    ("scene.text_width", rf"^{_FILE}scene \d+(, text \d+)?: the text is too wide, it fits only at "),
     (
         "scene.text_height",
         (
@@ -481,7 +505,13 @@ CATALOGUE = (
     ("output.folder", r"^cannot save to .+, it is a folder: "),
     ("cover.suggested", r"^saved cover suggestions at [\d., ]+ s, best first: (?P<file>.+\.png)$"),
     ("cover.option", r"^--suggest saves a sheet of moments, use --grid and --size together with --at$"),
-    ("output.file_type", r"^(--out must end with [^'\n]+, not '.*'|cannot save a cover as '.*', choose a .+ file)$"),
+    (
+        "output.file_type",
+        (
+            r"^(--out must end with [^'\n]+, not '.*'|--out must be a folder with --every, not '.*'"
+            r"|cannot save a cover as '.*', choose a .+ file)$"
+        ),
+    ),
     ("output.locked", r"^cannot (replace|save|remove) .+: close the program that has it open.*$"),
     ("output.full_render", r"^a preview cannot replace the (full render|film) .+, choose another --out$"),
     ("output.used_by_film", r"^the film uses .+, and the render would replace it\. Choose another --out$"),
@@ -490,11 +520,18 @@ CATALOGUE = (
         r"^(cannot show \S+ to \S+ s, choose a range from |\S+ s is outside the film, choose a moment from )",
     ),
     ("moment.short", r"^\S+ to \S+ s is shorter than one frame$"),
+    ("post.too_long", r"^publish(\.\w+)?\.md has \d+ (characters|hashtags), the limit for \w+ is "),
     ("render.preview", r"^file size, picture and loudness are checked only for the whole film"),
     ("render.done", r"^rendered: (?P<file>[^\n]+)"),
     ("render.opened", r"^opened the film with its default program: "),
     ("render.not_opened", r"^the film was not opened: "),
     ("render.file_size", r"^file size .+ MB \("),
+    ("export.planned", r"^nothing was rendered, an export would make \d+ files in the folders of .+$"),
+    (
+        "export.stems_not_counted",
+        r"^--stems also saves a file for each sound of the film, they are not counted here\.$",
+    ),
+    ("export.declined", r"^Nothing was written\. Answer y or add --yes to replace the files\.$"),
     ("export.folder", r"^the export needs the folder .+, but a file has this name\. Rename the file$"),
     ("export.cover_moment", r"^the cover shows the film at \S+ s, choose another moment with --cover-at SECOND\.$"),
     (
@@ -524,6 +561,9 @@ CATALOGUE = (
     ("picture.part", r"^(black picture|frozen picture|silence) from \S+ s to \S+ s$"),
     ("picture.look", r"^look at each of these parts in the film\. To keep one, allow it in data/reel\.json: .+$"),
     ("picture.not_checked", r"^the film was not checked for black, frozen and silent parts: .+$"),
+    ("frames.saved", r"^saved \d+ frames into the folder: (?P<file>[^\n]+)"),
+    ("frames.old", r"^frames of an earlier run are still in "),
+    ("notify.not_shown", r"^the desktop notification was not shown: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
     ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),
@@ -837,6 +877,12 @@ CATALOGUE = (
             r"|has \d+ notes, the limit is \d+)$"
         ),
     ),
+    ("theme.checked", r"^color pairs checked: \d+, weak: \d+$"),
+    (
+        "theme.low_contrast",
+        r"^theme\.json: .+ on .+ has a contrast of \d+\.\d\d:1, (enough only for large text|too weak for any text)$",
+    ),
+    ("theme.no_pairs", r": no color pair to check, give a background one of these words: [a-z, ]+$"),
     ("theme.imported", r"^\d+ values imported to (?P<file>.+)$"),
     ("theme.exported", r"^theme exported to (?P<file>.+)$"),
     ("theme.none_saved", r"^there is no work/assets/brand/theme\.json yet, run "),
@@ -922,6 +968,9 @@ CATALOGUE = (
     ("completion.not_changed", r"^Nothing was changed\.$"),
     ("completion.next_step", r"^Open a new window to complete commands with Tab\.$"),
     ("completion.no_profile", r"^cannot ask PowerShell for its profile, so nothing was changed$"),
+    ("search.unreadable", r"^the captions of .+ are not searched: "),
+    ("search.nothing", r"^No caption holds this text, searched \d+ in "),
+    ("search.no_projects", r"^No projects to search in "),
     ("assets.valid", r"^assets: \d+ entries match the manifest$"),
     ("assets.added", r"^added .+ with the id "),
     ("assets.not_added", r", so nothing was added$"),
@@ -931,11 +980,21 @@ CATALOGUE = (
     ("assets.not_found", r"^the scan did not find "),
     ("assets.wrong_folder", r"^skipped .+, move it to "),
     ("assets.no_entry", r"^(1 file has|\d+ files have) no entry, "),
+    ("assets.unknown_id", r"^no asset has the id '.*', the ids are in "),
+    ("assets.shared_id", r"^\d+ entries have the id '.*', give each one its own id first$"),
+    ("assets.linked", r" is behind a link that leads out of the assets folder, delete it yourself$"),
+    ("assets.used", r" is used by .+, so it was not removed$"),
+    ("assets.maybe_used", r" may be used by .+, look there before you delete it$"),
+    ("assets.removed", r"^deleted (.+ and its entry|the entry of the missing file .+)$"),
+    ("assets.license_expired", r": the license expired on \S+, renew it before "),
+    ("assets.license_expiring", r": the license expires on \S+, renew it if "),
+    ("assets.expiry_not_checked", r"^the end of the licenses was not checked: "),
     ("assets.path", r"^(.*: )?asset path is not allowed: .*$"),
     ("assets.duplicate", r": duplicate id$"),
     ("assets.kind", r": unknown kind '.*'$"),
     ("assets.license", r": missing license \(required for .*\)$"),
     ("assets.changed", r": SHA-256 does not match the manifest \(was the file changed\?\)$"),
+    ("assets.expiry_date", r": expires must be a date such as \S+, not '.*'$"),
     ("assets.compared", r"^compared \d+ assets? \(.+\), searched \d+ projects?$"),
     ("assets.none", r"^found no assets, run the command in the folder that holds .+/$"),
     (

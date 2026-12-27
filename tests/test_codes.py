@@ -166,6 +166,7 @@ QUOTED = (
     ("clip.not_loaded", 'cannot load work/projects/my-film/film/.shop.mp4 of clip(".shop.mp4"): {}'),
     ("picture.look", "look at each of these parts in the film. To keep one, allow it in data/reel.json: {}"),
     ("picture.not_checked", "the film was not checked for black, frozen and silent parts: {}"),
+    ("notify.not_shown", "the desktop notification was not shown: {}"),
     ("captions.format", "line 3: cannot read the time: '{}'"),
     (
         "captions.words",
@@ -265,6 +266,7 @@ NAMED = (
     ("review.too_long", "{} lasts 400 s, a review page holds up to 180 s"),
     ("notes.listed", "{}: 3 notes, in the order of the film"),
     ("theme.other_saved", "{} holds another theme, add --replace to overwrite it"),
+    ("theme.low_contrast", "theme.json: {} on brand.paper has a contrast of 1.07:1, too weak for any text"),
     ("theme.unset_variable", "{}: --brand-accent has no value, add it to work/assets/brand/theme.json"),
     ("theme.near_color", "{}: #FF3B31 is almost the brand color #FF3B30 (accent), use that color"),
     (
@@ -763,6 +765,12 @@ class RealMessagesTests(unittest.TestCase):
         song = str(touch(Path("new.wav"), b"new"))
         self.assertEqual(self.codes("assets", "add", song, "--license", "CC0"), ["assets.added"])
         self.assertEqual(self.codes("assets", "add", song, "--license", "CC0"), ["assets.not_added"])
+        remove = ("assets", "remove", licensed["id"])
+        self.assertEqual(self.codes("assets", "remove", "gone"), ["assets.unknown_id"])
+        film = touch(workspace.PROJECTS / "promo" / "film.json", b'{"music": "work/assets/music/one.wav"}')
+        self.assertEqual(self.codes(*remove, "--yes"), ["assets.used"])
+        film.write_bytes(b"{}")
+        self.assertEqual(self.codes(*remove, "--yes"), ["assets.removed"])
 
     def test_skills(self) -> None:
         self.assertEqual(self.codes("skills", "list"), ["skills.no_repository"])
@@ -903,6 +911,10 @@ class RealMessagesTests(unittest.TestCase):
         shutil.rmtree(project)
         self.codes("init", "other")
         self.assertEqual(self.codes("list", "--failed"), ["project.none", "project.not_checked"])
+        other = workspace.PROJECTS / "other"
+        self.assertEqual(self.codes("status", "other"), ["project.status"])
+        self.assertEqual(self.codes("list", "--status", "draft"), ["project.none"])
+        self.assertEqual(self.codes("status", other, "draft"), ["project.status_saved"])
 
     @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
     def test_beats(self) -> None:

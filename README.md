@@ -123,12 +123,18 @@ reels render examples/animated-film
 |---|---|
 | `reels doctor` | checks what your computer needs to render films |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
+| `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
+| `reels search <text>` | finds a text in the captions of all your projects |
+| `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
+| `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
 | `reels list` | lists your projects with the last render, the last check and the size |
+| `reels status NAME approved` | records that a film is a draft, in review, approved or published |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
+| `reels config set <key> <value>` | checks and saves a default in `reels.toml`, such as `quality draft` |
 | `reels theme show` | shows the colors, fonts and other values of your brand |
 | `reels theme export <file>` | saves the theme to a file for another folder or computer |
 | `reels theme import <file>` | saves the colors and fonts of your brand for all films |
@@ -136,6 +142,7 @@ reels render examples/animated-film
 | `reels captions <project> --export srt` | saves the captions as SRT, WebVTT, ASS or plain text (`--export ass`, `--export txt`) |
 | `reels beats <project>` | finds the beats of the music, so that scenes change on them |
 | `reels frames <project>` | saves a sheet of frames to review before the render |
+| `reels frames <project> --every 1s` | saves one frame for every second, with its time in the name |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
 | `reels render <project> --open` | renders the film and opens it with the default video player |
@@ -156,6 +163,7 @@ reels render examples/animated-film
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
+| `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
 | `reels events` | shows the latest local events, of one project with `--project` |
 | `reels webhook serve` | starts the local webhook receiver |
 | `reels ci` | runs all project checks |
@@ -167,7 +175,7 @@ reels render examples/animated-film
 reels render work/projects/summer-in-gdansk --fps 60 --size 4k --quality master
 ```
 
-Add `--help` to any command to see its options, or `--json` to get one JSON object for scripts and agents. For everything else, see the [documentation](docs/architecture/README.md).
+Add `--help` to any command to see its options, `--json` to get one JSON object for scripts and agents, or `--quiet` to see only warnings and errors. For everything else, see the [documentation](docs/architecture/README.md).
 
 ### Export for platforms
 

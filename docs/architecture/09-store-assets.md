@@ -204,6 +204,24 @@ The mark stays inside the edges that no platform covers, in every shape and at e
 A text film and a film of the motion engine draw it. A HyperFrames composition does not, and the motion engine shows it in the renders of `reels` only.
 It is not a token, so an export of a design tool does not have it. `reels theme import` prints a `[WARN]` when the new theme would drop it.
 
+
+### Colors that are hard to read
+
+`reels theme check` computes the contrast of each text color on each background color of the theme, shows a table and prints a `[WARN]` for each weak pair.
+The name of a color tells which one it is. A background has the word `background`, `bg`, `paper`, `surface` or `box` in its name, such as `color.paper`,
+`color.box` or `color.page-background`. Every other color is a text color, also one with `text`, `ink`, `foreground` or `on` next to such a word,
+such as `color.on-surface`. Transparent colors are left out.
+
+| Contrast | Readable as |
+|---|---|
+| 4.5:1 or more | any text |
+| 3:1 or more | large text only, which is at least 24 CSS px, or 18.66 px and bold |
+| below 3:1 | no text |
+
+The ratio and both limits are those of WCAG 2.2, [success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+(read on 2026-12-27). The command does not know which pairs your films use, so a warning can be about two colors that you never put together.
+It is a warning and the exit code stays 0. Text on a picture or a video is not checked.
+
 ### Colors that are almost right
 
 With a theme `reels check` reads the hex colors in `film.json` and in the CSS, HTML and JavaScript files of the project. It prints `[WARN]` for a color that is close
@@ -321,3 +339,17 @@ A cropped picture and a picture that is almost empty are not found, and two shad
 - Animations: a free Lottie file has terms too, so save its license and its page before you use it.
 - Music and photos: you need the right to publish on the platforms. "Free to download" is not enough.
 - Client material: only with the client's consent and without personal data in the manifest.
+
+## Removing an asset
+
+`reels assets remove <id>` deletes one file in `work/assets/` and its entry in the manifest, with the id from there.
+It searches for uses like the report above. It stops with exit code 1 when a film or the brand theme names the file.
+When only a part of the path is written somewhere, it warns and asks like always. It asks before it deletes, and `--yes` skips the question, which `--json` needs.
+When the file is already gone, it removes only the entry. `--projects-root <folder>` also searches projects in another folder.
+
+## Licenses with an end
+
+A license can be limited in time. Add `"expires": "2027-01-31"` to the entry in the manifest, with the last day of the license.
+`reels check` warns about the files that the film uses, and `reels assets report` about every entry.
+The warning comes 30 days before that day and stays after it. It is only a `[WARN]`, so no command stops.
+

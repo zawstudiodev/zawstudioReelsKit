@@ -24,10 +24,12 @@ Use only the license that the user or the source states.
 4. Fill in `license` (name and link) and `source` in the manifest. Animations, fonts, music, photos and video require a license.
    Add `author` when the license asks for a credit, because `reels credits` writes it from there.
 5. Run `reels assets verify`. It must print `[OK]`.
+   When the license ends on a date, add `"expires": "YYYY-MM-DD"`, and `reels check` warns about it.
 
 After you rename, move or delete a file, run `reels assets scan` again. The entry follows the content of the file and keeps its license, source, tags and id.
 Read every `[WARN]`: an entry without a file stays in the manifest, and only the user decides whether to delete it.
 To find duplicate and unused files, run `reels assets report`, show the user the lists and never delete a file on your own.
+When the user asks to remove one, run `reels assets remove <id>` and let them answer the question.
 
 ## Rules
 

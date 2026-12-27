@@ -78,6 +78,16 @@ The best repair is in the film: fewer, smaller, slower or weaker flashes. `--sof
 The film itself never changes. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
 The filter mixes neighbouring frames, so a strobe turns into an almost still gray picture and text in it loses contrast. Watch the whole copy before you publish it.
 
+## Quiet output
+
+`--quiet` works with every command, before or after its name. The command then prints only warnings and errors, on standard error, and the exit code stays the same:
+
+```sh
+reels check work/projects/my-film --quiet
+```
+
+It shows no progress and asks no question, so add `--yes` to a command that needs an answer. Programs that a command starts, such as the checks of `reels ci`, keep their own output. With `--json` the option changes nothing.
+
 ## JSON output
 
 `--json` works with every command, before or after its name. The command then prints one JSON object instead of text:
@@ -158,13 +168,14 @@ reels check work/projects/my-film --json
 | `check --deep` | also `texts_outside` with `ratio`, `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `schema` | `schemas` with `file` and `schema_file`; with the name of a file its `schema`; with `--out` only the saved `files` |
-| `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
+| `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed`, and `owner_status`: `draft`, `review`, `approved`, `published` or null |
+| `status` | `owner_status` |
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
-| `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
+| `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read; `config set` gives only the saved `files` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
-| `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
-| `render`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
+| `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null. With `--dry-run`, `exports` has `platform`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `fps`, `min_s`, `max_s`, `max_file_size_mb` and `warnings`, and nothing is written. The files of `--stems` are in `files` |
+| `render`, `check`, `frames`, `cover`, `preview-image`, `review` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row, or every row of `--rows`, with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
@@ -180,13 +191,14 @@ reels check work/projects/my-film --json
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import`, `theme show` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
 | `theme export` | only the saved `files` |
+| `theme check` | `pairs` with `text`, `background`, `contrast` and `readable` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `completion` | `script` with the text to save |
 | `profiles`, `skills list` | their tables as objects |
-| `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
+| `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version` |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
 
@@ -249,6 +261,9 @@ A new command needs no code for this, because every message that it prints with 
 | `config.unknown_name` | `reels.toml: unknown name platfrom, did you mean platform?` |
 | `config.secret` | `~/reels.toml: a secret does not belong here, move webhook_token to an environment variable, such as REELS_SERVICE_TOKEN` |
 | `config.wrong_value` | `reels.toml: workers must be a whole number, 1 or more` |
+| `config.saved` | `workers = 4 saved in reels.toml` |
+| `config.usage` | `` write `reels config set KEY VALUE`, KEY can be platform, quality, workers, language, output `` |
+| `config.edit_by_hand` | `reels.toml: workers cannot be changed without damage to the file, change it by hand` |
 | `config.output_folder` | `reels.toml: output puts the results of work/projects/my-film between its own files, choose another folder` |
 | `config.output_taken` | `the results folder D:/films/offer belongs to D:/shop/work/projects/offer, not to D:/school/work/projects/offer: rename one of the two project folders, or choose another output in reels.toml` |
 | `param.value` | `--set price: must be from 0 to 9999, not -5` |
@@ -265,6 +280,7 @@ A new command needs no code for this, because every message that it prints with 
 | `project.exists` | `project already exists: work/projects/my-film` |
 | `project.missing` | `no such project: work/projects/my-film` |
 | `project.slug` | `` a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk` `` |
+| `project.inside` | `work/projects/a/b is inside work/projects/a, choose another --projects-root` |
 | `project.valid` | `configuration and margins are valid` |
 | `project.passed` | `project my-film: passed the check` |
 | `project.failed` | `project my-film: the film cannot be checked` |
@@ -272,8 +288,21 @@ A new command needs no code for this, because every message that it prints with 
 | `project.damaged` | `the project my-film is damaged: missing file: data/reel.json` |
 | `project.check_failed` | `` my-film: 2 problems in the last check, run `reels check work/projects/my-film` `` |
 | `project.render_failed` | `my-film: the last render failed: engine error` |
+| `project.from_script` | `` It has a text film of 4 scenes, 9 s. Next steps:\n1. run `reels check work/projects/my-film` `` |
+| `project.no_name` | `` name the new project, for example `reels init my-first-film` `` |
+| `script.empty` | `the script script.md has no text, write a heading or a paragraph` |
+| `script.too_long` | `the script script.md needs 200 s of reading and a film takes at most 180 s, shorten it` |
+| `project.from_photos` | `` It has a slideshow of 4 pictures, 12 s. Next steps:\n1. write license and source of each picture in work/assets/manifest.json `` |
+| `photos.no_folder` | `no folder with pictures: trip, check the path` |
+| `photos.none` | `there are no pictures in trip, use JPG, PNG, WebP, AVIF or SVG files` |
+| `photos.too_many` | `70 pictures give a film of 210 s and a film takes at most 180 s, leave at most 60` |
+| `photos.folder_exists` | `the folder work/assets/photos/trip already exists, choose another name for the project` |
+| `photos.left_out` | `left out, the film cannot show these files: beach.heic` |
+| `photos.no_license` | `4 pictures have no license yet, do not publish the film before you know it` |
 | `project.none` | `` No projects in work/projects. Create one with `reels init my-first-film`, or open a terminal in the folder that holds work/. `` |
 | `project.not_checked` | `` 1 of them have no valid check, run `reels list` to see them. `` |
+| `project.status` | `the status of my-film is approved` |
+| `project.status_saved` | `saved the status approved: work/projects/my-film/status.json` |
 | `project.not_recorded` | `` the result is not saved for `reels list`: cannot write work/analytics/events.jsonl: Permission denied `` |
 | `examples.missing` | `no examples/ here: they are in the main folder of a clone of the repository` |
 | `clean.not_deleted` | `` Nothing is deleted yet. To delete what stopped commands left (2 folders, 260.4 MB): `reels clean --yes` `` |
@@ -317,6 +346,7 @@ A new command needs no code for this, because every message that it prints with 
 | `scene.place_and_y` | `film.json: scenes item 1: place and y both set the height of the text, use only one of them` |
 | `scene.line_height` | `film.json: scenes item 1: line_height is 9, it must be from 0.8 to 3` |
 | `scene.text_size` | `film.json: scene 1: size is 9, it must be from 16 to 1464 px` |
+| `scene.text_width` | `film.json: scene 1: the text is too wide, it fits only at 31 px, below the smallest readable 40 px, shorten it or break it into lines` |
 | `scene.text_height` | `film.json: scene 1: the text is 2100 px high, more than the frame, use fewer lines or a smaller size` |
 | `scene.parts_height` | `film.json: scene 2: its texts and boxes are 900 px high together, but the apps leave only 820 px uncovered, set their positions for 16:9 in ratios` |
 | `scene.text_position` | `film.json: scene 1: y is 1900, it must be from 0 to 1812 px to keep the whole text in the frame` |
@@ -401,11 +431,15 @@ A new command needs no code for this, because every message that it prints with 
 | `output.used_by_film` | `the film uses work/assets/video/shop.mp4, and the render would replace it. Choose another --out` |
 | `moment.outside` | `99 s is outside the film, choose a moment from 0 to less than 4 s` |
 | `moment.short` | `1 to 1.01 s is shorter than one frame` |
+| `post.too_long` | `publish.md has 2300 characters, the limit for instagram is 2200` |
 | `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.opened` | `opened the film with its default program: work/projects/my-film/out/my-film.mp4` |
 | `render.not_opened` | `the film was not opened: [WinError 1155] no program is associated with this file` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
+| `export.planned` | `nothing was rendered, an export would make 12 files in the folders of work/projects/my-film/out` |
+| `export.stems_not_counted` | `--stems also saves a file for each sound of the film, they are not counted here.` |
+| `export.declined` | `Nothing was written. Answer y or add --yes to replace the files.` |
 | `export.folder` | `the export needs the folder work/projects/my-film/out/tiktok, but a file has this name. Rename the file` |
 | `export.cover_moment` | `the cover shows the film at 2.0 s, choose another moment with --cover-at SECOND.` |
 | `export.cover_outdated` | `the cover work/projects/my-film/out/cover.png is older than work/projects/my-film/data/film.json: look at it, or choose a moment with --cover-at SECOND` |
@@ -432,6 +466,9 @@ A new command needs no code for this, because every message that it prints with 
 | `picture.part` | `frozen picture from 1.0 s to 3.5 s` |
 | `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |
 | `picture.not_checked` | `the film was not checked for black, frozen and silent parts: ffmpeg was not found in PATH. Install it and try again.` |
+| `frames.saved` | `saved 4 frames into the folder: work/projects/my-film/out/frames` |
+| `frames.old` | `frames of an earlier run are still in work/projects/my-film/out/frames: 2, delete them if you do not need them` |
+| `notify.not_shown` | `the desktop notification was not shown: notify-send not found in PATH` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |
@@ -566,6 +603,9 @@ A new command needs no code for this, because every message that it prints with 
 | `notes.other_project` | `the notes are about "summer" and not about my-film` |
 | `notes.other_version` | `the notes are about another version of my-film.mp4, so their times may not match` |
 | `notes.invalid_file` | `my-film.notes.json: comes from a newer version of the kit, update the kit to read it` |
+| `theme.checked` | `color pairs checked: 4, weak: 1` |
+| `theme.low_contrast` | `theme.json: brand.accent on brand.paper has a contrast of 2.97:1, too weak for any text` |
+| `theme.no_pairs` | `theme.json: no color pair to check, give a background one of these words: background, bg, box, paper, surface` |
 | `theme.imported` | `12 values imported to work/assets/brand/theme.json` |
 | `theme.exported` | `theme exported to brand-theme.json` |
 | `theme.none_saved` | `` there is no work/assets/brand/theme.json yet, run `reels theme import <file>` first `` |
@@ -599,6 +639,9 @@ A new command needs no code for this, because every message that it prints with 
 | `completion.not_changed` | `Nothing was changed.` |
 | `completion.next_step` | `Open a new window to complete commands with Tab.` |
 | `completion.no_profile` | `cannot ask PowerShell for its profile, so nothing was changed` |
+| `search.unreadable` | `the captions of my-film are not searched: captions.json: invalid JSON` |
+| `search.nothing` | `No caption holds this text, searched 3 in work/projects.` |
+| `search.no_projects` | `No projects to search in work/projects.` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
 | `assets.added` | `added work/assets/music/song.wav with the id music-song` |
 | `assets.not_added` | `work/assets/music/song.wav already has an entry, so nothing was added` |
@@ -608,11 +651,21 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.not_found` | `the scan did not find music/song.wav, and no new file has the same content. Its entry stays in manifest.json (license: CC0): put the file back or delete the entry` |
 | `assets.wrong_folder` | `skipped song.wav, move it to music/` |
 | `assets.no_entry` | `1 file has no entry, because the scan reads only animations/, brand/, copy/, fonts/, music/, photos/ and video/` |
+| `assets.unknown_id` | `no asset has the id 'music-song', the ids are in manifest.json` |
+| `assets.shared_id` | `2 entries have the id 'music-song', give each one its own id first` |
+| `assets.linked` | `music/old/song.wav is behind a link that leads out of the assets folder, delete it yourself` |
+| `assets.used` | `music-song is used by my-film, so it was not removed` |
+| `assets.maybe_used` | `music-song may be used by my-film, look there before you delete it` |
+| `assets.removed` | `deleted work/assets/music/song.wav and its entry` |
+| `assets.license_expired` | `work/assets/music/song.wav: the license expired on 2026-01-31, renew it before you publish a film with this file` |
+| `assets.license_expiring` | `work/assets/music/song.wav: the license expires on 2027-01-31, renew it if you publish this file after that day` |
+| `assets.expiry_not_checked` | `the end of the licenses was not checked: manifest.json: assets must be a list` |
 | `assets.path` | `asset path is not allowed: ../song.wav` |
 | `assets.duplicate` | `song: duplicate id` |
 | `assets.kind` | `song: unknown kind 'melody'` |
 | `assets.license` | `song: missing license (required for music)` |
 | `assets.changed` | `song: SHA-256 does not match the manifest (was the file changed?)` |
+| `assets.expiry_date` | `work/assets/music/song.wav: expires must be a date such as 2027-01-31, not 'soon'` |
 | `assets.compared` | `compared 12 assets (34.5 MB), searched 3 projects` |
 | `assets.none` | `found no assets, run the command in the folder that holds work/assets/` |
 | `assets.no_projects` | `found no projects in work/projects/, so the assets look unused. Add --projects-root with the folder that holds your projects` |

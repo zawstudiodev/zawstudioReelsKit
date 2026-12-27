@@ -1,9 +1,12 @@
 import io
 import subprocess
+import tempfile
 import unittest
 import unittest.mock as mock
+from array import array
 from fractions import Fraction
 from pathlib import Path
+from typing import IO
 
 from reelskit import standards
 from reelskit.delivery import cut_clip
@@ -67,6 +70,14 @@ class PlanTests(unittest.TestCase):
         self.assertEqual({piece.zoom for piece in plan([(*part, 1.0) for part in parts]).pieces}, {1})
         self.assertGreater(standards.CUT_ZOOM, 1)
 
+    def test_turned_part_counts_with_its_new_shape(self) -> None:
+        wide = recording((1920, 1080))
+        clip = plan([(wide, 0, 1, 1)], turns=[(90, "")])
+        self.assertEqual(clip.size, (1080, 1920))
+        self.assertEqual(plan([(wide, 0, 1, 1)], turns=[(180, "")]).size, (1920, 1080))
+        mixed = plan([(wide, 0, 1, 1), (recording(), 0, 1, 1)], turns=[(270, ""), (0, "")])
+        self.assertTrue(has_one_shape(mixed))
+
     def test_clip_has_sound_when_one_recording_has_it(self) -> None:
         silent = recording(channels=0)
         self.assertFalse(plan([(silent, 0, 1, 1)]).has_sound)
@@ -80,6 +91,13 @@ class FilterTests(unittest.TestCase):
         self.assertIn(",trim=end_frame=30,", filters)
         self.assertIn("scale=w=max(1080", filters)
         self.assertIn("setpts=(PTS-0.500000/TB)/1+", picture_filters(plan([(recording(), 0.5, 2, 1)])))
+
+    def test_turn_comes_before_flip_and_scaling(self) -> None:
+        expected = {90: "transpose=clock", 180: "hflip,vflip", 270: "transpose=cclock"}
+        for degrees, filters in expected.items():
+            clip = plan([(recording(), 0, 1, 1)], turns=[(degrees, "horizontal")])
+            self.assertIn(f",{filters},hflip,scale=", picture_filters(clip))
+        self.assertIn(",vflip,scale=", picture_filters(plan([(recording(), 0, 1, 1)], turns=[(0, "vertical")])))
 
     def test_enlarged_part_is_cropped_to_the_size_of_the_clip(self) -> None:
         clip = plan([(recording(), 0, 1, 1), (recording(), 2, 3, 1)], 1.08)
@@ -119,6 +137,48 @@ class FilterTests(unittest.TestCase):
         )
         self.assertIn("adelay=1536S:all=1,", sound_filters(0, 0.25))
         self.assertEqual(sound_filters(0, 4).count("atempo=2.000000000"), 2)
+
+
+class CrossFadeTests(unittest.TestCase):
+    def test_limits(self) -> None:
+        self.assertEqual((standards.CUT_CROSS_FADE_S, standards.MAX_CUT_CROSS_FADE_S), (0.03, 0.5))
+
+    def test_each_join_takes_half_of_the_fade_from_outside_each_part(self) -> None:
+        talk = recording()
+        clip = plan([(talk, 1, 2, 1), (talk, 4, 5, 1), (talk, 5, 6, 1)])
+        (head, first), (second, third), (fourth, tail) = cut_clip._edges(clip)
+        self.assertEqual((head, tail), (cut_clip.Edge(480), cut_clip.Edge(480)))
+        self.assertEqual((first, second), (cut_clip.Edge(1440, 720, "qsin"),) * 2)
+        self.assertEqual((third, fourth), (cut_clip.Edge(1440, 720),) * 2)
+        filters = cut_clip._sound_filters(clip.pieces[1], 48000, second, third)
+        self.assertIn(f"atrim=start_sample={48000 - 720},", filters)
+        self.assertTrue(
+            filters.endswith("atrim=end_sample=49440,afade=t=in:ns=1440:curve=qsin,afade=t=out:ss=48000:ns=1440")
+        )
+
+    def test_fade_fits_a_short_part_and_can_be_off(self) -> None:
+        parts = [(recording(), 1, 2, 1), (recording(), 4, 4.1, 1)]
+        self.assertEqual(cut_clip._edges(plan(parts, cross_fade=0.5))[1][0].fade, 4800)
+        off = cut_clip._edges(plan(parts, cross_fade=0))
+        self.assertEqual(off, [(cut_clip.Edge(480),) * 2] * 2)
+
+    def test_silence_stands_for_sound_before_the_recording(self) -> None:
+        clip = plan([(recording(), 0, 1, 1)])
+        filters = cut_clip._sound_filters(clip.pieces[0], 48000, cut_clip.Edge(1440, 720))
+        self.assertIn("adelay=720S:all=1,atrim=start_sample=0,", filters)
+
+    def test_fades_of_two_parts_are_added(self) -> None:
+        clip = plan([(recording(), 1, 2, 1), (recording(), 4, 5, 1)])
+
+        def decode(piece: cut_clip.Piece, target: IO[bytes], *output: str) -> None:
+            total = int(output[3].split("atrim=end_sample=")[1].split(",")[0])
+            target.write(array("f", [piece.start] * 2 * total).tobytes())
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(cut_clip, "_decode", decode):
+            cut_clip._save_sound(clip, out := Path(folder, "sound.raw"))
+            sound = array("f", out.read_bytes())
+        self.assertEqual(len(sound), 2 * 96000)
+        self.assertEqual([sound[2 * at] for at in (47279, 47280, 48719, 48720)], [1, 5, 5, 4])
 
 
 class EncoderTests(unittest.TestCase):

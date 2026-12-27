@@ -282,6 +282,41 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(main(["frames", "reel", "--out", "SHEET.PNG"]), 0)
             self.assertEqual(sheet.call_args.args[3], Path("SHEET.PNG"))
 
+    def test_frames_every_saves_a_series_and_keeps_older_pictures(self) -> None:
+        def draw(spec: Any, root: Path, files: dict[float, Path], size: Any, **_: Any) -> None:
+            for file in files.values():
+                touch(file)
+
+        project = self.motion_project()
+        out = Path(project, "out", "frames")
+        old = touch(out / "frame-099.000s.png")
+        with (
+            mock.patch("reelskit.motion.render.stills", side_effect=draw),
+            contextlib.redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(main(["frames", project, "--every", "2s"]), 0)
+        self.assertEqual(
+            sorted(file.name for file in out.iterdir()),
+            ["frame-000.000s.png", "frame-002.000s.png", old.name],
+        )
+        self.assertIn(": 1, delete them", errors.getvalue())
+
+    def test_frames_every_refuses_wrong_options(self) -> None:
+        project = self.motion_project()
+        for options, message in (
+            (["--every", "0"], "must be a number of seconds above 0"),
+            (["--every", "1s", "--at", "1"], "not allowed with argument"),
+            (["--every", "1s", "--zones"], "--zones works only with the sheet"),
+            (["--every", "1s", "--out", "sheet.png"], "--out must be a folder with --every"),
+        ):
+            with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()) as errors:
+                try:
+                    code = main(["frames", project, *options])
+                except SystemExit as end:
+                    code = int(end.code or 0)
+                self.assertEqual(code, 2)
+                self.assertIn(message, errors.getvalue())
+
     def test_render_needs_at_least_one_worker(self) -> None:
         for value in ("0", "-2", "two"):
             with self.subTest(value=value), self.assertRaises(SystemExit) as stopped:

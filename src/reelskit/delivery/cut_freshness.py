@@ -20,6 +20,7 @@ ZOOMED = " with zoom"
 def _marked(cut: Cut) -> list[object]:
     """Add a setting that was not always there only when it is used, so that an old clip keeps its mark."""
     used: dict[str, object] = {"volume": float(cut.volume)} if cut.volume else {}
+    used |= {name: value for name, value in (("rotate", cut.rotate), ("flip", cut.flip)) if value}
     times = map(float, (cut.from_, cut.to, cut.speed))
     return [safe_relative_path(cut.file).as_posix(), *times, *([used] if used else [])]
 

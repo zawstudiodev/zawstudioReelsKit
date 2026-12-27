@@ -11,7 +11,16 @@ from reelskit.delivery.profiles import Platform, Ratio, strictest
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.render import survey
-from reelskit.motion.safe_area import Edge, Moment, look, lost_texts, problems, texts_outside
+from reelskit.motion.safe_area import (
+    Edge,
+    Moment,
+    look,
+    lost_texts,
+    moment_at,
+    outside_at,
+    problems,
+    texts_outside,
+)
 from reelskit.motion.spec import MotionSpec, load_spec
 from reelskit.project.params import NOTHING, Given
 from reelskit.shell import quoted
@@ -61,6 +70,20 @@ def film_problems(project: Path, ratios: Sequence[Ratio], given: Given = NOTHING
     values = [_values(ratio, edge) for ratio, edges in measured.items() for edge in edges]
     console.provide(texts_outside=values if measured else None)
     return {ratio: problems(edges or []) for ratio, edges in found.items()}
+
+
+def warn_at(spec: MotionSpec, platform: Platform, second: float) -> None:
+    """Warn about text of an animated film that the platform covers at one moment, such as the one of a cover."""
+    try:
+        moment = survey(spec, Path.cwd(), partial(moment_at, spec, second=second))
+        found = problems(outside_at(moment, platform, spec.ratio))
+    except MotionError as error:
+        found = [f"the safe area was not checked: {error}"]
+    else:
+        if moment.unread or not moment.boxes:
+            print(f"Note: the page has text that cannot be measured, look at the cover for {platform.name} yourself.")
+    for problem in found:
+        console.warning(problem)
 
 
 def name_unchecked(project: Path, ratios: Sequence[Ratio]) -> None:
