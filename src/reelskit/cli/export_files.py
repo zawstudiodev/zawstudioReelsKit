@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from reelskit.cli import console, cover, ratio
+from reelskit.cli import console, cover, params, ratio
 from reelskit.cli.export_plan import Target
 from reelskit.delivery.freshness import changed_input
 from reelskit.delivery.output import replacing
@@ -18,6 +18,7 @@ from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.project import captions
 from reelskit.project.config import film_length
+from reelskit.project.params import Given
 from reelskit.project.results import results_place
 from reelskit.project.subtitles import subrip
 
@@ -34,6 +35,7 @@ class Sources:
     cover: Path | None
     cover_at: float
     captions: Path | None
+    given: Given
 
 
 def _captions_file(path: Path, spec: film.FilmSpec | None) -> Path | None:
@@ -79,8 +81,8 @@ def find(args: argparse.Namespace, path: Path, found: Sequence[Target]) -> Sourc
     """Look for the files before the first render, and tell which ones the project does not have."""
     project, settings = args.project_dir, found[0].settings
     text_film = path.name == "film.json"
-    spec = replace(film.load_spec(path, settings.ratio), fps=settings.fps) if text_film else None
-    name = f"{ratio.named(project, 'cover', settings.ratio)}.png"
+    spec = replace(film.load_spec(path, settings.ratio, params.given(args)), fps=settings.fps) if text_film else None
+    name = f"{params.named(ratio.named(project, 'cover', settings.ratio), args.chosen)}.png"
     finished = _finished_cover(project, name) if args.cover_at is None else None
     moment = _cover_moment(args, spec, finished)
     spoken = _captions_file(path, spec)
@@ -88,14 +90,14 @@ def find(args: argparse.Namespace, path: Path, found: Sequence[Target]) -> Sourc
         console.show(f"Note: the project has no captions, so there is no {CAPTIONS}.")
     if without := [target.name for target in found if _post_text(project, target.name) is None]:
         console.show(f"Note: no post text for {listed(tuple(without), 'and')}: write it to {project / POST_TEXT}.")
-    return Sources(path, name, finished, moment, spoken)
+    return Sources(path, name, finished, moment, spoken, params.given(args))
 
 
 def _draw_cover(sources: Sources, target: Target, folder: Path) -> Path:
     """Draw the moment of the film. Films with the same frames and size share the drawing in ``folder``."""
     drawn = folder / f"{target.settings.size.name}.png"
     if not drawn.exists():
-        cover.draw(sources.path, sources.cover_at, drawn, target.settings)
+        cover.draw(sources.path, sources.cover_at, drawn, target.settings, sources.given)
     return drawn
 
 
