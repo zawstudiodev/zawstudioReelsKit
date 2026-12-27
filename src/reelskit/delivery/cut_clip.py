@@ -37,6 +37,8 @@ TEMPO_DELAY = 1024
 TEMPO_LIMIT = 2
 ENDED_S = 1.0
 SCALING = "bicubic+accurate_rnd+full_chroma_int+bitexact"
+TURNS = {90: ("transpose=clock",), 180: ("hflip", "vflip"), 270: ("transpose=cclock",)}
+MIRRORS = {"horizontal": ("hflip",), "vertical": ("vflip",)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +51,13 @@ class Piece:
     frames: range
     zoom: float = 1.0
     volume: float = 0.0
+    rotate: int = 0
+    flip: str = ""
+
+    @property
+    def size(self) -> tuple[int, int]:
+        width, height = self.recording.size
+        return (height, width) if self.rotate in (90, 270) else (width, height)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +126,7 @@ def plan(
     layout: tuple[int, int] = LAYOUT_SIZE,
     volumes: Sequence[float] = (),
     cross_fade: float = CUT_CROSS_FADE_S,
+    turns: Sequence[tuple[int, str]] = (),
 ) -> CutClip:
     """Give every part its frames. Each one holds a recording, its first and its last second, and the speed."""
     recordings = [recording for recording, *_ in parts]
@@ -129,11 +139,13 @@ def plan(
         first = frames.stop
     if volumes:
         pieces = [replace(piece, volume=volume) for piece, volume in zip(pieces, volumes, strict=True)]
-    return CutClip(tuple(pieces), _clip_size([recording.size for recording in recordings], layout), rate, cross_fade)
+    if turns:
+        pieces = [replace(piece, rotate=rotate, flip=flip) for piece, (rotate, flip) in zip(pieces, turns, strict=True)]
+    return CutClip(tuple(pieces), _clip_size([piece.size for piece in pieces], layout), rate, cross_fade)
 
 
 def has_one_shape(clip: CutClip) -> bool:
-    return same_shape([piece.recording.size for piece in clip.pieces], SHAPE_TOLERANCE)
+    return same_shape([piece.size for piece in clip.pieces], SHAPE_TOLERANCE)
 
 
 def _opened_at(second: float) -> float:
@@ -156,6 +168,8 @@ def _picture_filters(piece: Piece, clip: CutClip) -> str:
         "tpad=stop=-1:stop_mode=clone",
         f"trim=end_frame={len(piece.frames)}",
         *video_colors(piece.recording.source),
+        *TURNS.get(piece.rotate, ()),
+        *MIRRORS.get(piece.flip, ()),
         f"scale=w=max({wide}\\,round({high}*dar)):h=max({high}\\,round({wide}/dar)):flags={SCALING}",
         f"crop={width}:{height}",
         video_filter(width, height, SCALING),

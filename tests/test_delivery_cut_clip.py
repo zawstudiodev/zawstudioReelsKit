@@ -70,6 +70,14 @@ class PlanTests(unittest.TestCase):
         self.assertEqual({piece.zoom for piece in plan([(*part, 1.0) for part in parts]).pieces}, {1})
         self.assertGreater(standards.CUT_ZOOM, 1)
 
+    def test_turned_part_counts_with_its_new_shape(self) -> None:
+        wide = recording((1920, 1080))
+        clip = plan([(wide, 0, 1, 1)], turns=[(90, "")])
+        self.assertEqual(clip.size, (1080, 1920))
+        self.assertEqual(plan([(wide, 0, 1, 1)], turns=[(180, "")]).size, (1920, 1080))
+        mixed = plan([(wide, 0, 1, 1), (recording(), 0, 1, 1)], turns=[(270, ""), (0, "")])
+        self.assertTrue(has_one_shape(mixed))
+
     def test_clip_has_sound_when_one_recording_has_it(self) -> None:
         silent = recording(channels=0)
         self.assertFalse(plan([(silent, 0, 1, 1)]).has_sound)
@@ -83,6 +91,13 @@ class FilterTests(unittest.TestCase):
         self.assertIn(",trim=end_frame=30,", filters)
         self.assertIn("scale=w=max(1080", filters)
         self.assertIn("setpts=(PTS-0.500000/TB)/1+", picture_filters(plan([(recording(), 0.5, 2, 1)])))
+
+    def test_turn_comes_before_flip_and_scaling(self) -> None:
+        expected = {90: "transpose=clock", 180: "hflip,vflip", 270: "transpose=cclock"}
+        for degrees, filters in expected.items():
+            clip = plan([(recording(), 0, 1, 1)], turns=[(degrees, "horizontal")])
+            self.assertIn(f",{filters},hflip,scale=", picture_filters(clip))
+        self.assertIn(",vflip,scale=", picture_filters(plan([(recording(), 0, 1, 1)], turns=[(0, "vertical")])))
 
     def test_enlarged_part_is_cropped_to_the_size_of_the_clip(self) -> None:
         clip = plan([(recording(), 0, 1, 1), (recording(), 2, 3, 1)], 1.08)

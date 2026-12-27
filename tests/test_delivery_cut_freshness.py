@@ -42,6 +42,8 @@ class CutFreshnessTests(unittest.TestCase):
             [PART, second | {"to": 2.1}],
             [PART, second | {"speed": 2}],
             [PART, second | {"volume": 3}],
+            [PART, second | {"rotate": 90}],
+            [PART, second | {"flip": "vertical"}],
         ):
             with self.subTest(parts):
                 self.assertNotEqual(self.mark(*parts), self.old)

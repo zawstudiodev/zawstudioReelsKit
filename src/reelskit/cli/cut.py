@@ -119,7 +119,9 @@ def _cut(args: argparse.Namespace) -> int:
     cross_fade = CUT_CROSS_FADE_S if args.cross_fade is None else args.cross_fade
     parts = [(recordings[cut.file], cut.from_, cut.to, cut.speed) for cut in cuts]
     layout = own_ratio(read_json(project / "data" / "reel.json")).layout
-    clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1, layout, [cut.volume for cut in cuts], cross_fade)
+    turns = [(cut.rotate, cut.flip) for cut in cuts]
+    volumes = [cut.volume for cut in cuts]
+    clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1, layout, volumes, cross_fade, turns)
     spans = _spans(cuts, clip)
     _show(cuts, spans)
     _render(clip, out, args.quality, list_mark(cuts, args.zoom_cuts))

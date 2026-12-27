@@ -46,6 +46,20 @@ class CutListTests(unittest.TestCase):
         self.assertIn('"to": 1, "volume": -6}', path_of(self.project).read_text("utf-8"))
         self.assertEqual([cut.volume for cut in load(self.project)], [-6, 0])
 
+    def test_turn_and_flip_are_checked_and_saved_only_when_set(self) -> None:
+        self.assertEqual((standards.CUT_ROTATIONS, standards.CUT_FLIPS), ((90, 180, 270), ("horizontal", "vertical")))
+        found = self.problems(PART | {"rotate": 45}, PART | {"flip": "left"})
+        self.assertEqual(
+            found,
+            [
+                "cuts.json: cuts item 1: rotate must be 90, 180, 270 or left out, not 45",
+                "cuts.json: cuts item 2: flip must be horizontal or vertical, not 'left'",
+            ],
+        )
+        save(self.project, [Cut("a.mp4", 0, 1, rotate=90, flip="vertical"), Cut("a.mp4", 0, 1)])
+        self.assertIn('"to": 1, "rotate": 90, "flip": "vertical"}', path_of(self.project).read_text("utf-8"))
+        self.assertEqual([(cut.rotate, cut.flip) for cut in load(self.project)], [(90, "vertical"), (0, "")])
+
     def test_parts_are_read_in_their_order(self) -> None:
         self.write({"cuts": [PART | {"speed": 1.5, "note": "żart"}, PART | {"from": 0}]})
         expected = (Cut("video/talk.mp4", 1, 2.5, 1.5, "żart"), Cut("video/talk.mp4", 0, 2.5))
