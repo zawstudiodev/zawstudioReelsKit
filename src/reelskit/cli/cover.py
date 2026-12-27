@@ -4,15 +4,17 @@ import argparse
 from dataclasses import replace
 from pathlib import Path
 
-from reelskit.cli import checks, console, json_data, params, ratio
+from reelskit.cli import checks, console, json_data, params, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import stills
 from reelskit.delivery.file_type import refuse_folder
-from reelskit.delivery.profiles import SIZES
-from reelskit.delivery.settings import Choice, Settings, resolve
+from reelskit.delivery.platform_limits import film_conflicts
+from reelskit.delivery.profiles import PLATFORMS, RATIOS, SIZES, Platform, Ratio
+from reelskit.delivery.settings import Choice, Settings, read_json, resolve, target_ratio
 from reelskit.delivery.timing import frame_at, require_moment
 from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
+from reelskit.film.validation import covered_at
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project.params import NOTHING, Given
@@ -44,13 +46,42 @@ def draw(path: Path, second: float, picture: Path, settings: Settings, given: Gi
 def _choice(path: Path, args: argparse.Namespace) -> Choice:
     """A picture of a page needs no frame rate, so an open one must not start the analysis of the footage."""
     fps = motion.load_spec(path).fps if path.name == "motion.json" else None
-    return Choice(fps, args.size, ratio=args.ratio)
+    return Choice(fps, args.size, ratio=args.ratio, platform=args.platform)
+
+
+def _platform_ratio(project: Path, platform: Platform, option: str | None) -> Ratio:
+    """Return the shape of ``--ratio``, else the own one of the project when the platform takes it, else its first."""
+    own = target_ratio(read_json(project / "data" / "reel.json"), option)
+    if option or not platform.ratios or own.name in platform.ratios:
+        return own
+    return RATIOS[platform.ratios[0]]
+
+
+def _warn_about_covered(path: Path, second: float, settings: Settings, given: Given) -> None:
+    """Name the texts of the cover that the platform covers. The picture is saved anyway, as it may be meant so."""
+    platform = settings.platform
+    for conflict in film_conflicts(platform, settings.ratio, None):
+        console.warning(conflict)
+    if path.name == "motion.json":
+        safe_area.warn_at(motion.load_spec(path, settings.ratio, given), platform, second)
+        return
+    spec = film.load_spec(path, settings.ratio, given, platform=platform)
+    if spec.composition is not None:
+        print(f"Note: the text of the film page is not checked, look at the cover for {platform.name} yourself.")
+        return
+    for problem in covered_at(spec, Path.cwd(), platform, second):
+        console.warning(f"film.json: {problem}")
 
 
 def _cover(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
-    name = params.named(ratio.named(project, "cover", ratio.chosen(args)), params.choose(args, path))
+    if args.platform:
+        args.ratio = _platform_ratio(project, PLATFORMS[args.platform], args.ratio).name
+    base = ratio.named(project, "cover", ratio.chosen(args))
+    if args.platform:
+        base = f"{base}.{args.platform}"
+    name = params.named(base, params.choose(args, path))
     out: Path = args.out or claim_results(project) / f"{name}.png"
     if args.grid:
         refuse_folder(stills.grid_file(out), stills.FORMATS)
@@ -66,6 +97,8 @@ def _cover(args: argparse.Namespace) -> int:
         if args.grid:
             grid = stills.export(picture, stills.grid_file(out), grid=True)
             console.success(f"saved the part visible in a 3:4 profile grid: {grid}")
+    if args.platform:
+        _warn_about_covered(path, args.at, settings, params.given(args))
     return 0
 
 
@@ -75,6 +108,10 @@ def register(commands: Commands) -> None:
     cover.add_argument("--at", type=float, required=True, metavar="SECOND", help="moment of the film")
     cover.add_argument("--out", type=Path, help="PNG or JPEG file (default: out/cover.png)")
     cover.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
+    names = tuple(name for name, platform in PLATFORMS.items() if not platform.covers)
+    cover.add_argument(
+        "--platform", choices=names, help="take its shape and size, and warn about text that its interface covers"
+    )
     ratio.add_option(cover)
     cover.add_argument("--grid", action="store_true", help="also save the part that a 3:4 profile grid shows")
     params.add_options(cover)

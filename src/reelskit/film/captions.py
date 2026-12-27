@@ -78,12 +78,15 @@ def _padding(style: Captions, ratio: float) -> int:
     return round(style.size * ratio) if style.box_color else 0
 
 
-def _elements(style: Captions, items: list[captions.Caption], font: Font | None, ratio: Ratio) -> list[Element]:
+def _elements(
+    style: Captions, items: list[captions.Caption], font: Font | None, ratio: Ratio, second: float | None = None
+) -> list[Element]:
     """Return the place of each caption that has text, with its box."""
     side, above = _padding(style, BOX_PADDING_X), _padding(style, BOX_PADDING_Y)
     elements: list[Element] = []
     for number, caption in enumerate(items, start=1):
-        if lines := _lines(caption):
+        shown = second is None or caption.start <= second < caption.end
+        if shown and (lines := _lines(caption)):
             block = TextBlock(text="\n".join(lines), size=style.size, y=style.y)
             width = max(line_widths(block, font)) + 2 * side
             place = block.left(width, ratio.width), width, block.top - above, block.height + 2 * above
@@ -158,13 +161,16 @@ def caption_problems(spec: FilmSpec, root: Path, platform: Platform | None = Non
     return problems + _layout_problems(style, items, font, spec.ratio, platform)
 
 
-def covered_captions(spec: FilmSpec, root: Path, platform: Platform) -> list[str]:
-    """List captions under the interface of a platform. Those with the same number of lines share one message."""
+def covered_captions(spec: FilmSpec, root: Path, platform: Platform, second: float | None = None) -> list[str]:
+    """List captions under the interface of a platform, all of them or only the ones that show at ``second``.
+
+    Those with the same number of lines share one message.
+    """
     if spec.captions is None or spec.composition is not None:
         return []
     items, _ = _load(spec.captions.file, root)
     rows: dict[float | None, list[Element]] = {}
-    for element in _elements(spec.captions, items, None, spec.ratio):
+    for element in _elements(spec.captions, items, None, spec.ratio, second):
         rows.setdefault(element.height, []).append(element)
     named = [
         replace(first, name=f"{first.name} and {len(others)} more") if others else first
