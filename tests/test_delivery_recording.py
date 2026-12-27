@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
-from reelskit.delivery.recording import file_comment, read_recording, same_shape, usual_rate
+from reelskit.delivery.recording import file_comment, file_tags, read_recording, same_shape, usual_rate
 from reelskit.film.clips import Source
 
 FILE = Path("talk.mp4")
@@ -14,6 +14,7 @@ FILE = Path("talk.mp4")
 
 def picture(**changes: Any) -> dict[str, Any]:
     usual = {"codec_type": "video", "width": 1920, "height": 1080, "avg_frame_rate": "30/1"}
+    usual |= {"r_frame_rate": "30/1", "nb_frames": "90"}
     return usual | {"disposition": {"attached_pic": 0}} | changes
 
 
@@ -28,8 +29,8 @@ class RecordingTests(unittest.TestCase):
         return self.enterContext(run)
 
     def read(self, *streams: dict[str, Any]) -> tuple[tuple[int, int], Fraction, int]:
-        self.answer({"streams": list(streams)})
-        source = Source(FILE, (1920, 1080), 3.0, None, None, None)
+        self.answer({"streams": list(streams), "format": {"format_name": "mov,mp4"}})
+        source = Source(FILE, (1920, 1080), 3.0)
         with mock.patch("reelskit.delivery.recording.read_source", return_value=source):
             found = read_recording(FILE)
         self.assertEqual((found.file, found.duration), (FILE, 3))
@@ -37,7 +38,7 @@ class RecordingTests(unittest.TestCase):
 
     def test_size_rate_and_sound(self) -> None:
         self.assertEqual(self.read(sound(1), picture(), sound(2)), ((1920, 1080), 30, 1))
-        self.assertEqual(self.read(picture(avg_frame_rate="0/0")), ((1920, 1080), 30, 0))
+        self.assertEqual(self.read(picture(avg_frame_rate="0/0", r_frame_rate="0/0")), ((1920, 1080), 30, 0))
 
     def test_phone_held_upright_and_wide_pixels(self) -> None:
         for turn in (-90, 90, 270):
@@ -63,9 +64,16 @@ class RecordingTests(unittest.TestCase):
             with self.subTest(measured=measured):
                 self.assertEqual(usual_rate(measured), rate)
 
+    def test_pauses_do_not_lower_the_rate_of_a_recording(self) -> None:
+        with mock.patch("reelskit.delivery.recording.changing_rate", side_effect=[59.94, None]) as changing:
+            for rate in (Fraction(60000, 1001), Fraction(50)):
+                self.assertEqual(self.read(picture(avg_frame_rate="40/1"))[1], rate)
+        self.assertEqual(changing.call_args.args, (FILE, picture(avg_frame_rate="40/1"), "mov,mp4"))
+
     def test_comment_of_a_file(self) -> None:
-        self.answer({"format": {"tags": {"comment": "mine"}}})
+        self.answer({"format": {"tags": {"comment": "mine", "description": "cut list 1"}}})
         self.assertEqual(file_comment(FILE), "mine")
+        self.assertEqual(file_tags(FILE)["description"], "cut list 1")
         self.answer({"format": {}})
         self.assertEqual(file_comment(FILE), "")
         self.answer({}, code=1)

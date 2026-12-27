@@ -4,13 +4,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from reelskit.delivery import cut_sources, settings
+from reelskit.delivery import cut_freshness, cut_sources, settings
 from reelskit.delivery.picture_check import Part
 from reelskit.delivery.profiles import AUTO
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
 from reelskit.film.providers import get_provider
+from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
@@ -28,7 +29,8 @@ PAGE_LENGTH = "the film page (duration in createFilm)"
 class ReelConfig:
     """Every field of ``reel.json``. ``validate_config`` checks the values of the fields typed ``object``.
 
-    No command reads ``lines``, a note with the texts of the film, or ``loudness_lufs``, which older versions wrote.
+    No command reads ``lines``, a note with the texts of the film, or ``loudness_lufs``. Older versions wrote the second
+    one into every project without using it, so the loudness target has the new name ``target_lufs``.
     """
 
     slug: str
@@ -42,6 +44,7 @@ class ReelConfig:
     quality: object = "standard"
     keep_versions: bool = False
     loop: object = False
+    target_lufs: object = None
     lines: tuple[str, ...] = ()
     allowed_parts: tuple[Part, ...] = ()
     loudness_lufs: float = field(default=TARGET_LUFS, metadata={OBSOLETE: True})
@@ -192,11 +195,21 @@ def _film_file_notes(project_dir: Path) -> list[str]:
 
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
-    notes = font_notes(spec, root) + clip_notes(spec) + overlapping_texts(spec, root)
-    advice = "run `reels assets scan` and fill in its license"
+    notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
+    scan = "run `reels assets scan` and fill in its license"
     files = dict.fromkeys(path for file in spec.recordings for path in cut_list.sources(Path(file)))
     unlicensed = [path.as_posix() for path in files if not has_license(root, path)]
-    return notes + [f"{file} has no license in an asset manifest, {advice}" for file in unlicensed]
+    advice = {file: scan if Path(file).exists() else f"put it back, {scan}" for file in unlicensed}
+    return notes + [f"{file} has no license in an asset manifest, {steps}" for file, steps in advice.items()]
+
+
+def _unused_loudness(project_dir: Path) -> list[str]:
+    """Name a changed number in the old field, because its author expects it to work."""
+    config = settings.read_json(project_dir / "data" / "reel.json")
+    lufs = config.get("loudness_lufs", TARGET_LUFS)
+    if lufs == TARGET_LUFS or config.get("target_lufs") is not None:
+        return []
+    return [f'reel.json: loudness_lufs has no effect, write "target_lufs": {lufs:g} instead of it']
 
 
 def warnings(project_dir: Path) -> list[str]:
@@ -207,7 +220,8 @@ def warnings(project_dir: Path) -> list[str]:
         texts = Path(spec.captions.file)
     items = captions.load(texts) if texts.is_file() else []
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
-    notes += cut_sources.notes(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
+    notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
+    notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec)]
     return notes + length_notes(project_dir, _written_fps(project_dir))

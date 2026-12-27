@@ -54,6 +54,30 @@ A missing `ffmpeg` or `ffprobe` is still an error.
 A file saved as 60 fps may show each picture twice. `delivery/footage.py` compares neighbouring frames in the middle six seconds of a clip.
 A frame that changes four times less than its neighbours counts as a repeat. Pauses are left out. The result is an estimate, so check a surprising one by eye.
 
+### Changing frame rate
+
+Phones and screen recorders drop pictures when they are busy or when it is dark. `reels recommend` names such a clip and says what will happen:
+
+```text
+Note: clip-02.mov: its frame rate changes around 30 fps, so the render converts it to the fps of the film and keeps the sound in place.
+```
+
+You do not have to convert the clip yourself. The render takes the picture that belongs to the time of each film frame, and the sound follows its own time stamps.
+A clip counts as changing when more than 1% of its length has other distances between the pictures than the usual one, with a tolerance of 10%.
+The recommendation then uses the usual frame rate and not the average, which is too low. `delivery/frame_rate.py` reads the header of an MP4 or MOV file first.
+Only when the header leaves a doubt, and for other formats, it reads the times of all pictures, which takes longer for a large file. A file that does not store them all, such as some AVI files, is not named.
+
+### HDR clips
+
+Many phones record HDR, as HLG or as PQ. `reels recommend` names such a clip:
+
+```text
+Note: clip-02.mov is HDR, it will be converted to the normal colors of the film.
+```
+
+You do not have to convert the clip yourself. Every render, preview and cover does it in the same way, and [03-providers.md](03-providers.md#ffmpeg-ready-tested) says how.
+The conversion of a 4K HLG clip is slow: about 2.4 s of processor time for each picture, against 0.6 s in 1080p, when ffmpeg has no `libplacebo`.
+
 ## Size
 
 | Size | Pixels | Peak bitrate | Recommended when |
@@ -87,6 +111,7 @@ Read on 2026-12-22. Check the source before you rely on a limit.
 | YouTube | no limits stated; recommends the recorded frame rate, 8 or 12 Mbps for 1080p and 35 to 68 Mbps for 4K | [Upload settings](https://support.google.com/youtube/answer/1722171?hl=en) |
 
 The Instagram and TikTok limits describe uploads through their APIs. The apps may behave differently.
+None of the three pages states a loudness (checked on 2026-12-25), so every platform uses the [target of the project](02-pipeline.md#loudness-target) or −14 LUFS.
 A size that breaks a limit gives a note before the render. A file that is too large fails the check after it.
 
 ## Covered zones
@@ -139,4 +164,4 @@ visible.
 
 ## Adding a choice
 
-Add an entry to `CONTENT`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit or zone needs an official source.
+Add an entry to `CONTENT`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit, zone or loudness (`target_lufs`, `tolerance_lu`) needs an official source.

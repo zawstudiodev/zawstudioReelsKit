@@ -12,6 +12,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from fractions import Fraction
+from itertools import pairwise
 from pathlib import Path
 from typing import IO
 
@@ -43,6 +44,7 @@ class Piece:
     start: float
     speed: float
     frames: range
+    zoom: float = 1.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,15 +84,28 @@ def _clip_size(sizes: Sequence[tuple[int, int]]) -> tuple[int, int]:
     return _even(width), _even(height)
 
 
-def plan(parts: Sequence[tuple[Recording, float, float, float]]) -> CutClip:
+def _zooms(parts: Sequence[tuple[Recording, float, float, float]], zoom: float) -> list[float]:
+    """Enlarge every second part where one recording jumps, so that the jump looks like a change of the shot."""
+    chosen = [1.0]
+    for (before, _, end, _), (after, start, _, _) in pairwise(parts):
+        if before.file != after.file:
+            chosen.append(1.0)
+        elif start == end:
+            chosen.append(chosen[-1])
+        else:
+            chosen.append(zoom if chosen[-1] == 1 else 1.0)
+    return chosen
+
+
+def plan(parts: Sequence[tuple[Recording, float, float, float]], zoom: float = 1.0) -> CutClip:
     """Give every part its frames. Each one holds a recording, its first and its last second, and the speed."""
     recordings = [recording for recording, *_ in parts]
     rate = max(recording.rate for recording in recordings)
     pieces: list[Piece] = []
     first = 0
-    for recording, start, end, speed in parts:
+    for (recording, start, end, speed), enlarged in zip(parts, _zooms(parts, zoom), strict=True):
         frames = range(first, first + max(1, round((end - start) / speed * rate)))
-        pieces.append(Piece(recording, start, speed, frames))
+        pieces.append(Piece(recording, start, speed, frames, enlarged))
         first = frames.stop
     return CutClip(tuple(pieces), _clip_size([recording.size for recording in recordings]), rate)
 
@@ -111,6 +126,7 @@ def _picture_filters(piece: Piece, clip: CutClip) -> str:
     """
     offset = piece.start - _opened_at(piece.start)
     width, height = clip.size
+    wide, high = _even(width * piece.zoom), _even(height * piece.zoom)
     filters = [
         "settb=AVTB",
         f"setpts=(PTS-{offset:.6f}/TB)/{piece.speed:g}+{float(FRAME_SHIFT / clip.rate):.6f}/TB",
@@ -118,7 +134,7 @@ def _picture_filters(piece: Piece, clip: CutClip) -> str:
         "tpad=stop=-1:stop_mode=clone",
         f"trim=end_frame={len(piece.frames)}",
         *video_colors(piece.recording.source),
-        f"scale=w=max({width}\\,round({height}*dar)):h=max({height}\\,round({width}/dar)):flags={SCALING}",
+        f"scale=w=max({wide}\\,round({high}*dar)):h=max({high}\\,round({wide}/dar)):flags={SCALING}",
         f"crop={width}:{height}",
         video_filter(width, height, SCALING),
     ]
@@ -185,7 +201,7 @@ def _output_size(width: int) -> Size:
     return next((size for size in SIZES.values() if size.width >= width), SIZES["4k"])
 
 
-def _encoder(clip: CutClip, sound: Path | None, quality: Quality, out: Path) -> list[str]:
+def _encoder(clip: CutClip, sound: Path | None, quality: Quality, out: Path, made_from: str) -> list[str]:
     width, height = clip.size
     rate = float(clip.rate)
     pixels = ["-f", "rawvideo", "-pix_fmt", "yuv420p", "-video_size", f"{width}x{height}", "-framerate", f"{clip.rate}"]
@@ -195,7 +211,7 @@ def _encoder(clip: CutClip, sound: Path | None, quality: Quality, out: Path) -> 
         command += ["-c:a", "aac", "-b:a", "320k"]
     command += ["-vf", f"{COLOR_TAGS},{progress.FRAME_FILTER}"]
     command += [*video_arguments(rate, _output_size(min(width, height)), quality), "-metadata", f"comment={MARK}"]
-    return [*command, "-movflags", "+faststart", str(out)]
+    return [*command, "-metadata", f"description={made_from}", "-movflags", "+faststart", str(out)]
 
 
 @contextmanager
@@ -225,14 +241,17 @@ def _encoding(command: list[str], frames: int) -> Iterator[IO[bytes]]:
             raise RuntimeError(f"ffmpeg failed: {errors.read().decode('utf-8', 'replace').strip()[-600:]}")
 
 
-def save(clip: CutClip, quality: Quality, out: Path) -> None:
-    """Write the clip. The recordings are only read, and an old clip stays until the new one is ready."""
+def save(clip: CutClip, quality: Quality, out: Path, made_from: str) -> None:
+    """Write the clip. The recordings are only read, and an old clip stays until the new one is ready.
+
+    ``made_from`` is the mark of the cut list, which the clip keeps in its metadata.
+    """
     require_ffmpeg()
     with replacing(out) as unfinished, tempfile.TemporaryDirectory() as folder:
         sound = Path(folder) / "sound.raw" if clip.has_sound else None
         if sound:
             _save_sound(clip, sound)
-        with _encoding(_encoder(clip, sound, quality, unfinished), clip.frames) as pixels:
+        with _encoding(_encoder(clip, sound, quality, unfinished, made_from), clip.frames) as pixels:
             for piece in clip.pieces:
                 filters = _picture_filters(piece, clip)
                 output = ("-map", "0:V:0", "-an", "-vf", filters, "-fps_mode", "passthrough", "-f", "rawvideo")
