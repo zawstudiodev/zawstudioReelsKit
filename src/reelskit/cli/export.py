@@ -143,6 +143,20 @@ class Export:
             console.wrote(file)
 
 
+def _may_replace(args: argparse.Namespace, found: Sequence[Target], sources: export_files.Sources) -> bool:
+    """Ask before a file in a chosen folder is replaced, because that folder can hold files of other people."""
+    if args.out is None or args.yes:
+        return True
+    files = [file for target in found for file in export_files.replaced(args.project_dir, target, sources)]
+    if not files:
+        return True
+    names = ", ".join(file.relative_to(args.out).as_posix() for file in files)
+    if console.confirmed(f"Replace these files in {args.out}: {names}?", "nothing was written"):
+        return True
+    console.show("Nothing was written. Answer y or add --yes to replace the files.")
+    return False
+
+
 def _show_settings(found: Sequence[Target]) -> None:
     """Name equal settings only once, with all the platforms that have them."""
     names: dict[str, list[str]] = {}
@@ -156,8 +170,10 @@ def _show_settings(found: Sequence[Target]) -> None:
 @console.progress()
 def _export(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
+    if args.yes and args.out is None:
+        raise ValueError("--yes works only with --out")
     path = render.film_file(args)
-    found = export_plan.targets(args)
+    found = export_plan.targets(args, args.out)
     export_plan.require_valid(project, found)
     export_plan.require_writable(path, found)
     require_ffmpeg()
@@ -169,10 +185,12 @@ def _export(args: argparse.Namespace) -> int:
     params.choose(export.args, path)
     export.name_conflicts()
     sources = export_files.find(args, path, found)
+    if not _may_replace(args, found, sources):
+        return 1
     export.make_all(export_plan.pictures(path, found), sources)
     results = list(export.results.values())
     export_results.show(results)
-    return export_results.report(results, results_place(project))
+    return export_results.report(results, args.out or results_place(project))
 
 
 def register(commands: Commands) -> None:
@@ -188,4 +206,6 @@ def register(commands: Commands) -> None:
     export.add_argument("--cover-at", type=float, metavar="SECOND", help="moment of the film for the cover")
     render.add_settings(export)
     export.add_argument("--keep", action="store_true", help="also save every rendered film as a version")
+    export.add_argument("--out", type=Path, metavar="FOLDER", help="folder for the files (default: out/)")
+    export.add_argument("--yes", action="store_true", help="replace files in the folder of --out without a question")
     export.set_defaults(handler=_export)

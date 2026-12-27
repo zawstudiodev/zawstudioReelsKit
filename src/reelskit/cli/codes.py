@@ -479,6 +479,7 @@ CATALOGUE = (
     ("render.preview", r"^file size, picture and loudness are checked only for the whole film"),
     ("render.done", r"^rendered: (?P<file>[^\n]+)"),
     ("render.file_size", r"^file size .+ MB \("),
+    ("export.declined", r"^Nothing was written\. Answer y or add --yes to replace the files\.$"),
     ("export.folder", r"^the export needs the folder .+, but a file has this name\. Rename the file$"),
     ("export.cover_moment", r"^the cover shows the film at \S+ s, choose another moment with --cover-at SECOND\.$"),
     (

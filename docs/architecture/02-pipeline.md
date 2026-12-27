@@ -426,6 +426,8 @@ x          4.0 s   720 x 1280   0.7 MB  -14.0 LUFS  passed, 1 warning
 [OK] 3 of 3 platforms are ready in work/projects/my-film/out
 ```
 
+With `--out FOLDER` the folders of the platforms go into that folder, for example a shared or synced one. When a file that the export would write is there already, it asks before it replaces it; `--yes` replaces without the question, and is needed with `--json`.
+
 It uploads and publishes nothing, and needs no account. Without `--platform` it makes the folders for `platform` in `reel.json`, and `all` stands for `instagram`, `tiktok` and `youtube`.
 
 - **One render for equal pictures:** the film is rendered once, in the largest size that one of the platforms needs. A platform with the same size gets a copy,

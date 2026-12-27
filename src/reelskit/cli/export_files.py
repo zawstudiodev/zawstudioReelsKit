@@ -91,6 +91,16 @@ def find(args: argparse.Namespace, path: Path, found: Sequence[Target]) -> Sourc
     return Sources(path, name, finished, moment, spoken)
 
 
+def replaced(project: Path, target: Target, sources: Sources) -> list[Path]:
+    """Return the files that are there already and that an export of one platform would replace."""
+    files = [target.film, target.folder / sources.cover_name]
+    if sources.captions is not None:
+        files.append(target.folder / CAPTIONS)
+    if _post_text(project, target.name) is not None:
+        files.append(target.folder / POST_TEXT)
+    return [file for file in files if file.exists()]
+
+
 def _draw_cover(sources: Sources, target: Target, folder: Path) -> Path:
     """Draw the moment of the film. Films with the same frames and size share the drawing in ``folder``."""
     drawn = folder / f"{target.settings.size.name}.png"

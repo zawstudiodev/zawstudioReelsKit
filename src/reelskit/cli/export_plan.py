@@ -70,11 +70,14 @@ def platforms(args: argparse.Namespace) -> tuple[str, ...]:
     return chosen or _each([target_platform(read_json(args.project_dir / "data" / "reel.json"))])
 
 
-def targets(args: argparse.Namespace) -> list[Target]:
+def targets(args: argparse.Namespace, out: Path | None = None) -> list[Target]:
     """Pick the settings for every platform. The footage is analysed only once."""
     project: Path = args.project_dir
     look = cache(scan)
     folder = claim_results(project)
+    if out is not None:
+        _require_folder(out)
+        folder = out
     found = []
     for name in platforms(args):
         settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, name), look=look)

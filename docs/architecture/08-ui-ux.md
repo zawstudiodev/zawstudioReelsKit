@@ -395,6 +395,7 @@ A new command needs no code for this, because every message that it prints with 
 | `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
+| `export.declined` | `Nothing was written. Answer y or add --yes to replace the files.` |
 | `export.folder` | `the export needs the folder work/projects/my-film/out/tiktok, but a file has this name. Rename the file` |
 | `export.cover_moment` | `the cover shows the film at 2.0 s, choose another moment with --cover-at SECOND.` |
 | `export.cover_outdated` | `the cover work/projects/my-film/out/cover.png is older than work/projects/my-film/data/film.json: look at it, or choose a moment with --cover-at SECOND` |

@@ -82,6 +82,38 @@ class ExportCase(unittest.TestCase):
         return {file.relative_to(OUT).as_posix(): file.read_text() for file in OUT.rglob("*") if file.is_file()}
 
 
+class OutTests(ExportCase):
+    def test_out_takes_the_files_of_every_platform(self) -> None:
+        output = self.run_reels("--platform", "x,tiktok", "--out", "shared")
+        self.assertTrue(Path("shared/x/reel.mp4").is_file())
+        self.assertTrue(Path("shared/tiktok/cover.png").is_file())
+        self.assertEqual(self.files(), {})
+        self.assertIn("2 of 2 platforms are ready in shared", output)
+
+    def test_a_file_in_the_folder_is_replaced_only_after_a_yes(self) -> None:
+        film = touch(Path("shared/x/reel.mp4"), b"other")
+        with mock.patch("builtins.input", return_value="n"):
+            output = self.run_reels("--platform", "x", "--out", "shared", code=1)
+        self.assertIn("Nothing was written.", output)
+        self.assertEqual(film.read_bytes(), b"other")
+        self.engine.assert_not_called()
+        self.run_reels("--platform", "x", "--out", "shared", "--yes")
+        self.assertNotEqual(film.read_bytes(), b"other")
+
+    def test_json_needs_yes_to_replace_a_file(self) -> None:
+        touch(Path("shared/x/reel.mp4"), b"other")
+        output = self.run_reels("--platform", "x", "--out", "shared", "--json", code=2)
+        self.assertIn("argument.no_answer", output)
+
+    def test_out_that_is_a_file_is_refused_before_the_render(self) -> None:
+        touch(Path("shared"), b"")
+        self.run_reels("--out", "shared", code=2)
+        self.engine.assert_not_called()
+
+    def test_yes_needs_out(self) -> None:
+        self.assertIn("--yes works only with --out", self.run_reels("--yes", code=2))
+
+
 class FilesTests(ExportCase):
     def test_equal_pictures_are_rendered_once_and_a_smaller_one_is_encoded_again(self) -> None:
         self.write(y=900)
