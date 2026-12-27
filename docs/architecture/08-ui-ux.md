@@ -579,11 +579,15 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.not_found` | `the scan did not find music/song.wav, and no new file has the same content. Its entry stays in manifest.json (license: CC0): put the file back or delete the entry` |
 | `assets.wrong_folder` | `skipped song.wav, move it to music/` |
 | `assets.no_entry` | `1 file has no entry, because the scan reads only animations/, brand/, copy/, fonts/, music/, photos/ and video/` |
+| `assets.license_expired` | `work/assets/music/song.wav: the license expired on 2026-01-31, renew it before you publish a film with this file` |
+| `assets.license_expiring` | `work/assets/music/song.wav: the license expires on 2027-01-31, renew it if you publish this file after that day` |
+| `assets.expiry_not_checked` | `the end of the licenses was not checked: manifest.json: assets must be a list` |
 | `assets.path` | `asset path is not allowed: ../song.wav` |
 | `assets.duplicate` | `song: duplicate id` |
 | `assets.kind` | `song: unknown kind 'melody'` |
 | `assets.license` | `song: missing license (required for music)` |
 | `assets.changed` | `song: SHA-256 does not match the manifest (was the file changed?)` |
+| `assets.expiry_date` | `work/assets/music/song.wav: expires must be a date such as 2027-01-31, not 'soon'` |
 | `assets.compared` | `compared 12 assets (34.5 MB), searched 3 projects` |
 | `assets.none` | `found no assets, run the command in the folder that holds work/assets/` |
 | `assets.no_projects` | `found no projects in work/projects/, so the assets look unused. Add --projects-root with the folder that holds your projects` |

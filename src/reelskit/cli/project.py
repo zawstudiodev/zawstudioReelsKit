@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date
 from functools import partial
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
-from reelskit.project import workspace
+from reelskit.project import expiry, workspace
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.loudness_target import planned_target
 from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
@@ -62,6 +63,8 @@ def _check(args: argparse.Namespace) -> int:
     if not problems and (path := engine_file(project)):
         params.choose(args, path)
     notes = [] if problems else ratio.messages(ratio.find_in(ratios, partial(warnings, project, given=given)))
+    if not problems and (path := engine_file(project)):
+        notes += expiry.film_notes(path, Path.cwd(), date.today())
     for note in notes:
         console.warning(note)
     target = None if problems else planned_target(project)

@@ -284,3 +284,10 @@ A cropped picture and a picture that is almost empty are not found, and two shad
 - Animations: a free Lottie file has terms too, so save its license and its page before you use it.
 - Music and photos: you need the right to publish on the platforms. "Free to download" is not enough.
 - Client material: only with the client's consent and without personal data in the manifest.
+
+## Licenses with an end
+
+A license can be limited in time. Add `"expires": "2027-01-31"` to the entry in the manifest, with the last day of the license.
+`reels check` warns about the files that the film uses, and `reels assets report` about every entry.
+The warning comes 30 days before that day and stays after it. It is only a `[WARN]`, so no command stops.
+
