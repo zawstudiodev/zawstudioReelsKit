@@ -9,11 +9,13 @@ from typing import Any
 from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.timing import first_frame
+from reelskit.film.clip_fill import Fill
 from reelskit.film.layout import TextBlock, grown, place_problem, placed
 from reelskit.film.stabilize import strength
 from reelskit.project import theme
 from reelskit.schema import SpecError, build, read_object
-from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
+from reelskit.sound.target import TargetFields
+from reelskit.standards import LAYOUT_SIZE
 
 CLIP_FITS = ("cover", "contain")
 COMPOSITION_DEFAULTS = {
@@ -53,7 +55,7 @@ class Logo:
 
 
 @dataclass(frozen=True, slots=True)
-class Clip:
+class Clip(Fill):
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
     ``stabilize`` is true, false or a strength.
@@ -72,6 +74,10 @@ class Clip:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
+        for name, value in (("fill_color", self.fill_color), ("fill_end_color", self.fill_end_color)):
+            if value is not None and not is_hex_color(value):
+                raise ValueError(f"invalid {name}: {value}")
+        self.check_fill(self.fit)
         strength(self.stabilize)
 
 
@@ -170,7 +176,7 @@ class Captions:
 
 
 @dataclass(frozen=True, slots=True)
-class FilmSpec:
+class FilmSpec(TargetFields):
     """Text film made of scenes, or a HyperFrames film whose picture and sound come from its ``composition``."""
 
     duration_s: float
@@ -180,7 +186,8 @@ class FilmSpec:
     scenes: tuple[Scene, ...]
     fps: int = 30
     provider: str = "ffmpeg"
-    audio_lufs: float = TARGET_LUFS
+    target_lufs: float | None = None
+    audio_lufs: float | None = None
     logo: str | None = None
     audio: Audio | None = None
     captions: Captions | None = None
@@ -197,19 +204,25 @@ class FilmSpec:
 
     @property
     def recordings(self) -> list[str]:
-        """Own video and sound files that the film shows or plays."""
-        clips = [scene.clip.file for scene in self.scenes if scene.clip]
-        return [*clips, *(sound.file for sound in self.sounds.values())]
+        """Own video, picture and sound files that the film shows or plays."""
+        clips = [scene.clip for scene in self.scenes if scene.clip]
+        shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
+        return [*shown, *(sound.file for sound in self.sounds.values())]
 
     @property
-    def expected_lufs(self) -> float:
-        """Loudness of the finished film, lowered by the volume of the loudest of its sounds.
+    def volume_db(self) -> float:
+        """Difference between the finished film and its target, which is the volume of the loudest of its sounds.
 
         The volumes of a voice and music only set the balance between both, so their mix counts as one full sound.
         """
         volumes = [scene.clip.volume for scene in self.scenes if scene.clip and scene.clip.volume]
         volumes += [1] if self.voice and self.music else [sound.volume for sound in self.sounds.values()]
-        return self.audio_lufs + 20 * log10(max(volumes, default=1))
+        return 20 * log10(max(volumes, default=1))
+
+    @property
+    def expected_lufs(self) -> float:
+        """Loudness of the finished film."""
+        return self.lufs + self.volume_db
 
     @property
     def blocks(self) -> dict[str, Scene]:
@@ -240,6 +253,7 @@ class FilmSpec:
                 scene.grown(factor),
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
+                clip=scene.clip.grown(factor) if scene.clip else None,
             )
             for scene in self.scenes
         )

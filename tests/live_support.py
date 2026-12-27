@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -131,9 +132,12 @@ def bright_rows(file: Path, moment: float) -> dict[int, tuple[int, int]]:
     return {number: (row.find(1), row.rfind(1)) for number, row in enumerate(rows) if 1 in row}
 
 
-def picture_distance(first: tuple[Path, float], second: tuple[Path, float]) -> float:
-    """Return the mean difference between two moments of two films, from 0 to 255."""
-    pictures = (raw_picture(file, moment, (90, 160)) for file, moment in (first, second))
+def picture_distance(first: tuple[Path, float], second: tuple[Path, float], pixels: str = "gray") -> float:
+    """Return the mean difference between two moments of two films, from 0 to 255.
+
+    Films with different color tags need ``rgb24``: for ``gray``, ffmpeg 6.1 copies the brightness and ignores the tags.
+    """
+    pictures = (raw_picture(file, moment, (90, 160), pixels=pixels) for file, moment in (first, second))
     return statistics.fmean(abs(a - b) for a, b in zip(*pictures, strict=True))
 
 
@@ -157,6 +161,12 @@ def sound_levels(file: Path, filters: str) -> list[float]:
     samples = array("f", subprocess.run(command, capture_output=True, check=True).stdout)
     parts = (samples[start : start + 480] for start in range(0, len(samples) - 479, 480))
     return [10 * math.log10(statistics.fmean(value * value for value in part) + 1e-12) for part in parts]
+
+
+def film_loudness(file: Path) -> float:
+    """Return the integrated loudness in LUFS as ffmpeg itself measures it."""
+    report = run("ffmpeg", "-hide_banner", "-nostats", "-i", file, "-af", "ebur128", "-f", "null", "-").stderr
+    return float(re.findall(r"^\s+I:\s+(\S+) LUFS", report, re.MULTILINE)[-1])
 
 
 def probe(file: Path) -> dict[str, dict[str, Any]]:
@@ -206,6 +216,19 @@ class LiveTestCase(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
         return path
+
+    def set_reel(self, project: Path, **changes: Any) -> None:
+        file = project / "data/reel.json"
+        file.write_text(json.dumps(json.loads(file.read_text(encoding="utf-8")) | changes), encoding="utf-8")
+
+    def assert_target_everywhere(self, project: Path, lufs: float, source: str) -> None:
+        """Render the project and compare the measured film with the target that every command names."""
+        target = f"target {lufs:g} LUFS ({source})"
+        film = project / "out" / f"{project.name}.mp4"
+        self.assertIn(f"[OK] loudness {target}", self.reels("check", project))
+        self.assertIn(target, self.reels("render", project, "--quality", "draft", "--size", "720p"))
+        self.assertIn(target, self.reels("loudness", film))
+        self.assertAlmostEqual(film_loudness(film), lufs, delta=1)
 
     def font(self) -> str:
         source = next((Path(name) for name in SYSTEM_FONTS if Path(name).is_file()), None)

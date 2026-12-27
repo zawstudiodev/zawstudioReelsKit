@@ -10,53 +10,37 @@ from typing import Any
 
 from reelskit import progress
 from reelskit.delivery.video_input import is_turned, video_input
-from reelskit.film.clip_chain import HDR_TRANSFERS, ClipChain, to_bt709
+from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
+from reelskit.film.clip_fill import background, blur_size, on_background
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
 from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
 from reelskit.sound.in_place import IN_PLACE
-from reelskit.standards import HD_MIN_WIDTH, SD_MAX_LINES
 
-WIDE_PRIMARIES = frozenset({"bt2020", "smpte431", "smpte432"})
 COLOR_FILTERS = ("zscale", "tonemap")
 PROGRAMS = ("ffmpeg", "ffprobe")
 SEEK_MARGIN_S = 1.0
 FRAME_SHIFT = 0.2
 MEASURABLE_S = 0.5
-_UNSTATED = frozenset({"unknown", "unspecified", "reserved"})
 _ENTRIES = (
-    "stream=codec_type,width,height,color_space,color_transfer,color_primaries,start_time,duration"
+    f"stream=codec_type,width,height,{COLOR_ENTRIES},start_time,duration"
     ":stream_disposition=attached_pic:stream_side_data=rotation:format=start_time,duration"
 )
 
 
 @dataclass(frozen=True, slots=True)
-class Source:
-    """Facts about a video file. A color tag is None when the file does not state it.
-
-    ``size`` is the stored one, and a ``turned`` picture is shown upright.
-    """
+class Source(VideoColors):
+    """Facts about a video file. ``size`` is the stored one, and a ``turned`` picture is shown upright."""
 
     file: Path
     size: tuple[int, int]
     duration: float
-    matrix: str | None = None
-    primaries: str | None = None
-    transfer: str | None = None
     has_sound: bool = False
     turned: bool = False
 
     @property
     def upright_size(self) -> tuple[int, int]:
         return self.size[::-1] if self.turned else self.size
-
-    @property
-    def is_hdr(self) -> bool:
-        return self.transfer in HDR_TRANSFERS
-
-    @property
-    def has_wide_colors(self) -> bool:
-        return self.is_hdr or self.primaries in WIDE_PRIMARIES
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,10 +78,6 @@ def _duration(file: Path, picture: dict[str, Any], container: dict[str, Any]) ->
     return float(container["duration"]) if "duration" in container else _last_moment(file) - start
 
 
-def _stated(tag: str | None) -> str | None:
-    return None if tag in _UNSTATED else tag
-
-
 def read_source(file: Path) -> Source:
     answer = json.loads(_ask(file, "-show_entries", _ENTRIES, "-of", "json"))
     streams = answer["streams"]
@@ -109,10 +89,8 @@ def read_source(file: Path) -> Source:
         file,
         size=(picture["width"], picture["height"]),
         duration=_duration(file, picture, answer["format"]),
-        matrix=_stated(picture.get("color_space")),
-        primaries=_stated(picture.get("color_primaries")),
-        transfer=_stated(picture.get("color_transfer")),
         has_sound=any(item["codec_type"] == "audio" for item in streams),
+        **stated_colors(picture),
         turned=is_turned(picture),
     )
 
@@ -123,6 +101,12 @@ def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
     if parts and shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, a film with clips needs it")
     return [Part(clip, read_source((root / clip.file).resolve()), frames) for clip, frames in parts]
+
+
+def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
+    """Return the parts with the clips of the scaled film, whose places fit its size."""
+    clips = (scene.clip for scene in spec.scenes if scene.clip is not None)
+    return [replace(part, clip=clip) for part, clip in zip(parts, clips, strict=True)]
 
 
 def _opened_at(clip: Clip) -> float:
@@ -197,18 +181,9 @@ def _place(frames: range) -> list[str]:
     ]
 
 
-def _color_tags(source: Source) -> list[str]:
-    """Add the tags that a file leaves out, as players do: BT.2020 for HDR, BT.601 for a small picture, else BT.709."""
-    wide = source.is_hdr or source.primaries == "bt2020"
-    lines, width = sorted(source.size)
-    small = lines <= SD_MAX_LINES and width < HD_MIN_WIDTH
-    guesses = (
-        ("colorspace", source.matrix, "bt2020nc" if wide else "smpte170m" if small else "bt709"),
-        ("color_primaries", source.primaries, "bt2020" if wide else "bt709"),
-        ("color_trc", source.transfer, "bt709"),
-    )
-    missing = [f"{name}={guess}" for name, tag, guess in guesses if tag is None]
-    return [f"setparams={':'.join(missing)}"] if missing else []
+def video_colors(source: Source) -> list[str]:
+    """Return the filters that give a video the colors of a film. Usual colors stay as they are and only get tags."""
+    return [*missing_tags(source, source.size), *to_bt709(source)]
 
 
 def _fit(fit: str, size: tuple[int, int]) -> list[str]:
@@ -220,14 +195,21 @@ def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     return [scale, f"crop={width}:{height}"] if fit == "cover" else [scale]
 
 
+def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[str]:
+    """Scale the clip into the place below its ``y``, and put it on its background when it has a ``fill``."""
+    picture = _fit(clip.fit, (size[0], size[1] - (clip.y or 0)))
+    if clip.fill is None:
+        return picture
+    cover = _fit("cover", blur_size(size) if clip.fill == "blur" else size)
+    return [on_background(clip, picture, background(clip, cover, size, fps, number), number)]
+
+
 def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
-    source = part.source
-    conversion = to_bt709(is_hdr=source.is_hdr) if source.has_wide_colors else []
     return ClipChain(
         frame_rate=_frame_rate(part, fps),
-        colors=[*_color_tags(source), *conversion],
+        colors=video_colors(part.source),
         stabilize=transform(_moves_file(number)) if part.plan is not None else (),
-        fit=_fit(part.clip.fit, size),
+        fit=_filled(part.clip, size, fps, number),
     )
 
 
@@ -240,8 +222,9 @@ def chains(parts: Sequence[Part], first_input: int, size: tuple[int, int], fps: 
 
 
 def layers(parts: Sequence[Part]) -> list[str]:
-    """Return the filters that paint the videos in the middle of the frame."""
-    return [f"[clip{index}]overlay=x=(W-w)/2:y=(H-h)/2:eof_action=pass:format=rgb" for index, _ in enumerate(parts)]
+    """Return the filters that paint the videos in the frame. A filled clip is already as large as the frame."""
+    tops = ["0" if part.clip.fill else part.clip.top for part in parts]
+    return [f"[clip{index}]overlay=x=(W-w)/2:y={top}:eof_action=pass:format=rgb" for index, top in enumerate(tops)]
 
 
 def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
@@ -314,6 +297,7 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
                 found = _source_problems(scene, scene.clip, read_source(file), spec.fps)
             except ValueError as error:
                 found = [str(error)]
+        found += scene.clip.problems(root, spec.size[1])
         problems += [f"scene {index}: {problem}" for problem in found]
     return problems
 

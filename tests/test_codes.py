@@ -37,6 +37,7 @@ from reelskit.sound.loudness import NoSoundTrackError
 from support import ROOT, scene, tiny_font, touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+HAS_SOUND = HAS_NUMPY and importlib.util.find_spec("scipy") is not None
 ROW = re.compile(r"^\| `([a-z_.]+)` \| (.+) \|$", re.MULTILINE)
 PROJECT = Path("reel")
 FILM: dict[str, Any] = {
@@ -70,6 +71,8 @@ QUOTED = (
     ("name.unknown", "reel.json: unknown platform '{}'. Available: all, instagram, tiktok, youtube"),
     ("json.unknown_field", "reel.json: unknown fields: {}"),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
+    ("film.color", "film.json: scenes item 1: clip: invalid fill_end_color: {}"),
+    ("clip.setting", "film.json: scenes item 1: clip: unknown fill '{}', use one of: blur, color, gradient, image"),
     ("composition.provider", "film.json: composition needs the provider 'hyperframes', not '{}'"),
     ("scene.time", "film.json: scenes item 1: scene '{}': start must be lower than end"),
     ("captions.no_time", "caption 2, after 0:01.000: text without a time: '{}'"),
@@ -135,6 +138,7 @@ NAMED = (
         "{}: its frame rate changes around 30 fps, so the render converts it to the fps of the film and keeps the "
         "sound in place",
     ),
+    ("footage.hdr", "{} is HDR, it will be converted to the normal colors of the film"),
     ("footage.soft_crop", "{}: a full-screen vertical crop is enlarged 1.8 times and looks soft"),
     ("captions.encoding", "{} was read as Windows-1250. Check the special characters."),
     ("assets.path", "{}: asset path is not allowed: ../song.wav"),
@@ -147,6 +151,8 @@ NAMED = (
     ("skills.no_description", "{}: missing description"),
     ("skills.own_folder", "{} was not created by a sync, rename or remove it first"),
     ("clip.unreadable", "{} is damaged, not fully copied or not a video"),
+    ("clip.missing", "film.json: scene 1: missing fill image: {} (put it in work/assets/photos)"),
+    ("clip.fill_image", "cannot read the fill image {}, save it as PNG"),
     (
         "clip.weaker_stabilizer",
         "{}: stabilized, zoom 25%, strength 0.32 instead of 0.50, because more would cut off too much. "
@@ -304,7 +310,7 @@ class RealMessagesTests(unittest.TestCase):
     def test_project_configuration(self) -> None:
         self.assert_check(
             (
-                ({"film": FILM}, ["project.valid"]),
+                ({"film": FILM}, ["loudness.target", "project.valid"]),
                 ({}, ["film.missing", "project.valid"]),
                 ({"reel": None}, ["file.missing"]),
                 ({"reel": "{"}, ["json.syntax"]),
@@ -314,6 +320,9 @@ class RealMessagesTests(unittest.TestCase):
                 ({"reel": REEL | {"platform": "vimeo", "quality": "best"}}, ["name.unknown", "name.unknown"]),
                 ({"reel": REEL | {"resolution": "9k", "content": "x"}}, ["name.unknown", "name.unknown"]),
                 ({"reel": REEL | {"duration_s": 500}}, ["setting.duration"]),
+                ({"reel": REEL | {"target_lufs": 0}}, ["setting.loudness"]),
+                ({"reel": REEL | {"target_lufs": "-16"}}, ["json.wrong_type"]),
+                ({"reel": REEL | {"loudness_lufs": -16}}, ["setting.no_effect", "film.missing", "project.valid"]),
                 ({"reel": REEL | {"slug": 1, "qualty": "draft"}}, ["json.unknown_field", "json.wrong_type"]),
                 ({"reel": REEL | {"fsp": 1, "one": 2}}, ["json.unknown_field", "json.unknown_field"]),
             )
@@ -370,6 +379,7 @@ class RealMessagesTests(unittest.TestCase):
                 ({"motion": MOTION | {"fps": 0, "duration": 0}}, ["setting.duration", "setting.fps"]),
                 ({"motion": MOTION | {"samples": 0, "shutter": 2}}, ["setting.motion_blur"] * 2),
                 ({"motion": MOTION | {"audio_lufs": 0}}, ["setting.loudness"]),
+                ({"motion": MOTION | {"audio_lufs": -16, "target_lufs": -16}}, ["setting.loudness"]),
             )
         )
 
@@ -384,13 +394,17 @@ class RealMessagesTests(unittest.TestCase):
                 ({"film": FILM | {"size": [720, 1280]}}, ["setting.layout_size"]),
                 ({"film": FILM | {"size": [720]}}, ["json.wrong_type"]),
                 ({"film": FILM | {"audio_lufs": 0}}, ["setting.loudness"]),
+                ({"film": FILM | {"target_lufs": 0}}, ["setting.loudness"]),
                 ({"film": FILM | {"duration_s": 1}}, ["setting.duration", "scene.after_film"]),
                 ({"film": FILM | {"scenes": []}}, ["film.no_scenes"]),
                 ({"film": FILM | {"background": "red"}}, ["film.color"]),
                 ({"film": FILM | {"font": "none.ttf"}}, ["font.missing"]),
                 ({"film": FILM | {"logo": "none.png"}}, ["logo.missing"]),
                 ({"film": FILM | {"audio": {"file": "none.wav"}}}, ["audio.missing"]),
-                ({"film": FILM | {"audio": {"file": "song.wav"}}}, ["audio.license", "project.valid"]),
+                (
+                    {"film": FILM | {"audio": {"file": "song.wav"}}},
+                    ["audio.license", "loudness.target", "project.valid"],
+                ),
                 ({"film": FILM | {"audio": {"file": "song.wav", "volume": 2}}}, ["audio.volume"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "start_s": -1}}}, ["audio.time"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "fade_in_s": 9}}}, ["audio.fades"]),
@@ -421,11 +435,27 @@ class RealMessagesTests(unittest.TestCase):
             film = FILM | {"logo": "logo.png", "scenes": [scene(size=90, y=900) | changes]}
             self.assert_check([({"film": film}, [code])])
         overlap = FILM | {"scenes": [scene(size=90, y=900), scene(size=90, y=910)]}
-        self.assert_check([({"film": overlap}, ["scene.overlap", "project.valid"])])
+        self.assert_check([({"film": overlap}, ["scene.overlap", "loudness.target", "project.valid"])])
         self.write(film=FILM | {"scenes": [scene(logo=logo)]})
         self.assertEqual(self.codes("render", PROJECT), ["logo.missing", "logo.outside"])
         touch(Path("main.ttf"), b"not a font")
-        self.assert_check([({"film": FILM}, ["font.not_checked", "project.valid"])])
+        self.assert_check([({"film": FILM}, ["font.not_checked", "loudness.target", "project.valid"])])
+
+    def test_space_around_a_clip(self) -> None:
+        clip = {"file": "none.mp4", "fit": "contain"}
+        for fill, codes in (
+            ({"fill": "image", "fill_image": "none.jpg"}, ["clip.missing", "clip.missing"]),
+            ({"y": 1800}, ["clip.missing", "clip.place"]),
+            ({"fit": "cover", "fill": "blur"}, ["clip.setting"]),
+            ({"fill": "black"}, ["clip.setting"]),
+            ({"fill": "blur", "fill_color": "#FF3B30"}, ["clip.setting"]),
+            ({"fill_image": "none.jpg", "fill_color": "#FF3B30"}, ["clip.setting"]),
+            ({"fill": "gradient"}, ["clip.setting"]),
+            ({"fill": "image"}, ["clip.setting"]),
+            ({"fill": "color", "fill_color": "red"}, ["film.color"]),
+            ({"y": "top"}, ["json.wrong_type"]),
+        ):
+            self.assert_check([({"film": FILM | {"scenes": [scene(size=90, y=900, clip=clip | fill)]}}, codes)])
 
     def test_captions(self) -> None:
         self.assertEqual(self.codes("captions", "none"), ["project.missing"])
@@ -534,6 +564,7 @@ class RealMessagesTests(unittest.TestCase):
             (["cover", PROJECT, "--at", "1", "--out", "cover.txt"], "output.file_type"),
             (["recommend", "none"], "project.missing"),
             (["loudness", "none.mp4"], "file.missing"),
+            (["loudness", "none.mp4", "--target", "-3"], "argument.invalid"),
             (["init", "Wrong Name"], "project.slug"),
             (["init", "reel", "--projects-root", "."], "project.exists"),
             (["--help"], "command.help"),
@@ -546,13 +577,13 @@ class RealMessagesTests(unittest.TestCase):
 
     def test_recommendation(self) -> None:
         soft = Clip("soft.mov", 640, 360, 60, 30, 1.0)
-        phone = Clip("phone.mov", 1080, 1920, 60, 25, 24, 30)
+        phone = Clip("phone.mov", 1080, 1920, 60, 25, 24, 30, is_hdr=True)
         footage = Footage((soft, phone), ("footage/empty.mp4 is left out of the recommendation: the file is empty",))
         self.write(reel=REEL | {"platform": "instagram", "resolution": "4k"})
         with mock.patch("reelskit.delivery.settings.scan", return_value=footage):
             found = self.codes("recommend", PROJECT)
         self.assertNotIn(GENERAL, found)
-        clips = {"footage.few_frames", "footage.changing_rate", "footage.soft_crop", "footage.skipped"}
+        clips = {f"footage.{name}" for name in ("few_frames", "changing_rate", "hdr", "soft_crop", "skipped")}
         self.assertLessEqual(clips, set(found))
         self.assertLessEqual({"platform.width", "platform.bitrate", "recommend.reason", "recommend.choose"}, set(found))
 
@@ -601,6 +632,7 @@ class RealMessagesTests(unittest.TestCase):
         self.codes("init", "other")
         self.assertEqual(self.codes("list", "--failed"), ["project.none", "project.not_checked"])
 
+    @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
     def test_beats(self) -> None:
         song = {"audio": {"file": "song.wav"}}
         scenes = {"scenes": [scene(end=1.9, size=90, y=900), scene(start=1.9, end=4, size=90, y=900)]}
@@ -611,7 +643,7 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("beats", PROJECT), ["beats.no_music"])
         self.assertEqual(self.codes("beats", PROJECT, "--yes"), ["argument.no_effect"])
         self.assertEqual(self.codes("beats", PROJECT, "--snap", "--limit", "0"), ["argument.invalid"])
-        self.assertEqual(self.codes("check", PROJECT, "--beats"), ["beats.missing"])
+        self.assertEqual(self.codes("check", PROJECT, "--beats"), ["loudness.target", "beats.missing"])
         self.write(film=FILM | scenes | song)
         found = beats.Found(beats.BeatFile("song.wav", 60, (1, 2, 3), (1,)), 0, 4, 0.5, 1)
         with mock.patch("reelskit.project.beats.find", return_value=found):
@@ -627,7 +659,7 @@ class RealMessagesTests(unittest.TestCase):
 
     def test_deep_check(self) -> None:
         self.write(film=FILM)
-        self.assertEqual(self.codes("check", PROJECT, "--deep"), ["text.no_page", "project.valid"])
+        self.assertEqual(self.codes("check", PROJECT, "--deep"), ["loudness.target", "text.no_page", "project.valid"])
         self.write(film=None, motion=MOTION)
         outside, inside = (safe_area.TextBox("/0", "Order today", left, 300, 800, 600) for left in (100, 200))
         many = [replace(outside, element=f"/{number}") for number in range(12)]
