@@ -41,7 +41,7 @@ from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
-from reelskit.project.config import film_length, length_notes
+from reelskit.project.config import film_length, length_notes, target_notes
 from reelskit.project.loudness_target import after_volume, loudness_target, with_target
 from reelskit.project.params import Chosen, Given
 from reelskit.project.results import claim_results, project_name, results_place
@@ -319,7 +319,8 @@ def run(args: argparse.Namespace) -> int:
     out = _output(args, params.choose(args, path))
     require_type(out, ".mp4")
     settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio))
-    for problem in (*settings.footage_warnings, *cut_freshness.notes(project)):
+    off_target = [] if _is_preview(args) else target_notes(project)
+    for problem in (*settings.footage_warnings, *cut_freshness.notes(project), *off_target):
         console.warning(problem)
     console.provide(project=project, film_file=path)
     console.show(f"Settings: {settings}", settings=json_data.render_settings(settings))

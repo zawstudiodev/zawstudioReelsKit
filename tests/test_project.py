@@ -13,7 +13,7 @@ from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
 from reelskit.project import captions
 from reelskit.project import scaffold as scaffolding
 from reelskit.project.assets import AssetRecord, load_manifest, save_manifest
-from reelskit.project.config import check_project, default_config, length_notes, validate_config, warnings
+from reelskit.project.config import check_project, default_config, length_notes, target_notes, validate_config, warnings
 from reelskit.project.margins import Element, covered, violations
 from reelskit.project.params import Entry
 from reelskit.project.scaffold import CLONED_SAMPLE, FOLDERS, PACKED_SAMPLE, run_folder, sample_folder, scaffold
@@ -386,6 +386,29 @@ class ConfigTests(unittest.TestCase):
                     film = {"duration": 4 + difference} | ({"fps": engine_fps} if engine_fps else {})
                     touch(self.project / "data" / "motion.json", json.dumps(film).encode())
                     self.assertEqual(len(warnings(self.project)), expected)
+
+    def test_target_length_warns_only_above_one_second(self) -> None:
+        for length, side in ((16, None), (14, None), (16.1, "longer"), (13.9, "shorter")):
+            with self.subTest(length=length):
+                self.configure(duration_s=length, target_seconds=15)
+                touch(self.project / "data" / "motion.json", json.dumps({"duration": length}).encode())
+                (self.project / "data" / "film.json").unlink(missing_ok=True)
+                expected = (
+                    f"the film lasts {length:g} s, {side} than target_seconds in reel.json (15 s) by more than 1 s"
+                )
+                self.assertEqual(warnings(self.project).count(expected), 1 if side else 0)
+                self.assertEqual(len(target_notes(self.project)), 1 if side else 0)
+
+    def test_target_length_uses_the_film_file(self) -> None:
+        self.configure(duration_s=15, target_seconds=15)
+        touch(self.project / "data" / "motion.json", b'{"duration": 30}')
+        self.assertIn("the film lasts 30 s", target_notes(self.project)[0])
+
+    def test_wrong_target_length_is_a_problem(self) -> None:
+        for value in ("15", 0, 181):
+            with self.subTest(value=value):
+                self.configure(target_seconds=value)
+                self.assertIn("reel.json: target_seconds must be a number from 3 to 180", check_project(self.project))
 
     def test_lengths_are_not_compared_without_a_second_place(self) -> None:
         self.assertEqual(warnings(self.project), [])

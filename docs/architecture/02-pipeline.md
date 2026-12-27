@@ -332,6 +332,7 @@ The workflow `pages.yml` can publish the schemas on the project page. The number
 | `keep_versions` | no | `true` saves every whole film in `standard` or `master` quality as a [version](#earlier-versions-of-a-film), default `false` |
 | `loop` | no | `true` checks after each full render if the film [loops smoothly](#a-film-that-loops), default `false` |
 | `duration_s` | yes | from 3 to 180 s |
+| `target_seconds` | no | wanted length, from 3 to 180 s; `reels check` and `reels render` warn when the film is more than 1 s longer or shorter |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
 | `lines` | no | list of texts, a note for you and your agent; no command reads it |
 | `allowed_parts` | no | black, frozen or silent parts that belong in the film, see [below](#checks-after-a-render) |
