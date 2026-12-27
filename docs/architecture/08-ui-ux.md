@@ -288,6 +288,10 @@ A new command needs no code for this, because every message that it prints with 
 | `project.damaged` | `the project my-film is damaged: missing file: data/reel.json` |
 | `project.check_failed` | `` my-film: 2 problems in the last check, run `reels check work/projects/my-film` `` |
 | `project.render_failed` | `my-film: the last render failed: engine error` |
+| `project.from_script` | `` It has a text film of 4 scenes, 9 s. Next steps:\n1. run `reels check work/projects/my-film` `` |
+| `project.no_name` | `` name the new project, for example `reels init my-first-film` `` |
+| `script.empty` | `the script script.md has no text, write a heading or a paragraph` |
+| `script.too_long` | `the script script.md needs 200 s of reading and a film takes at most 180 s, shorten it` |
 | `project.none` | `` No projects in work/projects. Create one with `reels init my-first-film`, or open a terminal in the folder that holds work/. `` |
 | `project.not_checked` | `` 1 of them have no valid check, run `reels list` to see them. `` |
 | `project.status` | `the status of my-film is approved` |

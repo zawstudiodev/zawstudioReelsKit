@@ -199,6 +199,10 @@ CATALOGUE = (
     ("project.damaged", r"^the project .+ is damaged: .*$"),
     ("project.check_failed", r": [\w ]*in the last check, run `reels check .+`$"),
     ("project.render_failed", r": the last render failed: [\w ]*$"),
+    ("project.from_script", r"^It has a text film of \d+ scenes, .+ s\. Next steps:"),
+    ("project.no_name", r"^name the new project, for example "),
+    ("script.empty", r"^the script .+ has no text, write a heading or a paragraph$"),
+    ("script.too_long", r"^the script .+ needs \d+ s of reading and a film takes at most \d+ s, shorten it$"),
     (
         "project.none",
         r"^No (projects in .+\. Create one with .+|failed projects in \d+\.|projects with the status \w+ in \d+\.)$",

@@ -16,6 +16,7 @@ flowchart LR
 | `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
+| `reels init --from-script script.md` | start | creates a text film with one scene per heading or paragraph, see [a film from a script](#a-film-from-a-script) |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
 | `reels check --all` | configuration | checks every project in `work/projects`, one line for each with its first problem, and ends with `1` when one fails |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
@@ -738,6 +739,23 @@ A composition is drawn by [HyperFrames](03-providers.md#hyperframes-optional-tes
 `reels frames <folder> --every 1s` saves separate PNG files instead of a sheet: the frame at 0 s and after every full interval, with its time in the name, such as `frame-002.000s.png`.
 The files go to `out/frames/`, or to the folder given with `--out`. A film from `motion.json` is drawn at 1080p without motion blur, a text film in the size of its layout.
 One run saves at most 600 frames. `--every` does not work together with `--at` or `--zones`. Pictures of an earlier run are never removed, and a `[WARN]` counts them.
+
+## A film from a script
+
+`reels init --from-script script.md` creates a project with a text film made from a Markdown or plain text file, instead of the sample animation.
+The name of the project is the name of the file, or write it after `init`.
+
+| In the script | In the film |
+|---|---|
+| a heading | a scene of its own with larger text |
+| a paragraph or a list item | a scene of its own |
+| the signs of Markdown, such as `**` and links | left out, the words stay |
+| front matter, comments, code blocks, pictures and rules | left out |
+
+A scene lasts as long as its text takes to read at the [reading speed of captions](#datacaptionsjson), at least 1.5 s.
+The text stands in the middle and is broken into lines. The font is the first font of the [brand theme](09-store-assets.md#brand-theme),
+or else the first font file in `work/assets/fonts`. Without any, add one and name it as `font` in `data/film.json`.
+A very long paragraph can be too tall for the frame, then `reels check` says so and you split it with an empty line.
 
 ## `data/film.json`
 
