@@ -549,6 +549,22 @@ class RenderEventTests(unittest.TestCase):
         details = events[-1]["properties"]
         self.assertEqual((details["preview"], details["from"], details["to"]), (True, 1, 3))
 
+    def test_film_is_opened_only_on_request(self) -> None:
+        with mock.patch("reelskit.cli.render.open_file") as opened:
+            self.render(lambda *arguments: touch(arguments[2]))
+            opened.assert_not_called()
+            self.render(lambda *arguments: touch(arguments[2]), "--open")
+        opened.assert_called_once_with(self.job.call_args.args[2])
+
+    def test_film_that_cannot_be_opened_keeps_the_render_successful(self) -> None:
+        with (
+            mock.patch("reelskit.cli.render.open_file", side_effect=OSError("no program")),
+            contextlib.redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.render(lambda *arguments: touch(arguments[2]), "--open")
+        self.assertEqual(self.code, 0)
+        self.assertIn("[WARN] the film was not opened: no program", errors.getvalue())
+
     def test_checks_are_the_last_stage_of_a_whole_film(self) -> None:
         for options, expected in (((), 1), (("--from", "1", "--to", "3"), 0)):
             with self.subTest(options=options), contextlib.redirect_stdout(io.StringIO()) as output:

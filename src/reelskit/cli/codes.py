@@ -478,6 +478,8 @@ CATALOGUE = (
     ("moment.short", r"^\S+ to \S+ s is shorter than one frame$"),
     ("render.preview", r"^file size, picture and loudness are checked only for the whole film"),
     ("render.done", r"^rendered: (?P<file>[^\n]+)"),
+    ("render.opened", r"^opened the film with its default program: "),
+    ("render.not_opened", r"^the film was not opened: "),
     ("render.file_size", r"^file size .+ MB \("),
     ("export.folder", r"^the export needs the folder .+, but a file has this name\. Rename the file$"),
     ("export.cover_moment", r"^the cover shows the film at \S+ s, choose another moment with --cover-at SECOND\.$"),
