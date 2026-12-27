@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 from typing import Any
-from unittest import mock
+from unittest.mock import patch
 
 from reelskit.film.providers import FfmpegProvider
 from reelskit.motion.safe_area import Moment, TextBox
@@ -15,7 +15,7 @@ SCENES = [scene(start=0, end=2, y=1800, text="Low"), scene(start=2, end=4, y=700
 class CoverTestCase(ParamsTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.enterContext(mock.patch("reelskit.delivery.stills.export", side_effect=lambda _, out, **__: touch(out)))
+        self.enterContext(patch("reelskit.delivery.stills.export", side_effect=lambda _, out, **__: touch(out)))
 
     def cover(self, second: str) -> str:
         return self.run_film("cover", "--at", second, "--platform", "tiktok")
@@ -27,8 +27,8 @@ class TextFilmCoverTests(CoverTestCase):
         (PROJECT / "data" / "motion.json").unlink()
         touch(Path("Main.ttf"))
         self.write()
-        self.enterContext(mock.patch.object(FfmpegProvider, "available", return_value=True))
-        self.enterContext(mock.patch.object(FfmpegProvider, "still", side_effect=self.draw_still))
+        self.enterContext(patch.object(FfmpegProvider, "available", return_value=True))
+        self.enterContext(patch.object(FfmpegProvider, "still", side_effect=self.draw_still))
 
     @staticmethod
     def draw_still(*arguments: Any) -> None:
@@ -57,7 +57,7 @@ class TextFilmCoverTests(CoverTestCase):
 class AnimatedFilmCoverTests(CoverTestCase):
     def test_covered_text_of_the_page_is_named(self) -> None:
         moment = Moment(1, (TextBox("title", "Sale", 200, 1800, 600, 1900),))
-        with mock.patch("reelskit.cli.safe_area.survey", return_value=moment):
+        with patch("reelskit.cli.safe_area.survey", return_value=moment):
             self.assertIn('"Sale" leaves the safe area', self.cover("1"))
 
 
