@@ -133,6 +133,12 @@ CATALOGUE = (
             r"|language must be a language code, .+|output (must be a folder, |cannot start with ).+)$"
         ),
     ),
+    ("config.saved", r"^\w+ = .+ saved in (?P<file>reels\.toml)$"),
+    ("config.usage", r"^(write `reels config set KEY VALUE`, |give one project folder, or write )"),
+    (
+        "config.edit_by_hand",
+        rf"^{_TOML}(\w+ cannot be changed without damage to the file, change it by hand|is a link, .+)$",
+    ),
     ("config.output_folder", rf"^{_TOML}output puts the results of .+ between its own files, choose another folder$"),
     (
         "config.output_taken",

@@ -89,6 +89,14 @@ folder: `%USERPROFILE%` on Windows, `~` on macOS and Linux. The first of these t
 4. `reels.toml` in your user folder,
 5. the built-in value.
 
+`reels config set <name> <value>` checks the name and the value and saves them in `reels.toml` of the folder where `reels`
+runs, and creates the file when it is missing. Other lines and comments stay. It does not change the file in your user folder.
+
+```sh
+reels config set quality draft
+reels config set workers 4
+```
+
 `reels config` shows every value with its source, and `reels config work/projects/<slug>` also reads the file of that project:
 
 ```text

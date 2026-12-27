@@ -23,6 +23,7 @@ flowchart LR
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
+| `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |

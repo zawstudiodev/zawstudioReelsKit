@@ -130,6 +130,7 @@ reels render examples/animated-film
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
+| `reels config set <key> <value>` | checks and saves a default in `reels.toml`, such as `quality draft` |
 | `reels theme show` | shows the colors, fonts and other values of your brand |
 | `reels theme export <file>` | saves the theme to a file for another folder or computer |
 | `reels theme import <file>` | saves the colors and fonts of your brand for all films |
