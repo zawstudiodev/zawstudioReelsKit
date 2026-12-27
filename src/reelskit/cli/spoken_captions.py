@@ -20,8 +20,8 @@ def add_options(command: argparse.ArgumentParser) -> None:
 
 def refuse_wrong_options(args: argparse.Namespace) -> None:
     if args.from_audio is None:
-        if speech.requested(args):
-            raise ValueError("--model, --language and --yes work only with --from-audio")
+        if args.yes or args.model is not None or (args.language is not None and not args.export):
+            raise ValueError("--model, --language and --yes work only with --from-audio, --language also with --export")
     elif args.file is not None or caption_edit.requested(args):
         raise ValueError("--from-audio works alone: import a file or change the saved captions in another step")
 

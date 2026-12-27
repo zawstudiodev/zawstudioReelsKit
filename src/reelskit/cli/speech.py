@@ -11,7 +11,7 @@ from reelskit.sound.speech import uses_filter
 
 
 def _language(text: str) -> str:
-    if not re.fullmatch("[a-z]{2,3}", text):
+    if not re.fullmatch("[a-z]{2,3}(-[A-Za-z0-9]+)*", text):
         raise argparse.ArgumentTypeError(f"must be a language code such as en or pl, not '{text}'")
     return text
 
@@ -24,10 +24,6 @@ def add_options(command: argparse.ArgumentParser) -> None:
     )
     command.add_argument("--language", type=_language, help="language of the recording, such as en (default: found)")
     command.add_argument("--yes", action="store_true", help="download a missing speech model without a question")
-
-
-def requested(args: argparse.Namespace) -> bool:
-    return args.yes or any(value is not None for value in (args.model, args.language))
 
 
 def prepare(name: str, *, agreed: bool) -> bool:

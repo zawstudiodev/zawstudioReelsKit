@@ -43,6 +43,30 @@ class FfmpegTests(unittest.TestCase):
                 self.assertIn(program, finding.fix)
 
 
+class StabilizeTests(unittest.TestCase):
+    def check(self, filters: str, program: str | None = "ffmpeg") -> Finding:
+        with (
+            mock.patch("reelskit.doctor.subprocess.run", return_value=mock.Mock(stdout=filters)),
+            mock.patch("reelskit.doctor.shutil.which", return_value=program),
+        ):
+            return doctor.check_stabilizing("darwin")
+
+    def test_build_with_both_filters_can_steady_a_clip(self) -> None:
+        finding = self.check(" ... vidstabdetect     V->V       A.\n ... vidstabtransform  V->V       B.\n")
+        self.assertEqual((finding.ok, finding.message), (True, "ffmpeg can steady shaky clips"))
+
+    def test_missing_filter_is_named_and_no_failure(self) -> None:
+        for filters, program, missing in (
+            (" ... vidstabdetect     V->V       A.\n", "ffmpeg", "vidstabtransform"),
+            ("", None, "vidstabdetect and vidstabtransform"),
+        ):
+            with self.subTest(missing=missing):
+                finding = self.check(filters, program)
+                self.assertEqual((finding.ok, finding.optional), (False, True))
+                self.assertEqual(finding.message, f"ffmpeg has no {missing}")
+                self.assertIn("ffmpeg-full", finding.fix)
+
+
 class SpeechTests(unittest.TestCase):
     """Captions from a recording need one of two optional ways, so nothing here stops another engine."""
 
@@ -101,6 +125,7 @@ class EnvironmentTests(unittest.TestCase):
         self.enterContext(mock.patch.object(Path, "cwd", return_value=root / "subdir" / ".."))
         self.enterContext(mock.patch.object(render, "__file__", str(root / "src/reelskit/motion/render.py")))
         self.assertEqual(render.packages_fix(), 'python -m pip install -e ".[motion]"')
+        self.assertEqual(render.packages_fix("scenes"), 'python -m pip install -e ".[scenes]"')
 
     def test_write_access_leaves_nothing_behind(self) -> None:
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
