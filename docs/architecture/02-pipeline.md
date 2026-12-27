@@ -49,6 +49,7 @@ flowchart LR
 | `reels notes <folder> notes.json` | review | checks and prints the notes that a client saved on that page |
 | `reels loudness <file>` | sound | measures loudness, true peak and loudness range, and names the loudest and quietest moments, see [Loudness report](#loudness-report) |
 | `reels wave <folder>` | sound | saves the sound with scene changes, captions, beats and places to check as `out/wave.png` |
+| `reels audio <folder>` | sound | saves [only the sound](#sound-without-the-picture) of the finished film as `out/<name>.wav` or `.m4a` |
 | `reels sfx list` | sound | lists the [built-in sound effects](#built-in-sound-effects) and the moments that they fit |
 | `reels sfx play <name>` | sound | plays an effect on this computer; `--seed 1 2 3` plays three variants of it |
 | `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/kit/` of the project |
@@ -226,6 +227,20 @@ Since version 1: changed data/film.json, added film/logo.svg
 
 The usual file and the newest version are one file on the disk with two names when the file system allows it, and two copies otherwise.
 `reels render` never writes into an old file, so it cannot change a version. Another program that edits `out/my-film.mp4` in place changes the newest version too, and `reels versions` then prints `[WARN]`. Edit a copy instead.
+
+## Sound without the picture
+
+`reels audio <folder>` saves the sound of the finished film, for example for a podcast teaser or a check of the voice.
+Render the film first, because the command reads `out/<name>.mp4` and renders nothing. It needs ffmpeg.
+
+```text
+reels audio work/projects/my-film                 out/my-film.wav
+reels audio work/projects/my-film --format m4a    out/my-film.m4a
+```
+
+WAV is 16-bit and large. M4A holds the AAC sound of the film as it is, so it is small and loses nothing more. With
+`--out` the file goes where you choose, and its ending chooses the format. For the voice, the music and the effects in
+separate files, use [sound stems](#sound-stems).
 
 ## Sound stems
 
