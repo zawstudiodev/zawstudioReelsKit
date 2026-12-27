@@ -22,6 +22,7 @@ flowchart LR
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
+| `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -132,6 +133,21 @@ old: the project changed after this render or check, so do it again.
 The command ends with `0` also when a project is damaged or failed, with `--failed` too. Use `reels check <folder>` or `reels check --all` when a script needs an exit code.
 For a program, `reels list --json` gives the same facts with full names and times, see [JSON output](08-ui-ux.md#json-output).
 A name that does not fit in the window loses its middle: `a-very-long-...k-version-2`. Outside of a terminal the table has at most 80 columns.
+
+## Search in captions
+
+`reels search "follow us"` shows in which film a sentence was used:
+
+```text
+Project      Time      Line
+-----------  --------  -------------------------
+summer-sale  0:12.400  Follow us for the next one
+```
+
+It reads `data/captions.json` of every project in `work/projects/`, or the file that `captions` in its `film.json` names.
+Upper and lower case count as the same, and so do line breaks and spaces. The text must stand in one caption, and texts
+that are written in `film.json` or in a film page are not searched. `--projects-root <folder>` searches another folder.
+A project with a damaged caption file is named with a `[WARN]` and the others are searched.
 
 ## Cleaning up
 
