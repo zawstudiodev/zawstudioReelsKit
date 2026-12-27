@@ -19,7 +19,10 @@ def _events(args: argparse.Namespace) -> int:
     checked = log.read_checked()
     for number in checked.damaged_lines:
         console.warning(f"{workspace.EVENTS.as_posix()}, line {number}: not a complete event, skipped")
-    records = checked.records[-args.last :]
+    records = checked.records
+    if args.project is not None:
+        records = [record for record in records if record.get("project") == args.project]
+    records = records[-args.last :]
     lines = [json.dumps(record, ensure_ascii=False) for record in records]
     console.show("\n".join(lines) or "No events.", events=records)
     return 0
@@ -44,7 +47,8 @@ def _serve(args: argparse.Namespace) -> int:
 
 def register(commands: Commands) -> None:
     events = commands.add_parser("events", help="show the latest analytics events")
-    events.add_argument("--last", type=positive, default=20)
+    events.add_argument("--last", type=positive, default=20, help="number of events (default: 20)")
+    events.add_argument("--project", metavar="NAME", help="show only the events of this project")
     events.set_defaults(handler=_events)
 
     webhook = commands.add_parser("webhook", help="webhooks").add_subparsers(dest="action", required=True)

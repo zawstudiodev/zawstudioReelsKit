@@ -59,7 +59,7 @@ flowchart LR
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |
 | `reels credits <folder>` | publishing | writes the [credits](09-store-assets.md#credits-of-a-film) and licenses of the files that the film uses; stops when a license or its author is missing |
-| `reels events --last N` | analytics | shows the latest events |
+| `reels events --last N --project NAME` | analytics | shows the latest events, with `--project` only those of the project with this folder name |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
 | `reels completion <shell>` | info | prints a script that [completes commands with Tab](#completion-with-tab) in bash, zsh, fish or PowerShell |

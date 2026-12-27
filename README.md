@@ -150,7 +150,7 @@ reels render examples/animated-film
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
-| `reels events` | shows the latest local events |
+| `reels events` | shows the latest local events, of one project with `--project` |
 | `reels webhook serve` | starts the local webhook receiver |
 | `reels ci` | runs all project checks |
 | `reels version` | shows the version |

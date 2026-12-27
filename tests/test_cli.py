@@ -401,6 +401,18 @@ class CommandTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             main(["events", "--last", "0"])
 
+    def test_events_of_one_project_are_picked_before_the_number(self) -> None:
+        log = EventLog(workspace.EVENTS)
+        for name, project in (("render_started", "one"), ("render_finished", "one"), ("render_started", "two")):
+            log.append(Event(name, project))
+        self.assertEqual(main(["events", "--project", "one", "--last", "1"]), 0)
+        self.assertEqual(json.loads(self.output.getvalue())["event"], "render_finished")
+
+    def test_events_of_an_unknown_project_are_none(self) -> None:
+        EventLog(workspace.EVENTS).append(Event("render_started", "one"))
+        self.assertEqual(main(["events", "--project", "on"]), 0)
+        self.assertEqual(self.output.getvalue(), "No events.\n")
+
     def test_events_show_the_good_lines_and_warn_about_a_damaged_one(self) -> None:
         log = EventLog(workspace.EVENTS)
         log.append(Event("render_started", "first"))
