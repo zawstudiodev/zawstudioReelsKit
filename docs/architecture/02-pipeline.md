@@ -937,6 +937,7 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 |---|---|
 | `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
 | `from_s` | the second of the video at which the scene starts, default 0 |
+| `hold` | seconds at the end of the scene that keep one picture without the sound of the video, for example for a call to action, default 0. A clip that is up to this much shorter than its scene then fills it |
 | `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
 | `y` | only with `contain`: the top of the video in the frame, from 0 to 1720; without it the video stands in the middle |
@@ -969,7 +970,7 @@ A quiet recording is raised together with its noise. The render stops when the u
 | no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
 
 ```text
-[FAIL] film.json: scene 2: the clip work/assets/video/oven.mov is shorter than its scene: 2.40 s are left after from_s 0, the scene lasts 3 s. Shorten the scene, lower from_s or use a longer clip
+[FAIL] film.json: scene 2: the clip work/assets/video/oven.mov is shorter than its scene: 2.40 s are left after from_s 0, the scene lasts 3 s. Shorten the scene, lower from_s, set a longer hold or use a longer clip
 ```
 
 When the text and the picture have similar colors, put a box behind the text. `reels check` does not compare the text with the video.
