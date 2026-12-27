@@ -231,6 +231,24 @@ Snapchat names −16 LUFS, but only for the sound of [ads](https://businesshelp.
 A limit can change at any time. Six months after the day in the table `reels recommend` and `reels profiles` warn that somebody should read the
 sources again.
 
+### Post text
+
+`reels check` and `reels export` compare `publish.md`, or `publish.<platform>.md`, of the project with these limits and give a `[WARN]`. With `all`, `reels check` looks at `instagram`, `tiktok` and `youtube`.
+
+| `platform` | Characters | Hashtags | Read on | Source |
+|---|---|---|---|---|
+| `instagram` | 2200 | 30 | 2026-12-27 | [Media reference](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media) |
+| `tiktok` | 2200 UTF-16 units | not stated | 2026-12-27 | [Direct post](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post) |
+| `youtube` | 5000 (description) | 60, above it all are ignored | 2026-12-27 | [Videos](https://developers.google.com/youtube/v3/docs/videos), [Hashtags](https://support.google.com/youtube/answer/6390658?hl=en) |
+| `linkedin` | 3000 | not stated | 2026-12-27 | [Post and share updates](https://www.linkedin.com/help/linkedin/answer/a528176) |
+| `x` | 280, a link counts 23, an emoji 2 | not stated | 2026-12-27 | [Counting characters](https://docs.x.com/fundamentals/counting-characters) |
+| `threads` | 500, an emoji counts its UTF-8 bytes | 1, only the first works | 2026-12-27 | [Threads posts](https://developers.facebook.com/docs/threads/posts/) |
+| `pinterest` | 800 | not stated | 2026-12-27 | [Pin specifications](https://help.pinterest.com/en/article/review-pin-specs) |
+| `snapchat` | 160 | not stated | 2026-12-27 | [Spotlight uploads](https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement) |
+
+The [reels guide of Facebook](https://developers.facebook.com/documentation/video-api/guides/reels-publishing) names no limit, so `facebook` is not compared. The whole file is counted as the post text.
+The counts of X and Threads are close to theirs, not exact for every symbol.
+
 ## Covered zones
 
 Every app draws its buttons, profile name and description over the video. `reels check` reports elements and [captions of a text film](02-pipeline.md#captions-of-a-text-film) that enter these zones,

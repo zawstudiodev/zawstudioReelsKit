@@ -13,6 +13,7 @@ from reelskit.cli.export_plan import Target
 from reelskit.delivery.freshness import changed_input
 from reelskit.delivery.output import replacing
 from reelskit.delivery.platform_limits import listed
+from reelskit.delivery.post_text import POST_TEXT, post_file
 from reelskit.delivery.timing import require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
@@ -22,7 +23,6 @@ from reelskit.project.results import results_place
 from reelskit.project.subtitles import subrip
 
 CAPTIONS = "captions.srt"
-POST_TEXT = "publish.md"
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,12 +40,6 @@ def _captions_file(path: Path, spec: film.FilmSpec | None) -> Path | None:
     """Return the captions that a text film shows, or the ones next to the file of the film."""
     file = Path(spec.captions.file) if spec and spec.captions else path.with_name(captions.FILE_NAME)
     return file if file.is_file() else None
-
-
-def _post_text(project: Path, platform: str) -> Path | None:
-    """Return the text that belongs to one platform, or the one for all of them."""
-    files = (project / f"publish.{platform}.md", project / POST_TEXT)
-    return next((file for file in files if file.is_file()), None)
 
 
 def _finished_cover(project: Path, name: str) -> Path | None:
@@ -86,7 +80,7 @@ def find(args: argparse.Namespace, path: Path, found: Sequence[Target]) -> Sourc
     spoken = _captions_file(path, spec)
     if spoken is None:
         console.show(f"Note: the project has no captions, so there is no {CAPTIONS}.")
-    if without := [target.name for target in found if _post_text(project, target.name) is None]:
+    if without := [target.name for target in found if post_file(project, target.name) is None]:
         console.show(f"Note: no post text for {listed(tuple(without), 'and')}: write it to {project / POST_TEXT}.")
     return Sources(path, name, finished, moment, spoken)
 
@@ -123,7 +117,7 @@ def save_captions(sources: Sources, target: Target) -> Path | None:
 
 
 def save_post_text(project: Path, target: Target) -> Path | None:
-    source, out = _post_text(project, target.name), target.folder / POST_TEXT
+    source, out = post_file(project, target.name), target.folder / POST_TEXT
     if source is None:
         _name_leftover(out)
         return None

@@ -45,6 +45,15 @@ def _zones(platform: Platform) -> tuple[str, ...]:
     )
 
 
+def _post_limits() -> list[tuple[str, ...]]:
+    return [
+        (platform.name, str(post.characters), _limit(post.hashtags, "").strip(), str(post.checked), source)
+        for platform in PLATFORMS.values()
+        if (post := platform.post)
+        for source in post.sources
+    ]
+
+
 def tables() -> list[str]:
     limits = ("Platform", "Max width", "Max bitrate", "Max file", "Length", "Frame rate", "Shapes", "Files", "Loudness")
     zones = ("Platform", "Covered top / bottom", "Left / right", "Zones are", "Read on")
@@ -53,6 +62,7 @@ def tables() -> list[str]:
         console.table(limits, [_limits(platform) for platform in PLATFORMS.values()]),
         console.table(zones, [_zones(platform) for platform in PLATFORMS.values()]),
         console.table(("Platform", "Source"), sources),
+        console.table(("Platform", "Post text", "Hashtags", "Read on", "Source"), _post_limits()),
         "\n".join(_notes(PLATFORMS["all"])),
     ]
 

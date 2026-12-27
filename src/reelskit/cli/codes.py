@@ -476,6 +476,7 @@ CATALOGUE = (
         r"^(cannot show \S+ to \S+ s, choose a range from |\S+ s is outside the film, choose a moment from )",
     ),
     ("moment.short", r"^\S+ to \S+ s is shorter than one frame$"),
+    ("post.too_long", r"^publish(\.\w+)?\.md has \d+ (characters|hashtags), the limit for \w+ is "),
     ("render.preview", r"^file size, picture and loudness are checked only for the whole film"),
     ("render.done", r"^rendered: (?P<file>[^\n]+)"),
     ("render.file_size", r"^file size .+ MB \("),

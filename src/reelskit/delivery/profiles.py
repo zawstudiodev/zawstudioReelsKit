@@ -102,6 +102,17 @@ def strictest(zones: Iterable[Zones]) -> Zones:
 
 
 @dataclass(frozen=True, slots=True)
+class PostLimits:
+    """Longest post text of a platform. ``count`` names how it counts: characters, utf-16, emoji bytes or x."""
+
+    characters: int
+    hashtags: int | None
+    checked: date
+    sources: tuple[str, ...]
+    count: str = "characters"
+
+
+@dataclass(frozen=True, slots=True)
 class Platform:
     """Upload limits, covered zones and loudness of a platform. ``None`` means that its documentation names no number.
 
@@ -134,6 +145,7 @@ class Platform:
     limits_for: str = ""
     target_lufs: float | None = None
     tolerance_lu: float = LOUDNESS_TOLERANCE_LU
+    post: PostLimits | None = None
 
     def zones_for(self, ratio: Ratio) -> Zones:
         """Return the edges that stay free in a film of this shape: the covered part, but at least the safe margin.
@@ -204,6 +216,9 @@ QUALITIES = {
 
 _FIRST_CHECK, _SECOND_CHECK = date(2026, 12, 22), date(2026, 12, 25)
 _META_GUIDES = "https://www.facebook.com/business/ads-guide/update/video"
+_POST_CHECK = date(2026, 12, 27)
+_SNAP_ASSETS = "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement"
+_INSTAGRAM_MEDIA = "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media"
 
 PLATFORMS = {
     item.name: item
@@ -235,7 +250,7 @@ PLATFORMS = {
             "Instagram rejects files wider than 1920 px",
             checked=_FIRST_CHECK,
             sources=(
-                "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
+                _INSTAGRAM_MEDIA,
                 f"{_META_GUIDES}/instagram-reels?locale=en_US",
             ),
             min_s=3,
@@ -243,6 +258,12 @@ PLATFORMS = {
             min_fps=23,
             max_fps=60,
             formats=("mp4", "mov"),
+            post=PostLimits(
+                2200,
+                30,
+                checked=_POST_CHECK,
+                sources=(_INSTAGRAM_MEDIA,),
+            ),
         ),
         Platform(
             "tiktok",
@@ -262,6 +283,13 @@ PLATFORMS = {
             max_fps=60,
             formats=("mp4", "webm", "mov"),
             zones_basis=MEASURED,
+            post=PostLimits(
+                2200,
+                None,
+                checked=_POST_CHECK,
+                sources=("https://developers.tiktok.com/doc/content-posting-api-reference-direct-post",),
+                count="utf-16",
+            ),
         ),
         Platform(
             "youtube",
@@ -279,6 +307,15 @@ PLATFORMS = {
             ),
             max_s=180,
             zones_basis=MEASURED,
+            post=PostLimits(
+                5000,
+                60,
+                checked=_POST_CHECK,
+                sources=(
+                    "https://developers.google.com/youtube/v3/docs/videos",
+                    "https://support.google.com/youtube/answer/6390658?hl=en",
+                ),
+            ),
         ),
         Platform(
             "facebook",
@@ -317,6 +354,12 @@ PLATFORMS = {
             formats=("mp4", "webm", "mkv"),
             zones_basis=NOT_PUBLISHED,
             limits_for="for videos of a Page",
+            post=PostLimits(
+                3000,
+                None,
+                checked=_POST_CHECK,
+                sources=("https://www.linkedin.com/help/linkedin/answer/a528176",),
+            ),
         ),
         Platform(
             "x",
@@ -337,6 +380,13 @@ PLATFORMS = {
             best_size="720p",
             zones_basis=NOT_PUBLISHED,
             limits_for=API_UPLOADS,
+            post=PostLimits(
+                280,
+                None,
+                checked=_POST_CHECK,
+                sources=("https://docs.x.com/fundamentals/counting-characters",),
+                count="x",
+            ),
         ),
         Platform(
             "threads",
@@ -354,6 +404,13 @@ PLATFORMS = {
             formats=("mp4", "mov"),
             zones_basis=NOT_PUBLISHED,
             limits_for=API_UPLOADS,
+            post=PostLimits(
+                500,
+                1,
+                checked=_POST_CHECK,
+                sources=("https://developers.facebook.com/docs/threads/posts/",),
+                count="emoji bytes",
+            ),
         ),
         Platform(
             "pinterest",
@@ -369,6 +426,12 @@ PLATFORMS = {
             max_s=300,
             ratios=("9:16", "4:5", "1:1"),
             formats=("mp4", "m4v"),
+            post=PostLimits(
+                800,
+                None,
+                checked=_POST_CHECK,
+                sources=("https://help.pinterest.com/en/article/review-pin-specs",),
+            ),
         ),
         Platform(
             "snapchat",
@@ -380,12 +443,18 @@ PLATFORMS = {
             "the Snapchat upload rules accept every size but do not mention 4K playback",
             checked=_SECOND_CHECK,
             sources=(
-                "https://developers.snap.com/marketing-api/Public-Profile-API/ProfileAssetManagement",
+                _SNAP_ASSETS,
                 "https://businesshelp.snapchat.com/s/article/safe-zones?language=en_US",
             ),
             min_s=5,
             max_s=300,
             limits_for=API_UPLOADS,
+            post=PostLimits(
+                160,
+                None,
+                checked=_POST_CHECK,
+                sources=(_SNAP_ASSETS,),
+            ),
         ),
     )
 }
