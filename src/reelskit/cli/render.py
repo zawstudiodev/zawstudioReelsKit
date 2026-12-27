@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, replace
 from functools import partial
 from pathlib import Path
@@ -13,7 +13,14 @@ from reelskit import progress
 from reelskit.cli import checks, console, json_data, safe_area, versions
 from reelskit.cli.arguments import Commands, positive
 from reelskit.cli.loop import check_after_render
-from reelskit.cli.loudness import explain_quiet, measure_or_explain, print_loudness, print_report, warn_about_peak
+from reelskit.cli.loudness import (
+    explain_quiet,
+    measure_or_explain,
+    print_loudness,
+    print_report,
+    target_of,
+    warn_about_peak,
+)
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
@@ -23,15 +30,19 @@ from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
 from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.film.clip_voice import loud_clips
-from reelskit.film.providers import require_provider
+from reelskit.film.clips import read_parts, steadied
+from reelskit.film.providers import PROVIDERS, require_provider
 from reelskit.film.soundtrack import has_sound
+from reelskit.film.stabilize import Plan, strength
 from reelskit.film.tracks import voice_over_music
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
 from reelskit.project.config import length_notes
+from reelskit.project.loudness_target import after_volume, loudness_target, with_target
 from reelskit.project.scaffold import path_from_run_folder
+from reelskit.sound.target import LoudnessTarget
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
 REVIEW_FRAMES = 24
@@ -46,7 +57,7 @@ FAILURE_REASONS: tuple[tuple[type[BaseException], str], ...] = (
 )
 
 
-def _report_loudness(file: Path, target: float) -> int:
+def _report_loudness(file: Path, target: LoudnessTarget) -> int:
     sound = measure_or_explain(file, target)
     if sound is None:
         return 1
@@ -139,17 +150,33 @@ def _measures_loudness(args: argparse.Namespace) -> bool:
     return not args.skip_loudness and not _is_preview(args)
 
 
+def _report_steady(clips: Sequence[tuple[str, Plan]]) -> None:
+    """Name the zoom of every stabilized clip, because it takes away the edge of the picture."""
+    facts = [{"clip": name, "zoom": round(plan.zoom, 3), "strength": round(plan.used, 2)} for name, plan in clips]
+    console.provide(stabilized=facts)
+    for name, plan in clips:
+        message = f"{name}: stabilized, zoom {plan.zoom:.0%}"
+        if plan.used == plan.asked:
+            console.success(message)
+            continue
+        advice = "Look at the clip in the film, a calmer recording gives a steadier picture"
+        weaker = f"strength {plan.used:.2f} instead of {plan.asked:.2f}, because more would cut off too much"
+        console.warning(f"{message}, {weaker}. {advice}")
+
+
 def _warn_about_length(project: Path, fps: int, page: float | None = None) -> None:
     for note in length_notes(project, fps, page):
         console.warning(note)
 
 
-def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
+def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     root = Path.cwd()
     spec = replace(motion.load_spec(path), fps=settings.fps)
     if args.fps or args.quality or "samples" not in read_json(path):
         spec = replace(spec, samples=settings.quality.samples(spec.fps, spec.shutter))
     checks.require_renderable(spec)
+    target = loudness_target(args.project_dir)
+    spec = with_target(spec, target)
     span = choose_span(args.start, args.end, spec.duration, spec.fps) if _is_preview(args) else None
     size, quality, workers = settings.size, settings.quality, args.workers or DEFAULT_WORKERS
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
@@ -157,11 +184,20 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
 
     def job() -> Path:
         return motion_render.render(
-            spec, root, out, size=size, quality=quality, workers=workers, span=span, on_length=warn, inspect=inspect
+            spec,
+            root,
+            out,
+            size=size,
+            quality=quality,
+            workers=workers,
+            span=span,
+            on_length=warn,
+            on_steady=_report_steady,
+            inspect=inspect,
         )
 
     _logged(args, "motion", settings, span, job)
-    return spec.audio_lufs if spec.score is not None and _measures_loudness(args) else None
+    return target if _measures_loudness(args) and (spec.score is not None or has_sound(out)) else None
 
 
 def _report_voice(spec: film.FilmSpec, root: Path) -> None:
@@ -179,6 +215,13 @@ def _report_voice(spec: film.FilmSpec, root: Path) -> None:
         console.warning(f"{message}, it needs at least {MIN_VOICE_OVER_MUSIC_DB:g} dB to be clear: {advice}")
 
 
+def _report_steady_scenes(spec: film.FilmSpec, root: Path) -> None:
+    """Measure the shake before the long part of a render, which then takes the result from the cache."""
+    if any(scene.clip and strength(scene.clip.stabilize) for scene in spec.scenes):
+        parts = steadied(read_parts(spec, root), root, spec.fps)
+        _report_steady([(part.clip.file, part.plan) for part in parts if part.plan is not None])
+
+
 def _warn_about_loud_clips(spec: film.FilmSpec, root: Path) -> None:
     for number, decibels in loud_clips(spec, root).items():
         side = "above" if decibels >= 0 else "below"
@@ -188,11 +231,13 @@ def _warn_about_loud_clips(spec: film.FilmSpec, root: Path) -> None:
         )
 
 
-def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> float | None:
+def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     root = Path.cwd()
     spec = film.load_spec(path)
     spec = replace(spec, fps=settings.fps, provider=args.provider or spec.provider)
     checks.require_renderable(spec)
+    target = loudness_target(args.project_dir)
+    spec = with_target(spec, target)
     require_unused(out, [root / file for file in spec.recordings])
     provider = require_provider(spec.provider)
     span = choose_span(args.start, args.end, spec.duration_s, spec.fps) if _is_preview(args) else None
@@ -200,11 +245,12 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
 
     def job() -> Path:
         _report_voice(spec, root)
+        _report_steady_scenes(spec, root)
         _warn_about_loud_clips(spec, root)
         return provider.render(spec, root, out, settings.size, settings.quality, span)
 
     _logged(args, provider.name, settings, span, job)
-    return spec.expected_lufs if _measures_loudness(args) and has_sound(out) else None
+    return after_volume(target, spec) if _measures_loudness(args) and has_sound(out) else None
 
 
 def _output(args: argparse.Namespace) -> Path:
@@ -294,13 +340,15 @@ def _frames(args: argparse.Namespace) -> int:
 
 
 def _loudness(args: argparse.Namespace) -> int:
-    return print_report(args.file, args.target)
+    return print_report(args.file, target_of(args.file, args.target))
 
 
 def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
-    render.add_argument("--provider", help="engine for film.json only (default: the one set in the file)")
+    render.add_argument(
+        "--provider", choices=tuple(PROVIDERS), help="engine for film.json only (default: the one set in the file)"
+    )
     render.add_argument("--out", type=Path, help="output MP4 file")
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")
     render.add_argument(
@@ -324,5 +372,7 @@ def register(commands: Commands) -> None:
 
     loudness = commands.add_parser("loudness", help="measure the loudness and peaks of a finished file (needs ffmpeg)")
     loudness.add_argument("file", type=Path)
-    loudness.add_argument("--target", type=float, default=TARGET_LUFS)
+    loudness.add_argument(
+        "--target", type=float, help=f"loudness in LUFS (default: the target of its project, or {TARGET_LUFS:g})"
+    )
     loudness.set_defaults(handler=_loudness)

@@ -12,7 +12,9 @@ Goal: music that leads the edit and effects that give the picture weight. A cons
 ## Steps
 
 1. Take the BPM and grid from `reel-hook-pacing`. Picture and sound share one timetable: when the film has `data/timeline.json`, take the times from `load_sequence()`.
-2. Write `film/score.py` with a `compose()` function that returns 48 kHz stereo. Use `reelskit.sound.synth` and `reelskit.sound.mix`.
+   Sounds of single movements belong in the film page: `cue(parts.price.start, 'whoosh', { strength: 0.7 })`, so they move with their scene.
+2. Write `film/score.py` with a `compose()` function that returns 48 kHz stereo. Write `compose(cues)` when the page has cues, and add them with `play(effects, cues)` from `reelskit.sound.effects`.
+   A film that needs only effects has no `score.py`: the kit plays the cues itself. Use `reelskit.sound.synth` and `reelskit.sound.mix`.
 3. Set the harmony: a key and 4 chords, one per bar. The bass plays the root, chords fill the middle, the melody sits on top.
 4. Put the layers on separate `Bus` tracks: drums, bass, music, effects.
 5. Arrange them:
@@ -26,9 +28,10 @@ Goal: music that leads the edit and effects that give the picture weight. A cons
    | middle | one layer enters or leaves every 2 bars |
    | finale | one strong chord with reverb and a clean end |
 
-6. Match effects to movement with the [table of moments](#moment-and-matching-effect).
+6. Match effects to movement with the [table of moments](#moment-and-matching-effect). All its names work in `cue()` of the film page too.
+   A `whoosh`, a `swipe` and a `rise` are loudest at their cue, and a `riser` ends there.
 7. Let the music give way to the kick with `sidechain(...)` on bass and chords.
-8. Finish with `mix.master(..., target_lufs=-14)`.
+8. Finish with `mix.master(...)`. For another loudness write `target_lufs` in `data/reel.json`, and the render brings the score there.
 
 ## Moment and matching effect
 
@@ -73,6 +76,6 @@ Goal: music that leads the edit and effects that give the picture weight. A cons
 
 ## Checking
 
-- Loudness −14 LUFS (±1), true peak at most −1.5 dB, no clicks at the cuts.
+- Loudness within ±1 LU of the target that `reels check` prints, −14 LUFS by default, true peak at most −1.5 dB, no clicks at the cuts.
 - `reels loudness work/projects/<slug>/out/<slug>.mp4`.
 - A measurement does not replace the ear. Ask the owner to listen on a phone and in headphones.
