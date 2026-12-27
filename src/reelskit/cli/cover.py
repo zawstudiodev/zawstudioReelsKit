@@ -6,8 +6,8 @@ from pathlib import Path
 
 from reelskit.cli import checks, console, json_data, params, ratio
 from reelskit.cli.arguments import Commands
-from reelskit.delivery import stills
-from reelskit.delivery.file_type import refuse_folder
+from reelskit.delivery import cover_suggestions, stills
+from reelskit.delivery.file_type import refuse_folder, require_type
 from reelskit.delivery.profiles import SIZES
 from reelskit.delivery.settings import Choice, Settings, resolve
 from reelskit.delivery.timing import frame_at, require_moment
@@ -47,11 +47,52 @@ def _choice(path: Path, args: argparse.Namespace) -> Choice:
     return Choice(fps, args.size, ratio=args.ratio)
 
 
+def _motion_moments(path: Path, args: argparse.Namespace) -> tuple[list[float], list[bytes], str]:
+    spec = motion.load_spec(path, ratio.chosen(args), params.given(args))
+    checks.require_renderable(spec)
+    times = cover_suggestions.candidate_times(spec.duration)
+    return times, motion_render.shots(spec, Path.cwd(), times), "mjpeg"
+
+
+def _film_moments(path: Path, args: argparse.Namespace) -> tuple[list[float], list[bytes], str]:
+    """A text film changes only on whole frames, so its moments are frames at the frame rate of the render."""
+    settings = resolve(args.project_dir, Choice(None, "1080p", ratio=args.ratio))
+    for problem in settings.footage_warnings:
+        console.warning(problem)
+    loaded = film.load_spec(path, settings.ratio, params.given(args), platform=settings.platform)
+    spec = replace(loaded, fps=settings.fps)
+    checks.require_renderable(spec)
+    seconds = cover_suggestions.candidate_times(spec.duration_s)
+    frames = sorted({frame_at(second, spec.duration_s, spec.fps).first for second in seconds})
+    with work_folder("reels-cover-") as folder:
+        files = require_provider(spec.provider).stills(spec, Path.cwd(), frames, folder)
+        pictures = [file.read_bytes() for file in files]
+    return [cover_suggestions.time_of_frame(frame, spec.fps) for frame in frames], pictures, "png"
+
+
+def _suggest(args: argparse.Namespace, path: Path, out: Path) -> int:
+    require_type(out, ".png")
+    moments = _motion_moments if path.name == "motion.json" else _film_moments
+    times, pictures, codec = moments(path, args)
+    chosen = cover_suggestions.best(cover_suggestions.measure(pictures, codec))
+    found = [times[index] for index in chosen]
+    cover_suggestions.save_sheet([pictures[index] for index in chosen], codec, found, out)
+    console.provide(times_s=found)
+    listed = ", ".join(f"{second:g}" for second in found)
+    console.success(f"saved cover suggestions at {listed} s, best first: {out}")
+    return 0
+
+
 def _cover(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = checks.require_engine_file(project)
-    name = params.named(ratio.named(project, "cover", ratio.chosen(args)), params.choose(args, path))
+    if args.suggest and (args.grid or args.size):
+        raise ValueError("--suggest saves a sheet of moments, use --grid and --size together with --at")
+    kind = "cover_suggestions" if args.suggest else "cover"
+    name = params.named(ratio.named(project, kind, ratio.chosen(args)), params.choose(args, path))
     out: Path = args.out or claim_results(project) / f"{name}.png"
+    if args.suggest:
+        return _suggest(args, path, out)
     if args.grid:
         refuse_folder(stills.grid_file(out), stills.FORMATS)
     stills.require_format(out)
@@ -72,8 +113,10 @@ def _cover(args: argparse.Namespace) -> int:
 def register(commands: Commands) -> None:
     cover = commands.add_parser("cover", help="save one sharp frame as a cover image (PNG or JPEG)")
     cover.add_argument("project_dir", type=Path)
-    cover.add_argument("--at", type=float, required=True, metavar="SECOND", help="moment of the film")
-    cover.add_argument("--out", type=Path, help="PNG or JPEG file (default: out/cover.png)")
+    moment = cover.add_mutually_exclusive_group(required=True)
+    moment.add_argument("--at", type=float, metavar="SECOND", help="moment of the film")
+    moment.add_argument("--suggest", action="store_true", help="save a sheet of sharp, bright moments with their times")
+    cover.add_argument("--out", type=Path, help="PNG or JPEG file (default: out/cover.png), PNG with --suggest")
     cover.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
     ratio.add_option(cover)
     cover.add_argument("--grid", action="store_true", help="also save the part that a 3:4 profile grid shows")

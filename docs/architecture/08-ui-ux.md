@@ -392,6 +392,8 @@ A new command needs no code for this, because every message that it prints with 
 | `platform.no_zones` | `linkedin publishes no covered zones, so the kit uses the ones of the platform all.` |
 | `platform.outdated` | `` the limits of the platform facebook were read on 2026-12-25, more than six months ago, and can be out of date: update reelskit or compare them with the sources in `reels profiles` `` |
 | `output.folder` | `cannot save to out, it is a folder: give --out a file name that ends with .mp4` |
+| `cover.suggested` | `saved cover suggestions at 1.25, 3.5 s, best first: work/projects/my-film/out/cover_suggestions.png` |
+| `cover.option` | `--suggest saves a sheet of moments, use --grid and --size together with --at` |
 | `output.file_type` | `--out must end with .mp4, not 'film.mov'` |
 | `output.locked` | `cannot replace out/my-film.mp4: close the program that has it open, remove its write protection or choose another --out` |
 | `output.full_render` | `a preview cannot replace the full render out/my-film.mp4, choose another --out` |

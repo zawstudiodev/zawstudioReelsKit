@@ -474,6 +474,8 @@ CATALOGUE = (
     ("platform.no_zones", r"^\w+ publishes no covered zones, "),
     ("platform.outdated", r"^the limits of the platform \w+ were read on "),
     ("output.folder", r"^cannot save to .+, it is a folder: "),
+    ("cover.suggested", r"^saved cover suggestions at [\d., ]+ s, best first: (?P<file>.+\.png)$"),
+    ("cover.option", r"^--suggest saves a sheet of moments, use --grid and --size together with --at$"),
     ("output.file_type", r"^(--out must end with [^'\n]+, not '.*'|cannot save a cover as '.*', choose a .+ file)$"),
     ("output.locked", r"^cannot (replace|save|remove) .+: close the program that has it open.*$"),
     ("output.full_render", r"^a preview cannot replace the (full render|film) .+, choose another --out$"),

@@ -140,6 +140,7 @@ reels render examples/animated-film
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
 | `reels render <project> --open` | renders the film and opens it with the default video player |
 | `reels cover <project> --at 2.5` | saves one sharp frame as a cover image |
+| `reels cover <project> --suggest` | shows sharp, bright moments for the cover with their times |
 | `reels preview-image <project>` | saves a short GIF, WebP or APNG of the film |
 | `reels wave <project>` | saves a picture of the sound with the scene changes |
 | `reels loudness <file>` | measures the loudness and the peaks of a finished film |
