@@ -186,6 +186,11 @@ The conversion of a 4K HLG clip is slow: about 2.4 s of processor time for each 
 The pixels in the table are those of 9:16, and [Shape](#shape) lists the others. Scenes are always laid out in the layout of the shape. The size changes only the output, so margins and positions stay valid.
 Text and vector shapes are drawn again at the chosen size. A WebGL canvas stays at 1080p unless the page calls `renderer.setPixelRatio(devicePixelRatio)`.
 
+### Small sources
+
+`reels check` warns about each clip, fill image and logo of `film.json` that the render enlarges, and gives the factor, for example `2.0 times`. It uses `resolution` of `reel.json`, or without it the recommended size before the footage is looked at.
+The clips are read with `ffprobe`. The pictures and videos of an animated film are not checked, because its page decides how large they are.
+
 ## Quality
 
 | Quality | CRF | Motion blur samples at 30 / 60 fps |
