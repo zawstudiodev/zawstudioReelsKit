@@ -14,6 +14,9 @@ The whole `work/` folder is private. Details: `docs/architecture/09-store-assets
 
 ## Steps
 
+For one new file, `reels assets add <file> --license <name> --source <url>` does steps 2 to 4. Add `--kind brand` for a logo.
+Use only the license that the user or the source states.
+
 1. Choose the kind: `animation`, `brand`, `font`, `music`, `photo`, `video` or `copy`.
 2. Put the file in `animations/`, `brand/`, `fonts/`, `music/`, `photos/`, `video/` or `copy/`.
 3. Run `reels assets scan` to build the entries with SHA-256 sums. If it prints `[WARN] skipped`, move that file to the

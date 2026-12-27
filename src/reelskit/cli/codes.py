@@ -898,6 +898,8 @@ CATALOGUE = (
         ),
     ),
     ("assets.valid", r"^assets: \d+ entries match the manifest$"),
+    ("assets.added", r"^added .+ with the id "),
+    ("assets.not_added", r", so nothing was added$"),
     ("assets.scanned", r"^saved \d+ entries\. "),
     ("assets.moved", r"^moved: "),
     ("assets.entry_removed", r"^removed the old entry of "),

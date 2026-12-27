@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import unicodedata
 from collections.abc import Container, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
@@ -10,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, NamedTuple
 
 from reelskit.delivery.loop_preview import is_loop_preview
+from reelskit.delivery.output import replacing
 from reelskit.schema import SpecError, read_object
 
 KINDS = frozenset({"animation", "brand", "font", "music", "photo", "video", "copy"})
@@ -247,6 +249,48 @@ def _pair(files: Mapping[str, str], entries: Sequence[AssetRecord]) -> dict[str,
             options.remove(pairs[path])
     used = {record.path for record in pairs.values()}
     return {path: known[path] for path in files if path in known and path not in used} | pairs
+
+
+def kind_of(file: Path) -> str | None:
+    """Guess the kind from the file type. A picture counts as a photo, not as a part of the brand."""
+    suffix = file.suffix.lower()
+    folder = next((folders[0] for folders, suffixes in FILE_TYPES.items() if suffix in suffixes), None)
+    return next((kind for kind in KINDS if FOLDERS.get(kind, kind) == folder), None)
+
+
+def _refused(reason: str) -> ValueError:
+    return ValueError(f"{reason}, so nothing was added")
+
+
+def add(root: Path, file: Path, kind: str, terms: str, source: str = "") -> tuple[AssetRecord, bool]:
+    """Copy a file into the folder of its kind and write its entry. The flag says whether the file had to be copied."""
+    if not file.is_file():
+        raise FileNotFoundError(f"no such file: {file}")
+    if kind in LICENSE_REQUIRED and not terms.strip():
+        raise _refused(f"the license is empty and {kind} needs one")
+    records = load_manifest(root)
+    folder = root / FOLDERS.get(kind, kind)
+    target = folder / file.name
+    path = target.relative_to(root).as_posix()
+    if _is_ignored_file(target, folder):
+        raise _refused(f"the scan leaves out a file named {file.name}")
+    sha = sha256_file(file)
+    for record in records:
+        if _composed(record.path).casefold() == _composed(path).casefold():
+            raise _refused(f"{record.path} already has an entry")
+        if record.sha256 == sha:
+            raise _refused(f"the manifest already lists this content as {record.path}")
+    copied = not target.exists()
+    if not copied and (not target.is_file() or sha256_file(target) != sha):
+        raise _refused(f"another file is at {target}")
+    record = AssetRecord("", kind, path, sha, terms.strip(), source.strip())
+    record = replace(record, id=_new_id(record, {item.id for item in records}))
+    if copied:
+        with replacing(target) as unfinished:
+            shutil.copyfile(file, unfinished)
+    root.mkdir(parents=True, exist_ok=True)
+    save_manifest(root, [*records, record])
+    return record, copied
 
 
 def scan(root: Path) -> ScanResult:

@@ -760,6 +760,9 @@ class RealMessagesTests(unittest.TestCase):
         self.assertEqual(self.codes("assets", "verify"), ["assets.changed"])
         touch(root / "music" / "one.wav", b"1")
         self.assertEqual(self.codes("assets", "verify"), ["assets.valid"])
+        song = str(touch(Path("new.wav"), b"new"))
+        self.assertEqual(self.codes("assets", "add", song, "--license", "CC0"), ["assets.added"])
+        self.assertEqual(self.codes("assets", "add", song, "--license", "CC0"), ["assets.not_added"])
 
     def test_skills(self) -> None:
         self.assertEqual(self.codes("skills", "list"), ["skills.no_repository"])

@@ -32,6 +32,20 @@ def _verify(_: argparse.Namespace) -> int:
     return console.report(assets.verify(root, records), f"assets: {len(records)} entries match the manifest")
 
 
+def _add(args: argparse.Namespace) -> int:
+    file: Path = args.file
+    kind = args.kind or assets.kind_of(file)
+    if kind is None:
+        raise ValueError(f"the type of {file.name} does not say its kind, add --kind, so nothing was added")
+    record, copied = assets.add(Path.cwd() / workspace.ASSETS, file, kind, args.license, args.source)
+    if copied:
+        console.wrote(workspace.ASSETS / record.path)
+    console.wrote(workspace.ASSETS / assets.MANIFEST_NAME)
+    console.provide(entry=record.to_dict())
+    console.success(f"added {(workspace.ASSETS / record.path).as_posix()} with the id {record.id}")
+    return 0
+
+
 def _notes(record: assets.AssetRecord) -> str:
     return "; ".join(f"{name}: {value}" for name, value in record.notes.items())
 
@@ -71,4 +85,12 @@ def register(commands: Commands) -> None:
     actions = group.add_subparsers(dest="action", required=True)
     actions.add_parser("verify", help="check the manifest and SHA-256 sums").set_defaults(handler=_verify)
     actions.add_parser("scan", help="build the manifest from files in work/assets").set_defaults(handler=_scan)
+    add = actions.add_parser("add", help="copy one file to work/assets and write its entry with the license")
+    add.add_argument("file", type=Path, help="file to copy, it stays where it is")
+    add.add_argument("--license", required=True, metavar="NAME", help='license of the file, for example "CC BY 4.0"')
+    add.add_argument("--source", default="", metavar="URL", help="where the file comes from")
+    add.add_argument(
+        "--kind", choices=sorted(assets.KINDS), help="kind of the file (default: from its type, a picture is a photo)"
+    )
+    add.set_defaults(handler=_add)
     asset_report.register(actions)
