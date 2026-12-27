@@ -292,6 +292,13 @@ A new command needs no code for this, because every message that it prints with 
 | `project.no_name` | `` name the new project, for example `reels init my-first-film` `` |
 | `script.empty` | `the script script.md has no text, write a heading or a paragraph` |
 | `script.too_long` | `the script script.md needs 200 s of reading and a film takes at most 180 s, shorten it` |
+| `project.from_photos` | `` It has a slideshow of 4 pictures, 12 s. Next steps:\n1. write license and source of each picture in work/assets/manifest.json `` |
+| `photos.no_folder` | `no folder with pictures: trip, check the path` |
+| `photos.none` | `there are no pictures in trip, use JPG, PNG, WebP, AVIF or SVG files` |
+| `photos.too_many` | `70 pictures give a film of 210 s and a film takes at most 180 s, leave at most 60` |
+| `photos.folder_exists` | `the folder work/assets/photos/trip already exists, choose another name for the project` |
+| `photos.left_out` | `left out, the film cannot show these files: beach.heic` |
+| `photos.no_license` | `4 pictures have no license yet, do not publish the film before you know it` |
 | `project.none` | `` No projects in work/projects. Create one with `reels init my-first-film`, or open a terminal in the folder that holds work/. `` |
 | `project.not_checked` | `` 1 of them have no valid check, run `reels list` to see them. `` |
 | `project.status` | `the status of my-film is approved` |

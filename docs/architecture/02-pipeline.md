@@ -17,6 +17,7 @@ flowchart LR
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
 | `reels init --from-script script.md` | start | creates a text film with one scene per heading or paragraph, see [a film from a script](#a-film-from-a-script) |
+| `reels init --from-photos FOLDER` | start | creates a slideshow of the pictures of a folder, see [a slideshow from pictures](#a-slideshow-from-pictures) |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
 | `reels check --all` | configuration | checks every project in `work/projects`, one line for each with its first problem, and ends with `1` when one fails |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
@@ -383,6 +384,18 @@ What the schema marks as wrong, the kit refuses too. A test compares both.
 The schema is built from the Python classes of the files. A new field appears in it at once, and its description and limits belong in `src/reelskit/project/field_rules.py`.
 The workflow `pages.yml` can publish the schemas on the project page. The number in their address changes only when a file that was correct before would become wrong.
 
+## A slideshow from pictures
+
+`reels init --from-photos FOLDER` creates an animated film that shows every picture of a folder for 3 s, in the order of the file names,
+where `2.jpg` comes before `10.jpg`. The name of the project is the name of the folder, or write it after `init`.
+
+- JPG, PNG, WebP, AVIF and SVG files are used. GIF and HEIC files are left out with a `[WARN]`, and folders inside are not read.
+- The pictures are copied to `work/assets/photos/<name>/` and noted in the [manifest](09-store-assets.md#manifest) without a license.
+  Fill in `license` and `source` before you publish the film.
+- The whole picture stays in view, over a blurred copy of itself that fills the frame.
+- `film/scenes.js` holds the pictures and their times. When you change the last time, change `duration` in `data/motion.json` too.
+- A film takes at most 180 s, so at most 60 pictures.
+
 ## `data/reel.json`
 
 | Field | Required | Rule |
@@ -743,6 +756,7 @@ One run saves at most 600 frames. `--every` does not work together with `--at` o
 ## A film from a script
 
 `reels init --from-script script.md` creates a project with a text film made from a Markdown or plain text file, instead of the sample animation.
+It cannot be used together with `--from-photos`.
 The name of the project is the name of the file, or write it after `init`.
 
 | In the script | In the film |

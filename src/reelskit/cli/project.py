@@ -20,6 +20,7 @@ from reelskit.motion.spec import load_spec
 from reelskit.project import expiry, overview, workspace
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.duplicate import copy_project
+from reelskit.project.from_photos import from_photos
 from reelskit.project.from_script import NO_FONT, from_script
 from reelskit.project.loudness_target import planned_target
 from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold, slug_from
@@ -58,6 +59,22 @@ def _script_steps(project: Path) -> str:
     return "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
 
 
+def _slideshow_steps(project: Path) -> str:
+    """Tell how to get from a new slideshow to the finished file."""
+    folder, argument = run_folder(project), quoted(path_from_run_folder(project))
+    steps = [
+        "write license and source of each picture in work/assets/manifest.json",
+        f"run `reels check {argument}`",
+        f"run `reels frames {argument}` and look at the pictures",
+        f"run `reels render {argument}` when the frames are right",
+    ]
+    if not doctor.check_packages().ok:
+        steps.insert(0, "run `reels doctor` and install what it names, because the slideshow needs it")
+    if folder != Path.cwd():
+        steps.insert(0, f"open a terminal in {folder}, because reels finds this film only from there")
+    return "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
+
+
 def _from_script(args: argparse.Namespace) -> int:
     root: Path | None = args.projects_root
     slug = args.slug or slug_from(args.from_script.stem)
@@ -73,9 +90,28 @@ def _from_script(args: argparse.Namespace) -> int:
     return 0
 
 
+def _from_photos(args: argparse.Namespace) -> int:
+    root: Path | None = args.projects_root
+    slug = args.slug or slug_from(args.from_photos.resolve().name)
+    platform = args.platform or choose("platform").value
+    if root is None:
+        workspace.prepare(Path.cwd())
+    made = from_photos(args.from_photos, root or workspace.PROJECTS, slug, args.content, platform)
+    console.success(f"project created: {made.project}")
+    platforms.explain(target_platform(read_json(made.project / "data" / "reel.json")))
+    if made.left_out:
+        console.warning(f"left out, the film cannot show these files: {', '.join(made.left_out)}")
+    console.warning(f"{len(made.pictures)} pictures have no license yet, do not publish the film before you know it")
+    size = f"{len(made.pictures)} pictures, {made.duration:g} s"
+    print(f"It has a slideshow of {size}. Next steps:\n{_slideshow_steps(made.project)}")
+    return 0
+
+
 def _init(args: argparse.Namespace) -> int:
     if args.from_script:
         return _from_script(args)
+    if args.from_photos:
+        return _from_photos(args)
     if not args.slug:
         raise ValueError("name the new project, for example `reels init my-first-film`")
     root: Path | None = args.projects_root
@@ -167,10 +203,13 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def register(commands: Commands) -> None:
-    init = commands.add_parser("init", help="create a new reel project with a sample film, or from a script")
+    init = commands.add_parser("init", help="create a new reel project with a sample film, from a script or pictures")
     init.add_argument("slug", nargs="?", help="folder name, e.g. summer-in-gdansk")
+    source = init.add_mutually_exclusive_group()
     script_help = "make a text film with one scene per heading or paragraph of a Markdown file"
-    init.add_argument("--from-script", type=Path, metavar="FILE", help=script_help)
+    source.add_argument("--from-script", type=Path, metavar="FILE", help=script_help)
+    photos_help = "make a slideshow of the pictures of a folder, in the order of their names"
+    source.add_argument("--from-photos", type=Path, metavar="FOLDER", help=photos_help)
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
     init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)

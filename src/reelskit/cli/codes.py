@@ -203,6 +203,13 @@ CATALOGUE = (
     ("project.no_name", r"^name the new project, for example "),
     ("script.empty", r"^the script .+ has no text, write a heading or a paragraph$"),
     ("script.too_long", r"^the script .+ needs \d+ s of reading and a film takes at most \d+ s, shorten it$"),
+    ("project.from_photos", r"^It has a slideshow of \d+ pictures, .+ s\. Next steps:"),
+    ("photos.no_folder", r"^no folder with pictures: .+, check the path$"),
+    ("photos.none", r"^there are no pictures in .+, use JPG, PNG, WebP, AVIF or SVG files$"),
+    ("photos.too_many", r"^\d+ pictures give a film of .+ s and a film takes at most \d+ s, leave at most \d+$"),
+    ("photos.folder_exists", r"^the folder .+ already exists, choose another name for the project$"),
+    ("photos.left_out", r"^left out, the film cannot show these files: .+\.(?i:gif|heic|heif)$"),
+    ("photos.no_license", r"^\d+ pictures have no license yet, do not publish the film before you know it$"),
     (
         "project.none",
         r"^No (projects in .+\. Create one with .+|failed projects in \d+\.|projects with the status \w+ in \d+\.)$",

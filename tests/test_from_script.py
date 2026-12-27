@@ -1,8 +1,11 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from reelskit.cli.app import main
 from reelskit.project import from_script
 from reelskit.project.scaffold import slug_from
 from reelskit.standards import MIN_DURATION_S, MIN_SCRIPT_SCENE_S, SCRIPT_HEADING_SIZE, SCRIPT_TEXT_SIZE
@@ -66,6 +69,16 @@ class FromScriptTests(unittest.TestCase):
             with self.subTest(problem=problem), self.assertRaisesRegex(ValueError, problem):
                 self.make(text)
             self.assertFalse((self.root / "projects").exists())
+
+    def test_a_script_and_pictures_cannot_make_one_project(self) -> None:
+        errors = io.StringIO()
+        projects = self.root / "projects"
+        sources = ["--from-script", str(self.script), "--from-photos", str(self.root)]
+        with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as stop:
+            main(["init", "demo", *sources, "--projects-root", str(projects)])
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn("not allowed with argument", errors.getvalue())
+        self.assertFalse(projects.exists())
 
     def test_the_slug_comes_from_the_file_name(self) -> None:
         self.assertEqual(slug_from("Zażółć Script_2"), "zazolc-script-2")
