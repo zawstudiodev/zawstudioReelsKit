@@ -8,6 +8,7 @@ from reelskit import __version__, defaults
 from reelskit.cli import (
     agents,
     assets,
+    audio,
     batch,
     beats,
     captions,
@@ -56,6 +57,7 @@ COMMAND_GROUPS = (
     loop,
     flashing,
     wave,
+    audio,
     sfx,
     cover,
     preview_image,
