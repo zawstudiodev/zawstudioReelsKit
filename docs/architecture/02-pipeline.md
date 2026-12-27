@@ -66,7 +66,7 @@ flowchart LR
 | `reels events --last N --project NAME` | analytics | shows the latest events, with `--project` only those of the project with this folder name |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
-| `reels completion <shell>` | info | prints a script that [completes commands with Tab](#completion-with-tab) in bash, zsh, fish or PowerShell |
+| `reels completion <shell>` / `--install <shell>` | info | prints or installs a script that [completes commands with Tab](#completion-with-tab) in bash, zsh, fish or PowerShell |
 | `reels version` | info | shows the version |
 | `reels <any command> --json` | all | prints one JSON object with the messages, their codes, the written files and the values, see [JSON output](08-ui-ux.md#json-output) |
 
@@ -1825,7 +1825,15 @@ removes control and invisible characters, and starts every line that the person 
 
 ## Completion with Tab
 
-With a script from `reels completion`, the Tab key completes commands, options, their values and the projects in `work/projects/` of the current folder. Run two lines once, in a window where `reels` works, and then open a new window.
+With a script from `reels completion`, the Tab key completes commands, options, their values and the projects in `work/projects/` of the current folder. Run one command once, in a window where `reels` works, and then open a new window:
+
+```sh
+reels completion --install bash
+```
+
+The shell is `bash`, `zsh`, `fish` or `powershell`. The command shows the files that it will change and asks first; `--yes` skips the question. It saves the script and adds one line to `~/.bashrc`, `~/.zshrc` or the PowerShell `$PROFILE`, once. fish needs no line. On Windows it changes the profile of Windows PowerShell and of PowerShell 7, when both are installed.
+
+You can also do the same by hand with two lines.
 
 bash:
 
@@ -1855,7 +1863,7 @@ reels completion powershell > "$HOME/reels-completion.ps1"
 New-Item (Split-Path $PROFILE) -ItemType Directory -Force; Add-Content $PROFILE '. "$HOME/reels-completion.ps1"'
 ```
 
-Repeat the line with `reels completion` after an update of the kit, because the script holds the commands of the version that wrote it.
+Repeat `reels completion --install` or the line with `reels completion` after an update of the kit, because the script holds the commands of the version that wrote it.
 It answers from this list and from the names of the folders, so it starts neither Python nor `reels`.
 
 - Tab after `reels render` and a space shows the projects. The name alone is enough: `reels render summer` and Tab give `work/projects/summer-sale`.
