@@ -22,10 +22,13 @@ from reelskit.film.ducking import VOICE_LUFS, film_sound
 from reelskit.film.soundtrack import SoundReport, Track, mix, tone
 from reelskit.film.spec import FilmSpec, Scene
 from reelskit.film.tracks import film_mix
+from reelskit.project import theme, watermark
+from reelskit.project.watermark import Watermark
 from reelskit.work_folder import work_folder
 
 BOX_WORK = 2
 LOGO_FILE = "logo.png"
+WATERMARK_FILE = "watermark.png"
 GRAPH_FILE = "graph.txt"
 MAX_GRAPH_LENGTH = 30_000 if os.name == "nt" else 120_000
 
@@ -87,11 +90,21 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
     return layers
 
 
-def _logo_inputs(spec: FilmSpec) -> int:
-    return 0 if spec.logo is None else 1
+def _picture_inputs(spec: FilmSpec, mark: Watermark | None) -> int:
+    return (spec.logo is not None) + (mark is not None)
 
 
-def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part]) -> list[str]:
+def _mark_chains(spec: FilmSpec, mark: Watermark, source: str) -> tuple[str, str]:
+    """Return the chain that prepares the watermark and the filter that lays it over the finished scenes."""
+    spot = watermark.place(mark, spec.ratio, spec.size)
+    (side, x), (end, y) = spot.horizontal, spot.vertical
+    left = str(x) if side == "left" else f"W-w-{x}"
+    top = str(y) if end == "top" else f"H-h-{y}"
+    shade = f"scale={spot.width}:-1,format=rgba,colorchannelmixer=aa={mark.opacity:g}"
+    return f"[{source}]{shade}[mark]", f"[mark]overlay=x={left}:y={top}:format=rgb"
+
+
+def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part], mark: Watermark | None) -> list[str]:
     """Draw in RGB, because the drawing filters of ffmpeg convert hex colors to YUV with BT.601, not BT.709.
 
     The clips come first, so the texts of every scene stay on top.
@@ -100,23 +113,32 @@ def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part]) -> list[str]:
     canvas = f"color=c={_color(spec.background)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g},format=rgb24[v0]"
     parts = clips.scaled(parts, spec) if parts else ()
     layers = [*clips.layers(parts), *_scene_layers(spec)]
-    videos = clips.chains(parts, _logo_inputs(spec), spec.size, spec.fps)
+    videos = clips.chains(parts, _picture_inputs(spec, mark), spec.size, spec.fps)
+    sources = _logo_sources(spec)
+    if mark is not None:
+        source, layer = _mark_chains(spec, mark, f"{int(spec.logo is not None)}:v")
+        sources, layers = [*sources, source], [*layers, layer]
     chain = [f"[v{index}]{layer}[v{index + 1}]" for index, layer in enumerate(layers)]
-    return [canvas, *_logo_sources(spec), *videos, *chain, f"[v{len(layers)}]{finish}[vout]"]
+    return [canvas, *sources, *videos, *chain, f"[v{len(layers)}]{finish}[vout]"]
 
 
-def build_filter_graph(spec: FilmSpec, track: Track | None = None, parts: Sequence[Part] = ()) -> str:
+def build_filter_graph(
+    spec: FilmSpec, track: Track | None = None, parts: Sequence[Part] = (), mark: Watermark | None = None
+) -> str:
     if track is None:
         sound = tone(spec.duration_s, spec.lufs)
     else:
-        sound = [f"[{_logo_inputs(spec) + len(parts)}:a:0]{track.filters}[aout]"]
-    return ";".join([*_picture(spec, f"{video_filter(*spec.size)},{progress.FRAME_FILTER}", parts), *sound])
+        sound = [f"[{_picture_inputs(spec, mark) + len(parts)}:a:0]{track.filters}[aout]"]
+    finish = f"{video_filter(*spec.size)},{progress.FRAME_FILTER}"
+    return ";".join([*_picture(spec, finish, parts, mark), *sound])
 
 
-def _start_command(spec: FilmSpec, parts: Sequence[Part]) -> list[str]:
+def _start_command(spec: FilmSpec, parts: Sequence[Part], mark: Watermark | None) -> list[str]:
     command = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
     if spec.logo is not None:
         command += ["-framerate", str(spec.fps), "-loop", "1", "-i", LOGO_FILE]
+    if mark is not None:
+        command += ["-framerate", str(spec.fps), "-loop", "1", "-i", WATERMARK_FILE]
     return command + clips.inputs(parts)
 
 
@@ -128,34 +150,47 @@ def build_command(
     span: Span | None = None,
     track: Track | None = None,
     parts: Sequence[Part] = (),
+    mark: Watermark | None = None,
 ) -> list[str]:
     """Build the render command. A span is cut after the filters, so its sound is as loud as in the whole film.
 
     The film gets no metadata of its clips, because a cut clip would pass on its mark and a phone the place of a video.
     """
     spec = spec.scaled(size.scale)
-    command = _start_command(spec, parts)
+    command = _start_command(spec, parts, mark)
     if track is not None:
         command += sound_input(track.file)
-    command += ["-filter_complex", build_filter_graph(spec, track, parts), "-map", "[vout]", "-map", "[aout]"]
+    command += ["-filter_complex", build_filter_graph(spec, track, parts, mark), "-map", "[vout]", "-map", "[aout]"]
     command += video_arguments(spec.fps, size, quality)
     command += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
     command += ["-ss", f"{span.start:.6f}", "-t", f"{span.duration:.6f}"] if span else ["-t", f"{spec.duration_s:g}"]
     return [*command, "-map_metadata", "-1", "-movflags", "+faststart", str(out)]
 
 
-def build_still_command(spec: FilmSpec, frame: Span, out: Path, size: Size, parts: Sequence[Part] = ()) -> list[str]:
+def build_still_command(
+    spec: FilmSpec, frame: Span, out: Path, size: Size, parts: Sequence[Part] = (), mark: Watermark | None = None
+) -> list[str]:
     spec = spec.scaled(size.scale)
-    graph = ";".join(_picture(spec, "format=rgb24", parts))
-    command = [*_start_command(spec, parts), "-filter_complex", graph, "-map", "[vout]"]
+    graph = ";".join(_picture(spec, "format=rgb24", parts, mark))
+    command = [*_start_command(spec, parts, mark), "-filter_complex", graph, "-map", "[vout]"]
     return [*command, "-ss", f"{frame.start:.6f}", "-frames:v", "1", "-update", "1", str(out)]
 
 
-def build_stills_command(spec: FilmSpec, frames: list[int], folder: Path, parts: Sequence[Part] = ()) -> list[str]:
+def build_stills_command(
+    spec: FilmSpec, frames: list[int], folder: Path, parts: Sequence[Part] = (), mark: Watermark | None = None
+) -> list[str]:
     """Build one command for all frames, because each start of ffmpeg draws the film from its beginning."""
     chosen = "+".join(f"eq(n\\,{frame})" for frame in frames)
-    graph = ";".join(_picture(spec, f"select={chosen},format=rgb24", parts))
-    command = [*_start_command(spec, parts), "-filter_complex", graph, "-map", "[vout]", "-fps_mode", "passthrough"]
+    graph = ";".join(_picture(spec, f"select={chosen},format=rgb24", parts, mark))
+    command = [
+        *_start_command(spec, parts, mark),
+        "-filter_complex",
+        graph,
+        "-map",
+        "[vout]",
+        "-fps_mode",
+        "passthrough",
+    ]
     return [*command, "-frames:v", str(len(frames)), str(folder).replace("%", "%%") + "/%06d.png"]
 
 
@@ -174,6 +209,8 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
         shutil.copyfile(root / source, folder / name)
     if spec.logo is not None:
         _save_picture(root / spec.logo, folder / LOGO_FILE, "logo")
+    if mark := theme.load(root).watermark:
+        _save_picture(root / mark.file, folder / WATERMARK_FILE, "watermark")
     for number, clip in enumerate(scene.clip for scene in spec.scenes if scene.clip):
         if clip.fill_image is not None:
             _save_picture(root / clip.fill_image, folder / image_file(number), "fill image")
@@ -228,7 +265,8 @@ def render(
             on_sound(track)
         frames = span.frames if span else range(round(spec.duration_s * spec.fps))
         progress.start("frames", len(frames), work=_work(spec, frames).__getitem__)
-        command = build_command(spec, target, size, quality, span, track, parts)
+        mark = theme.load(root).watermark
+        command = build_command(spec, target, size, quality, span, track, parts, mark)
         _run(spec, root, command, target, parts, frames.start)
     return out.resolve()
 
@@ -237,7 +275,7 @@ def still(spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Pat
     """Save one frame of the film as PNG, without video compression."""
     spec = with_captions(spec, root)
     parts = _read_parts(spec, root)
-    command = build_still_command(spec, frame, out.resolve(), size, parts)
+    command = build_still_command(spec, frame, out.resolve(), size, parts, theme.load(root).watermark)
     return _run(spec, root, command, out.resolve(), parts)
 
 
@@ -255,7 +293,8 @@ def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[
     """Save chosen frames, sorted and without duplicates, as PNG files of the layout size."""
     spec, folder = with_captions(spec, root), folder.resolve()
     parts = _read_parts(spec, root)
-    _run(spec, root, build_stills_command(spec, frames, folder, parts), folder, parts)
+    command = build_stills_command(spec, frames, folder, parts, theme.load(root).watermark)
+    _run(spec, root, command, folder, parts)
     return sorted(folder.glob("*.png"))
 
 

@@ -376,6 +376,7 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.setting` | `film.json: scenes item 1: clip: volume must be from 0 (no sound) to 1 (full)` |
 | `clip.place` | `film.json: scene 1: the y of the clip is 1800, it must be from 0 to 1720 px` |
 | `clip.fill_image` | `cannot read the fill image wall.jpg, save it as PNG` |
+| `watermark.unreadable` | `cannot read the watermark mark.svg, save it as PNG` |
 | `recommend.reason` | `30 fps: it is the safe choice for most reels.\n1080p: it is sharp on a phone and every platform accepts it.` |
 | `recommend.choose` | `To choose yourself: reels render <project> --fps 60 --size 1080p --quality standard` |
 | `platform.width` | `4k is 2160 px wide, the limit for instagram is 1920 px.` |
@@ -559,6 +560,8 @@ A new command needs no code for this, because every message that it prints with 
 | `theme.no_name` | `film.json: background: work/assets/brand/theme.json has no color named brand.acent, did you mean brand.accent?` |
 | `theme.transparent` | `film.json: background: brand.shadow is transparent (#00000080), use a solid color here` |
 | `theme.no_file` | `film.json: font: brand.title has no font file, add one to it in work/assets/brand/theme.json` |
+| `theme.watermark_lost` | `the old theme had a watermark with the file work/assets/brand/mark.png, add it to theme.json again` |
+| `theme.watermark` | `theme.json: watermark: size must be from 0.04 to 0.4` |
 | `theme.near_color` | `film/index.html: #FF3B31 is almost the brand color #FF3B30 (accent), use that color` |
 | `theme.same_variable` | `theme.json: color.a b and color.a-b have the same CSS variable --brand-color-a-b, rename one of them` |
 | `theme.skipped` | `theme.json: skipped the type gradient, which reels does not use: background.hero` |

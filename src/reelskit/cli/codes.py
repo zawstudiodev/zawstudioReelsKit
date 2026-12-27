@@ -103,7 +103,10 @@ CATALOGUE = (
             r"|: missing file |^there is no film .+, check the path$)"
         ),
     ),
-    ("file.unreadable", r"^cannot read (?!any sound from |the length of |the logo |the fill image |all of ).+: .+$"),
+    (
+        "file.unreadable",
+        r"^cannot read (?!any sound from |the length of |the logo |the fill image |the watermark |all of ).+: .+$",
+    ),
     ("file.system_error", r"^\[(Errno|WinError) \d+\] .*$"),
     ("file.removed", r"^removed: "),
     ("json.encoding", rf"^{_JSON}is not saved as UTF-8, "),
@@ -457,6 +460,7 @@ CATALOGUE = (
     ),
     ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),
     ("clip.fill_image", r"^cannot read the fill image .+, save it as PNG$"),
+    ("watermark.unreadable", r"^cannot read the watermark .+, save it as PNG$"),
     ("recommend.reason", r"^\d+ fps: "),
     ("recommend.choose", r"^To choose yourself: "),
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),
@@ -840,6 +844,11 @@ CATALOGUE = (
             r"|add one to it in work/assets/brand/theme\.json)"
             r"|^the old theme had the file .+, the new one has none: add .+)$"
         ),
+    ),
+    ("theme.watermark_lost", r"^the old theme had a watermark with the file .+, add it to theme\.json again$"),
+    (
+        "theme.watermark",
+        rf"^{_FILE}watermark(: .+| must be an object)$",
     ),
     ("theme.near_color", r" is almost the brand color \S+ \(.+\), use that color$"),
     ("theme.same_variable", r" have the same CSS variable \S+, rename one of them$"),

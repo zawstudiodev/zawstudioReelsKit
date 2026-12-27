@@ -167,6 +167,27 @@ When nothing else is in the file, the import stops and names them. Resolver file
 A mistake in the theme stops `reels check` and every render with `[FAIL] theme.json: ...`.
 `reels assets scan` leaves out `theme.json`, so you can edit it at any time.
 
+### Watermark
+
+A `watermark` entry puts one picture in a corner of every film, over every scene and page. Without the entry there is no watermark.
+
+```json
+{
+  "watermark": { "file": "work/assets/brand/mark.png", "corner": "top-right", "size": 0.12, "opacity": 0.8 }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `file` | The picture, relative to the folder where `reels` runs. Use PNG for a text film, which cannot read SVG. |
+| `corner` | `top-left`, `top-right`, `bottom-left` or `bottom-right`, which is the default |
+| `size` | The width as a share of the shorter side of the film, from 0.04 to 0.4. The default 0.12 is 130 px at 1080p. |
+| `opacity` | From 0.05 to 1, which is the default |
+
+The mark stays inside the edges that no platform covers, in every shape and at every output size.
+A text film and a film of the motion engine draw it. A HyperFrames composition does not, and the motion engine shows it in the renders of `reels` only.
+It is not a token, so an export of a design tool does not have it. `reels theme import` prints a `[WARN]` when the new theme would drop it.
+
 ### Colors that are almost right
 
 With a theme `reels check` reads the hex colors in `film.json` and in the CSS, HTML and JavaScript files of the project. It prints `[WARN]` for a color that is close
