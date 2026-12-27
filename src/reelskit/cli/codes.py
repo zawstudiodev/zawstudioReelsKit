@@ -278,6 +278,7 @@ CATALOGUE = (
     ("scene.place_and_y", rf"^({_FIELD})?place and y both set the height of the text, use only one of them$"),
     ("scene.line_height", rf"^({_FIELD})?line_height is \S+, it must be from \S+ to \S+$"),
     ("scene.text_size", rf"^{_FILE}(scene \d+(, text \d+)?|captions): size is -?\d+, it must be from "),
+    ("scene.text_width", rf"^{_FILE}scene \d+(, text \d+)?: the text is too wide, it fits only at "),
     (
         "scene.text_height",
         (

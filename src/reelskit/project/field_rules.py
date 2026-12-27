@@ -192,6 +192,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             anyOf=[{"type": "number", "minimum": 0, "maximum": MAX_DURATION_S}, _BRAND],
         ),
         "font": _about(f"Font file of this text, {_RUN_FOLDER}, or a brand font. Without it the font of the film."),
+        "fit": _about("Makes the size smaller until the widest line fits between the sides of the frame."),
         "ratios": _about("Size and place of this text in another shape, such as 1:1."),
     },
     Scene: {

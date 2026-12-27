@@ -484,6 +484,27 @@ Do not use `master()` on the single sounds, because it would bring each of them 
 
 [`reels render --stems`](#sound-stems) needs such a dictionary, and [`reels beats`](#databeatsjson) then listens only to the music. A score that returns one array works as before.
 
+## Long texts
+
+A longer title from a [table](#many-films-from-a-table) or a translation can leave the frame.
+
+- In a text film set `"fit": true` on a scene, or on one of its `texts`. The `size` then gets smaller until the widest line, measured
+  with the font, fits between the margins and beside the buttons of the platform. A text that fits keeps its size.
+  When it would need less than 40 px of the layout, which is hard to read on a phone, the film stops and names the text.
+  Lines are not wrapped, `\n` in the text starts a new one.
+- In an animated film call `shrinkToFit(node, { min })` on an element with its own width, and a `height` or `max-height` when the text
+  has several lines. It makes the font size smaller until the text fits and throws an error when it does not fit at `min`, 40 px without it.
+  Call it after the fonts are loaded and the element is shown:
+
+```js
+import { createFilm, el, film, shrinkToFit } from 'motion';
+
+const title = el(document.getElementById('stage'), 'h1');
+title.textContent = film.params.title;
+await document.fonts.ready;
+shrinkToFit(title);
+```
+
 ## Parameters
 
 One film can exist in many versions: another product, price, date or language. Describe what changes in `params` of `data/motion.json` or `data/film.json`, and give the values to the command.
@@ -669,6 +690,7 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `line_height` | 1.2 | distance from line to line as a multiple of `size`, from 0.8 to 3 |
 | `fade_s` | 0.4 | from 0 to the time of the text on screen; the default also works in a shorter scene |
 | `font` | `font` of the film | relative path to an existing file |
+| `fit` | false | `true` makes `size` smaller until the widest line fits, see [long texts](#long-texts) |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
 | `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
@@ -725,7 +747,7 @@ With `align`, every line starts at 130 px (`left`), ends at 950 px (`right`) or 
 [`reels export`](#files-for-several-platforms) places the text for each of its platforms.
 A text with its own `y` is not compared with the covered zones.
 
-Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s` and `font`, with the defaults from the table above. The scene itself then has none of these fields.
+Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s`, `font` and `fit`, with the defaults from the table above. The scene itself then has none of these fields.
 `start` is a second of the film within the scene, by default the start of the scene. Every text stays until the scene ends, and a later one is drawn over an earlier one.
 The checks look at each text and name it, for example `scene 1, text 2`.
 

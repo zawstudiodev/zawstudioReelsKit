@@ -39,6 +39,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `pulse(t, at, decay)` | hit on the beat: scale, flash, shake |
    | `track(t, keys)` | camera path through several points |
    | `split` and `reveal` | letters rising from a mask |
+   | `shrinkToFit(node, { min })` | a long title stays in its box, called after the fonts load |
    | `sequence(parts)` | start and end of named parts, so one new length moves all later ones |
    | `stagger(count, { each, from })` | delays of a list, grid or letters from the start, end, center or in a random order |
    | `cue(at, 'whoosh', { strength })` | the sound of a movement, called while the page loads, see the skill `reel-sound-design` |
