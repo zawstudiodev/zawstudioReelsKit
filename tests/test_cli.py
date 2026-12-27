@@ -88,6 +88,25 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(main(["check", "missing"]), 1)
         self.assertIn("[FAIL] missing file", self.errors.getvalue())
 
+    def test_check_all_names_every_project_and_fails_with_one(self) -> None:
+        for name in ("good", "bad"):
+            self.assertEqual(main(["init", name]), 0)
+        self.assertEqual(main(["check", "--all"]), 0)
+        (workspace.PROJECTS / "bad" / "data" / "reel.json").write_text("{", encoding="utf-8")
+        self.assertEqual(main(["check", "--all"]), 1)
+        self.assertIn("[OK] project good: passed the check", self.output.getvalue())
+        self.assertIn("[FAIL] project bad: ", self.output.getvalue())
+
+    def test_check_all_without_projects_passes(self) -> None:
+        self.assertEqual(main(["check", "--all"]), 0)
+        self.assertIn("No projects in work/projects", self.output.getvalue())
+
+    def test_check_all_takes_no_project_and_no_other_option(self) -> None:
+        self.assertEqual(main(["check", "--all", "--deep"]), 2)
+        for command in (["check"], ["check", "reel", "--all"]):
+            with self.subTest(command=command), self.assertRaises(SystemExit):
+                main(command)
+
     def test_render_explains_a_missing_spec(self) -> None:
         self.assertEqual(main(["render", "missing"]), 2)
         self.assertIn("no motion.json or film.json", self.errors.getvalue())
