@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
+from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.delivery.loop_preview import MARK
@@ -264,6 +265,45 @@ class AssetTests(unittest.TestCase):
             load_manifest(self.root)
         self.assertEqual(caught.exception.problems[0], "manifest.json: assets item 1 must be an object")
         self.assertIn("manifest.json: assets item 2: missing field kind", caught.exception.problems)
+
+
+class RemoveAssetTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        self.file = touch(workspace.ASSETS / "music" / "song.wav", b"song")
+        save_manifest(workspace.ASSETS, [AssetRecord("song", "music", "music/song.wav", "0" * 64, "CC0")])
+
+    def remove(self, *options: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = main(["assets", "remove", "song", *options])
+        return code, output.getvalue()
+
+    def test_an_unused_asset_goes_with_its_entry(self) -> None:
+        with mock.patch("builtins.input", return_value="y"):
+            self.assertEqual(self.remove()[0], 0)
+        self.assertFalse(self.file.exists())
+        self.assertEqual(load_manifest(workspace.ASSETS), [])
+
+    def test_the_asset_stays_without_a_yes(self) -> None:
+        for answer, code in (("n", 0), (EOFError, 2)):
+            with self.subTest(answer=answer), mock.patch("builtins.input", side_effect=[answer]):
+                self.assertEqual(self.remove()[0], code)
+        self.assertEqual(self.remove("--json")[0], 2)
+        self.assertTrue(self.file.exists())
+        self.assertEqual(len(load_manifest(workspace.ASSETS)), 1)
+
+    def test_an_asset_that_a_film_uses_stays(self) -> None:
+        touch(workspace.PROJECTS / "promo" / "film.json", b'{"music": "work/assets/music/song.wav"}')
+        code, output = self.remove("--yes")
+        self.assertEqual(code, 1)
+        self.assertIn("used by promo", output)
+        self.assertTrue(self.file.exists())
+
+    def test_the_entry_of_a_missing_file_can_go(self) -> None:
+        self.file.unlink()
+        self.assertEqual(self.remove("--yes")[0], 0)
+        self.assertEqual(load_manifest(workspace.ASSETS), [])
 
 
 if __name__ == "__main__":

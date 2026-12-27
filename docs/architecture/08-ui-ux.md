@@ -579,6 +579,12 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.not_found` | `the scan did not find music/song.wav, and no new file has the same content. Its entry stays in manifest.json (license: CC0): put the file back or delete the entry` |
 | `assets.wrong_folder` | `skipped song.wav, move it to music/` |
 | `assets.no_entry` | `1 file has no entry, because the scan reads only animations/, brand/, copy/, fonts/, music/, photos/ and video/` |
+| `assets.unknown_id` | `no asset has the id 'music-song', the ids are in manifest.json` |
+| `assets.shared_id` | `2 entries have the id 'music-song', give each one its own id first` |
+| `assets.linked` | `music/old/song.wav is behind a link that leads out of the assets folder, delete it yourself` |
+| `assets.used` | `music-song is used by my-film, so it was not removed` |
+| `assets.maybe_used` | `music-song may be used by my-film, look there before you delete it` |
+| `assets.removed` | `deleted work/assets/music/song.wav and its entry` |
 | `assets.path` | `asset path is not allowed: ../song.wav` |
 | `assets.duplicate` | `song: duplicate id` |
 | `assets.kind` | `song: unknown kind 'melody'` |
