@@ -2,8 +2,8 @@ import contextlib
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.project.design_tokens import EXTENSION
 from reelskit.project.used_assets import UsedAssets, linked_files, named_files, used_assets

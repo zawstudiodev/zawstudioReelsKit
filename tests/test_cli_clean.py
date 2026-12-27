@@ -5,9 +5,9 @@ import os
 import tempfile
 import time
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.work_folder import MARKER, work_folder

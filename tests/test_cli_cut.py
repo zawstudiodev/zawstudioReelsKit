@@ -4,10 +4,10 @@ import json
 import shutil
 import tempfile
 import unittest
+import unittest.mock as mock
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli import versions
 from reelskit.cli.app import main

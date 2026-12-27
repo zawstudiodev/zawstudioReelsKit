@@ -8,10 +8,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit import __version__, ci, doctor
 from reelskit.cli import app, console, json_output

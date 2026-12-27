@@ -1,9 +1,9 @@
 import subprocess
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Sequence
 from pathlib import Path
-from unittest import mock
 
 from reelskit.sound.loudness import SILENCE_LUFS, NoSoundTrackError
 from reelskit.sound.meter import (

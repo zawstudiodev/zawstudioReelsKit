@@ -1,7 +1,7 @@
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.project.backup import back_up, replace_file, write_file
 

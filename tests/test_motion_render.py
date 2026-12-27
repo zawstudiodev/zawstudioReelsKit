@@ -5,9 +5,9 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock as mock
 from collections.abc import Sequence
 from pathlib import Path
-from unittest import mock
 
 from reelskit.motion import render
 from reelskit.motion.render import FFMPEG, _segment_list

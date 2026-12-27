@@ -2,10 +2,10 @@ import itertools
 import math
 import tempfile
 import unittest
+import unittest.mock as mock
 from array import array
 from collections.abc import Callable
 from pathlib import Path
-from unittest import mock
 
 from reelskit.delivery.loop import (
     CLEAR_JUMP,

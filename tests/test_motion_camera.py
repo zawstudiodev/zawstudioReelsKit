@@ -1,6 +1,6 @@
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable
-from unittest import mock
 from urllib.parse import urljoin
 
 from reelskit.motion import camera as motion_camera
@@ -17,6 +17,7 @@ class FakeCamera(Camera):
     """Camera without a browser. The picture changes only during the first second."""
 
     def __init__(self) -> None:
+        super().__init__(mock.Mock(), PAGE, MotionSpec("work/projects/demo/film/index.html", 3))
         self.shots: list[float] = []
 
     def shoot(self, time: float) -> bytes:

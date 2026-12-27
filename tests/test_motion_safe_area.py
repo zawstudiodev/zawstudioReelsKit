@@ -1,9 +1,9 @@
 import random
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.profiles import PLATFORMS, RATIOS, VERTICAL, Platform, Ratio
 from reelskit.motion import safe_area

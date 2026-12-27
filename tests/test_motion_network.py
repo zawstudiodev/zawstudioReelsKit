@@ -3,7 +3,7 @@ import http.client
 import json
 import threading
 import unittest
-from unittest import mock
+import unittest.mock as mock
 
 from reelskit.motion.network import ADDRESS_LENGTH, NAMED_ADDRESSES, NetworkGuard, address_problems
 

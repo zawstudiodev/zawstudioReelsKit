@@ -1,7 +1,7 @@
 import unittest
+import unittest.mock as mock
 from array import array
 from pathlib import Path
-from unittest import mock
 
 from reelskit.sound import speech_filter
 from reelskit.sound.words import SpokenWord

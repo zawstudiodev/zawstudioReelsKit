@@ -3,9 +3,9 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from live_support import DASH_LIST
 from reelskit.delivery.footage import Footage, find_videos, measure_motion, scan

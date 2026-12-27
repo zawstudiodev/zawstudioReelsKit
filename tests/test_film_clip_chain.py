@@ -1,5 +1,5 @@
 import unittest
-from unittest import mock
+import unittest.mock as mock
 
 from reelskit.film import libplacebo
 from reelskit.film.clip_chain import ClipChain, VideoColors, missing_tags, stated_colors, to_bt709

@@ -2,8 +2,8 @@ import contextlib
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.file_lock import lock
 from reelskit.project import results_owner

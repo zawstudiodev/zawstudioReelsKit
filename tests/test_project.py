@@ -3,11 +3,11 @@ import json
 import tempfile
 import tomllib
 import unittest
+import unittest.mock as mock
 from codecs import BOM_UTF8
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
 from reelskit.project import captions

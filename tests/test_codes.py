@@ -9,12 +9,12 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.agents.sync import RECORD_NAME, TARGETS
 from reelskit.cli import speech as speech_options

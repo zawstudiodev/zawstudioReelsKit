@@ -1,7 +1,7 @@
 import importlib.util
 import unittest
+import unittest.mock as mock
 from typing import TYPE_CHECKING
-from unittest import mock
 
 from reelskit.sound.library import EFFECTS, SWELLING
 

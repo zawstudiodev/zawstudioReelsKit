@@ -3,10 +3,10 @@ import io
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli import console
 from reelskit.cli.app import main

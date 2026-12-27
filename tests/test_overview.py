@@ -4,11 +4,11 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.cli.columns import size_text, width

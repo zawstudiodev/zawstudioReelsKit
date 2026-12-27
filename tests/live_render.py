@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import unittest
+import unittest.mock as mock
 import zipfile
 from base64 import b64decode
 from bisect import bisect_right
@@ -23,7 +24,6 @@ from math import log10
 from pathlib import Path
 from statistics import fmean
 from typing import Any, override
-from unittest import mock
 
 from live_support import (
     DASH_LIST,
@@ -2136,7 +2136,8 @@ class CutTests(LiveTestCase):
         result = run(sys.executable, "-c", STOPPED_COMMAND, self.clip.parent, "cut", self.project, cwd=self.root)
         self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
         self.assertEqual({file.name for file in self.clip.parent.iterdir()}, files)
-        self.assertTrue(before == self.clip.read_bytes())
+        unchanged = before == self.clip.read_bytes()
+        self.assertTrue(unchanged, "the clip changed")
 
 
 class SceneTests(LiveTestCase):
@@ -2205,7 +2206,8 @@ class SceneTests(LiveTestCase):
         for scene, (grade, reason) in zip(scenes, expected.values(), strict=True):
             self.assertEqual(scene["grade"], grade)
             self.assertRegex("; ".join(scene["reasons"]), reason)
-        self.assertTrue(recorded == {file.name: file.read_bytes() for file in (project / "video").iterdir()})
+        unchanged = recorded == {file.name: file.read_bytes() for file in (project / "video").iterdir()}
+        self.assertTrue(unchanged, "the recordings changed")
 
 
 class PictureCheckTests(LiveTestCase):
@@ -2983,11 +2985,11 @@ class MotionFilmTests(LiveTestCase):
         self.assertIn("the film page failed at 1.5 s: cannot load late.png (status 404)", output)
 
     def test_page_cannot_draw_a_file_of_another_project(self) -> None:
-        secret = "work/projects/client/notes.svg"
-        self.write(secret, "<svg/>")
-        self.write(self.page, MISSING_FILES.replace("missing.png", f"/{secret}"))
+        private_file = "work/projects/client/notes.svg"
+        self.write(private_file, "<svg/>")
+        self.write(self.page, MISSING_FILES.replace("missing.png", f"/{private_file}"))
         output = self.reels("cover", self.project, "--at", "1", code=2)
-        self.assertIn(f"cannot load {secret} (status 403): it is outside the project and work/assets/", output)
+        self.assertIn(f"cannot load {private_file} (status 403): it is outside the project and work/assets/", output)
         self.assertIn("name its folder in allow_folders of motion.json", output)
         self.assertEqual(list((self.project / "out").glob("*.*")), [])
 
