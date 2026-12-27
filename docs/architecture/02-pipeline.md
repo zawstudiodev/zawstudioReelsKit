@@ -1333,7 +1333,7 @@ in a film with `other.mp4`, `reels check` and `reels credits` ask for a license 
 
 - **Your recordings are only read.** The command replaces its own clips and refuses to replace any other video.
 - **Sound and picture stay together.** Every part gets whole frames and exactly as much sound as its frames last. A part is therefore up to half a frame longer or shorter than in the list, and no difference grows from cut to cut.
-- **No click at the borders.** The sound of each part fades in and out in 0.01 s.
+- **No click at the borders.** The sounds of two parts cross-fade for 0.03 s at each join, so room noise goes on without a gap. Half of it comes from the recording just after the first part and half from just before the second one. `--cross-fade 0.1` makes it longer, up to 0.5 s, and `--cross-fade 0` turns it off: then each part fades out and in for 0.01 s. The start and the end of the clip fade in 0.01 s. Give the option to every `reels cut` of the project.
 - **The same list gives the same file** on the same computer with the same ffmpeg.
 - **Size and frame rate** come from the largest and the fastest recording. The rate is one of the usual ones up to 60 fps, because phones save a changing rate. Recordings with different shapes all fill 1080 x 1920, with a `[WARN]`.
 - **HDR recordings** are converted to BT.709, like the clips of a film.

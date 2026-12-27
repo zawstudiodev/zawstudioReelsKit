@@ -21,7 +21,7 @@ from reelskit.standards import MIN_PAUSE_S, PAUSE_MARGIN_S
 HEADERS = ("recording", "quiet below", "quietest place", "cuts", "removed")
 
 
-def _number(least: float, most: float, unit: str) -> Callable[[str], float]:
+def number(least: float, most: float, unit: str) -> Callable[[str], float]:
     """Return an argument type for a number with limits."""
 
     def read(text: str) -> float:
@@ -43,17 +43,17 @@ def add_options(parser: argparse.ArgumentParser) -> None:
     again = "start the list again with this whole recording (default: the list, or the only video in video/)"
     group.add_argument("--file", type=Path, help=again)
     limit = "what is lower counts as quiet, for example -35 (default: follows the voice and the noise)"
-    group.add_argument("--threshold", type=_number(-90, -1, "decibels"), metavar="DB", help=limit)
+    group.add_argument("--threshold", type=number(-90, -1, "decibels"), metavar="DB", help=limit)
     shortest = f"shortest pause to take out (default: {MIN_PAUSE_S:g})"
-    group.add_argument("--min-pause", type=_number(0.1, 60, "seconds"), metavar="SECONDS", help=shortest)
+    group.add_argument("--min-pause", type=number(0.1, 60, "seconds"), metavar="SECONDS", help=shortest)
     margin = f"quiet time that stays before and after the words (default: {PAUSE_MARGIN_S:g})"
-    group.add_argument("--margin", type=_number(0, 10, "seconds"), metavar="SECONDS", help=margin)
+    group.add_argument("--margin", type=number(0, 10, "seconds"), metavar="SECONDS", help=margin)
 
 
 def require_fitting_options(args: argparse.Namespace) -> None:
     """Refuse an option that would do nothing, because the list and the clip are made by two runs."""
     own = {"--file": args.file, "--threshold": args.threshold, "--min-pause": args.min_pause, "--margin": args.margin}
-    others = {"--out": args.out, "--zoom-cuts": args.zoom_cuts or None}
+    others = {"--out": args.out, "--zoom-cuts": args.zoom_cuts or None, "--cross-fade": args.cross_fade}
     chosen = [name for name, value in (others if args.remove_silence else own).items() if value is not None]
     if chosen and args.remove_silence:
         raise ValueError(f"--remove-silence only writes the cut list, use {' and '.join(chosen)} in the next run")

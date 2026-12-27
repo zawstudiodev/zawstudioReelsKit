@@ -18,7 +18,7 @@ from reelskit.project import captions, cut_captions, cut_list
 from reelskit.project.backup import write_file
 from reelskit.project.cut_captions import Moved, Span
 from reelskit.schema import SpecError
-from reelskit.standards import CUT_ZOOM
+from reelskit.standards import CUT_CROSS_FADE_S, CUT_FADE_S, CUT_ZOOM, MAX_CUT_CROSS_FADE_S
 
 HEADERS = ("part", "recording", "from", "to", "speed", "in the clip", "note")
 SHOWN_CAPTIONS = 10
@@ -116,9 +116,10 @@ def _cut(args: argparse.Namespace) -> int:
     _require_own_clip(out, recordings)
     files = {name: file for name, found in recordings.items() if (file := cut_captions.file_of(found.file))}
     texts = {name: cut_captions.load(file) for name, file in files.items()}
+    cross_fade = CUT_CROSS_FADE_S if args.cross_fade is None else args.cross_fade
     parts = [(recordings[cut.file], cut.from_, cut.to, cut.speed) for cut in cuts]
     layout = own_ratio(read_json(project / "data" / "reel.json")).layout
-    clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1, layout)
+    clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1, layout, cross_fade)
     spans = _spans(cuts, clip)
     _show(cuts, spans)
     _render(clip, out, args.quality, list_mark(cuts, args.zoom_cuts))
@@ -151,5 +152,9 @@ def register(commands: Commands) -> None:
     cut.add_argument("--quality", choices=tuple(QUALITIES), default="standard", help="encoder effort")
     zoom = f"enlarge every second part {CUT_ZOOM:g} times where a recording jumps, which hides the jump"
     cut.add_argument("--zoom-cuts", action="store_true", help=zoom)
+    fade = f"sound cross-fade at each join (default: {CUT_CROSS_FADE_S:g})"
+    off = f"0 turns it off, then each part fades out and in for {CUT_FADE_S:g} s"
+    seconds = pauses.number(0, MAX_CUT_CROSS_FADE_S, "seconds")
+    cut.add_argument("--cross-fade", type=seconds, metavar="SECONDS", help=f"{fade}; {off}")
     pauses.add_options(cut)
     cut.set_defaults(handler=_cut)
