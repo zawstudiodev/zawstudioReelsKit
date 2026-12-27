@@ -120,6 +120,10 @@ Every project in the folder where `reels` runs reads it, so one change there cha
 The file has the [Design Tokens format, version 2025.10](https://www.designtokens.org/tr/2025.10/) (read on 2026-12-25), so a design tool can export it.
 `reels theme import <file>` checks an export, shows every value with its names and saves the file as the theme. It replaces another theme only with `--replace`.
 
+`reels theme show` prints the same table for the current theme. `reels theme export <file>` copies the theme to a file that
+`theme import` reads, for example in another folder. It overwrites a file with other content only with `--replace`. Font and
+logo files are not part of it: copy them to the same paths.
+
 The format has no type for files. The path of a font or a logo is therefore in `$extensions`, relative to the folder where `reels` runs.
 A path in `$value` with the type `file` is refused, and the message shows the right form.
 A design tool does not know this path, so the import names each font without a file, and you add the path by hand. Keep it when you import a new export.

@@ -177,7 +177,8 @@ reels check work/projects/my-film --json
 | `sfx add` | `effects` with `name`, `seed`, `file`, `length_s` and `loudest_s`, the time of its loudest part after its start |
 | `beats` | `music` with `file`, `from_s`, `to_s` and `at_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
-| `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
+| `theme import`, `theme show` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
+| `theme export` | only the saved `files` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
@@ -553,6 +554,10 @@ A new command needs no code for this, because every message that it prints with 
 | `notes.other_version` | `the notes are about another version of my-film.mp4, so their times may not match` |
 | `notes.invalid_file` | `my-film.notes.json: comes from a newer version of the kit, update the kit to read it` |
 | `theme.imported` | `12 values imported to work/assets/brand/theme.json` |
+| `theme.exported` | `theme exported to brand-theme.json` |
+| `theme.none_saved` | `` there is no work/assets/brand/theme.json yet, run `reels theme import <file>` first `` |
+| `theme.other_content` | `brand-theme.json holds other content, add --replace to overwrite it` |
+| `theme.files_not_exported` | `the font and logo files are not in the exported theme, copy them with it.` |
 | `theme.other_saved` | `work/assets/brand/theme.json holds another theme, add --replace to overwrite it` |
 | `theme.unset_variable` | `film/index.html: --brand-accent has no value, add it to work/assets/brand/theme.json` |
 | `theme.missing` | `` film.json: background: brand.accent needs work/assets/brand/theme.json, add it or run `reels theme import <file>` `` |
