@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 from pathlib import Path
 
 from reelskit.cli import console
@@ -59,6 +60,30 @@ def _import(args: argparse.Namespace) -> int:
     return 0
 
 
+def _check(args: argparse.Namespace) -> int:
+    path = Path.cwd() / THEME
+    if not path.is_file():
+        raise FileNotFoundError(f"no such file: {THEME.as_posix()}, add it or run `reels theme import <file>`")
+    try:
+        pairs = theme.text_pairs(theme.read(path))
+    except SpecError as error:
+        return console.report(error.problems, "")
+    if not pairs:
+        words = ", ".join(sorted(theme.BACKGROUND_WORDS))
+        console.warning(f"{THEME.name}: no color pair to check, give a background one of these words: {words}")
+        return 0
+    rows = [(pair.text, pair.background, f"{pair.contrast:.2f}:1", pair.readable) for pair in pairs]
+    table = console.table(("text", "background", "contrast", "readable as"), rows)
+    console.show(table, pairs=[asdict(pair) | {"readable": pair.readable} for pair in pairs])
+    weak = [pair for pair in pairs if pair.readable != theme.ANY_TEXT]
+    for pair in weak:
+        advice = "enough only for large text" if pair.readable == theme.LARGE_TEXT else "too weak for any text"
+        place = f"{pair.text} on {pair.background}"
+        console.warning(f"{THEME.name}: {place} has a contrast of {pair.contrast:.2f}:1, {advice}")
+    console.success(f"color pairs checked: {len(pairs)}, weak: {len(weak)}")
+    return 0
+
+
 def register(commands: Commands) -> None:
     group = commands.add_parser("theme", help="brand colors, fonts, sizes and logos in work/assets/brand/theme.json")
     actions = group.add_subparsers(dest="action", required=True)
@@ -66,3 +91,5 @@ def register(commands: Commands) -> None:
     load.add_argument("file", type=Path, help="JSON file in the Design Tokens (DTCG) format")
     load.add_argument("--replace", action="store_true", help="overwrite another theme")
     load.set_defaults(handler=_import)
+    check = actions.add_parser("check", help="name the text and background colors that are hard to read together")
+    check.set_defaults(handler=_check)

@@ -178,6 +178,7 @@ reels check work/projects/my-film --json
 | `beats` | `music` with `file`, `from_s`, `to_s` and `at_s`, `tempo_bpm`, `confidence`, `beats`, `bars`; `--snap` gives `plan` with `second`, `new_second`, `change`, `frames` and `obstacle`, and the others only when it finds the beats itself |
 | `credits` | `post` with the text for the post, and `credits` with `file`, `license`, `title`, `kind`, `author` and `source` |
 | `theme import` | `tokens` with `name`, `type`, `variable`, `value` and `file` |
+| `theme check` | `pairs` with `text`, `background`, `contrast` and `readable` |
 | `assets report` | `equal` and `similar` with groups of files, `maybe_used`, `unused`; a file has `file`, `bytes`, `used_by` and `maybe_used_by` |
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
@@ -552,6 +553,9 @@ A new command needs no code for this, because every message that it prints with 
 | `notes.other_project` | `the notes are about "summer" and not about my-film` |
 | `notes.other_version` | `the notes are about another version of my-film.mp4, so their times may not match` |
 | `notes.invalid_file` | `my-film.notes.json: comes from a newer version of the kit, update the kit to read it` |
+| `theme.checked` | `color pairs checked: 4, weak: 1` |
+| `theme.low_contrast` | `theme.json: brand.accent on brand.paper has a contrast of 2.97:1, too weak for any text` |
+| `theme.no_pairs` | `theme.json: no color pair to check, give a background one of these words: background, bg, box, paper, surface` |
 | `theme.imported` | `12 values imported to work/assets/brand/theme.json` |
 | `theme.other_saved` | `work/assets/brand/theme.json holds another theme, add --replace to overwrite it` |
 | `theme.unset_variable` | `film/index.html: --brand-accent has no value, add it to work/assets/brand/theme.json` |

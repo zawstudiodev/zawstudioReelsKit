@@ -265,6 +265,7 @@ NAMED = (
     ("review.too_long", "{} lasts 400 s, a review page holds up to 180 s"),
     ("notes.listed", "{}: 3 notes, in the order of the film"),
     ("theme.other_saved", "{} holds another theme, add --replace to overwrite it"),
+    ("theme.low_contrast", "theme.json: {} on brand.paper has a contrast of 1.07:1, too weak for any text"),
     ("theme.unset_variable", "{}: --brand-accent has no value, add it to work/assets/brand/theme.json"),
     ("theme.near_color", "{}: #FF3B31 is almost the brand color #FF3B30 (accent), use that color"),
     (

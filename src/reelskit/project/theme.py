@@ -10,7 +10,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from difflib import get_close_matches
 from functools import cache
-from math import cbrt, dist
+from math import cbrt, dist, floor
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -30,7 +30,12 @@ from reelskit.project.design_tokens import (
 )
 from reelskit.project.workspace import THEME
 from reelskit.schema import SpecError, read_object
-from reelskit.standards import NEAR_COLOR_DISTANCE, NEAR_COLOR_STEPS
+from reelskit.standards import (
+    MIN_LARGE_TEXT_CONTRAST,
+    MIN_TEXT_CONTRAST,
+    NEAR_COLOR_DISTANCE,
+    NEAR_COLOR_STEPS,
+)
 
 PREFIX = "brand."
 FIELDS = {
@@ -47,6 +52,9 @@ SOURCES = frozenset({".css", ".html", ".js", ".mjs"})
 GENERIC_FONTS = frozenset({"serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"})
 _VARIABLE = "--brand-"
 _SOLID = len("#RRGGBB")
+BACKGROUND_WORDS = frozenset({"background", "bg", "paper", "surface", "box"})
+_TEXT_WORDS = frozenset({"text", "ink", "foreground", "on"})
+ANY_TEXT, LARGE_TEXT, NO_TEXT = "any text", "large text", "no text"
 _ADD_THEME = f"{THEME.as_posix()}, add it or run `reels theme import <file>`"
 _COLOR = re.compile(r"(?<![\w&/#-])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![\w-])")
 _USED = re.compile(r"""(?:var|getPropertyValue)\(\s*["'`]?--brand-([\w-]+)["'`]?\s*\)""")
@@ -286,11 +294,17 @@ def page_script(root: Path) -> str:
     return _SET_STYLE % json.dumps(f"{faces}:where(:root) {{ {values} }}") if values else ""
 
 
+def _linear(color: str) -> tuple[float, float, float]:
+    """Return the red, green and blue of ``#RRGGBB`` as amounts of light."""
+    levels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
+    r, g, b = (level / 12.92 if level <= 0.04045 else ((level + 0.055) / 1.055) ** 2.4 for level in levels)
+    return r, g, b
+
+
 @cache
 def _oklab(color: str) -> tuple[float, float, float]:
     """Convert ``#RRGGBB`` to OKLab with the numbers from https://bottosson.github.io/posts/oklab/."""
-    levels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
-    r, g, b = (level / 12.92 if level <= 0.04045 else ((level + 0.055) / 1.055) ** 2.4 for level in levels)
+    r, g, b = _linear(color)
     long = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
     medium = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
     short = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
@@ -312,6 +326,51 @@ def is_near(first: str, second: str) -> bool:
     return color_distance(first, second) <= NEAR_COLOR_DISTANCE or all(
         abs(one - other) <= NEAR_COLOR_STEPS for one, other in levels
     )
+
+
+def contrast(first: str, second: str) -> float:
+    """Return the contrast ratio of two solid colors, from 1 to 21, as WCAG 2.2 counts it."""
+    low, high = sorted(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in map(_linear, (first, second)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def _is_background(name: str) -> bool:
+    words = set(re.findall("[a-z]+", re.sub("([a-z])([A-Z])", r"\1 \2", name).lower()))
+    return bool(words & BACKGROUND_WORDS) and not words & _TEXT_WORDS
+
+
+@dataclass(frozen=True, slots=True)
+class Pair:
+    """A text color on a background color of the theme."""
+
+    text: str
+    background: str
+    contrast: float
+
+    @property
+    def readable(self) -> str:
+        if self.contrast >= MIN_TEXT_CONTRAST:
+            return ANY_TEXT
+        return LARGE_TEXT if self.contrast >= MIN_LARGE_TEXT_CONTRAST else NO_TEXT
+
+
+def text_pairs(theme: Theme) -> list[Pair]:
+    """Put every solid text color on every solid background color. The name of a color tells which of the two it is.
+
+    The ratio is cut after two digits, so a pair just below a limit is never shown as the limit.
+    """
+    solid = [token for token in theme.tokens if token.kind == COLOR and len(str(token.value)) == _SOLID]
+    backgrounds = [token for token in solid if _is_background(token.name)]
+    return [
+        Pair(
+            theme.film_name(text),
+            theme.film_name(background),
+            floor(contrast(str(text.value), str(background.value)) * 100) / 100,
+        )
+        for text in solid
+        if text not in backgrounds
+        for background in backgrounds
+    ]
 
 
 def _near_colors(text: str, theme: Theme) -> list[str]:

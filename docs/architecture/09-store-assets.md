@@ -167,6 +167,23 @@ When nothing else is in the file, the import stops and names them. Resolver file
 A mistake in the theme stops `reels check` and every render with `[FAIL] theme.json: ...`.
 `reels assets scan` leaves out `theme.json`, so you can edit it at any time.
 
+### Colors that are hard to read
+
+`reels theme check` computes the contrast of each text color on each background color of the theme, shows a table and prints a `[WARN]` for each weak pair.
+The name of a color tells which one it is. A background has the word `background`, `bg`, `paper`, `surface` or `box` in its name, such as `color.paper`,
+`color.box` or `color.page-background`. Every other color is a text color, also one with `text`, `ink`, `foreground` or `on` next to such a word,
+such as `color.on-surface`. Transparent colors are left out.
+
+| Contrast | Readable as |
+|---|---|
+| 4.5:1 or more | any text |
+| 3:1 or more | large text only, which is at least 24 CSS px, or 18.66 px and bold |
+| below 3:1 | no text |
+
+The ratio and both limits are those of WCAG 2.2, [success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+(read on 2026-12-27). The command does not know which pairs your films use, so a warning can be about two colors that you never put together.
+It is a warning and the exit code stays 0. Text on a picture or a video is not checked.
+
 ### Colors that are almost right
 
 With a theme `reels check` reads the hex colors in `film.json` and in the CSS, HTML and JavaScript files of the project. It prints `[WARN]` for a color that is close
