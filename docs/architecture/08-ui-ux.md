@@ -526,6 +526,8 @@ A new command needs no code for this, because every message that it prints with 
 | `versions.left_out` | `a version is left out: my-film.v3.json: invalid JSON: Expecting value: line 1 column 1 (char 0)` |
 | `versions.note_saved` | `saved the note with version 3` |
 | `versions.removed` | `removed version 3` |
+| `versions.current_saved` | `saved the film that was there as version 4` |
+| `versions.restored` | `restored version 1, the film is work/projects/my-film/out/my-film.mp4` |
 | `versions.nothing_removed` | `There is nothing to remove.` |
 | `versions.protected` | `work/projects/my-film/out/my-film.v3.mp4 is a saved version, choose another --out` |
 | `flashing.found` | `my-film.mp4 from 1.0 s to 2.0 s: 5 flashes in one second, the limit is 3` |
