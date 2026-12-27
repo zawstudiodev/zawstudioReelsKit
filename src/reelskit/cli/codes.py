@@ -551,6 +551,7 @@ CATALOGUE = (
     ("picture.not_checked", r"^the film was not checked for black, frozen and silent parts: .+$"),
     ("frames.saved", r"^saved \d+ frames into the folder: (?P<file>[^\n]+)"),
     ("frames.old", r"^frames of an earlier run are still in "),
+    ("notify.not_shown", r"^the desktop notification was not shown: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
     ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),

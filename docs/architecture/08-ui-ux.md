@@ -456,6 +456,7 @@ A new command needs no code for this, because every message that it prints with 
 | `picture.not_checked` | `the film was not checked for black, frozen and silent parts: ffmpeg was not found in PATH. Install it and try again.` |
 | `frames.saved` | `saved 4 frames into the folder: work/projects/my-film/out/frames` |
 | `frames.old` | `frames of an earlier run are still in work/projects/my-film/out/frames: 2, delete them if you do not need them` |
+| `notify.not_shown` | `the desktop notification was not shown: notify-send not found in PATH` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |

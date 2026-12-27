@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import console, export_files, export_plan, export_results, json_data, params, render, stems
+from reelskit.cli import console, export_files, export_plan, export_results, json_data, notify, params, render, stems
 from reelskit.cli.arguments import Commands
 from reelskit.cli.export_plan import Picture, Target
 from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
@@ -279,4 +279,4 @@ def register(commands: Commands) -> None:
     export.add_argument("--out", type=Path, metavar="FOLDER", help="folder for the files (default: out/)")
     export.add_argument("--yes", action="store_true", help="replace files in the folder of --out without a question")
     export.add_argument("--stems", action="store_true", help=stems.HELP)
-    export.set_defaults(handler=_export)
+    export.set_defaults(handler=notify.notified(_export))
