@@ -10,14 +10,16 @@ from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
 from reelskit.cli.overview import record_check
+from reelskit.defaults import choose
 from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
 from reelskit.project.config import check_project, film_length, warnings
+from reelskit.project.from_script import NO_FONT, from_script
 from reelskit.project.loudness_target import planned_target
-from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
+from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold, slug_from
 from reelskit.shell import quoted
 
 
@@ -37,7 +39,42 @@ def _next_steps(project: Path) -> str:
     return "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
 
 
+def _script_steps(project: Path) -> str:
+    """Tell how to get from a text film of a script to the finished file."""
+    folder, argument = run_folder(project), quoted(path_from_run_folder(project))
+    steps = [
+        f"run `reels check {argument}`",
+        f"run `reels frames {argument}` and look at every scene",
+        f"run `reels render {argument}` when the frames are right",
+    ]
+    if read_json(project / "data" / "film.json").get("font") == NO_FONT:
+        film = f"{path_from_run_folder(project)}/data/film.json"
+        steps.insert(0, f"put a TTF or OTF font in work/assets/fonts and name it as font in {film}")
+    if folder != Path.cwd():
+        steps.insert(0, f"open a terminal in {folder}, because reels finds this film only from there")
+    return "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
+
+
+def _from_script(args: argparse.Namespace) -> int:
+    root: Path | None = args.projects_root
+    slug = args.slug or slug_from(args.from_script.stem)
+    platform = args.platform or choose("platform").value
+    if root is None:
+        workspace.prepare(Path.cwd())
+    target = from_script(args.from_script, Path.cwd(), root or workspace.PROJECTS, slug, args.content, platform)
+    console.success(f"project created: {target}")
+    platforms.explain(target_platform(read_json(target / "data" / "reel.json")))
+    scenes = read_json(target / "data" / "film.json")
+    size = f"{len(scenes['scenes'])} scenes, {scenes['duration_s']:g} s"
+    print(f"It has a text film of {size}. Next steps:\n{_script_steps(target)}")
+    return 0
+
+
 def _init(args: argparse.Namespace) -> int:
+    if args.from_script:
+        return _from_script(args)
+    if not args.slug:
+        raise ValueError("name the new project, for example `reels init my-first-film`")
     root: Path | None = args.projects_root
     target = scaffold(root or workspace.PROJECTS, args.slug, args.content, args.platform)
     if root is None:
@@ -82,8 +119,10 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def register(commands: Commands) -> None:
-    init = commands.add_parser("init", help="create a new reel project with a sample film")
-    init.add_argument("slug", help="folder name, e.g. summer-in-gdansk")
+    init = commands.add_parser("init", help="create a new reel project with a sample film, or from a script")
+    init.add_argument("slug", nargs="?", help="folder name, e.g. summer-in-gdansk")
+    script_help = "make a text film with one scene per heading or paragraph of a Markdown file"
+    init.add_argument("--from-script", type=Path, metavar="FILE", help=script_help)
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
     init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)
