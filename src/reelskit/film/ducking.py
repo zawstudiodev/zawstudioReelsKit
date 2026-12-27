@@ -186,7 +186,7 @@ def _limit(ceiling: float) -> str:
 def _only_sound(spec: FilmSpec, root: Path) -> Track | None:
     """Prepare the sound of a film with one file. ``audio`` counts as music."""
     for name, sound in spec.sounds.items():
-        return replace(prepare(sound, root, spec.duration_s, spec.audio_lufs), role=VOICE if name == VOICE else MUSIC)
+        return replace(prepare(sound, root, spec.duration_s, spec.lufs), role=VOICE if name == VOICE else MUSIC)
     return None
 
 
@@ -199,7 +199,7 @@ def film_sound(spec: FilmSpec, root: Path) -> Iterator[Track | None]:
     mix = plan(spec.voice, spec.music, root, spec.duration_s, spec.duck_db)
     with tempfile.TemporaryDirectory(prefix="reels-mix-") as temporary:
         mixed = _save_mix(mix, Path(temporary))
-        track = to_target(mixed, [_limiter(mixed, spec.audio_lufs)], spec.duration_s, spec.audio_lufs)
+        track = to_target(mixed, [_limiter(mixed, spec.lufs)], spec.duration_s, spec.lufs)
         voice = Track(mix.voice.file, mix.voice.filters, VOICE)
         yield track.made_of([voice, Track(mixed.with_name(LOWERED_FILE), "anull", MUSIC)])
 

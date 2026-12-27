@@ -10,6 +10,7 @@ from pathlib import Path
 from reelskit import progress
 from reelskit.delivery.video_input import sound_input
 from reelskit.film.spec import Audio
+from reelskit.sound.in_place import in_place
 from reelskit.sound.loudness import TRUE_PEAK_DB, analyse, loudnorm, loudnorm_after
 
 SAMPLE_RATE = 48000
@@ -71,8 +72,9 @@ def _length(file: Path) -> float:
 
 
 def _measured_length(file: Path) -> float:
-    """Return the time between the first and the last packet of a sound whose file does not store its length."""
-    command = ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time"]
+    """Return the time between the start of a file that does not store its length and the last packet of its sound."""
+    entries = "packet=pts_time:format=start_time"
+    command = ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", entries]
     result = subprocess.run(
         [*command, "-of", "csv=p=0", *sound_input(file)], capture_output=True, text=True, check=False
     )
@@ -104,7 +106,7 @@ def chosen_part(audio: Audio, root: Path, duration: float) -> tuple[Path, list[s
     """Return the file of a track with the filters of ``cut``."""
     progress.start("sound")
     file = (root / audio.file).resolve()
-    return file, cut(audio, _length(file), duration)
+    return file, [*in_place(file), *cut(audio, _length(file), duration)]
 
 
 def prepare(audio: Audio, root: Path, duration: float, lufs: float) -> Track:
@@ -158,19 +160,19 @@ def add(tracks: Sequence[Track], duration: float, out: Path) -> None:
 def mix(tracks: Sequence[Track], duration: float, lufs: float, out: Path) -> Track:
     """Play tracks together and bring the sum to the target, which keeps the balance between them."""
     add(tracks, duration, out)
-    return level(out, lufs).made_of(tracks)
+    return one_gain(out, lufs).made_of(tracks)
 
 
-def level(file: Path, lufs: float, peak: float = TRUE_PEAK_DB, highest_gain: float = inf) -> Track:
-    """Bring a mix to the target with one gain and no peak above ``peak``.
+def one_gain(file: Path, lufs: float, *filters: str, peak: float = TRUE_PEAK_DB, highest_gain: float = inf) -> Track:
+    """Bring a finished sound to the target with one gain and no peak above ``peak``, measured after the filters.
 
     The limiter takes away some loudness, so the gain grows until the result fits or the highest gain is reached.
     """
     gain = 0.0
     for _ in range(MIX_ATTEMPTS):
-        missing = lufs - analyse(file, *_gain(gain, peak), target=lufs).integrated
+        missing = lufs - analyse(file, *filters, *_gain(gain, peak), target=lufs).integrated
         next_gain = min(gain + missing, highest_gain)
         if isinf(missing) or abs(missing) <= MIX_ACCURACY_LU or next_gain == gain:
             break
         gain = next_gain
-    return Track(file, ",".join(_gain(gain, peak)), gain=round(gain, 2))
+    return Track(file, ",".join([*filters, *_gain(gain, peak)]), gain=round(gain, 2))

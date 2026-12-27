@@ -56,21 +56,34 @@ A cover from `film.json` keeps the exact hex value, because it never becomes YUV
 - Clips: `film/clips.py` turns every video into RGB pictures at the size, the frame rate and the time of its scene, and `overlay` paints them above the background and below everything else.
   Each video is opened a moment before its part and cut by frame number, so the first picture is exact in the film, in a preview and in a cover.
   AVI files with B-frames start one or two pictures late, because AVI does not store when a picture is shown.
+- Treatment of clips: one chain in `film/clip_chain.py` for both engines, in the order of the fields of `ClipChain`: frame rate, colors, stabilize, fit.
+  The frame rate is first, so every later step works on the frames of the film. A new treatment is a field of its own at its place in this order.
+- Space around a clip: `film/clip_fill.py` makes the background of a clip with a `fill`, and `overlay` puts the clip on it, so both leave the chain as one picture of the size of the frame.
+  The blur works on a copy with a shorter side of 135 px. It costs little there and looks the same in a 720p and in a 4K film.
 - Colors of clips: BT.601 and full range become BT.709. HDR (HLG and PQ) and wide colors such as Display P3 go through `zscale`, and `tonemap=mobius` darkens the highlights of HDR.
+  HLG uses the exact and slower `agamma=0`, because the fast way of `zscale` makes its colors too strong: a green of `#208040` became `#008337`.
   White is 203 cd/m² and the brightest highlight 1000 cd/m², the reference levels of [Report ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408).
   A video without color tags counts as BT.601 up to 576 lines and below 1280 px of width, and as BT.709 above that, the [rule of libplacebo](https://raw.githubusercontent.com/haasn/libplacebo/master/src/colorspace.c).
-  Both sources were checked on 2026-12-25. The kit does not recognize log recordings without tags and Dolby Vision profile 5, so save them with BT.709 colors first.
+  When a small test shows that [`libplacebo`](https://ffmpeg.org/ffmpeg-filters.html#libplacebo-1) works, HDR goes through this filter instead (`film/libplacebo.py`).
+  It keeps more detail in the highlights, but it needs a full build of ffmpeg and a graphics driver with Vulkan. So the highlights can differ a little between two computers,
+  and between two renders on a very busy one, because the test has a time limit of 20 seconds.
+  All three sources were checked on 2026-12-25. The kit does not recognize log recordings without tags and Dolby Vision profile 5, so save them with BT.709 colors first.
+- Shaky clips: `film/stabilize.py` lets `vidstabdetect` measure the movement of the camera in gray pictures of 540 lines, plans the calm path itself, and `vidstabtransform` only applies it.
+  That filter crashes on RGB pictures, which the conversion of HDR gives, so `transform` turns every picture into 8-bit YUV first.
+  The path is a Gaussian average over time, with a sigma of 0.7 s at strength 1. The automatic zoom of the filter is not used:
+  it covers 99% of the pictures and does not count the rotation ([source of vid.stab 1.1.1](https://github.com/georgmartius/vid.stab/blob/v1.1.1/src/transform.c), checked on 2026-12-25), so a border could stay.
+  The kit computes the zoom from the corners of every picture. The one-pass filter `deshake` does not replace a missing vid.stab, because it never zooms and fills empty borders with mirrored pixels.
 - Captions: the last layers, one `drawtext` per line with the same time limits and without a fade. The lines stand on a common baseline, so the text does not jump between captions.
   Boxes are filters of their own below all lines of the caption, so a box never covers the letters of the line above it.
 - Long films: Windows limits a command to 32,767 characters. A filter graph above 30,000 characters, or 120,000 on other systems, goes to ffmpeg in a file.
   The option for it, [`-/filter_complex`](https://ffmpeg.org/ffmpeg.html#Options), needs ffmpeg 7.0 or newer (checked on 2026-12-25). Shorter graphs also work with older versions.
-- Sound: your own track from `audio` and the clips with a `volume` above 0, each measured first and then brought to `audio_lufs`. A mix gets one gain and a limiter at the end.
+- Sound: your own track from `audio` and the clips with a `volume` above 0, each measured first and then brought to the [loudness target](02-pipeline.md#loudness-target). A mix gets one gain and a limiter at the end.
   Without any own sound, two sine waves at 110 and 165 Hz.
 - Voice with music: `silencedetect` finds the pauses of `voice`, the kit writes a volume curve with one value per millisecond, and `amultiply` applies it to `music`.
   A compressor (`sidechaincompress`) is not used, because its depth changes with the loudness of every word and it reacts only after the voice has started.
   With clips that have sound, the finished mix of both is one track next to the tracks of the clips.
 - Several sounds: the used part of every file in `tracks` is cut and measured once. `adelay` moves it to its start, exact to one sample, and `amix` adds the sounds of a role, 32 at a time.
-  The kit adds voice, lowered music, effects and clips and brings the sum to `audio_lufs`. The peaks of this mix stay 1 dB lower than those of `audio`, because AAC lifts the sharp peaks of effects.
+  The kit adds voice, lowered music, effects and clips and brings the sum to the target. The peaks of this mix stay 1 dB lower than those of `audio`, because AAC lifts the sharp peaks of effects.
 - Stems: every sound of the mix keeps its own filters and the gain of the mix, so `film/stems.py` can play the sounds of one role again without the others and without the limiter.
 - Positions and font sizes are multiplied by the output size, so text stays sharp in 4K.
 - Fonts and texts are copied to a temporary folder, so a Windows drive colon cannot break the filter graph.
@@ -89,7 +102,8 @@ flowchart LR
     page[Film page] --> workers[Several headless browsers]
     workers --> blur[Average of samples = motion blur]
     blur --> segments[Segments]
-    score[score.py] --> wav[WAV at −14 LUFS]
+    page -->|sound cues| score[score.py or built-in effects]
+    score --> wav[WAV at the loudness target]
     segments --> mp4[MP4]
     wav --> mp4
 ```
@@ -98,6 +112,7 @@ flowchart LR
 - `duration` in `motion.json` sets the length. A page with another `duration` gives a warning before the first frame, see [one film length](02-pipeline.md#one-film-length).
 - The animation library `motion/runtime/motion.js` is available to the page as `/@reelskit/motion.js`.
 - Its helpers `sequence` and `stagger` place named parts one after another and move a group in turn, see [`data/timeline.json`](02-pipeline.md#datatimelinejson).
+- `cue(1.2, 'whoosh')` in the page names a sound and its time, for the built-in effects or for `compose(cues)` in `score.py`, see [sound cues](02-pipeline.md#sound-cues).
 - The page gets the colors, fonts, sizes and logos of the [brand theme](09-store-assets.md#brand-theme) as CSS variables such as `--brand-accent`.
 - `ready` is a promise that the film waits for before the first frame. When it does not finish within 30 s,
   the command stops and lists the requests that are still open. The same limit applies to loading the page.
@@ -146,7 +161,7 @@ tween(t, 0.4, springs.snappy.settle, springs.snappy);
 
 ### Video clips in the film
 
-`clip(parent, file, { at, from, duration, speed })` plays a video inside an animated film, for example a phone recording on a tilted card.
+`clip(parent, file, { at, from, duration, speed, stabilize })` plays a video inside an animated film, for example a phone recording on a tilted card.
 A `<video>` element does not work here, because the browser decides on its own when a new picture of it is ready.
 
 ```js
@@ -165,6 +180,7 @@ createFilm({ duration: 6, scenes: [], always: play });
 | `from` | second of the video file that is shown first | `0` |
 | `duration` | how many seconds of the film the clip stays visible | as long as the film asks for it |
 | `speed` | `0.5` is slow motion, `2` is twice as fast | `1` |
+| `stabilize` | `true` or a strength from 0 to 1 makes a [shaky recording](02-pipeline.md#shaky-recordings) steady | `false` |
 
 Create clips before `createFilm`, and call the returned function in `update` or `always`. It depends only on the time that it gets,
 so `play(Math.min(t, 2))` freezes the picture after two seconds.
@@ -178,8 +194,9 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
   and `reels cover` and `reels frames` show the same one as the render.
 - **Rounding of the browser.** In a box that is not rotated or scaled, films made with different numbers of workers were identical to the byte in the tests.
   In a rotated or scaled box the graphics card can round a few pixels differently by one level of 255, with a clip or without one.
-- **Phone recordings.** The rotation, a variable frame rate and HDR (HLG and PQ) are handled. HDR becomes standard color with white at 203 cd/m²,
-  the HDR Reference White of [Report ITU-R BT.2408-9](https://www.itu.int/pub/R-REP-BT.2408), section 2.1 (checked 2026-12-25). This needs an `ffmpeg` with the `zscale` filter.
+- **Phone recordings.** The rotation, a variable frame rate and HDR (HLG and PQ) are handled in the same chain as [clips in text films](#ffmpeg-ready-tested). HDR becomes standard color with white at 203 cd/m²,
+  the HDR Reference White of [Report ITU-R BT.2408-9](https://www.itu.int/pub/R-REP-BT.2408), section 2.1 (checked 2026-12-25), and so do wide colors such as Display P3. This needs an `ffmpeg` with the `zscale` filter.
+- **Shaky recordings.** `stabilize` plans the calm path over the whole film, also for a preview, a cover and a review sheet, so they show the same picture as the finished film.
 - **Disk.** The pictures are JPEG files of high quality (`-q:v 2`, full color resolution), scaled down until they just cover the film, and never up.
   A very detailed picture of 1080×1920 took 1.9 MB in a test, and 4.7 MB as PNG. So one second at 30 fps needs up to about 60 MB,
   and a landscape clip about three times as much, because the sides outside the film are kept.
@@ -196,6 +213,57 @@ so `play(Math.min(t, 2))` freezes the picture after two seconds.
 But browsers do not have to support any codec, and the [Chromium of Playwright](https://playwright.dev/python/docs/browsers) has fewer of them than Google Chrome (checked 2026-12-25).
 The kit needs `ffmpeg` anyway, and `ffmpeg` treats codecs, rotation and HDR the same way on every computer and needs no extra library in the page.
 
+### Lottie animations in the film
+
+`lottie(parent, file, { at, speed, loop })` plays an animation in the [Lottie](https://lottie.github.io/) format, for example an icon from a designer.
+It is drawn from shapes for every frame, so it stays sharp at 4K, keeps its transparency and gets motion blur.
+
+```js
+import { createFilm, el, lottie } from 'motion';
+
+const icon = el(document.getElementById('stage'), 'div.icon');
+const play = lottie(icon, '../assets/check.lottie', { at: 1.2, speed: 1.5 });
+createFilm({ duration: 6, scenes: [], always: play });
+```
+
+| Value | Meaning | Default |
+|---|---|---|
+| `parent` | element with a set size, one for each animation. The animation fits into it, and CSS for `canvas.lottie` can change that | |
+| `file` | `.lottie` or `.json`, as a path from the folder of the film page, or from the repository root when it starts with `/` | |
+| `at` | second of the film at which the animation starts. In a scene that passes `local`, it is counted from the start of the scene | `0` |
+| `speed` | `0.5` is half as fast, `2` is twice as fast | `1` |
+| `loop` | `true` plays it again and again | `false` |
+
+Create the animations before `createFilm`, and call the returned function in `update` or `always`. Before `at` you see the first frame, and after the end the last one.
+
+**The player.** The kit does not contain a Lottie player, and a film page has no internet access. Take two files from the folder `dist`
+of the npm package [`@lottiefiles/dotlottie-web`](https://github.com/LottieFiles/dotlottie-web) and put them next to the film page:
+
+```text
+film/index.html
+film/vendor/dotlottie-web/index.js
+film/vendor/dotlottie-web/dotlottie-player.wasm
+```
+
+`npm pack @lottiefiles/dotlottie-web` downloads the package as one archive. Its license is [MIT](https://github.com/LottieFiles/dotlottie-web/blob/main/LICENSE) (checked 2026-12-26).
+Without these files the render stops and names the folder. The file `dotlottie-player.simd.wasm` is not used, because it draws some pixels in a slightly different way.
+
+- **Speed.** The frame comes from the time of the film and the frame rate in the animation file. So a film with 30 fps and one with 60 fps show the same speed,
+  and the samples of motion blur show the moments between two frames.
+- **Same frame every time.** The frame does not depend on the frames before it, and the kit waits until the animation is loaded and drawn.
+- **Sharp edges.** The animation gets one pixel for each pixel of the film. When `transform: scale()` makes it larger, it becomes soft. So give the element its largest size and scale it down for the smaller moments.
+- **Rounding.** A time is rounded to 1/100 of a frame of the animation, because the player skips very small steps.
+- **Pictures** must be inside the file. A `.json` that names separate picture files stops the render.
+- **Texts** that are not shapes are drawn with a font of the player and not with the font of the design. Convert them to shapes before the export.
+- **Clear errors.** A missing or damaged file stops the command before the first frame and is named in the message.
+- **Assets.** In `work/assets/` such files have the folder `animations/` and the kind `animation`, which needs a license, see [Shared assets](09-store-assets.md).
+  Many free files of LottieFiles have the [Lottie Simple License](https://lottiefiles.com/page/license), which allows commercial use (checked 2026-12-26). Read the terms of each file.
+- The sound in a `.lottie` file, its themes and its state machines are not used.
+
+Tested by hand with version 0.85.0: films with one worker and with three were identical to the byte, and the animation was at the same place in films with 30 and 60 fps.
+
+**Why not a video?** A video of the animation has a fixed size, so it is soft at 4K, and an MP4 file with H.264 has no transparency.
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:
@@ -210,7 +278,7 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
 - **Layout:** the root element is 1080 × 1920. HyperFrames draws 4K itself; 720p is scaled down.
 - **Encoding:** HyperFrames writes a nearly lossless file, and the kit encodes it with the settings of every other engine.
   The file is always SDR. An HDR clip in the page is converted to SDR by HyperFrames, so the colors around it stay the same.
-- **Sound** comes from the `<audio>` elements of the page. A whole film is brought to `audio_lufs`. A preview keeps its own volume, because the rest of the film is unknown.
+- **Sound** comes from the `<audio>` elements of the page. A whole film is brought to the loudness target. A preview keeps its own volume, because the rest of the film is unknown.
 - **Length:** a composition longer than `duration_s` is cut there. A shorter one gives an error with both lengths.
 - **Progress** counts the captured frames, but it has no time left: HyperFrames encodes the frames afterwards, and that can take longer than the capture.
 - `scenes`, `logo`, `audio`, `voice`, `music`, `tracks` and `captions` are not used with a composition, and its page does not get the variables of the brand theme.

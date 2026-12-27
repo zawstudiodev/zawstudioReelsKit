@@ -10,6 +10,7 @@ from unittest import mock
 from reelskit.film.soundtrack import Track
 from reelskit.motion.render import compose_track
 from reelskit.motion.spec import MotionSpec
+from reelskit.sound.cues import Cue
 from reelskit.sound.loudness import Loudness
 from support import touch
 
@@ -56,10 +57,11 @@ class ScoreMixTests(unittest.TestCase):
         self.commands.append(command)
         return CompletedProcess(command, 0, "", "")
 
-    def compose(self, result: str) -> Track:
+    def compose(self, result: str | None, *cues: Cue) -> Track:
         touch(self.folder / "score.py", f"def compose():\n    return {result}\n".encode())
+        spec = MotionSpec("film.html", 3, score="score.py" if result else None)
         with mock.patch("subprocess.run", side_effect=self.ffmpeg):
-            track = compose_track(MotionSpec("film.html", 3, score="score.py"), self.folder, self.folder / "out.wav")
+            track = compose_track(spec, self.folder, self.folder / "out.wav", cues)
         assert track is not None
         return track
 
@@ -81,6 +83,14 @@ class ScoreMixTests(unittest.TestCase):
         self.assertEqual(
             [(source.role, source.file.name, source.filters) for source in track.sources],
             [("music", "music.wav", louder), ("effect", "effect.wav", louder)],
+        )
+
+    def test_cues_without_a_score_are_effects(self) -> None:
+        track = self.compose(None, Cue(1, "click"))
+        self.assertEqual((track.file.name, self.commands[-1][-1]), ("out.wav", str(self.folder / "out.wav")))
+        self.assertEqual(
+            [(source.role, source.file.name, source.filters) for source in track.sources],
+            [("effect", "out-cues.wav", "anull,volume=6.0000dB")],
         )
 
     def test_loud_track_lowers_all_of_them_by_the_same_amount(self) -> None:

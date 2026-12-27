@@ -22,7 +22,13 @@ CATALOGUE = (
     ("command.help", r"^usage: reels[^\n:]* \[-h\]"),
     ("argument.missing", r"^the following arguments are required: \S+(, \S+)*$"),
     ("argument.unknown", r"^unrecognized arguments: .+$"),
-    ("argument.invalid", r"^((argument \S+|ambiguous option): .+|--limit must be above 0 seconds, not \S+)$"),
+    (
+        "argument.invalid",
+        (
+            r"^((argument \S+|ambiguous option): .+|--limit must be above 0 seconds, not \S+"
+            r"|--target must be (a number|from \S+ to \S+, not \S+))$"
+        ),
+    ),
     (
         "argument.no_effect",
         (
@@ -39,8 +45,15 @@ CATALOGUE = (
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
     (
         "program.failed",
-        r"^((ffmpeg|ffprobe|hyperframes) failed(: |$)|ffmpeg cannot (make the small film|mix the voice) .+: ).*$",
+        (
+            r"^((ffmpeg|ffprobe|ffplay|afplay|paplay|aplay|hyperframes) failed(: |$)"
+            r"|ffmpeg cannot (make the small film|mix the voice) .+: ).*$"
+        ),
     ),
+    ("cue.unknown", r"^no effect has the name '.*', so its cue at .+ is not heard, .+$"),
+    ("cue.outside", r"^the cue '.*' at \S+ s comes after the end of the film \(\S+ s\)$"),
+    ("cue.unused", r"^the sounds of cue\(\) in the film page are not heard, write compose\(cues\) in .+ to get them$"),
+    ("cue.not_read", r"^the cues of the film page were not read, so the picture is without them: .*$"),
     (
         "page.blocked",
         (
@@ -64,7 +77,7 @@ CATALOGUE = (
     (
         "name.unknown",
         (
-            rf"^({_FIELD})?unknown (content|platform|quality|resolution|size|provider|agent|align"
+            rf"^({_FIELD})?unknown (content|platform|quality|resolution|size|provider|agent|align|effect"
             r"|place) '.*'(\. Available: |, use one of: ).+$"
         ),
     ),
@@ -75,7 +88,7 @@ CATALOGUE = (
             r"|: missing file |^there is no film .+, check the path$)"
         ),
     ),
-    ("file.unreadable", r"^cannot read (?!any sound from |the length of |the logo |all of ).+: .+$"),
+    ("file.unreadable", r"^cannot read (?!any sound from |the length of |the logo |the fill image |all of ).+: .+$"),
     ("file.system_error", r"^\[(Errno|WinError) \d+\] .*$"),
     ("file.removed", r"^removed: "),
     ("json.encoding", rf"^{_JSON}is not saved as UTF-8, "),
@@ -115,7 +128,14 @@ CATALOGUE = (
         "setting.layout_size",
         rf"^{_FILE}(width and height|size is the layout and) must be 1080 x 1920, choose the output with --size$",
     ),
-    ("setting.loudness", rf"^{_FILE}audio_lufs must be from \S+ to \S+, not \S+$"),
+    (
+        "setting.loudness",
+        (
+            rf"^{_FILE}((target|audio)_lufs must be from \S+ to \S+, not \S+"
+            r"|target_lufs and audio_lufs are two names for the same loudness, keep only target_lufs)$"
+        ),
+    ),
+    ("setting.no_effect", rf"^{_FILE}loudness_lufs has no effect, write .+ instead of it$"),
     ("setting.motion_blur", rf"^{_FILE}(samples must be 1 or more|shutter must be from 0 to 1)$"),
     (
         "margin.left",
@@ -250,11 +270,13 @@ CATALOGUE = (
     ("footage.unusable", r"^no clip can be used, "),
     ("footage.not_analysed", r"^[\w ]+ not found in PATH, so the footage cannot be analysed$"),
     ("footage.few_frames", r": saved as \d+ fps, but shows about \d+ new frames/s\.?$"),
+    ("footage.changing_rate", r": its frame rate changes around \d+ fps, .+ keeps the sound in place\.?$"),
+    ("footage.hdr", r" is HDR, it will be converted to the normal colors of the film\.?$"),
     ("footage.soft_crop", r": a full-screen vertical crop is enlarged \S+ times and looks soft\.?$"),
     (
         "clip.missing",
         (
-            rf"(^{_FILE}(scene \d+: )?missing clip file: .+ \(put it in work/assets/video\)"
+            rf"(^{_FILE}(scene \d+: )?missing (clip file|fill image): .+ \(put it in work/assets/(video|photos)\)"
             r"|: there is no file .+\. Put the video there or correct the path, which starts at the folder of "
             r"the film page)$"
         ),
@@ -273,11 +295,11 @@ CATALOGUE = (
     (
         "clip.hdr",
         (
-            r"( has HDR or wide colors, and this ffmpeg has no [\w ]+ to convert them\. Install a full build of "
-            r"ffmpeg or save the clip with BT\.709 colors| is an HDR video, and this ffmpeg has no zscale "
-            r"filter\. Install a full ffmpeg or save the video without HDR)$"
+            r" has HDR or wide colors, and this ffmpeg has no [\w ]+ to convert them\. Install a full build of "
+            r"ffmpeg or save the clip with BT\.709 colors$"
         ),
     ),
+    ("clip.colors", r" has colors that ffmpeg cannot convert\. Save the clip with BT\.709 colors$"),
     (
         "clip.unreadable",
         (
@@ -293,6 +315,13 @@ CATALOGUE = (
         ),
     ),
     ("clip.not_cut", r"^cannot cut .+ into pictures: .+$"),
+    (
+        "clip.no_stabilizer",
+        r" cannot be stabilized, because this ffmpeg has no [\w ]+\. Install a full build of ffmpeg or .+ to false$",
+    ),
+    ("clip.not_stabilized", r"^cannot stabilize .+: .+$"),
+    ("clip.weaker_stabilizer", r": stabilized, zoom \d+%, strength \S+ instead of \S+, because .+ steadier picture$"),
+    ("clip.stabilized", r": stabilized, zoom \d+%$"),
     ("clip.not_loaded", r'^cannot load .+ of clip\(".*"\): .+$'),
     ("clip.no_space", r"^the pictures of the video clips can take \S+ GB, but only \S+ GB are free\. .+$"),
     (
@@ -303,9 +332,14 @@ CATALOGUE = (
         "clip.setting",
         (
             rf"^({_FIELD})?(from_s cannot be negative|fit must be .+, not .+"
-            r"|volume must be from 0 \(no sound\) to 1 \(full\))$"
+            r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
+            r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
+            r"|the fill \w+ needs fill_.+"
+            r"|stabilize must be true, false or a number from 0 to 1)$"
         ),
     ),
+    ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),
+    ("clip.fill_image", r"^cannot read the fill image .+, save it as PNG$"),
     ("recommend.reason", r"^\d+ fps: "),
     ("recommend.choose", r"^To choose yourself: "),
     ("platform.width", r"^\w+ is \d+ px wide, the limit for "),
@@ -329,7 +363,8 @@ CATALOGUE = (
     ("picture.not_checked", r"^the film was not checked for black, frozen and silent parts: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
-    ("loudness.measured", r"^loudness .+ LUFS \(target "),
+    ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),
+    ("loudness.measured", r"^loudness \S+ LUFS, target \S+ LUFS \("),
     (
         "loudness.peak",
         r"^true peak \S+ dB \(limit \S+\): the highest point of the sound wave, also between two samples$",
@@ -344,8 +379,8 @@ CATALOGUE = (
     (
         "loudness.limited",
         (
-            r"^the peaks are already at \S+ dB, so the film cannot be louder: lower the volume of its sharpest sounds, "
-            r"such as clicks, or add music$"
+            r"^the peaks are already at \S+ dB, so the film cannot be louder: add music or a voice, or, when "
+            r"other sounds play too, lower the volume of the sharpest ones, such as clicks$"
         ),
     ),
     ("loudness.too_short", r"^the sound track is shorter than \S+ seconds, too short to measure: "),
@@ -353,6 +388,8 @@ CATALOGUE = (
     ("loudness.no_sound", r"^the file has no sound track: "),
     ("loudness.no_result", r"^ffmpeg printed no (loudnorm result|ebur128 result|loudness of .+)$"),
     ("captions.imported", r"^\d+ captions imported to (?P<file>[^\n]+)"),
+    ("captions.exported", r"^\d+ captions exported to (?P<file>[^\n]+)"),
+    ("captions.no_word_times", r"^SRT cannot hold word times\. Use --export vtt to keep them\.$"),
     ("captions.valid", r"^\d+ captions have correct times$"),
     ("captions.encoding", r" was read as \S+\. Check the special characters\.$"),
     ("captions.not_imported", r"^no .+, import an SRT, WebVTT or ASS file first: "),
@@ -444,12 +481,17 @@ CATALOGUE = (
     (
         "wave.no_sound",
         (
-            r"(^the film has no sound to show: (motion\.json has no score, a Python file with compose\(\)"
-            r"|.+ has no sound track)|, and only a render makes the sound of a composition: run `reels render` "
-            r"first)$"
+            r"(^the film has no sound to show: (motion\.json has no score, a Python file with compose\(\), and the "
+            r"page has no cue\(\)|none of the cues in its page can be heard|.+ has no sound track)"
+            r"|, and only a render makes the sound of a composition: run `reels render` first)$"
         ),
     ),
     ("wave.no_font", r"^no font for the labels of the picture was found, "),
+    ("sfx.played", r"^played \w+, seed \d+$"),
+    ("sfx.no_player", r"^no program that plays sound was found: "),
+    ("sfx.other_file", r" is another file and stays as it is, choose another --seed or rename that file$"),
+    ("sfx.start", r"^\w+-\d+ is loudest \S+ s after its start, .+$"),
+    ("sfx.film_line", r"^(In film\.json: \"tracks\": \[.+\]|An animated film plays effects from its score\.py: .+)$"),
     ("image.source", r"^Source: (a new draft of \S+ to \S+ s, because .+|\S+ to \S+ s of .+)$"),
     (
         "image.no_encoder",
@@ -695,6 +737,7 @@ CATALOGUE = (
     ("packages.missing", r"^missing packages?: "),
     ("doctor.python", r"^python: "),
     ("doctor.ffmpeg", r"^ffmpeg: "),
+    ("doctor.stabilize", r"^stabilize: "),
     ("doctor.work_folder", r"^work folder: "),
     ("doctor.packages", r"^packages: "),
     ("doctor.chromium", r"^chromium: "),

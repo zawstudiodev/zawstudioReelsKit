@@ -16,7 +16,7 @@ from reelskit.delivery.video_input import sound_input
 from reelskit.film import ducking
 from reelskit.film.clips import MEASURABLE_S
 from reelskit.film.ducking import PEAK_RESERVE_DB, VOICE_LUFS, Layer
-from reelskit.film.soundtrack import SAMPLE_RATE, Track, add, chosen_part, level, remaining
+from reelskit.film.soundtrack import SAMPLE_RATE, Track, add, chosen_part, one_gain, remaining
 from reelskit.film.spec import EFFECT, MUSIC, TRACK_ROLES, VOICE, Audio, FilmSpec, SoundTrack
 from reelskit.sound.loudness import SILENCE_LUFS, TRUE_PEAK_DB, analyse
 from reelskit.standards import EFFECT_PEAK_OVER_VOICE_DB, MAX_PEAK_CUT_DB, MUSIC_BELOW_VOICE_DB
@@ -172,7 +172,7 @@ def level_effects(mixed: Path, lufs: float) -> Track:
     """
     highest_peak = TRUE_PEAK_DB - PEAK_RESERVE_DB
     highest_gain = highest_peak + MAX_PEAK_CUT_DB - analyse(mixed).peak
-    return level(mixed, lufs, highest_peak, highest_gain)
+    return one_gain(mixed, lufs, peak=highest_peak, highest_gain=highest_gain)
 
 
 def film_mix(spec: FilmSpec, root: Path, clips: Sequence[Track], folder: Path) -> Track:
