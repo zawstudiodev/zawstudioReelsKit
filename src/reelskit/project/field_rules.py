@@ -105,6 +105,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "resolution": _about("Output size: a name, or its width and height in px.", enum=_SIZES),
         "fps": _about("Frames per second. auto takes the recommendation.", _fps((AUTO, *FRAME_RATES))),
         "duration_s": _about("Planned length of the film in seconds.", _LENGTH),
+        "target_seconds": _about(
+            "Wanted length in seconds. reels check and reels render warn when the film differs by over 1 s.",
+            _LENGTH,
+            type=["number", "null"],
+        ),
         "elements": _about("Important parts of the picture, checked against the safe margins."),
         "content": _about("Kind of film. It decides the recommended frame rate.", _choice(_CONTENT)),
         "platform": _about("Where the film goes. It decides the covered zones.", enum=list(PLATFORMS), default=None),

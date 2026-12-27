@@ -205,7 +205,10 @@ CATALOGUE = (
     ("setting.fps", rf"^{_FILE}fps must be (one of: [\w, ]+|greater than 0)$"),
     (
         "setting.duration",
-        rf"^{_FILE}(duration_s|duration|film length) must be (a number )?(from \d+ to \d+( seconds)?|greater than 0)$",
+        (
+            rf"^{_FILE}(duration_s|duration|film length|target_seconds) must be "
+            r"(a number )?(from \d+ to \d+( seconds)?|greater than 0)$"
+        ),
     ),
     (
         "setting.layout_size",
@@ -262,6 +265,7 @@ CATALOGUE = (
     ),
     ("film.two_files", r"(^|, so )motion\.json is rendered( and film\.json is not: |\.$)"),
     ("film.length_differs", r"^different film lengths: "),
+    ("film.off_target", r"^the film lasts \S+ s, (longer|shorter) than target_seconds in reel\.json "),
     ("film.no_length", r"^no length of the film in .+, find the reason: reels check .+$"),
     ("film.not_checked", r"^cannot (check .+: .+|read all of .+, so it is not checked: .+)$"),
     ("film.no_scenes", rf"^{_FILE}scenes is empty, add at least one scene$"),
