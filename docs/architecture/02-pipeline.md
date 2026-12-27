@@ -47,7 +47,7 @@ flowchart LR
 | `reels render <folder> --set price=49` | render | renders the film with [other values](#parameters) to a file of its own, `out/<name>.price-49.mp4`; `--params offer.json` reads the values from a file |
 | `reels batch <folder> offers.csv` | render | renders [one film for each row](#many-films-from-a-table) of a table to `out/offers/`; a second run renders only what changed |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, restores one with `--restore`, and removes old versions after a question |
-| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
+| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows; `--platform tiktok` makes the [cover of one platform](#cover-of-one-platform) |
 | `reels cover <folder> --suggest` | publishing | saves `out/cover_suggestions.png` with up to 6 sharp, bright moments and their times, best first. It compares 24 moments spread over the film, so look at them and pass one to `--at` |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
@@ -608,6 +608,12 @@ The code at the end keeps films apart whose values look the same in a file name,
 - [`--keep`](#earlier-versions-of-a-film) saves the values with the version. The [event log](06-analytics-events.md) knows only that a film had other values, not which ones.
 - When a project has both film files, the values are for `motion.json`, which is the one that is rendered.
 - A file that only a value of the command names is not a part of the project for `reels credits` and `reels versions`. Keep it in the project folder or use it as the default.
+
+## Cover of one platform
+
+`reels cover <folder> --at 2.5 --platform tiktok` draws the cover in the size for this platform and saves it as `out/cover.tiktok.png`. The shape is the one of `--ratio`, else the one of the project when the platform takes it, else the first shape that the platform asks for. The named places of a text film move with the [covered zones](13-render-settings.md#covered-zones) of the platform.
+
+After the picture is saved, the command names every text of this moment that the platform covers or that leaves the side margins. An animated film is checked in the browser. The text of a composition is not checked. `reels export` does not use this file, it still looks for `out/cover.png`.
 
 ## Many films from a table
 
