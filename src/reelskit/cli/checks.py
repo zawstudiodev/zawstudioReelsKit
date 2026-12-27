@@ -3,11 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 
 from reelskit.cli import console
+from reelskit.delivery.profiles import Platform
 from reelskit.delivery.settings import engine_file
+from reelskit.film.captions import covered_captions
 from reelskit.film.spec import FilmSpec
 from reelskit.film.validation import validate_film
 from reelskit.motion import spec as motion
+from reelskit.project.results import finished_film
 from reelskit.schema import SpecError
+from reelskit.shell import quoted
 
 
 def require_engine_file(project: Path) -> Path:
@@ -15,6 +19,17 @@ def require_engine_file(project: Path) -> Path:
     if path is None:
         raise FileNotFoundError(f"no motion.json or film.json in {project / 'data'}")
     return path
+
+
+def find_film(path: Path) -> Path:
+    """Accept a film, or a project folder with a rendered film."""
+    if not path.is_dir():
+        return path
+    film = finished_film(path)
+    if not film.is_file():
+        command = f"reels render {quoted(path)}"
+        raise FileNotFoundError(f"there is no {film}, run `{command}` first or name another film")
+    return film
 
 
 def film_problems(spec: motion.MotionSpec | FilmSpec) -> list[str]:
@@ -29,6 +44,13 @@ def require_renderable(spec: motion.MotionSpec | FilmSpec) -> None:
         raise SpecError(problems)
     if isinstance(spec, motion.MotionSpec):
         name_access(spec)
+
+
+def warn_about_platform(spec: FilmSpec, platform: Platform) -> None:
+    """Name the texts of a film that the buttons of its platform cover. It is drawn anyway, as it may be meant so."""
+    root = Path.cwd()
+    for problem in validate_film(spec, root, platform) + covered_captions(spec, root, platform):
+        console.warning(f"film.json: {problem}")
 
 
 def name_access(spec: motion.MotionSpec) -> None:

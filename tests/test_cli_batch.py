@@ -9,6 +9,7 @@ from unittest import mock
 from reelskit.film.providers import FfmpegProvider
 from reelskit.project import finished_films
 from reelskit.project.assets import sha256_file
+from reelskit.project.results_owner import OWNER_FILE, claim
 from reelskit.project.versions import FilmFacts
 from reelskit.standards import MAX_UNCONFIRMED_FILMS
 from support import touch
@@ -106,6 +107,38 @@ class FilmsTests(BatchTestCase):
         for call in self.render.call_args_list:
             self.assertEqual(call.args[0].fps, 60)
         self.assertIn("--provider works only with film.json", self.batch("--provider", "ffmpeg", code=2))
+
+    def test_another_shape_and_the_folder_of_reels_toml_have_their_own_place(self) -> None:
+        self.batch()
+        self.batch("--ratio", "1:1")
+        shapes = [(call.args[0].width, call.args[0].height) for call in self.render.call_args_list]
+        self.assertEqual(shapes, [(1080, 1080)] * 3)
+        self.assertTrue((OUT / "offers.1x1" / "first.mp4").is_file())
+        self.batch()
+        self.assertEqual(self.rendered(), [])
+        touch(Path("reels.toml"), b'output = "ready"')
+        self.batch()
+        self.assertTrue((Path("ready") / PROJECT.name / "offers" / "results.csv").is_file())
+
+    def test_folder_of_another_project_is_refused_before_the_first_film(self) -> None:
+        touch(Path("reels.toml"), b'output = "ready"')
+        touch(Path("shop") / PROJECT.name / "data" / "reel.json")
+        claim(Path("ready") / PROJECT.name, Path("shop") / PROJECT.name)
+        self.assertIn("choose another output in reels.toml", self.batch(code=2))
+        self.assertEqual(self.rendered(), [])
+        self.assertFalse((Path("ready") / PROJECT.name / "offers").exists())
+
+    def test_folder_in_output_belongs_to_the_project_after_a_batch(self) -> None:
+        touch(Path("reels.toml"), b'output = "ready"')
+        self.batch()
+        self.assertTrue((Path("ready") / PROJECT.name / OWNER_FILE).is_file())
+
+    def test_platform_from_reels_toml_renders_the_films_again(self) -> None:
+        touch(PROJECT / "data" / "reel.json", b"{}")
+        self.batch()
+        touch(Path("reels.toml"), b'platform = "youtube"')
+        self.batch()
+        self.assertEqual(len(self.rendered()), 3)
 
     def test_usual_film_and_films_of_another_table_stay(self) -> None:
         other = touch(OUT / "reel.mp4"), touch(OUT / "sale" / "first.mp4")
@@ -328,7 +361,7 @@ class FailureTests(BatchTestCase):
         self.assertEqual(self.rendered(), ["second.mp4", "third.mp4"])
 
     def test_film_with_a_failed_check_is_kept_but_not_ready(self) -> None:
-        with mock.patch("reelskit.cli.render._report_file_size", side_effect=[0, 1, 0]):
+        with mock.patch("reelskit.cli.render.report_file_size", side_effect=[0, 1, 0]):
             self.batch(code=1)
         self.assertEqual(self.outcomes(), ["rendered", "rendered, but a check failed", "rendered"])
         self.assertIn("look at row 3", self.batch(code=1))
@@ -413,7 +446,8 @@ class ProblemTests(BatchTestCase):
 
     def test_film_that_is_wrong_without_the_table_is_reported_once(self) -> None:
         self.save(params=PARAMS, width=720)
-        wrong = "motion.json: width and height must be 1080 x 1920, choose the output with --size"
+        advice = "choose the output with --size and the shape with --ratio"
+        wrong = f"motion.json: width and height must be 1080 x 1920, {advice}"
         self.assertEqual(self.batch(code=2), f"[FAIL] {wrong}\n")
 
     def test_wrong_film_of_one_row_names_the_row(self) -> None:

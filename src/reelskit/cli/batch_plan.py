@@ -10,8 +10,8 @@ from operator import itemgetter
 from pathlib import Path
 
 from reelskit import __version__
-from reelskit.cli import checks, params, render
-from reelskit.delivery.freshness import RESULTS, inputs
+from reelskit.cli import checks, params, ratio, render
+from reelskit.delivery.freshness import inputs
 from reelskit.delivery.settings import Choice, Settings, resolve
 from reelskit.film import spec as film
 from reelskit.motion import spec as motion
@@ -19,6 +19,7 @@ from reelskit.project import finished_films
 from reelskit.project import params as film_params
 from reelskit.project.film_table import FILM_TYPE, Row, Table
 from reelskit.project.params import NOTHING, Chosen, Given, Param, Value
+from reelskit.project.results import project_name, results_folder
 from reelskit.project.used_assets import named_files
 from reelskit.schema import SpecError, read_object
 
@@ -48,7 +49,7 @@ class Source:
         """Load the film as the render does."""
         if self.path.name == "motion.json":
             return render.load_motion(self.args, self.path, self.settings, given)
-        spec = film.load_spec(self.path, given)
+        spec = film.load_spec(self.path, self.settings.ratio, given, platform=self.settings.platform)
         return replace(spec, fps=self.settings.fps, provider=self.args.provider or spec.provider)
 
     def problems(self, given: Given) -> list[str]:
@@ -84,14 +85,14 @@ def load(args: argparse.Namespace) -> Source:
     path = checks.require_engine_file(args.project_dir)
     render.refuse_options_without_effect(args, path)
     _require_folder(args)
-    settings = resolve(args.project_dir, Choice(args.fps, args.size, args.quality))
+    settings = resolve(args.project_dir, Choice(args.fps, args.size, args.quality, args.ratio))
     return Source(args, path, settings, film_params.describe(read_object(path), path.name))
 
 
 def folder(args: argparse.Namespace) -> Path:
-    """Return the folder for the films of a table. It has the name of the table, so two tables do not mix."""
-    project: Path = args.project_dir
-    return project / RESULTS / (film_params.file_part(args.table.stem) or USUAL_FOLDER)
+    """Return the folder for the films of a table. Two tables or two shapes of the same films do not mix."""
+    name = film_params.file_part(args.table.stem) or USUAL_FOLDER
+    return results_folder(args.project_dir) / ratio.named(args.project_dir, name, ratio.chosen(args))
 
 
 def _require_folder(args: argparse.Namespace) -> None:
@@ -155,7 +156,7 @@ class _Plan:
         if self.column is not None:
             name = self.table.film_name(row, self.column)
         elif chosen is not None:
-            name = params.named(render.project_name(self.source.args), chosen)
+            name = params.named(project_name(self.source.args.project_dir), chosen)
         else:
             return None
         above = self._first.setdefault(name.lower(), row.number)

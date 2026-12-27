@@ -17,6 +17,7 @@ from reelskit.project import film_table, finished_films
 from reelskit.project.film_table import NAME_COLUMN, Table
 from reelskit.project.finished_films import Finished
 from reelskit.project.params import NOTHING, Chosen
+from reelskit.project.results import claim_results
 from reelskit.project.versions import measure
 from reelskit.schema import SpecError
 from reelskit.standards import MAX_UNCONFIRMED_FILMS
@@ -165,6 +166,7 @@ class Batch:
 
         Another table can take the folder while the question waits for an answer, so the owner is checked again.
         """
+        claim_results(self.source.args.project_dir)
         file = self.folder / RESULTS_FILE
         finished_films.refuse_other_table(self.folder, self.table.path)
         _save(self.jobs, self.table, file)
