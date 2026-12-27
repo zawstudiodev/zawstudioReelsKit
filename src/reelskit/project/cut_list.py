@@ -15,7 +15,7 @@ from typing import Any
 from reelskit.project.assets import find_record, safe_relative_path
 from reelskit.project.backup import write_file
 from reelskit.schema import build, read_object
-from reelskit.standards import MAX_CUT_SPEED, MIN_CUT_SPEED
+from reelskit.standards import CUT_FLIPS, CUT_ROTATIONS, MAX_CUT_SPEED, MIN_CUT_SPEED
 
 FILE_NAME = "cuts.json"
 CLIP_NAME = "cut-01.mp4"
@@ -25,13 +25,16 @@ EXAMPLE = '{"cuts": [{"file": "video/talk.mp4", "from": 0, "to": 4.5}]}'
 
 @dataclass(frozen=True, slots=True)
 class Cut:
-    """One part of a recording. ``from_`` and ``to`` are seconds from its start, ``note`` is for the reader."""
+    """One part of a recording. ``from_`` and ``to`` are seconds from its start, ``rotate`` turns it
+    clockwise in degrees before ``flip`` mirrors it, ``note`` is for the reader."""
 
     file: str
     from_: float
     to: float
     speed: float = 1.0
     note: str = ""
+    rotate: int = 0
+    flip: str = ""
 
     def __post_init__(self) -> None:
         if not _is_inside(self.file):
@@ -42,13 +45,21 @@ class Cut:
             raise ValueError(f"to must be after from ({self.from_:g} s), not {self.to:g}")
         if not MIN_CUT_SPEED <= self.speed <= MAX_CUT_SPEED:
             raise ValueError(f"speed must be from {MIN_CUT_SPEED:g} to {MAX_CUT_SPEED:g}, not {self.speed:g}")
+        if self.rotate and self.rotate not in CUT_ROTATIONS:
+            raise ValueError(f"rotate must be {', '.join(map(str, CUT_ROTATIONS))} or left out, not {self.rotate}")
+        if self.flip and self.flip not in CUT_FLIPS:
+            raise ValueError(f"flip must be {' or '.join(CUT_FLIPS)}, not '{self.flip}'")
 
     def to_dict(self) -> dict[str, Any]:
-        """Return the fields for the file. The usual speed and an empty note are left out."""
+        """Return the fields for the file. The usual speed, an empty note and no turn or flip are left out."""
         from_, to, speed = map(_plain, (self.from_, self.to, self.speed))
         fields: dict[str, Any] = {"file": self.file.replace("\\", "/"), "from": from_, "to": to}
         if speed != 1:
             fields["speed"] = speed
+        if self.rotate:
+            fields["rotate"] = self.rotate
+        if self.flip:
+            fields["flip"] = self.flip
         return fields | {"note": self.note} if self.note else fields
 
 
