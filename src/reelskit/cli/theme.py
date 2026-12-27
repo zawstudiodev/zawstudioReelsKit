@@ -36,6 +36,9 @@ def _warn_about_files(imported: theme.Theme) -> None:
     for name, file in _files(theme.load(root)).items() if not theme.problems(root) else ():
         if name not in files:
             console.warning(f"the old theme had the file {file} for {name}, the new one has none: {ADD_FILE}")
+    old = None if theme.problems(root) else theme.load(root).watermark
+    if old and imported.watermark is None:
+        console.warning(f"the old theme had a watermark with the file {old.file}, add it to theme.json again")
 
 
 def _show_values(shown: theme.Theme) -> None:

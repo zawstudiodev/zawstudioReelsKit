@@ -15,6 +15,7 @@ from reelskit.film.picture import picture_size, scaled_height
 from reelskit.film.spec import MUSIC, VOICE, FilmSpec, Logo, Scene, is_hex_color
 from reelskit.film.track_checks import track_problems
 from reelskit.film.tracks import all_tracks
+from reelskit.project import theme
 from reelskit.project.margins import Element, violations
 from reelskit.standards import (
     DEFAULT_FADE_S,
@@ -65,6 +66,7 @@ def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
             problems.append(f"missing font file: {font} (put it in work/assets/fonts)")
     if spec.logo is not None and not (root / spec.logo).is_file():
         problems.append(f"missing logo file: {spec.logo} (put it in work/assets/brand)")
+    problems += theme.missing_watermark(root)
     return problems + _sound_problems(spec, root)
 
 

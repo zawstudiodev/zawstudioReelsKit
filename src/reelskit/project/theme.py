@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import quote
 
 from reelskit.film.clip_fill import with_project_colors
+from reelskit.project import watermark as watermarks
 from reelskit.project.design_tokens import (
     COLOR,
     DIMENSION,
@@ -106,6 +107,7 @@ class Theme:
 
     tokens: tuple[Token, ...] = ()
     skipped: tuple[str, ...] = ()
+    watermark: watermarks.Watermark | None = None
 
     def _missing(self, name: str, fitting: list[Token], label: str) -> str:
         if not self.tokens:
@@ -171,27 +173,42 @@ class Theme:
         return [color for color in colors if len(color) == _SOLID]
 
     def missing_files(self, root: Path) -> list[str]:
-        """Name the font and logo files that are not in place."""
+        """Name the font, logo and watermark files that are not in place."""
         found = [token for token in self.tokens if token.file and not (root / token.file).is_file()]
-        return [f"{THEME.name}: missing file {token.file} of {self.film_name(token)}" for token in found]
+        problems = [f"{THEME.name}: missing file {token.file} of {self.film_name(token)}" for token in found]
+        return problems + self.missing_watermark(root)
+
+    def missing_watermark(self, root: Path) -> list[str]:
+        if self.watermark is None or (root / self.watermark.file).is_file():
+            return []
+        return [f"{THEME.name}: missing file {self.watermark.file} of {watermarks.KEY}"]
 
     def page_files(self, code: str) -> list[str]:
         """Return the theme file and its fonts and logos that a film page uses, or nothing for a page without them.
 
         A script can build a name, so ``--brand-font-`` stands for every font, and the path of the theme for every file.
         """
+        mark = [] if self.watermark is None else [THEME.as_posix(), self.watermark.file]
         names = set(_WRITTEN.findall(code))
         starts = tuple(name for name in names if name.endswith("-"))
         if f"{THEME.parent.name}/{THEME.name}" in code:
             starts = ("",)
         if not names and not starts:
-            return []
+            return mark
         files = {_variable(token.name): token.file for token in self.tokens if token.file}
-        return [THEME.as_posix(), *(files[name] for name in files if name in names or name.startswith(starts))]
+        used = [files[name] for name in files if name in names or name.startswith(starts)]
+        return list(dict.fromkeys([THEME.as_posix(), *used, *mark]))
 
 
 def read(path: Path) -> Theme:
-    return Theme(*read_tokens(read_object(path), path.name))
+    """Read the tokens and the watermark. The watermark is no token, and a theme can hold nothing else."""
+    data = read_object(path)
+    if watermarks.KEY not in data:
+        return Theme(*read_tokens(data, path.name))
+    mark = watermarks.read(data.pop(watermarks.KEY), path.name)
+    if all(key.startswith("$") for key in data):
+        return Theme(watermark=mark)
+    return Theme(*read_tokens(data, path.name), mark)
 
 
 def load(root: Path) -> Theme:
@@ -212,6 +229,14 @@ def problems(root: Path) -> list[str]:
     except SpecError as error:
         return error.problems
     return []
+
+
+def missing_watermark(root: Path) -> list[str]:
+    """Name a watermark file that is not in place. ``problems`` reports a wrong theme file on its own."""
+    try:
+        return load(root).missing_watermark(root)
+    except SpecError:
+        return []
 
 
 def _kinds(field: str) -> tuple[str, ...]:

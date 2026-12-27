@@ -72,7 +72,7 @@ def load_spec(path: Path, ratio: Ratio | None = None, given: params.Given = para
 
 
 def problems(spec: MotionSpec, root: Path) -> list[str]:
-    found = theme.problems(root)
+    found = theme.problems(root) + theme.missing_watermark(root)
     if spec.fps not in FRAME_RATES:
         found.append(f"motion.json: fps must be one of: {', '.join(map(str, FRAME_RATES))}")
     if not MIN_DURATION_S <= spec.duration <= MAX_DURATION_S:
