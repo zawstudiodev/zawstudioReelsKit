@@ -1588,6 +1588,24 @@ The kit does not hear who speaks. `Anna:` does not stop it either, because a sen
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
 
+## Before and after
+
+`compare(parent, before, after, options)` shows two pictures in one box. A divider moves from left to right and uncovers the second one:
+
+```js
+import { compare, createFilm } from 'motion';
+
+const wipe = compare(document.getElementById('stage'), '../assets/before.jpg', '../assets/after.jpg', { at: 1 });
+createFilm({ duration: 5, scenes: [], always: wipe });
+```
+
+It returns a function of the film time.
+
+- `at` is the second when the divider starts to move, and `duration` how long it moves, 2 s without it.
+- `labels` are the two texts on the pictures, `['Before', 'After']` without it. An empty text is not shown.
+- The box is 150 px from the left and right edges, from 20 % to 64 % of the height, so it stays out of the covered zones of a vertical film.
+  The pictures fill it and can be cut at the edges. Your own CSS for `.compare`, `.compare-label` and `.compare-divider` is stronger.
+
 ## `data/timeline.json`
 
 Start times written by hand all have to change when one part gets longer. `sequence()` places named parts one after another and returns their times,

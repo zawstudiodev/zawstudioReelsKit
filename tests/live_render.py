@@ -666,6 +666,23 @@ def compose(cues):
     play(track, [replace(cue, at=cue.at + 0.4) for cue in cues if cue.sound == "bell"])
     return mix.master(track.data)
 """
+COMPARE_FILM = """
+import { compare, createFilm } from 'motion';
+
+const wipe = compare(document.getElementById('stage'), '../assets/before.svg', '../assets/after.svg', { at: 1 });
+createFilm({ duration: 4, scenes: [], always: wipe });
+"""
+PLAIN_PICTURE = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="16"><rect width="9" height="16" fill="COLOR"/></svg>'
+)
+READ_COMPARE = """async (times) => {
+  await window.film.ready;
+  return times.map((t) => {
+    window.film.seek(t);
+    const [after, divider] = ['.compare-side.after', '.compare-divider'].map((name) => document.querySelector(name));
+    return [after.style.clipPath, divider.style.display];
+  });
+}"""
 CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
@@ -2941,6 +2958,17 @@ class MotionFilmTests(LiveTestCase):
         self.assertEqual(min(left), 255)
         self.assertLess(min(right), 100)
         self.assertIn("Sound: made from the project", self.reels("wave", self.project))
+
+    def test_compare_wipes_from_one_picture_to_the_other(self) -> None:
+        for name, color in (("before", "#f00"), ("after", "#00f")):
+            self.write(f"work/projects/motion/assets/{name}.svg", PLAIN_PICTURE.replace("COLOR", color))
+        self.write("work/projects/motion/film/film.js", COMPARE_FILM)
+        page = self.film_page()
+        page.wait_for_function("!!window.film?.seek")
+        start, middle, end = page.evaluate(READ_COMPARE, [1, 2, 3])
+        self.assertEqual(start, ["inset(0px 100% 0px 0px)", "none"])
+        self.assertEqual(middle, ["inset(0px 50% 0px 0px)", ""])
+        self.assertEqual(end, ["inset(0px 0% 0px 0px)", "none"])
 
     def test_wrong_cues_are_explained(self) -> None:
         page = self.film_page()
