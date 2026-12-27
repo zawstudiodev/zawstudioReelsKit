@@ -265,6 +265,7 @@ A new command needs no code for this, because every message that it prints with 
 | `project.exists` | `project already exists: work/projects/my-film` |
 | `project.missing` | `no such project: work/projects/my-film` |
 | `project.slug` | `` a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk` `` |
+| `project.inside` | `work/projects/a/b is inside work/projects/a, choose another --projects-root` |
 | `project.valid` | `configuration and margins are valid` |
 | `project.passed` | `project my-film: passed the check` |
 | `project.failed` | `project my-film: the film cannot be checked` |

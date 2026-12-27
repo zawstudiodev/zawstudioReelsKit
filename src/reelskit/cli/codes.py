@@ -185,6 +185,7 @@ CATALOGUE = (
     ("project.exists", r"^project already exists: "),
     ("project.missing", r"^(no such project|the project folder does not exist): "),
     ("project.slug", r"^a slug may contain only "),
+    ("project.inside", r" is inside .+, choose another --projects-root$"),
     ("project.valid", r"^configuration and margins are valid( for [\d:, ]+)?$"),
     ("project.passed", r"^project [^:]+: passed the check$"),
     ("project.failed", r"^project [^:]+: "),

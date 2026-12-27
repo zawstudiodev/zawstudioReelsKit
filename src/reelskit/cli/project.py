@@ -17,6 +17,7 @@ from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
 from reelskit.project import overview, workspace
 from reelskit.project.config import check_project, film_length, warnings
+from reelskit.project.duplicate import copy_project
 from reelskit.project.loudness_target import planned_target
 from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
 from reelskit.shell import quoted
@@ -80,6 +81,19 @@ def _check_all(args: argparse.Namespace) -> int:
     return 0 if all(result["passed"] for result in results) else 1
 
 
+def _copy(args: argparse.Namespace) -> int:
+    """Take the source as a folder, or as the name of a project next to the place of the new one."""
+    root: Path | None = args.projects_root
+    home, source = root or workspace.PROJECTS, args.project_dir
+    if not source.is_dir() and len(source.parts) == 1:
+        source = home / source
+    target = copy_project(source, home, args.slug)
+    if root is None:
+        workspace.prepare(Path.cwd())
+    console.success(f"project created: {target}")
+    return 0
+
+
 def _check(args: argparse.Namespace) -> int:
     if args.all:
         return _check_all(args)
@@ -119,6 +133,12 @@ def register(commands: Commands) -> None:
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
     init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)
     init.set_defaults(handler=_init)
+
+    copy = commands.add_parser("copy", help="copy a project without its renders, versions and results")
+    copy.add_argument("project_dir", type=Path, help="project to copy, as a folder or a name")
+    copy.add_argument("slug", help="folder name of the new project")
+    copy.add_argument("--projects-root", type=Path, help="folder for the new project (default: work/projects)")
+    copy.set_defaults(handler=_copy)
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")
     what = check.add_mutually_exclusive_group(required=True)
