@@ -347,3 +347,9 @@ It searches for uses like the report above. It stops with exit code 1 when a fil
 When only a part of the path is written somewhere, it warns and asks like always. It asks before it deletes, and `--yes` skips the question, which `--json` needs.
 When the file is already gone, it removes only the entry. `--projects-root <folder>` also searches projects in another folder.
 
+## Licenses with an end
+
+A license can be limited in time. Add `"expires": "2027-01-31"` to the entry in the manifest, with the last day of the license.
+`reels check` warns about the files that the film uses, and `reels assets report` about every entry.
+The warning comes 30 days before that day and stays after it. It is only a `[WARN]`, so no command stops.
+

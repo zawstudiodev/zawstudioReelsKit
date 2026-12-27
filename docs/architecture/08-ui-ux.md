@@ -641,11 +641,15 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.used` | `music-song is used by my-film, so it was not removed` |
 | `assets.maybe_used` | `music-song may be used by my-film, look there before you delete it` |
 | `assets.removed` | `deleted work/assets/music/song.wav and its entry` |
+| `assets.license_expired` | `work/assets/music/song.wav: the license expired on 2026-01-31, renew it before you publish a film with this file` |
+| `assets.license_expiring` | `work/assets/music/song.wav: the license expires on 2027-01-31, renew it if you publish this file after that day` |
+| `assets.expiry_not_checked` | `the end of the licenses was not checked: manifest.json: assets must be a list` |
 | `assets.path` | `asset path is not allowed: ../song.wav` |
 | `assets.duplicate` | `song: duplicate id` |
 | `assets.kind` | `song: unknown kind 'melody'` |
 | `assets.license` | `song: missing license (required for music)` |
 | `assets.changed` | `song: SHA-256 does not match the manifest (was the file changed?)` |
+| `assets.expiry_date` | `work/assets/music/song.wav: expires must be a date such as 2027-01-31, not 'soon'` |
 | `assets.compared` | `compared 12 assets (34.5 MB), searched 3 projects` |
 | `assets.none` | `found no assets, run the command in the folder that holds work/assets/` |
 | `assets.no_projects` | `found no projects in work/projects/, so the assets look unused. Add --projects-root with the folder that holds your projects` |
