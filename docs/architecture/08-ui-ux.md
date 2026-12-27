@@ -78,6 +78,16 @@ The best repair is in the film: fewer, smaller, slower or weaker flashes. `--sof
 The film itself never changes. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
 The filter mixes neighbouring frames, so a strobe turns into an almost still gray picture and text in it loses contrast. Watch the whole copy before you publish it.
 
+## Quiet output
+
+`--quiet` works with every command, before or after its name. The command then prints only warnings and errors, on standard error, and the exit code stays the same:
+
+```sh
+reels check work/projects/my-film --quiet
+```
+
+It shows no progress and asks no question, so add `--yes` to a command that needs an answer. Programs that a command starts, such as the checks of `reels ci`, keep their own output. With `--json` the option changes nothing.
+
 ## JSON output
 
 `--json` works with every command, before or after its name. The command then prints one JSON object instead of text:
