@@ -154,6 +154,7 @@ reels check work/projects/my-film --json
 | Command | `data` |
 |---|---|
 | `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, `safe_area` with the edges in layout pixels, `ratios` with these edges for every checked shape, `platforms` that the check stands for, and the loudness as `target_lufs`, `target_source` and `tolerance_lu`, null when there are problems or no sound is planned |
+| `check --all` | `projects` with `project`, `passed` and the texts of the `problems` of every project |
 | `check --deep` | also `texts_outside` with `ratio`, `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `schema` | `schemas` with `file` and `schema_file`; with the name of a file its `schema`; with `--out` only the saved `files` |
@@ -264,6 +265,9 @@ A new command needs no code for this, because every message that it prints with 
 | `project.missing` | `no such project: work/projects/my-film` |
 | `project.slug` | `` a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk` `` |
 | `project.valid` | `configuration and margins are valid` |
+| `project.passed` | `project my-film: passed the check` |
+| `project.failed` | `project my-film: the film cannot be checked` |
+| `project.all_options` | `` --all cannot be used with other options of `reels check`, check that project alone `` |
 | `project.damaged` | `the project my-film is damaged: missing file: data/reel.json` |
 | `project.check_failed` | `` my-film: 2 problems in the last check, run `reels check work/projects/my-film` `` |
 | `project.render_failed` | `my-film: the last render failed: engine error` |

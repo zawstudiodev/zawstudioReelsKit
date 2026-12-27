@@ -9,12 +9,13 @@ from reelskit.cli import console, json_data, params, platforms, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
+from reelskit.cli.columns import printable
 from reelskit.cli.overview import record_check
 from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
-from reelskit.project import workspace
+from reelskit.project import overview, workspace
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.loudness_target import planned_target
 from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
@@ -51,7 +52,37 @@ def _init(args: argparse.Namespace) -> int:
     return 0
 
 
+def _problems_of(project: Path) -> list[str]:
+    try:
+        return check_project(project)
+    except (OSError, ValueError) as error:
+        return [str(error)]
+
+
+def _check_all(args: argparse.Namespace) -> int:
+    """Check every project of ``work/projects``. One broken project does not stop the others."""
+    if args.deep or args.beats or args.ratio or params.given(args):
+        raise ValueError("--all cannot be used with other options of `reels check`, check that project alone")
+    home = workspace.PROJECTS
+    found = home.iterdir() if home.is_dir() else []
+    projects = sorted(filter(overview.is_project, found), key=lambda folder: folder.name.casefold())
+    if not projects:
+        console.show(f"No projects in {home.as_posix()}. Create one with `reels init my-first-film`.")
+    results = []
+    for project in projects:
+        problems = _problems_of(project)
+        record_check(project, problems)
+        results.append({"project": project, "passed": not problems, "problems": problems})
+        more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
+        line = f"{' '.join(problems[0].split())}{more}" if problems else "passed the check"
+        console.row(not problems, f"project {printable(project.name)}", line)
+    console.provide(projects=results)
+    return 0 if all(result["passed"] for result in results) else 1
+
+
 def _check(args: argparse.Namespace) -> int:
+    if args.all:
+        return _check_all(args)
     project: Path = args.project_dir
     ratios, given = ratio.to_check(args), params.given(args)
     found = ratio.find_in(ratios, partial(check_project, project, given=given))
@@ -90,7 +121,9 @@ def register(commands: Commands) -> None:
     init.set_defaults(handler=_init)
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")
-    check.add_argument("project_dir", type=Path)
+    what = check.add_mutually_exclusive_group(required=True)
+    what.add_argument("project_dir", type=Path, nargs="?")
+    what.add_argument("--all", action="store_true", help="check every project in work/projects, one line for each")
     check.add_argument("--deep", action="store_true", help="also look for text outside the safe area of motion.json")
     choices = (*RATIOS, ratio.ALL)
     check.add_argument("--ratio", choices=choices, help="shape to check, or all of them (default: format in reel.json)")
