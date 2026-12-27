@@ -399,6 +399,8 @@ A new command needs no code for this, because every message that it prints with 
 | `moment.short` | `1 to 1.01 s is shorter than one frame` |
 | `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
+| `render.opened` | `opened the film with its default program: work/projects/my-film/out/my-film.mp4` |
+| `render.not_opened` | `the film was not opened: [WinError 1155] no program is associated with this file` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
 | `export.folder` | `the export needs the folder work/projects/my-film/out/tiktok, but a file has this name. Rename the file` |
 | `export.cover_moment` | `the cover shows the film at 2.0 s, choose another moment with --cover-at SECOND.` |

@@ -46,6 +46,7 @@ from reelskit.project.loudness_target import after_volume, loudness_target, with
 from reelskit.project.params import Chosen, Given
 from reelskit.project.results import claim_results, project_name, results_place
 from reelskit.project.scaffold import path_from_run_folder
+from reelskit.shell import open_file
 from reelskit.sound.target import LoudnessTarget
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
@@ -311,6 +312,15 @@ def check_film(
     return (0, None) if target is None else _report_loudness(film, target)
 
 
+def _open_film(film: Path) -> None:
+    try:
+        open_file(film)
+    except OSError as error:
+        console.warning(f"the film was not opened: {error}")
+        return
+    console.success(f"opened the film with its default program: {film}")
+
+
 @console.progress()
 def run(args: argparse.Namespace) -> int:
     """Render the film of a project and check it. The exit code is 1 when a check fails."""
@@ -330,10 +340,14 @@ def run(args: argparse.Namespace) -> int:
     loudness = make_film(args, path, out, settings)
     if _is_preview(args):
         print("Note: file size, picture and loudness are checked only for the whole film.")
-        return 0
-    progress.start("checks")
-    code = report_file_size(out, settings.platform)
-    return max(code, check_film(args, path, out, settings, loudness)[0])
+        code = 0
+    else:
+        progress.start("checks")
+        size_code = report_file_size(out, settings.platform)
+        code = max(size_code, check_film(args, path, out, settings, loudness)[0])
+    if args.open:
+        _open_film(out)
+    return code
 
 
 def _motion_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
@@ -395,7 +409,7 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
-    parser.set_defaults(stems=False, given=None, values=None, params=None, chosen=Chosen())
+    parser.set_defaults(stems=False, open=False, given=None, values=None, params=None, chosen=Chosen())
 
 
 def register(commands: Commands) -> None:
@@ -413,6 +427,7 @@ def register(commands: Commands) -> None:
         "--keep", action="store_true", default=None, help="also save the film as a version, see reels versions"
     )
     render.add_argument("--stems", action="store_true", help=stems.HELP)
+    render.add_argument("--open", action="store_true", help="open the finished film with the default video player")
     params.add_options(render)
     render.set_defaults(handler=run)
 

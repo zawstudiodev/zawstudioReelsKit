@@ -3,9 +3,23 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from reelskit.cli.app import main
-from reelskit.shell import quoted
+from reelskit.shell import open_file, quoted
+
+
+class OpenFileTests(unittest.TestCase):
+    def test_windows_opens_the_file_with_its_default_program(self) -> None:
+        with mock.patch("sys.platform", "win32"), mock.patch("os.startfile", create=True) as start:
+            open_file(Path("film.mp4"))
+        start.assert_called_once_with(Path("film.mp4").resolve())
+
+    def test_other_systems_start_their_opener_without_waiting(self) -> None:
+        for system, opener in (("darwin", "open"), ("linux", "xdg-open")):
+            with self.subTest(system), mock.patch("sys.platform", system), mock.patch("subprocess.Popen") as start:
+                open_file(Path("film.mp4"))
+            self.assertEqual(start.call_args.args[0], [opener, str(Path("film.mp4").resolve())])
 
 
 class QuotedTests(unittest.TestCase):
