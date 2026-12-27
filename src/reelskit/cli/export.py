@@ -15,7 +15,7 @@ from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
 from reelskit.cli.platform_label import concerns
 from reelskit.delivery.output import replacing
 from reelskit.delivery.platform_limits import film_conflicts, listed
-from reelskit.delivery.profiles import PLATFORMS
+from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.resize import resize
 from reelskit.delivery.runner import require_ffmpeg
 from reelskit.project import versions
@@ -32,6 +32,11 @@ def _whole_film(args: argparse.Namespace) -> argparse.Namespace:
     """Return the arguments with which ``reels render`` would render and check the whole film."""
     platform = args.platform and ",".join(args.platform)
     return argparse.Namespace(**vars(args) | WHOLE_FILM | {"platform": platform, "out": None})
+
+
+def _several(count: int) -> str:
+    places = "some texts stand in another place for some of the platforms"
+    return f"Note: {places}, so {count} films are rendered."
 
 
 class Export:
@@ -63,8 +68,7 @@ class Export:
 
     def make_all(self, pictures: Sequence[Picture], sources: export_files.Sources) -> None:
         if len(pictures) > 1:
-            places = "some texts stand in another place for some of the platforms"
-            console.show(f"Note: {places}, so {len(pictures)} films are rendered.")
+            console.show(_several(len(pictures)))
         for number, picture in enumerate(pictures, 1):
             if len(pictures) > 1:
                 names = listed(tuple(target.name for target in picture.targets), "and")
@@ -143,6 +147,44 @@ class Export:
             console.wrote(file)
 
 
+def _limits(platform: Platform) -> str:
+    """Name the upload limits of a platform that its documentation gives numbers for."""
+    limits = {"at least {:g} s": platform.min_s, "up to {:g} s": platform.max_s, "{} MB": platform.max_megabytes}
+    return ", ".join(text.format(value) for text, value in limits.items() if value is not None) or "none stated"
+
+
+def _show_plan(results: Sequence[Result], sources: export_files.Sources, project: Path) -> None:
+    """Show for every platform what an export would make, without making any of it."""
+    rows, values, count = [], [], 0
+    for result in results:
+        target, size = result.target, result.target.settings.size
+        files = {"film": target.film} | export_files.planned(project, target, sources)
+        count += len(files)
+        names = ", ".join(file.name for file in files.values())
+        fps, limits = target.settings.fps, _limits(target.settings.platform)
+        rows.append((target.name, f"{size.width} x {size.height}", str(fps), limits, names))
+        values.append(
+            {
+                "platform": target.name,
+                "folder": target.folder,
+                "film": target.film,
+                "cover": files.get("cover"),
+                "captions": files.get("captions"),
+                "post_text": files.get("post text"),
+                "width": size.width,
+                "height": size.height,
+                "fps": fps,
+                "min_s": target.settings.platform.min_s,
+                "max_s": target.settings.platform.max_s,
+                "max_file_size_mb": target.settings.platform.max_megabytes,
+                "warnings": result.warnings,
+            }
+        )
+    console.show("\n" + console.table(("Platform", "Size", "FPS", "Limits", "Files"), rows), exports=values)
+    folder = results_place(project)
+    console.success(f"nothing was rendered, an export would make {count} files in the folders of {folder}")
+
+
 def _show_settings(found: Sequence[Target]) -> None:
     """Name equal settings only once, with all the platforms that have them."""
     names: dict[str, list[str]] = {}
@@ -157,10 +199,11 @@ def _show_settings(found: Sequence[Target]) -> None:
 def _export(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = render.film_file(args)
-    found = export_plan.targets(args)
+    found = export_plan.targets(args, claim=not args.dry_run)
     export_plan.require_valid(project, found)
     export_plan.require_writable(path, found)
-    require_ffmpeg()
+    if not args.dry_run:
+        require_ffmpeg()
     console.provide(project=project, film_file=path)
     _show_settings(found)
     for problem in found[0].settings.footage_warnings:
@@ -169,7 +212,13 @@ def _export(args: argparse.Namespace) -> int:
     params.choose(export.args, path)
     export.name_conflicts()
     sources = export_files.find(args, path, found)
-    export.make_all(export_plan.pictures(path, found), sources)
+    pictures = export_plan.pictures(path, found)
+    if args.dry_run:
+        if len(pictures) > 1:
+            console.show(_several(len(pictures)))
+        _show_plan(list(export.results.values()), sources, project)
+        return 0
+    export.make_all(pictures, sources)
     results = list(export.results.values())
     export_results.show(results)
     return export_results.report(results, results_place(project))
@@ -188,4 +237,5 @@ def register(commands: Commands) -> None:
     export.add_argument("--cover-at", type=float, metavar="SECOND", help="moment of the film for the cover")
     render.add_settings(export)
     export.add_argument("--keep", action="store_true", help="also save every rendered film as a version")
+    export.add_argument("--dry-run", action="store_true", help="show the files and limits, and render nothing")
     export.set_defaults(handler=_export)

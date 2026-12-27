@@ -18,7 +18,7 @@ from reelskit.delivery.settings import Choice, Settings, read_json, resolve, tar
 from reelskit.film import spec as film
 from reelskit.project.config import check_project
 from reelskit.project.loudness_target import loudness_target
-from reelskit.project.results import claim_results, project_name
+from reelskit.project.results import claim_results, project_name, results_folder
 from reelskit.schema import SpecError
 
 
@@ -70,11 +70,11 @@ def platforms(args: argparse.Namespace) -> tuple[str, ...]:
     return chosen or _each([target_platform(read_json(args.project_dir / "data" / "reel.json"))])
 
 
-def targets(args: argparse.Namespace) -> list[Target]:
+def targets(args: argparse.Namespace, *, claim: bool = True) -> list[Target]:
     """Pick the settings for every platform. The footage is analysed only once."""
     project: Path = args.project_dir
     look = cache(scan)
-    folder = claim_results(project)
+    folder = claim_results(project) if claim else results_folder(project)
     found = []
     for name in platforms(args):
         settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, name), look=look)

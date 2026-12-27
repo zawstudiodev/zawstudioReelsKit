@@ -82,6 +82,22 @@ class ExportCase(unittest.TestCase):
         return {file.relative_to(OUT).as_posix(): file.read_text() for file in OUT.rglob("*") if file.is_file()}
 
 
+class DryRunTests(ExportCase):
+    def test_dry_run_lists_the_files_and_writes_nothing(self) -> None:
+        touch(PROJECT / "publish.tiktok.md", b"for TikTok")
+        output = self.run_reels("--platform", "x,tiktok", "--dry-run")
+        self.engine.assert_not_called()
+        self.assertFalse(OUT.exists())
+        self.assertIn("reel.mp4, cover.png, publish.md", output)
+        self.assertIn("nothing was rendered, an export would make 5 files", output)
+
+    def test_dry_run_gives_the_plan_as_json(self) -> None:
+        data = json.loads(self.run_reels("--platform", "x", "--dry-run", "--json"))["data"]
+        plan = data["exports"][0]
+        self.assertEqual((plan["platform"], plan["captions"], plan["post_text"]), ("x", None, None))
+        self.assertEqual(Path(plan["film"]), OUT / "x" / "reel.mp4")
+
+
 class FilesTests(ExportCase):
     def test_equal_pictures_are_rendered_once_and_a_smaller_one_is_encoded_again(self) -> None:
         self.write(y=900)

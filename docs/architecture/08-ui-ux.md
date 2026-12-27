@@ -162,7 +162,7 @@ reels check work/projects/my-film --json
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
-| `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
+| `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null. With `--dry-run`, `exports` has `platform`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `fps`, `min_s`, `max_s`, `max_file_size_mb` and `warnings`, and nothing is written |
 | `render`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
@@ -395,6 +395,7 @@ A new command needs no code for this, because every message that it prints with 
 | `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.file_size` | `file size 4.2 MB (all: limit 300 MB)` |
+| `export.planned` | `nothing was rendered, an export would make 12 files in the folders of work/projects/my-film/out` |
 | `export.folder` | `the export needs the folder work/projects/my-film/out/tiktok, but a file has this name. Rename the file` |
 | `export.cover_moment` | `the cover shows the film at 2.0 s, choose another moment with --cover-at SECOND.` |
 | `export.cover_outdated` | `the cover work/projects/my-film/out/cover.png is older than work/projects/my-film/data/film.json: look at it, or choose a moment with --cover-at SECOND` |
