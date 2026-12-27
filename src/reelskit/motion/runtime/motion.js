@@ -166,6 +166,7 @@ export function captions(parent, list, options = {}) {
 }
 
 export { clip } from './clip.js';
+export { compare } from './compare.js';
 export { lottie } from './lottie.js';
 
 export function createFilm({ duration, scenes, always, ready }) {

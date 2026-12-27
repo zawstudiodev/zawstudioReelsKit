@@ -44,6 +44,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `cue(at, 'whoosh', { strength })` | the sound of a movement, called while the page loads, see the skill `reel-sound-design` |
    | `countdown(parent, seconds, { at, tick })` | the numbers down to 1 before a launch or an offer, `tick` names a sound |
    | `clip(parent, file, { at, from, duration, speed, stabilize })` | a video inside the film, `stabilize: true` for a shaky one, see `docs/architecture/03-providers.md` |
+   | `compare(parent, before, after, { at, duration, labels })` | a wipe from one picture to another |
    | `lottie(parent, file, { at, speed, loop })` | a `.lottie` or `.json` animation from a designer. The user adds the player, see `docs/architecture/03-providers.md` |
 
    Keep the parts in `data/timeline.json` when the score needs the same times, as `docs/architecture/02-pipeline.md` shows.
