@@ -764,6 +764,12 @@ class RealMessagesTests(unittest.TestCase):
         song = str(touch(Path("new.wav"), b"new"))
         self.assertEqual(self.codes("assets", "add", song, "--license", "CC0"), ["assets.added"])
         self.assertEqual(self.codes("assets", "add", song, "--license", "CC0"), ["assets.not_added"])
+        remove = ("assets", "remove", licensed["id"])
+        self.assertEqual(self.codes("assets", "remove", "gone"), ["assets.unknown_id"])
+        film = touch(workspace.PROJECTS / "promo" / "film.json", b'{"music": "work/assets/music/one.wav"}')
+        self.assertEqual(self.codes(*remove, "--yes"), ["assets.used"])
+        film.write_bytes(b"{}")
+        self.assertEqual(self.codes(*remove, "--yes"), ["assets.removed"])
 
     def test_skills(self) -> None:
         self.assertEqual(self.codes("skills", "list"), ["skills.no_repository"])

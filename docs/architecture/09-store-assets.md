@@ -339,3 +339,11 @@ A cropped picture and a picture that is almost empty are not found, and two shad
 - Animations: a free Lottie file has terms too, so save its license and its page before you use it.
 - Music and photos: you need the right to publish on the platforms. "Free to download" is not enough.
 - Client material: only with the client's consent and without personal data in the manifest.
+
+## Removing an asset
+
+`reels assets remove <id>` deletes one file in `work/assets/` and its entry in the manifest, with the id from there.
+It searches for uses like the report above. It stops with exit code 1 when a film or the brand theme names the file.
+When only a part of the path is written somewhere, it warns and asks like always. It asks before it deletes, and `--yes` skips the question, which `--json` needs.
+When the file is already gone, it removes only the entry. `--projects-root <folder>` also searches projects in another folder.
+

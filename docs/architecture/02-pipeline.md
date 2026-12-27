@@ -64,6 +64,7 @@ flowchart LR
 | `reels assets add <file> --license <name>` | assets | copies one file into `work/assets/` and writes its [entry](09-store-assets.md#adding-a-file) |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
+| `reels assets remove <id>` | assets | [deletes a file that no film uses](09-store-assets.md#removing-an-asset) and its manifest entry, after a question |
 | `reels theme show` | assets | shows the values of the current brand theme |
 | `reels theme export <file>` | assets | saves the current theme to a file that `theme import` reads |
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |

@@ -160,6 +160,25 @@ def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def removable(root: Path, asset_id: str) -> tuple[AssetRecord, Path]:
+    """Return the one entry with this id and its file, which must not lead out of the assets folder."""
+    found = [record for record in load_manifest(root) if record.id == asset_id]
+    if not found:
+        raise ValueError(f"no asset has the id '{asset_id}', the ids are in {MANIFEST_NAME}")
+    if len(found) > 1:
+        raise ValueError(f"{len(found)} entries have the id '{asset_id}', give each one its own id first")
+    file = root / Path(*safe_relative_path(found[0].path).parts)
+    if not file.parent.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"{found[0].path} is behind a link that leads out of the assets folder, delete it yourself")
+    return found[0], file
+
+
+def remove(root: Path, record: AssetRecord, file: Path) -> None:
+    """Delete the file first, so that the entry stays when the file cannot be deleted."""
+    file.unlink(missing_ok=True)
+    save_manifest(root, [other for other in load_manifest(root) if other.id != record.id])
+
+
 def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -> list[str]:
     """List manifest problems. Binaries stay local, so clean clones pass ``require_files=False``."""
     problems: list[str] = []
