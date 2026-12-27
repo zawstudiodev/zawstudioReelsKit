@@ -164,7 +164,7 @@ reels check work/projects/my-film --json
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
 | `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
 | `render`, `check`, `frames`, `cover`, `preview-image` | also `params` with every value of a film that has parameters |
-| `batch` | `films`, one object for every row with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
+| `batch` | `films`, one object for every row, or every row of `--rows`, with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
@@ -415,6 +415,7 @@ A new command needs no code for this, because every message that it prints with 
 | `batch.ready` | `20 of 20 films are ready in work/projects/my-film/out/offers` |
 | `batch.not_saved` | `the results were not saved: cannot replace out/offers/results.csv: close the program that has it open` |
 | `batch.other_table` | `this folder belongs to another table: out/offers holds the films of /films/jan/offers.csv, not of /films/feb/offers.csv. Rename one of the two tables` |
+| `batch.rows` | `--rows: offers.csv has no film in row 12` |
 | `batch.folder` | `the films need a folder with the name of the table: Windows keeps the name nul for a device. Rename nul.csv` |
 | `picture.none` | `no unexpected black, frozen or silent parts` |
 | `picture.part` | `frozen picture from 1.0 s to 3.5 s` |

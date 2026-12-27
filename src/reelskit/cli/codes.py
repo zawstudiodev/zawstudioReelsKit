@@ -502,6 +502,7 @@ CATALOGUE = (
     ("batch.ready", r"^\d+ of \d+ films are ready in .+$"),
     ("batch.not_saved", r"^the results were not saved: .+$"),
     ("batch.other_table", r"^this folder belongs to another table: .+ holds the films of .+, not of .+$"),
+    ("batch.rows", rf"^--rows: {_TABLE} has no film in row .+$"),
     ("batch.folder", r"^the films need a folder with the name of the table: .+$"),
     ("picture.none", r"^no unexpected black, frozen or silent parts$"),
     ("picture.part", r"^(black picture|frozen picture|silence) from \S+ s to \S+ s$"),
