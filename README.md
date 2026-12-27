@@ -163,6 +163,104 @@ reels render work/projects/summer-in-gdansk --fps 60 --size 4k --quality master
 
 Add `--help` to any command to see its options, or `--json` to get one JSON object for scripts and agents. For everything else, see the [documentation](docs/architecture/README.md).
 
+### Export for platforms
+
+`reels export` makes a folder with the film, cover, captions and post text for every platform. It uploads nothing.
+
+```sh
+reels export examples/text-film --platform instagram,tiktok,x
+```
+
+More in [files for several platforms](docs/architecture/02-pipeline.md#files-for-several-platforms).
+
+### Many films from a table
+
+`reels batch` renders one film for each row of a CSV file. The film needs [parameters](docs/architecture/02-pipeline.md#parameters): run `reels init offers`, and add this line after `"page"` in `work/projects/offers/data/motion.json`:
+
+```json
+  "params": {"name": {"type": "text", "default": "Offer"}},
+```
+
+Save this table as `offers.csv`:
+
+```text
+file,name
+jacket,Winter jacket
+scarf,Wool scarf
+```
+
+```sh
+reels batch work/projects/offers offers.csv
+```
+
+The page of the film reads the value as `film.params.name`. The sample page does not show it, so both films look the same until your page uses it.
+
+### Scenes of your recordings
+
+`reels footage` finds the scenes in the videos of `video/` and grades them. These commands make a project with a sample recording:
+
+```sh
+reels init trip
+reels render examples/text-film --out work/projects/trip/video/recording.mp4
+reels footage work/projects/trip
+```
+
+### Cut your recordings
+
+`reels cut` joins the parts that `data/cuts.json` names to one clip, `video/cut-01.mp4`. In the project from the section above, save this as `work/projects/trip/data/cuts.json`:
+
+```json
+{"cuts": [{"file": "video/recording.mp4", "from": 0, "to": 2}, {"file": "video/recording.mp4", "from": 6, "to": 10}]}
+```
+
+```sh
+reels cut work/projects/trip
+```
+
+### Sound effects
+
+`reels sfx` lists, plays and saves the built-in effects. Saving one needs the `motion` extra.
+
+```sh
+reels sfx list
+reels sfx add whoosh work/projects/trip
+```
+
+### Help in your editor
+
+`reels schema` prints the JSON Schema of a data file, so your editor can complete and check its fields.
+
+```sh
+reels schema film.json
+```
+
+### Your own defaults
+
+`reels config` shows your defaults from [`reels.toml`](docs/architecture/13-render-settings.md#your-own-defaults) and where each value comes from.
+
+```sh
+reels config
+```
+
+### Leftover folders
+
+`reels clean` lists the temporary folders that stopped commands left behind. It deletes them only with `--yes`.
+
+```sh
+reels clean
+```
+
+### Completion with Tab
+
+`reels completion` prints a script for bash, zsh, fish or PowerShell. For bash:
+
+```sh
+reels completion bash > ~/.reels-completion.bash
+source ~/.reels-completion.bash
+```
+
+The other shells are in [completion with Tab](docs/architecture/02-pipeline.md#completion-with-tab).
+
 ## Contributing
 
 Ideas, bug reports and pull requests are welcome.
