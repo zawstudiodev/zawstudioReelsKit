@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import subprocess
 import tempfile
+from array import array
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
+from operator import add
 from pathlib import Path
 from typing import IO
 
@@ -25,7 +27,7 @@ from reelskit.delivery.runner import require_ffmpeg
 from reelskit.delivery.video_input import video_input
 from reelskit.film.clips import FRAME_SHIFT, SEEK_MARGIN_S, video_colors
 from reelskit.film.soundtrack import SAMPLE_RATE
-from reelskit.standards import CUT_FADE_S, LAYOUT_SIZE
+from reelskit.standards import CUT_CROSS_FADE_S, CUT_FADE_S, LAYOUT_SIZE
 from reelskit.work_folder import work_folder
 
 MARK = "clip of a cut list, saved by reels cut"
@@ -50,10 +52,20 @@ class Piece:
 
 
 @dataclass(frozen=True, slots=True)
+class Edge:
+    """The sound at one end of a part: the samples that fade and how many of them lie outside the part."""
+
+    fade: int
+    outside: int = 0
+    curve: str = "tri"
+
+
+@dataclass(frozen=True, slots=True)
 class CutClip:
     pieces: tuple[Piece, ...]
     size: tuple[int, int]
     rate: Fraction
+    cross_fade: float = CUT_CROSS_FADE_S
 
     @property
     def frames(self) -> int:
@@ -104,6 +116,7 @@ def plan(
     zoom: float = 1.0,
     layout: tuple[int, int] = LAYOUT_SIZE,
     volumes: Sequence[float] = (),
+    cross_fade: float = CUT_CROSS_FADE_S,
 ) -> CutClip:
     """Give every part its frames. Each one holds a recording, its first and its last second, and the speed."""
     recordings = [recording for recording, *_ in parts]
@@ -116,7 +129,7 @@ def plan(
         first = frames.stop
     if volumes:
         pieces = [replace(piece, volume=volume) for piece, volume in zip(pieces, volumes, strict=True)]
-    return CutClip(tuple(pieces), _clip_size([recording.size for recording in recordings], layout), rate)
+    return CutClip(tuple(pieces), _clip_size([recording.size for recording in recordings], layout), rate, cross_fade)
 
 
 def has_one_shape(clip: CutClip) -> bool:
@@ -159,24 +172,64 @@ def _tempo(speed: float) -> tuple[int, list[str]]:
     return round(sum(TEMPO_DELAY * factor**step for step in range(steps))), [f"atempo={factor:.9f}"] * steps
 
 
-def _sound_filters(piece: Piece, samples: int) -> str:
-    """Cut exact samples and fade both ends, so that no border can click. A mono sound keeps its level."""
+def _plain_edge(samples: int) -> Edge:
+    return Edge(min(round(CUT_FADE_S * SAMPLE_RATE), samples // 2))
+
+
+def _continues(before: Piece, after: Piece, samples: int) -> bool:
+    end = before.start + samples / SAMPLE_RATE * before.speed
+    same = before.recording.file == after.recording.file and before.speed == after.speed
+    return same and abs(end - after.start) * SAMPLE_RATE < 1
+
+
+def _edges(clip: CutClip) -> list[tuple[Edge, Edge]]:
+    """Return both ends of every part. At a join with a cross-fade half of it lies outside each of the two parts.
+
+    Sound that goes on across a join fades in a straight line, two different sounds keep their power.
+    """
+    lengths = [clip.sample(piece.frames.stop) - clip.sample(piece.frames.start) for piece in clip.pieces]
+    heads = [_plain_edge(length) for length in lengths]
+    tails = list(heads)
+    for index, (before, after) in enumerate(pairwise(clip.pieces)):
+        fade = min(round(clip.cross_fade * SAMPLE_RATE), lengths[index], lengths[index + 1])
+        if fade:
+            curve = "tri" if _continues(before, after, lengths[index]) else "qsin"
+            tails[index] = Edge(fade, fade - fade // 2, curve)
+            heads[index + 1] = Edge(fade, fade // 2, curve)
+    return list(zip(heads, tails, strict=True))
+
+
+def _fade(kind: str, edge: Edge, start: int | None = None) -> str:
+    at = "" if start is None else f":ss={start}"
+    curve = "" if edge.curve == "tri" else f":curve={edge.curve}"
+    return f"afade=t={kind}{at}:ns={edge.fade}{curve}"
+
+
+def _sound_filters(piece: Piece, samples: int, head: Edge | None = None, tail: Edge | None = None) -> str:
+    """Cut exact samples and fade both ends, so that no border can click. A mono sound keeps its level.
+
+    Where the recording starts too late for the sound before the part, silence takes its place.
+    """
+    head, tail = head or _plain_edge(samples), tail or _plain_edge(samples)
+    total = head.outside + samples + tail.outside
     early, tempo = _tempo(piece.speed)
     first = round((piece.start - _opened_at(piece.start)) * SAMPLE_RATE)
-    fade = min(round(CUT_FADE_S * SAMPLE_RATE), samples // 2)
+    before = round(head.outside * piece.speed)
+    missing = max(0, before - first)
+    delay = early + missing
     return ",".join(
         [
             f"aresample={SAMPLE_RATE}:async=1:first_pts=0",
             "pan=stereo|c0=c0|c1=c0" if piece.recording.channels == 1 else "aformat=channel_layouts=stereo",
-            *([f"adelay={early}S:all=1"] if early else []),
-            f"atrim=start_sample={first}",
+            *([f"adelay={delay}S:all=1"] if delay else []),
+            f"atrim=start_sample={first - before + missing}",
             "asetpts=N/SR/TB",
             *tempo,
-            f"apad=whole_len={samples}",
-            f"atrim=end_sample={samples}",
+            f"apad=whole_len={total}",
+            f"atrim=end_sample={total}",
             *([f"volume={piece.volume:g}dB"] if piece.volume else []),
-            f"afade=t=in:ns={fade}",
-            f"afade=t=out:ss={samples - fade}:ns={fade}",
+            _fade("in", head),
+            _fade("out", tail, total - tail.fade),
         ]
     )
 
@@ -194,17 +247,34 @@ def _decode(piece: Piece, target: IO[bytes], *output: str) -> None:
         raise RuntimeError(f"the cut of {piece.recording.file.name} at {piece.start:g} s failed: {reason}")
 
 
+def _add_sound(sound: IO[bytes], at: int, earlier: bytes) -> None:
+    sound.seek(at)
+    mixed = array("f", map(add, array("f", earlier), array("f", sound.read(len(earlier))), strict=True))
+    sound.seek(at)
+    sound.write(mixed.tobytes())
+
+
 def _save_sound(clip: CutClip, out: Path) -> None:
-    """Write the sound of all parts one after another. Where a recording has none, the file gets silence."""
+    """Write the sound of all parts one after another. Where a recording has none, the file gets silence.
+
+    The fade out of a part is read back before the next part is written over it, and then added to its fade in.
+    """
     progress.start("sound")
-    with out.open("wb", buffering=0) as sound:
-        for piece in clip.pieces:
+    with out.open("w+b", buffering=0) as sound:
+        for piece, (head, tail) in zip(clip.pieces, _edges(clip), strict=True):
             first, last = clip.sample(piece.frames.start), clip.sample(piece.frames.stop)
+            end = last
             if piece.recording.channels:
-                filters = _sound_filters(piece, last - first)
+                at = (first - head.outside) * SAMPLE_BYTES
+                sound.seek(at)
+                earlier = sound.read(head.fade * SAMPLE_BYTES) if head.outside else b""
+                sound.seek(at)
+                filters = _sound_filters(piece, last - first, head, tail)
                 _decode(piece, sound, "-map", "0:a:0", "-af", filters, "-f", "f32le")
-            sound.truncate(last * SAMPLE_BYTES)
-            sound.seek(last * SAMPLE_BYTES)
+                if earlier:
+                    _add_sound(sound, at, earlier)
+                end += tail.outside
+            sound.truncate(end * SAMPLE_BYTES)
 
 
 def _output_size(width: int) -> Size:

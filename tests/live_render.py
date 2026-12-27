@@ -2094,18 +2094,19 @@ class CutTests(LiveTestCase):
         self.assertEqual(made.returncode, 0, made.stderr)
         return self.recording.read_bytes()
 
-    def cut(self, *parts: tuple[float, float, float]) -> str:
+    def cut(self, *parts: tuple[float, float, float], options: tuple[str, ...] = ()) -> str:
         names = ("from", "to", "speed")
         cuts = [{"file": f"video/{self.recording.name}"} | dict(zip(names, part, strict=True)) for part in parts]
         self.write(f"work/projects/{self.project.name}/data/cuts.json", {"cuts": cuts})
-        return self.reels("cut", self.project, "--quality", "draft")
+        return self.reels("cut", self.project, "--quality", "draft", *options)
 
     def test_picture_sound_and_captions_stay_together_after_every_cut(self) -> None:
         recorded = self.record("aevalsrc='0.5*sin(2*PI*3000*t)*lt(mod(t,1),0.05)':s=48000")
         texts = [{"start": second, "end": second + 0.9, "text": f"Beep {second}"} for second in range(5)]
         self.write(f"work/projects/{self.project.name}/video/talk ż.captions.json", {"captions": texts})
         parts = ((0.5, 1.5, 1), (2.9667, 4, 1), (0.5, 2.7, 2), (3.8, 4.5, 0.5), (0.8, 1.4, 1))
-        self.cut(*parts)
+        alone = ("--cross-fade", "0")
+        self.cut(*parts, options=alone)
         frames = [stripe_number(picture) for picture in raw_pictures(self.clip, (8, 1))]
         slow = [frame for frame in range(114, 135) for _ in range(2)]
         self.assertEqual(frames, [*range(15, 45), *range(89, 120), *range(15, 81, 2), *slow, *range(24, 42)])
@@ -2117,7 +2118,7 @@ class CutTests(LiveTestCase):
         for caption, beep in zip(starts[1:], beeps, strict=True):
             self.assertAlmostEqual(caption, beep, delta=0.03)
         first = self.clip.read_bytes()
-        self.cut(*parts)
+        self.cut(*parts, options=alone)
         self.assertTrue(first == self.clip.read_bytes(), "the same list gives another clip")
         self.assertEqual(file_tags(self.clip), {"comment": MARK, "description": list_mark(load_cuts(self.project))})
         self.assertTrue(recorded == self.recording.read_bytes(), "the recording was changed")
