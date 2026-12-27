@@ -6,6 +6,7 @@ import struct
 import sys
 import unittest
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -13,6 +14,7 @@ from unittest import mock
 
 from reelskit import defaults
 from reelskit.film.spec import FilmSpec
+from reelskit.film.stabilize import Move
 from reelskit.project.design_tokens import EXTENSION
 from reelskit.project.workspace import THEME
 
@@ -52,9 +54,9 @@ def scene(**changes: Any) -> dict[str, Any]:
 def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
     """Save a file of every kind that a text film can use, and return its ``film.json`` and the names of the files."""
     shared = ["fonts/title.ttf", "brand/logo.png", "fonts/text.ttf", "fonts/block.ttf", "fonts/captions.ttf"]
-    shared += ["spoken.json", "voice/voice.wav", "music/song.mp3", "video/walk.mp4"]
+    shared += ["spoken.json", "voice/voice.wav", "music/song.mp3", "music/bell.wav", "video/walk.mp4"]
     names = [THEME.as_posix(), *(f"work/assets/{name}" for name in shared)]
-    theme, title, logo, text, block, small, captions, voice, music, clip = names
+    theme, title, logo, text, block, small, captions, voice, music, effect, clip = names
     for name in names:
         touch(root / name)
     touch(root / captions, b"[]")
@@ -70,10 +72,16 @@ def film_with_shared_files(root: Path) -> tuple[dict[str, Any], list[str]]:
         "logo": "brand.logo",
         "voice": {"file": voice},
         "music": {"file": music},
+        "tracks": [{"file": effect, "role": "effect"}],
         "captions": {"file": captions, "font": small},
         "scenes": [scene(text="", texts=blocks, clip={"file": clip}, logo={"x": 90, "y": 300, "w": 200})],
     }
     return film, names
+
+
+def movements(path: Sequence[Move]) -> list[Move | None]:
+    """Return the movement of a camera from each picture to the next one, as ``film/stabilize.py`` reads it."""
+    return [None, *((x - a, y - b, turn - c) for (a, b, c), (x, y, turn) in pairwise(path))]
 
 
 def touch(path: Path, content: bytes = b"x") -> Path:
