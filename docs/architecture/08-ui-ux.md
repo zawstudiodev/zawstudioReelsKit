@@ -159,7 +159,7 @@ reels check work/projects/my-film --json
 | `schema` | `schemas` with `file` and `schema_file`; with the name of a file its `schema`; with `--out` only the saved `files` |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
-| `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read |
+| `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read; `config set` gives only the saved `files` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
 | `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null |
@@ -247,6 +247,9 @@ A new command needs no code for this, because every message that it prints with 
 | `config.unknown_name` | `reels.toml: unknown name platfrom, did you mean platform?` |
 | `config.secret` | `~/reels.toml: a secret does not belong here, move webhook_token to an environment variable, such as REELS_SERVICE_TOKEN` |
 | `config.wrong_value` | `reels.toml: workers must be a whole number, 1 or more` |
+| `config.saved` | `workers = 4 saved in reels.toml` |
+| `config.usage` | `` write `reels config set KEY VALUE`, KEY can be platform, quality, workers, language, output `` |
+| `config.edit_by_hand` | `reels.toml: workers cannot be changed without damage to the file, change it by hand` |
 | `config.output_folder` | `reels.toml: output puts the results of work/projects/my-film between its own files, choose another folder` |
 | `config.output_taken` | `the results folder D:/films/offer belongs to D:/shop/work/projects/offer, not to D:/school/work/projects/offer: rename one of the two project folders, or choose another output in reels.toml` |
 | `param.value` | `--set price: must be from 0 to 9999, not -5` |
