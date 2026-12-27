@@ -124,6 +124,7 @@ reels render examples/animated-film
 | `reels doctor` | checks what your computer needs to render films |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels list` | lists your projects with the last render and the last check |
+| `reels status NAME approved` | records that a film is a draft, in review, approved or published |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
 | `reels recommend <project>` | suggests fps and size, with reasons |
