@@ -16,7 +16,7 @@ NTSC = Fraction(30000, 1001)
 def recording(
     size: tuple[int, int] = (1080, 1920), rate: Fraction = Fraction(30), channels: int = 2, transfer: str | None = None
 ) -> Recording:
-    return Recording(Source(Path("talk.mp4"), size, 60.0, None, None, transfer), size, rate, channels)
+    return Recording(Source(Path("talk.mp4"), size, 60.0, transfer=transfer), size, rate, channels)
 
 
 def picture_filters(clip: CutClip) -> str:
@@ -68,7 +68,8 @@ class FilterTests(unittest.TestCase):
         self.assertIn("scale=w=max(1080", filters)
         self.assertIn("setpts=(PTS-0.500000/TB)/1+", picture_filters(plan([(recording(), 0.5, 2, 1)])))
 
-    def test_hdr_gets_the_colors_of_the_film(self) -> None:
+    @mock.patch("reelskit.film.libplacebo.is_usable", return_value=False)
+    def test_hdr_gets_the_colors_of_the_film(self, _usable: mock.Mock) -> None:
         self.assertIn("tonemap", picture_filters(plan([(recording(transfer="arib-std-b67"), 0, 1, 1)])))
         self.assertNotIn("tonemap", picture_filters(plan([(recording(), 0, 1, 1)])))
 
