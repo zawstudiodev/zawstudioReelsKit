@@ -104,6 +104,12 @@ def own_ratio(config: Mapping[str, Any]) -> Ratio:
     return RATIOS.get(str(config.get("format")), VERTICAL)
 
 
+def planned_size(config: Mapping[str, Any], ratio: Ratio) -> Size:
+    """Return the size of ``reel.json``, or the one that is recommended when no footage asks for more."""
+    chosen = parse_size(config.get("resolution", AUTO), "resolution")
+    return chosen.shaped(ratio) if chosen else advise(_content(config), target_platform(config), (), ratio).size
+
+
 def problems(config: Mapping[str, Any]) -> list[str]:
     """Return the delivery fields of ``reel.json`` that hold unknown values."""
     found: list[str] = []
