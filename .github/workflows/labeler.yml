@@ -1,22 +1,44 @@
 name: Labeler
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: labeler-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: labeler
+  cancel-in-progress: false
 
 jobs:
   label:
-    name: Label by changed files
+    name: Label open pull requests
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+      - name: List the open pull requests
+        id: open
+        run: |
+          numbers="$(gh pr list --state open --limit 200 --json number --jq '.[].number')"
+          printf 'numbers<<END\n%s\nEND\n' "${numbers}" >> "${GITHUB_OUTPUT}"
+
+      - name: Label by changed files
+        if: steps.open.outputs.numbers != ''
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          pr-number: ${{ steps.open.outputs.numbers }}
+
+      - name: Label by branch name
+        run: |
+          gh pr list --state open --limit 200 --json number,headRefName \
+            --jq '.[] | {number, label: (if .headRefName | startswith("feat/") then "enhancement" elif .headRefName | startswith("fix/") then "bug" else empty end)} | "\(.number) \(.label)"' |
+            while read -r number label; do
+              gh api --silent --method POST "repos/${GH_REPO}/issues/${number}/labels" -f "labels[]=${label}"
+            done

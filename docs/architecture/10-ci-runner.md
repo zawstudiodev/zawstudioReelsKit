@@ -32,7 +32,7 @@ reels ci --skip-tests
 | `installer-e2e.yml` | README, package or template changes, every Monday, by hand | unpacks the release archive on a clean system and runs the commands copied from the README |
 | `security.yml` | push to `master`, pull request, every Monday | searches the git history for secrets, checks dependencies for known vulnerabilities, runs CodeQL when the repository is public |
 | `review.yml` | pull request | checks the rules from `CONTRIBUTING.md` and keeps one comment with the result |
-| `labeler.yml` | pull request | adds labels by branch name and changed files, using `.github/labeler.yml` |
+| `labeler.yml` | twice an hour, by hand | labels open pull requests by changed files, using `.github/labeler.yml`, and by branch name |
 | `retry.yml` | after a failed run | restarts jobs that never got a machine from GitHub, up to three times |
 | `release.yml` | tag `v*` | see below |
 | `pages.yml` | started by hand | deploys the static page and the [JSON Schema files](02-pipeline.md#help-in-your-editor) of the current version |
