@@ -87,6 +87,16 @@ def find(args: argparse.Namespace, path: Path, found: Sequence[Target]) -> Sourc
     return Sources(path, name, finished, moment, spoken, params.given(args))
 
 
+def planned(project: Path, target: Target, sources: Sources) -> dict[str, Path]:
+    """Return the files that an export would save next to the film of one platform."""
+    files = {"cover": target.folder / sources.cover_name}
+    if sources.captions is not None:
+        files["captions"] = target.folder / CAPTIONS
+    if _post_text(project, target.name) is not None:
+        files["post text"] = target.folder / POST_TEXT
+    return files
+
+
 def _draw_cover(sources: Sources, target: Target, folder: Path) -> Path:
     """Draw the moment of the film. Films with the same frames and size share the drawing in ``folder``."""
     drawn = folder / f"{target.settings.size.name}.png"

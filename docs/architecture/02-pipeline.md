@@ -468,6 +468,8 @@ x          4.0 s   720 x 1280   0.7 MB  -14.0 LUFS  passed, 1 warning
 [OK] 3 of 3 platforms are ready in work/projects/my-film/out
 ```
 
+To see the plan before a long export, add `--dry-run`: it lists for every platform the size, the frame rate, the upload limits, the names of the files and the warnings, and writes nothing.
+
 It uploads and publishes nothing, and needs no account. Without `--platform` it makes the folders for `platform` in `reel.json`, and `all` stands for `instagram`, `tiktok` and `youtube`.
 
 - **One render for equal pictures:** the film is rendered once, in the largest size that one of the platforms needs. A platform with the same size gets a copy,
