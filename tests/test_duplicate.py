@@ -4,7 +4,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
+from unittest.mock import patch
 
 from reelskit.cli.app import main
 from reelskit.project import workspace
@@ -65,6 +65,6 @@ class CopyTests(unittest.TestCase):
             copy_project(self.old, self.old / "assets", "new")
 
     def test_a_failed_copy_leaves_no_folder(self) -> None:
-        with mock.patch("shutil.copy2", side_effect=OSError("disk full")), self.assertRaises(OSError):
+        with patch("shutil.copy2", side_effect=OSError("disk full")), self.assertRaises(OSError):
             copy_project(self.old, workspace.PROJECTS, "new")
         self.assertFalse((workspace.PROJECTS / "new").exists())
