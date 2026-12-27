@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from itertools import pairwise
 from pathlib import Path
@@ -46,6 +46,7 @@ class Piece:
     speed: float
     frames: range
     zoom: float = 1.0
+    volume: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +100,10 @@ def _zooms(parts: Sequence[tuple[Recording, float, float, float]], zoom: float) 
 
 
 def plan(
-    parts: Sequence[tuple[Recording, float, float, float]], zoom: float = 1.0, layout: tuple[int, int] = LAYOUT_SIZE
+    parts: Sequence[tuple[Recording, float, float, float]],
+    zoom: float = 1.0,
+    layout: tuple[int, int] = LAYOUT_SIZE,
+    volumes: Sequence[float] = (),
 ) -> CutClip:
     """Give every part its frames. Each one holds a recording, its first and its last second, and the speed."""
     recordings = [recording for recording, *_ in parts]
@@ -110,6 +114,8 @@ def plan(
         frames = range(first, first + max(1, round((end - start) / speed * rate)))
         pieces.append(Piece(recording, start, speed, frames, enlarged))
         first = frames.stop
+    if volumes:
+        pieces = [replace(piece, volume=volume) for piece, volume in zip(pieces, volumes, strict=True)]
     return CutClip(tuple(pieces), _clip_size([recording.size for recording in recordings], layout), rate)
 
 
@@ -168,6 +174,7 @@ def _sound_filters(piece: Piece, samples: int) -> str:
             *tempo,
             f"apad=whole_len={samples}",
             f"atrim=end_sample={samples}",
+            *([f"volume={piece.volume:g}dB"] if piece.volume else []),
             f"afade=t=in:ns={fade}",
             f"afade=t=out:ss={samples - fade}:ns={fade}",
         ]

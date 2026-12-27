@@ -104,6 +104,12 @@ class FilterTests(unittest.TestCase):
             cut_clip._sound_filters(plan([(recording(), 0, 1, 1)]).pieces[0], 160),
         )
 
+    def test_volume_changes_one_part_before_its_fades(self) -> None:
+        clip = plan([(recording(), 0, 1, 1), (recording(), 2, 3, 1)], volumes=[0, -4.5])
+        first, second = (cut_clip._sound_filters(piece, 48000) for piece in clip.pieces)
+        self.assertNotIn("volume", first)
+        self.assertIn(",volume=-4.5dB,afade=t=in", second)
+
     def test_mono_sound_keeps_its_level(self) -> None:
         self.assertIn("pan=stereo|c0=c0|c1=c0,atrim", sound_filters(0, channels=1))
 

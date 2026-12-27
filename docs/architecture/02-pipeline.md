@@ -1327,6 +1327,7 @@ A cut list names the parts of your recordings that stay, in the order of the cli
 | `file` | the recording, path from the project folder, or from the folder where `reels` runs, for example `work/assets/video/oven.mov`. When both exist, the file in the project is used. The types are those of a [clip in a film](#your-own-video-clips) |
 | `from`, `to` | seconds of the recording, `from` from 0 and `to` after it |
 | `speed` | from 0.25 to 4, default 1. At 2 the part takes half of its time; voices keep their pitch |
+| `volume` | change of loudness in dB, from -30 to 30, default 0. `6` is about twice as loud in the wave and `-6` half. A large boost can distort loud moments |
 | `note` | any text for the person who reads the list, for example why a part stays |
 
 `reels cut <folder>` saves the clip and shows where each part lies in it:
@@ -1364,7 +1365,7 @@ video/talk.mp4  -44.7 dB     -56.7 dB        6     8.8 s
 Read the list and change what you like. `reels cut` without --remove-silence makes the clip.
 ```
 
-- **Which recordings.** Without a list it takes the only video in `video/`. With a list it looks at all its recordings and keeps the order, the speeds and the notes. `--file video/talk.mp4` starts again with a whole recording. The old list stays as `data/cuts.backup-1.json`.
+- **Which recordings.** Without a list it takes the only video in `video/`. With a list it looks at all its recordings and keeps the order, the speeds, the volumes and the notes. `--file video/talk.mp4` starts again with a whole recording. The old list stays as `data/cuts.backup-1.json`.
 - **Add B-roll after this step**, because its silent parts are removed too.
 - **What is quiet.** The limit is 35 dB below the loud parts of the voice. In a room with steady noise it is 6 dB above the noise. When the noise is less than 18 dB below the loud parts of the voice, no pause is found, because quiet ends of words would go too. `--threshold -30` sets your own limit in dB of full scale.
 - **What stays.** Only pauses of 0.6 s or more are cut, and 0.2 s of each one stays before and after the words. Change this with `--min-pause` and `--margin`. A smaller margin can cut the end of a quiet word.

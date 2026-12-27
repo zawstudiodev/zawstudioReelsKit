@@ -15,7 +15,7 @@ from typing import Any
 from reelskit.project.assets import find_record, safe_relative_path
 from reelskit.project.backup import write_file
 from reelskit.schema import build, read_object
-from reelskit.standards import MAX_CUT_SPEED, MIN_CUT_SPEED
+from reelskit.standards import MAX_CUT_SPEED, MAX_CUT_VOLUME_DB, MIN_CUT_SPEED, MIN_CUT_VOLUME_DB
 
 FILE_NAME = "cuts.json"
 CLIP_NAME = "cut-01.mp4"
@@ -25,13 +25,15 @@ EXAMPLE = '{"cuts": [{"file": "video/talk.mp4", "from": 0, "to": 4.5}]}'
 
 @dataclass(frozen=True, slots=True)
 class Cut:
-    """One part of a recording. ``from_`` and ``to`` are seconds from its start, ``note`` is for the reader."""
+    """One part of a recording. ``from_`` and ``to`` are seconds from its start, ``volume`` is in dB,
+    ``note`` is for the reader."""
 
     file: str
     from_: float
     to: float
     speed: float = 1.0
     note: str = ""
+    volume: float = 0.0
 
     def __post_init__(self) -> None:
         if not _is_inside(self.file):
@@ -42,13 +44,18 @@ class Cut:
             raise ValueError(f"to must be after from ({self.from_:g} s), not {self.to:g}")
         if not MIN_CUT_SPEED <= self.speed <= MAX_CUT_SPEED:
             raise ValueError(f"speed must be from {MIN_CUT_SPEED:g} to {MAX_CUT_SPEED:g}, not {self.speed:g}")
+        if not MIN_CUT_VOLUME_DB <= self.volume <= MAX_CUT_VOLUME_DB:
+            limits = f"{MIN_CUT_VOLUME_DB:g} to {MAX_CUT_VOLUME_DB:g}"
+            raise ValueError(f"volume must be from {limits} dB, not {self.volume:g}")
 
     def to_dict(self) -> dict[str, Any]:
-        """Return the fields for the file. The usual speed and an empty note are left out."""
+        """Return the fields for the file. The usual speed and volume and an empty note are left out."""
         from_, to, speed = map(_plain, (self.from_, self.to, self.speed))
         fields: dict[str, Any] = {"file": self.file.replace("\\", "/"), "from": from_, "to": to}
         if speed != 1:
             fields["speed"] = speed
+        if self.volume:
+            fields["volume"] = _plain(self.volume)
         return fields | {"note": self.note} if self.note else fields
 
 
