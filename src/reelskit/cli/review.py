@@ -5,13 +5,14 @@ import shutil
 import sys
 from pathlib import Path
 
-from reelskit.cli import console, ratio
+from reelskit.cli import checks, console, params, ratio
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import review_page
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.footage import Clip, UnusableClipError, probe
 from reelskit.delivery.freshness import changed_input
 from reelskit.project import notes
+from reelskit.project.params import Chosen
 from reelskit.project.results import claim_results, project_name, results_folder
 from reelskit.project.review import collect, film_id, length_note
 from reelskit.shell import quoted
@@ -42,21 +43,30 @@ def _warn_about_film(project: Path, film: Path, clip: Clip) -> None:
         console.warning(f"{note}, so the page lists equal parts of the film and not its scenes")
 
 
+def _chosen(args: argparse.Namespace) -> Chosen:
+    """Check the values of the options. Without them a project with a mistake in its film still gets a page."""
+    if not args.values and args.params is None:
+        return Chosen()
+    return params.choose(args, checks.require_engine_file(args.project_dir))
+
+
 def _review(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     _require_project(project)
     name, shape = project_name(project), ratio.chosen(args)
-    usual = ratio.named(project, name, shape)
+    chosen = _chosen(args)
+    usual = params.named(ratio.named(project, name, shape), chosen)
     film: Path = args.film or results_folder(project) / f"{usual}.mp4"
     if not film.is_file():
-        render = f"`reels render {quoted(project)}{ratio.as_option(project, shape)}`"
+        options = "".join(f" {option}" for option in params.options(chosen))
+        render = f"`reels render {quoted(project)}{ratio.as_option(project, shape)}{options}`"
         advice = f"run {render} first or name a finished film with --film"
         raise FileNotFoundError(f"there is no film to review at {film}: {advice}")
     out: Path = args.out or claim_results(project) / f"{usual}.review.html"
     require_type(out, ".html")
     clip = _probe(film)
     _warn_about_film(project, film, clip)
-    review, problems = collect(project, name, film, clip, shape)
+    review, problems = collect(project, name, film, clip, shape, params.given(args))
     for problem in problems:
         console.warning(problem)
     review_page.save(review, film, clip, out)
@@ -123,6 +133,7 @@ def register(commands: Commands) -> None:
     review = commands.add_parser("review", help="save a page with the film on which a client writes notes")
     review.add_argument("project_dir", type=Path)
     ratio.add_option(review)
+    params.add_options(review)
     review.add_argument("--film", type=Path, help="finished MP4 file (default: the render in out/)")
     review.add_argument("--out", type=Path, help="HTML file (default: out/<project>.review.html)")
     review.set_defaults(handler=_review)

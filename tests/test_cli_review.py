@@ -48,6 +48,23 @@ class ReviewCommandTests(unittest.TestCase):
         self.assertEqual(page.read_text("utf-8"), "reel.mp4 1080")
         self.assertIn(f"[OK] saved the review page, 0.0 MB, film 540 x 960: {page}", self.output.getvalue())
 
+    def parameters(self) -> None:
+        page = {"page": "reel/page.html", "duration": 4, "params": {"price": {"type": "number", "default": 9}}}
+        touch(self.project / "data" / "motion.json", json.dumps(page).encode())
+
+    def test_values_choose_the_film_and_the_name_of_the_page(self) -> None:
+        self.parameters()
+        touch(self.project / "out" / "reel.price-49.mp4")
+        self.assertEqual(self.review("--set", "price=49"), 0)
+        page = self.project / "out" / "reel.price-49.review.html"
+        self.assertEqual(page.read_text("utf-8"), "reel.price-49.mp4 1080")
+
+    def test_advice_for_a_missing_variant_has_the_values(self) -> None:
+        self.parameters()
+        touch(Path("values.json"), b'{"price": 49}')
+        self.assertEqual(self.review("--params", "values.json"), 2)
+        self.assertIn("run `reels render reel --set price=49` first", self.errors.getvalue())
+
     def test_film_and_page_can_be_named(self) -> None:
         touch(Path("cut.mp4"))
         self.assertEqual(self.review("--film", "cut.mp4", "--out", "pages/client.html"), 0)

@@ -521,7 +521,7 @@ reels render work/projects/offer --params offer.json --set price=45
 `offer.json` holds only names and values: `{ "price": 49, "name": "Summer sale" }`. A value in `--set` wins over the file, and a missing one is the default. The same name in two `--set` options is an error.
 In the file a number and a boolean stand without quotes.
 
-`render`, `check`, `frames`, `cover` and `preview-image` take both options, and so does a render with `--from` and `--to`. They print the values that they use.
+`render`, `check`, `frames`, `cover`, `preview-image` and `review` take both options, and so does a render with `--from` and `--to`. They print the values that they use.
 A wrong type, a number outside its limits, a text that is too long and an unknown name stop the command before the browser or ffmpeg starts, and the message names all of them. `reels check` with the same options:
 
 ```text
@@ -539,11 +539,13 @@ The rules know nothing about the size of the letters. Look at the longest value 
 | `reels render <folder>` | `out/offer.mp4` |
 | `reels render <folder> --set price=49` | `out/offer.price-49.mp4` |
 | `reels frames <folder> --set price=49` | `out/frames.price-49.png` |
+| `reels review <folder> --set price=49` | `out/offer.price-49.review.html`, a page with `out/offer.price-49.mp4` |
 | `reels render <folder> --set name="Summer sale"` | `out/offer.name-summer-sale.0538fc45.mp4` |
 
 The code at the end keeps films apart whose values look the same in a file name, such as "Sale" and "SALE!". A text with a dot, such as "49.99", always gets it. `--out` still sets the name by hand.
 
-- `reels list` shows the last render and check of the usual film only, and so do `reels review` and the other commands that take no values.
+- `reels list` shows the last render and check of the usual film only, and so do the commands that take no values.
+- `reels review` renders nothing, so render the film with the same values first.
 - `score.py` gets no values, so the sound is the same in every version.
 - [`--keep`](#earlier-versions-of-a-film) saves the values with the version. The [event log](06-analytics-events.md) knows only that a film had other values, not which ones.
 - When a project has both film files, the values are for `motion.json`, which is the one that is rendered.
