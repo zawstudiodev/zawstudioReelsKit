@@ -572,6 +572,13 @@ A new command needs no code for this, because every message that it prints with 
 | `text.no_page` | `--deep looks at the page of an animated film, and this project has no motion.json.` |
 | `text.not_looked_at` | `the text of the film page is not checked for 4:5, 1:1, add --deep to look at it in a browser.` |
 | `text.not_measured` | `` the film page has no text that the browser can measure, look at text in a canvas or a picture with `reels frames work/projects/my-film --zones`. `` |
+| `completion.change` | `will write the completion script to /home/me/.reels-completion.bash` |
+| `completion.saved` | `completion script saved: /home/me/.reels-completion.bash` |
+| `completion.line_added` | `line added to: /home/me/.bashrc` |
+| `completion.line_present` | `already loads the script: /home/me/.bashrc` |
+| `completion.not_changed` | `Nothing was changed.` |
+| `completion.next_step` | `Open a new window to complete commands with Tab.` |
+| `completion.no_profile` | `cannot ask PowerShell for its profile, so nothing was changed` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
 | `assets.scanned` | `saved 4 entries. Fill in the license and source fields by hand.` |
 | `assets.moved` | `moved: music/song.wav -> music/intro.wav` |

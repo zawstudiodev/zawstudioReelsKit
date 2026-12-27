@@ -48,7 +48,7 @@ CATALOGUE = (
     (
         "argument.no_answer",
         (
-            r"^nothing was (removed|rendered|written|downloaded), because nobody answered the question\. "
+            r"^nothing was (removed|rendered|written|downloaded|changed), because nobody answered the question\. "
             r"Add --yes to skip it$"
         ),
     ),
@@ -887,6 +887,13 @@ CATALOGUE = (
             r"|the film page has no text that the browser can measure, )"
         ),
     ),
+    ("completion.change", r"^will (write the completion script to|add the line) "),
+    ("completion.saved", r"^completion script saved: (?P<file>[^\n]+)"),
+    ("completion.line_added", r"^line added to: (?P<file>[^\n]+)"),
+    ("completion.line_present", r"^already loads the script: "),
+    ("completion.not_changed", r"^Nothing was changed\.$"),
+    ("completion.next_step", r"^Open a new window to complete commands with Tab\.$"),
+    ("completion.no_profile", r"^cannot ask PowerShell for its profile, so nothing was changed$"),
     ("assets.valid", r"^assets: \d+ entries match the manifest$"),
     ("assets.scanned", r"^saved \d+ entries\. "),
     ("assets.moved", r"^moved: "),
