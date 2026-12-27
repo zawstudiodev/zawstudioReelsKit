@@ -3,7 +3,8 @@ from typing import Any
 
 from reelskit.delivery.profiles import PLATFORMS, RATIOS, Ratio
 from reelskit.film.layout import free_height
-from reelskit.film.spec import Captions, FilmSpec, Scene
+from reelskit.film.scene import Captions, Scene
+from reelskit.film.spec import FilmSpec
 from reelskit.schema import SpecError
 from support import FONT, film_spec, scene
 

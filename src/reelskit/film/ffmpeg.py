@@ -19,8 +19,9 @@ from reelskit.film.captions import CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
 from reelskit.film.ducking import VOICE_LUFS, film_sound
+from reelskit.film.scene import Scene
 from reelskit.film.soundtrack import SoundReport, Track, mix, tone
-from reelskit.film.spec import FilmSpec, Scene
+from reelskit.film.spec import FilmSpec
 from reelskit.film.tracks import film_mix
 from reelskit.work_folder import work_folder
 

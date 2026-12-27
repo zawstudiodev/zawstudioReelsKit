@@ -5,7 +5,8 @@ from math import log10
 from pathlib import Path
 from typing import Any
 
-from reelskit.film.spec import FilmSpec, Scene, load_spec
+from reelskit.film.scene import Scene
+from reelskit.film.spec import FilmSpec, load_spec
 from reelskit.schema import SpecError
 from support import FONT, film_spec, scene, touch
 
