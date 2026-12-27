@@ -5,7 +5,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
+from unittest.mock import patch
 
 import support
 from reelskit.cli.app import main
@@ -25,7 +25,7 @@ class AudioCommandTests(unittest.TestCase):
 
     def save(self, *options: str) -> tuple[Path, str]:
         support.touch(self.project / "out" / "demo.mp4", b"film")
-        with mock.patch("reelskit.cli.audio.save_sound", side_effect=lambda _, out, __: out.write_bytes(b"sound")):
+        with patch("reelskit.cli.audio.save_sound", side_effect=lambda _, out, __: out.write_bytes(b"sound")):
             code, output = self.run_audio(*options)
         self.assertEqual(code, 0, output)
         saved = output.strip().rpartition(": ")[2]

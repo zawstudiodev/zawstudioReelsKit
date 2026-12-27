@@ -3,7 +3,7 @@ from __future__ import annotations
 import subprocess
 import unittest
 from pathlib import Path
-from unittest import mock
+from unittest.mock import patch
 
 from reelskit.sound import extract
 from reelskit.sound.loudness import NoSoundTrackError
@@ -13,9 +13,9 @@ class SaveSoundTests(unittest.TestCase):
     def run_save(self, kind: str, codec: str, code: int = 0) -> list[str]:
         probed = subprocess.CompletedProcess([], code, codec, "broken file")
         with (
-            mock.patch("reelskit.sound.extract.require_ffmpeg"),
-            mock.patch("subprocess.run", return_value=probed),
-            mock.patch("reelskit.sound.extract.run_ffmpeg") as ffmpeg,
+            patch("reelskit.sound.extract.require_ffmpeg"),
+            patch("subprocess.run", return_value=probed),
+            patch("reelskit.sound.extract.run_ffmpeg") as ffmpeg,
         ):
             extract.save_sound(Path("film.mp4"), Path("sound"), kind)
         return [str(part) for part in ffmpeg.call_args.args]
