@@ -15,6 +15,7 @@ from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
 from reelskit.cli.platform_label import concerns
 from reelskit.delivery.output import replacing
 from reelskit.delivery.platform_limits import film_conflicts, listed
+from reelskit.delivery.post_text import post_notes
 from reelskit.delivery.profiles import PLATFORMS
 from reelskit.delivery.resize import resize
 from reelskit.delivery.runner import require_ffmpeg
@@ -49,7 +50,8 @@ class Export:
         for result in self.results.values():
             settings = result.target.settings
             conflicts = settings.platform.conflicts(settings.size)
-            result.warnings = conflicts + film_conflicts(settings.platform, settings.ratio, self.length)
+            conflicts += film_conflicts(settings.platform, settings.ratio, self.length)
+            result.warnings = conflicts + post_notes(self.args.project_dir, (result.target.name,))
             for conflict in result.warnings:
                 console.warning(conflict)
 

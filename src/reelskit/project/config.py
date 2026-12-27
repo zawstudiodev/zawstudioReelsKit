@@ -8,6 +8,7 @@ from typing import Any
 from reelskit.delivery import cut_freshness, cut_sources, settings
 from reelskit.delivery.picture_check import Part
 from reelskit.delivery.platform_limits import film_conflicts
+from reelskit.delivery.post_text import post_notes
 from reelskit.delivery.profiles import AUTO, Platform, Ratio
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
@@ -255,7 +256,8 @@ def _platform_notes(project_dir: Path, ratio: Ratio | None) -> list[str]:
     if platform is None:
         return []
     shape = ratio or settings.own_ratio(settings.read_json(project_dir / "data" / "reel.json"))
-    return film_conflicts(platform, shape, film_length(project_dir))
+    texts = post_notes(project_dir, platform.covers or (platform.name,))
+    return film_conflicts(platform, shape, film_length(project_dir)) + texts
 
 
 def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given = params.NOTHING) -> list[str]:

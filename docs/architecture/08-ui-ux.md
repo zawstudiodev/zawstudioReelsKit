@@ -416,6 +416,7 @@ A new command needs no code for this, because every message that it prints with 
 | `output.used_by_film` | `the film uses work/assets/video/shop.mp4, and the render would replace it. Choose another --out` |
 | `moment.outside` | `99 s is outside the film, choose a moment from 0 to less than 4 s` |
 | `moment.short` | `1 to 1.01 s is shorter than one frame` |
+| `post.too_long` | `publish.md has 2300 characters, the limit for instagram is 2200` |
 | `render.preview` | `file size, picture and loudness are checked only for the whole film.` |
 | `render.done` | `rendered: work/projects/my-film/out/my-film.mp4` |
 | `render.opened` | `opened the film with its default program: work/projects/my-film/out/my-film.mp4` |
