@@ -10,13 +10,17 @@ from typing import Any
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL, Platform, Ratio, ratio_of
 from reelskit.delivery.settings import own_ratio, read_json
 from reelskit.delivery.timing import first_frame
+from reelskit.film.clip_fill import Fill
 from reelskit.film.layout import Position, TextBlock, grown, place_problem, placed, require_known
 from reelskit.film.ratios import Change
+from reelskit.film.stabilize import strength
 from reelskit.project import theme
 from reelskit.schema import SpecError, build, read_object
-from reelskit.standards import LAYOUT_SIZE, TARGET_LUFS
+from reelskit.sound.target import TargetFields
+from reelskit.standards import LAYOUT_SIZE
 
 CLIP_FITS = ("cover", "contain")
+VOICE, MUSIC, EFFECT = TRACK_ROLES = ("voice", "music", "effect")
 COMPOSITION_DEFAULTS = {
     "provider": "hyperframes",
     "size": list(LAYOUT_SIZE),
@@ -54,13 +58,17 @@ class Logo:
 
 
 @dataclass(frozen=True, slots=True)
-class Clip:
-    """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out."""
+class Clip(Fill):
+    """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
+
+    ``stabilize`` is true, false or a strength.
+    """
 
     file: str
     from_s: float = 0
     fit: str = "cover"
     volume: float = 0
+    stabilize: object = False
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -69,6 +77,11 @@ class Clip:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
+        for name, value in (("fill_color", self.fill_color), ("fill_end_color", self.fill_end_color)):
+            if value is not None and not is_hex_color(value):
+                raise ValueError(f"invalid {name}: {value}")
+        self.check_fill(self.fit)
+        strength(self.stabilize)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -81,10 +94,14 @@ class ScenePosition(Position):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Scene(TextBlock):
-    """Part of a film with one text of its own, or with several ``texts``. Only a scene with a clip needs no text."""
+    """Part of a film with one text of its own, or with several ``texts``. Only a scene with a clip needs no text.
+
+    ``name`` is never shown. A sound uses it to follow the scene.
+    """
 
     start: float
     end: float
+    name: str = ""
     text: str = ""
     texts: tuple[TextBlock, ...] = ()
     boxes: tuple[Box, ...] = ()
@@ -160,6 +177,27 @@ class Audio:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SoundTrack(Audio):
+    """Sound that starts at its own time: ``at`` seconds after the start of the film, or of the scene with a name.
+
+    The volumes of tracks only set the balance between them, because the finished mix is brought to the target.
+    """
+
+    role: str
+    at: float = 0
+    scene: str | None = None
+
+    def __post_init__(self) -> None:
+        Audio.__post_init__(self)
+        if self.role not in TRACK_ROLES:
+            raise ValueError(f"role must be {VOICE}, {MUSIC} or {EFFECT}, not '{self.role}'")
+        if self.at < 0 and self.scene is None:
+            raise ValueError(
+                f"at is {self.at:g}, it must be 0 or more. Only a sound tied to a scene can start before it"
+            )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class CaptionPosition:
     """Values that the captions have only in one ratio."""
 
@@ -187,7 +225,7 @@ class Captions:
 
 
 @dataclass(frozen=True, slots=True)
-class FilmSpec:
+class FilmSpec(TargetFields):
     """Text film made of scenes, or a HyperFrames film whose picture and sound come from its ``composition``."""
 
     duration_s: float
@@ -197,7 +235,8 @@ class FilmSpec:
     scenes: tuple[Scene, ...]
     fps: int = 30
     provider: str = "ffmpeg"
-    audio_lufs: float = TARGET_LUFS
+    target_lufs: float | None = None
+    audio_lufs: float | None = None
     logo: str | None = None
     audio: Audio | None = None
     captions: Captions | None = None
@@ -205,6 +244,7 @@ class FilmSpec:
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
+    tracks: tuple[SoundTrack, ...] = ()
 
     @property
     def ratio(self) -> Ratio:
@@ -219,19 +259,26 @@ class FilmSpec:
 
     @property
     def recordings(self) -> list[str]:
-        """Own video and sound files that the film shows or plays."""
-        clips = [scene.clip.file for scene in self.scenes if scene.clip]
-        return [*clips, *(sound.file for sound in self.sounds.values())]
+        """Own video, picture and sound files that the film shows or plays."""
+        clips = [scene.clip for scene in self.scenes if scene.clip]
+        shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
+        return [*shown, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
+
+    @property
+    def volume_db(self) -> float:
+        """Difference between the finished film and its target, which is the volume of the loudest of its sounds.
+
+        The volumes of ``tracks``, or of a voice and music, only set the balance, so their mix counts as one full sound.
+        """
+        volumes = [scene.clip.volume for scene in self.scenes if scene.clip and scene.clip.volume]
+        is_mix = self.tracks or (self.voice and self.music)
+        volumes += [1] if is_mix else [sound.volume for sound in self.sounds.values()]
+        return 20 * log10(max(volumes, default=1))
 
     @property
     def expected_lufs(self) -> float:
-        """Loudness of the finished film, lowered by the volume of the loudest of its sounds.
-
-        The volumes of a voice and music only set the balance between both, so their mix counts as one full sound.
-        """
-        volumes = [scene.clip.volume for scene in self.scenes if scene.clip and scene.clip.volume]
-        volumes += [1] if self.voice and self.music else [sound.volume for sound in self.sounds.values()]
-        return self.audio_lufs + 20 * log10(max(volumes, default=1))
+        """Loudness of the finished film."""
+        return self.lufs + self.volume_db
 
     @property
     def blocks(self) -> dict[str, Scene]:
@@ -278,6 +325,7 @@ class FilmSpec:
                 scene.grown(factor),
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
+                clip=scene.clip.grown(factor) if scene.clip else None,
             )
             for scene in self.scenes
         )

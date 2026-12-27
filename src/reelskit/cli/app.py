@@ -10,10 +10,13 @@ from reelskit.cli import (
     assets,
     beats,
     captions,
+    completion,
     console,
     cover,
+    cut,
     delivery,
     flashing,
+    footage,
     integrations,
     loop,
     overview,
@@ -22,6 +25,8 @@ from reelskit.cli import (
     quality,
     render,
     review,
+    schema,
+    sfx,
     theme,
     versions,
     wave,
@@ -31,15 +36,19 @@ from reelskit.cli.json_output import Parser, print_json, take_option
 
 COMMAND_GROUPS = (
     project,
+    schema,
     overview,
     delivery,
     captions,
     beats,
+    cut,
+    footage,
     render,
     versions,
     loop,
     flashing,
     wave,
+    sfx,
     cover,
     preview_image,
     review,
@@ -64,6 +73,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     for group in COMMAND_GROUPS:
         group.register(commands)
+    completion.register(commands, parser)
     commands.add_parser("version", help="show the version").set_defaults(handler=_version)
     return parser
 
@@ -71,7 +81,8 @@ def build_parser() -> argparse.ArgumentParser:
 def _run(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
     try:
-        code: int = args.handler(args)
+        with console.cue_warnings():
+            code: int = args.handler(args)
     except KeyboardInterrupt:
         console.warning("stopped by the user")
         return 130
