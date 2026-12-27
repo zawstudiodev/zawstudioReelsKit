@@ -394,6 +394,19 @@ def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) ->
     return out
 
 
+def shots(spec: MotionSpec, root: Path, times: list[float]) -> list[bytes]:
+    """Capture chosen moments as JPEG pictures at the layout size, without motion blur."""
+    _require_tools()
+    from playwright.sync_api import sync_playwright
+
+    pictures = _clip_pictures(spec, root, 1.0, times)
+    with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
+        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
+        found = [camera.shoot(time) for time in times]
+        camera.close()
+    return found
+
+
 def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:
     """Open the page only for an inspection and return its result.
 

@@ -43,6 +43,7 @@ flowchart LR
 | `reels batch <folder> offers.csv` | render | renders [one film for each row](#many-films-from-a-table) of a table to `out/offers/`; a second run renders only what changed |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
+| `reels cover <folder> --suggest` | publishing | saves `out/cover_suggestions.png` with up to 6 sharp, bright moments and their times, best first. It compares 24 moments spread over the film, so look at them and pass one to `--at` |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
 | `reels review <folder>` | review | saves one HTML page with the finished film, its scenes and a field for notes, which you can send to a client |

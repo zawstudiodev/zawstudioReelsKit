@@ -806,6 +806,7 @@ class RealMessagesTests(unittest.TestCase):
             (["render", PROJECT, "--from", "3", "--to", "3.001"], "moment.short"),
             (["render", PROJECT, "--from", "1", "--to", "2", "--out", out], "output.full_render"),
             (["cover", PROJECT, "--at", "99"], "moment.outside"),
+            (["cover", PROJECT, "--suggest", "--grid"], "cover.option"),
             (["cover", PROJECT, "--at", "1", "--out", "cover.txt"], "output.file_type"),
             (["recommend", "none"], "project.missing"),
             (["loudness", "none.mp4"], "file.missing"),
