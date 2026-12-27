@@ -318,7 +318,7 @@ def run(args: argparse.Namespace) -> int:
     path = film_file(args)
     out = _output(args, params.choose(args, path))
     require_type(out, ".mp4")
-    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio))
+    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform))
     for problem in (*settings.footage_warnings, *cut_freshness.notes(project)):
         console.warning(problem)
     console.provide(project=project, film_file=path)
@@ -395,7 +395,7 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
-    parser.set_defaults(stems=False, given=None, values=None, params=None, chosen=Chosen())
+    parser.set_defaults(stems=False, platform=None, given=None, values=None, params=None, chosen=Chosen())
 
 
 def register(commands: Commands) -> None:
