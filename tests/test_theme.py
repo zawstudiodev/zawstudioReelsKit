@@ -276,6 +276,45 @@ class ThemeTestCase(unittest.TestCase):
         touch(self.root / LOGO_FILE)
 
 
+class CommandTests(ThemeTestCase):
+    def run_theme(self, *arguments: str) -> tuple[int, str]:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = main(["theme", *arguments])
+        return code, output.getvalue()
+
+    def test_show_names_every_value(self) -> None:
+        self.write_brand()
+        code, output = self.run_theme("show")
+        self.assertEqual(code, 0)
+        self.assertIn("brand.accent", output)
+
+    def test_export_writes_a_file_that_import_reads(self) -> None:
+        self.write_brand()
+        saved = (self.root / THEME).read_bytes()
+        self.assertEqual(self.run_theme("export", "out/brand.json")[0], 0)
+        self.assertEqual((self.root / "out" / "brand.json").read_bytes(), saved)
+        (self.root / THEME).unlink()
+        self.assertEqual(self.run_theme("import", "out/brand.json")[0], 0)
+        self.assertEqual((self.root / THEME).read_bytes(), saved)
+
+    def test_export_replaces_another_file_only_on_request(self) -> None:
+        self.write_brand()
+        other = self.write("brand.json", "mine")
+        self.assertEqual(self.run_theme("export", "brand.json")[0], 2)
+        self.assertEqual(other.read_text(encoding="utf-8"), "mine")
+        self.assertEqual(self.run_theme("export", "brand.json", "--replace")[0], 0)
+        self.assertEqual(other.read_bytes(), (self.root / THEME).read_bytes())
+
+    def test_show_and_export_need_a_theme(self) -> None:
+        for arguments in (("show",), ("export", "brand.json")):
+            with self.subTest(arguments=arguments):
+                code, output = self.run_theme(*arguments)
+                self.assertEqual(code, 2)
+                self.assertIn("reels theme import", output)
+        self.assertFalse((self.root / "brand.json").exists())
+
+
 class FilmNameTests(ThemeTestCase):
     def film(self, **changes: Any) -> dict[str, Any]:
         data = {"duration_s": 3, "size": [1080, 1920], "background": "#101018", "font": "a.ttf"}

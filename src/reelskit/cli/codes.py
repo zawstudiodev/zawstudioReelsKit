@@ -825,6 +825,10 @@ CATALOGUE = (
         ),
     ),
     ("theme.imported", r"^\d+ values imported to (?P<file>.+)$"),
+    ("theme.exported", r"^theme exported to (?P<file>.+)$"),
+    ("theme.none_saved", r"^there is no work/assets/brand/theme\.json yet, run "),
+    ("theme.other_content", r" holds other content, add --replace to overwrite it$"),
+    ("theme.files_not_exported", r"^the font and logo files are not in the exported theme, copy them with it\.$"),
     ("theme.other_saved", r" holds another theme, add --replace to overwrite it$"),
     (
         "theme.unset_variable",

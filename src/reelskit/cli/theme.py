@@ -5,6 +5,7 @@ from pathlib import Path
 
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
+from reelskit.delivery.output import replacing
 from reelskit.project import theme
 from reelskit.project.design_tokens import FILE_FORM, FONT
 from reelskit.project.workspace import THEME
@@ -37,6 +38,49 @@ def _warn_about_files(imported: theme.Theme) -> None:
             console.warning(f"the old theme had the file {file} for {name}, the new one has none: {ADD_FILE}")
 
 
+def _show_values(shown: theme.Theme) -> None:
+    table = console.table(("film.json", "type", "film page", "value"), shown.rows())
+    console.show(table, tokens=_values(shown))
+
+
+def _current() -> Path:
+    path = Path.cwd() / THEME
+    if not path.is_file():
+        raise FileNotFoundError(f"there is no {THEME.as_posix()} yet, run `reels theme import <file>` first")
+    return path
+
+
+def _show(args: argparse.Namespace) -> int:
+    path = _current()
+    try:
+        current = theme.read(path)
+    except SpecError as error:
+        return console.report(error.problems, "")
+    _show_values(current)
+    for note in (*current.skipped, *current.shared_variables(), *current.missing_files(Path.cwd())):
+        console.warning(note)
+    return 0
+
+
+def _export(args: argparse.Namespace) -> int:
+    """Copy the theme as it is, so `theme import` reads it and no value or note of the design tool is lost."""
+    source, target = _current(), args.file
+    try:
+        current = theme.read(source)
+    except SpecError as error:
+        return console.report(error.problems, "")
+    content = source.read_bytes()
+    if target.is_file() and target.read_bytes() != content and not args.replace:
+        raise FileExistsError(f"{target} holds other content, add --replace to overwrite it")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with replacing(target) as temporary:
+        temporary.write_bytes(content)
+    if any(token.file for token in current.tokens):
+        print("Note: the font and logo files are not in the exported theme, copy them with it.")
+    console.success(f"theme exported to {target}")
+    return 0
+
+
 def _import(args: argparse.Namespace) -> int:
     source: Path = args.file
     target = Path.cwd() / THEME
@@ -46,8 +90,7 @@ def _import(args: argparse.Namespace) -> int:
         imported = theme.read(source)
     except SpecError as error:
         return console.report(error.problems, "")
-    table = console.table(("film.json", "type", "film page", "value"), imported.rows())
-    console.show(table, tokens=_values(imported))
+    _show_values(imported)
     for note in (*imported.skipped, *imported.shared_variables()):
         console.warning(note)
     if target.is_file() and not args.replace and target.read_bytes() != source.read_bytes():
@@ -66,3 +109,9 @@ def register(commands: Commands) -> None:
     load.add_argument("file", type=Path, help="JSON file in the Design Tokens (DTCG) format")
     load.add_argument("--replace", action="store_true", help="overwrite another theme")
     load.set_defaults(handler=_import)
+    show = actions.add_parser("show", help="show the values of the current theme")
+    show.set_defaults(handler=_show)
+    export = actions.add_parser("export", help="save the current theme to a file that `theme import` reads")
+    export.add_argument("file", type=Path, help="file to write, for example brand-theme.json")
+    export.add_argument("--replace", action="store_true", help="overwrite a file with other content")
+    export.set_defaults(handler=_export)
