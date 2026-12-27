@@ -169,7 +169,7 @@ reels render examples/animated-film
 reels render work/projects/summer-in-gdansk --fps 60 --size 4k --quality master
 ```
 
-Add `--help` to any command to see its options, or `--json` to get one JSON object for scripts and agents. For everything else, see the [documentation](docs/architecture/README.md).
+Add `--help` to any command to see its options, `--json` to get one JSON object for scripts and agents, or `--quiet` to see only warnings and errors. For everything else, see the [documentation](docs/architecture/README.md).
 
 ### Export for platforms
 

@@ -21,7 +21,7 @@ PROJECTS = {"work/projects/summer-sale", "work/projects/two words", "work/projec
 ODD_WORDS = ["it's", "$HOME", "back\\slash", "[x]"]
 CASES: dict[tuple[str, ...], set[str]] = {
     ("ren",): {"render"},
-    ("render", "--q"): {"--quality"},
+    ("render", "--q"): {"--quality", "--quiet"},
     ("render", "work/projects/summer-sale", "--quality", ""): {"draft", "standard", "master"},
     ("render", ""): PROJECTS,
     ("render", "tw"): {"work/projects/two words"},
@@ -33,7 +33,7 @@ CASES: dict[tuple[str, ...], set[str]] = {
     ("frames", "--at", "1", "2.5", "--out", "a.png", ""): PROJECTS,
     ("frames", "--at", "1", "2.5", "--o"): {"--out"},
     ("theme", ""): {"import", "show", "export"},
-    ("version", ""): {"-h", "--help", "--json"},
+    ("version", ""): {"-h", "--help", "--json", "--quiet"},
     ("odd", ""): set(ODD_WORDS),
     ("odd", "b"): {"back\\slash"},
     ("odd", "["): {"[x]"},
