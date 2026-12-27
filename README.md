@@ -123,6 +123,7 @@ reels render examples/animated-film
 |---|---|
 | `reels doctor` | checks what your computer needs to render films |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
+| `reels search <text>` | finds a text in the captions of all your projects |
 | `reels list` | lists your projects with the last render and the last check |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |

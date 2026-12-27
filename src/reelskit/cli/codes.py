@@ -887,6 +887,9 @@ CATALOGUE = (
             r"|the film page has no text that the browser can measure, )"
         ),
     ),
+    ("search.unreadable", r"^the captions of .+ are not searched: "),
+    ("search.nothing", r"^No caption holds this text, searched \d+ in "),
+    ("search.no_projects", r"^No projects to search in "),
     ("assets.valid", r"^assets: \d+ entries match the manifest$"),
     ("assets.scanned", r"^saved \d+ entries\. "),
     ("assets.moved", r"^moved: "),

@@ -572,6 +572,9 @@ A new command needs no code for this, because every message that it prints with 
 | `text.no_page` | `--deep looks at the page of an animated film, and this project has no motion.json.` |
 | `text.not_looked_at` | `the text of the film page is not checked for 4:5, 1:1, add --deep to look at it in a browser.` |
 | `text.not_measured` | `` the film page has no text that the browser can measure, look at text in a canvas or a picture with `reels frames work/projects/my-film --zones`. `` |
+| `search.unreadable` | `the captions of my-film are not searched: captions.json: invalid JSON` |
+| `search.nothing` | `No caption holds this text, searched 3 in work/projects.` |
+| `search.no_projects` | `No projects to search in work/projects.` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
 | `assets.scanned` | `saved 4 entries. Fill in the license and source fields by hand.` |
 | `assets.moved` | `moved: music/song.wav -> music/intro.wav` |
