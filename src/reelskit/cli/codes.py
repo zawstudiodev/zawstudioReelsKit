@@ -42,7 +42,7 @@ CATALOGUE = (
             r"|--version works alone or with --note, .+|--(keep|stems) saves only the whole film, .+|--(from"
             r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
             r"|--replace belongs to an import: .+|--model, --language and --yes work only with --from-audio, .+"
-            r"|--from-audio works alone: .+)$"
+            r"|--from-audio works alone: .+|--zones works only with the sheet, .+)$"
         ),
     ),
     (
@@ -488,7 +488,13 @@ CATALOGUE = (
     ("output.folder", r"^cannot save to .+, it is a folder: "),
     ("cover.suggested", r"^saved cover suggestions at [\d., ]+ s, best first: (?P<file>.+\.png)$"),
     ("cover.option", r"^--suggest saves a sheet of moments, use --grid and --size together with --at$"),
-    ("output.file_type", r"^(--out must end with [^'\n]+, not '.*'|cannot save a cover as '.*', choose a .+ file)$"),
+    (
+        "output.file_type",
+        (
+            r"^(--out must end with [^'\n]+, not '.*'|--out must be a folder with --every, not '.*'"
+            r"|cannot save a cover as '.*', choose a .+ file)$"
+        ),
+    ),
     ("output.locked", r"^cannot (replace|save|remove) .+: close the program that has it open.*$"),
     ("output.full_render", r"^a preview cannot replace the (full render|film) .+, choose another --out$"),
     ("output.used_by_film", r"^the film uses .+, and the render would replace it\. Choose another --out$"),
@@ -531,6 +537,8 @@ CATALOGUE = (
     ("picture.part", r"^(black picture|frozen picture|silence) from \S+ s to \S+ s$"),
     ("picture.look", r"^look at each of these parts in the film\. To keep one, allow it in data/reel\.json: .+$"),
     ("picture.not_checked", r"^the film was not checked for black, frozen and silent parts: .+$"),
+    ("frames.saved", r"^saved \d+ frames into the folder: (?P<file>[^\n]+)"),
+    ("frames.old", r"^frames of an earlier run are still in "),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
     ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),

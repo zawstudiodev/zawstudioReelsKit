@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from reelskit.delivery.timing import Span, choose_span, first_frame, frame_at
+from reelskit.delivery.timing import Span, choose_span, first_frame, frame_at, frame_name, series_frames
 
 
 class SpanTests(unittest.TestCase):
@@ -43,6 +43,25 @@ class FrameTests(unittest.TestCase):
         for second in (-0.1, 10, math.nan):
             with self.subTest(second=second), self.assertRaisesRegex(ValueError, "from 0 to less than 10 s"):
                 frame_at(second, 10, 30)
+
+
+class SeriesTests(unittest.TestCase):
+    def test_one_frame_stands_for_every_full_interval(self) -> None:
+        self.assertEqual(series_frames(1, 4, 30), [0, 30, 60, 90])
+        self.assertEqual(series_frames(1.5, 4, 30), [0, 45, 90])
+        self.assertEqual(series_frames(10, 4, 30), [0])
+
+    def test_interval_below_a_frame_gives_each_frame_once(self) -> None:
+        self.assertEqual(series_frames(0.01, 0.1, 30), [0, 1, 2])
+
+    def test_at_most_600_frames_are_saved(self) -> None:
+        self.assertEqual(len(series_frames(0.1, 60, 30)), 600)
+        with self.assertRaisesRegex(ValueError, "601 frames, more than 600"):
+            series_frames(0.1, 60.1, 30)
+
+    def test_names_sort_in_the_order_of_the_film(self) -> None:
+        self.assertEqual(frame_name(0, 30), "frame-000.000s.png")
+        self.assertEqual(frame_name(375, 30), "frame-012.500s.png")
 
 
 if __name__ == "__main__":

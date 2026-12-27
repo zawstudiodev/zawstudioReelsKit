@@ -196,7 +196,7 @@ reels check work/projects/my-film --json
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `completion` | `script` with the text to save |
 | `profiles`, `skills list` | their tables as objects |
-| `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
+| `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version` |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
 
@@ -446,6 +446,8 @@ A new command needs no code for this, because every message that it prints with 
 | `picture.part` | `frozen picture from 1.0 s to 3.5 s` |
 | `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |
 | `picture.not_checked` | `the film was not checked for black, frozen and silent parts: ffmpeg was not found in PATH. Install it and try again.` |
+| `frames.saved` | `saved 4 frames into the folder: work/projects/my-film/out/frames` |
+| `frames.old` | `frames of an earlier run are still in work/projects/my-film/out/frames: 2, delete them if you do not need them` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |
