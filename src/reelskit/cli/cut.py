@@ -118,7 +118,7 @@ def _cut(args: argparse.Namespace) -> int:
     texts = {name: cut_captions.load(file) for name, file in files.items()}
     parts = [(recordings[cut.file], cut.from_, cut.to, cut.speed) for cut in cuts]
     layout = own_ratio(read_json(project / "data" / "reel.json")).layout
-    clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1, layout)
+    clip = plan(parts, CUT_ZOOM if args.zoom_cuts else 1, layout, [cut.volume for cut in cuts])
     spans = _spans(cuts, clip)
     _show(cuts, spans)
     _render(clip, out, args.quality, list_mark(cuts, args.zoom_cuts))

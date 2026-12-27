@@ -17,12 +17,19 @@ PREFIX = "cut list "
 ZOOMED = " with zoom"
 
 
+def _marked(cut: Cut) -> list[object]:
+    """Add a setting that was not always there only when it is used, so that an old clip keeps its mark."""
+    used: dict[str, object] = {"volume": float(cut.volume)} if cut.volume else {}
+    times = map(float, (cut.from_, cut.to, cut.speed))
+    return [safe_relative_path(cut.file).as_posix(), *times, *([used] if used else [])]
+
+
 def list_mark(cuts: Iterable[Cut], zoom: bool = False) -> str:
     """Return the text that a clip keeps about its list: a hash of all that changes the clip, so without the notes.
 
     A clip can be published, so the text does not name the recordings.
     """
-    parts = [(safe_relative_path(cut.file).as_posix(), *map(float, (cut.from_, cut.to, cut.speed))) for cut in cuts]
+    parts = [_marked(cut) for cut in cuts]
     return f"{PREFIX}{hashlib.sha256(json.dumps(parts).encode()).hexdigest()}{ZOOMED if zoom else ''}"
 
 
