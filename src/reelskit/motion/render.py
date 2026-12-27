@@ -21,11 +21,12 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
+from reelskit.film.stabilize import SteadyReport
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.cue_labels import strip_filter
 from reelskit.motion.cue_sound import save_cue_sound
-from reelskit.motion.score import load_score
+from reelskit.motion.score import level_score, load_score
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
 from reelskit.sound.cues import Cue, warn, warn_about_late
@@ -105,7 +106,7 @@ def _run(
     check: Callable[[], None] = lambda: None,
     folder: Path | None = None,
 ) -> None:
-    with _ffmpeg(command, None if data is None else subprocess.PIPE, folder) as process:
+    with _ffmpeg(command, stdin=None if data is None else subprocess.PIPE, folder=folder) as process:
         errors = _errors(process, data, check)
     if process.returncode != 0:
         _await_interrupt()
@@ -225,6 +226,7 @@ def _capture(
     scale: float,
     out: Path,
     on_length: LengthReport | None = None,
+    on_steady: SteadyReport | None = None,
     inspect: Inspection[None] | None = None,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
@@ -265,7 +267,8 @@ def _capture(
             stop.request()
 
     times = shown_moments(spec, frames)
-    with serve(root, spec) as base, _clip_pictures(spec, root, scale, times, stop.check, out) as clips:
+    pictures = _clip_pictures(spec, root, scale, times, stop.check, out, on_steady)
+    with serve(root, spec) as base, pictures as clips:
         url = _page_url(base, spec)
         _supervise([threading.Thread(target=work, args=(url,), daemon=True) for _ in range(workers)], stop)
         if failures:
@@ -313,6 +316,7 @@ def _clip_pictures(
     times: Sequence[float],
     check: Callable[[], None] = lambda: None,
     out: Path | None = None,
+    on_steady: SteadyReport | None = None,
 ) -> Iterator[ClipPictures]:
     """Pictures of the video clips. A film without clips creates no folder and starts no ffmpeg here."""
     with contextlib.ExitStack() as folders:
@@ -321,15 +325,19 @@ def _clip_pictures(
             root,
             scale,
             times,
-            run=lambda arguments: _run([*FFMPEG, *arguments], check=check),
+            run=lambda arguments, folder: _run([*FFMPEG, *arguments], check=check, folder=folder),
             open_folder=lambda cache: folders.enter_context(_clip_folder(cache)),
             check=check,
             out=out,
+            on_steady=on_steady,
         )
 
 
 def compose_score(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue] = ()) -> Path | None:
-    """Save the sound of the film: its score, which can take the cues of the page, or the cues alone."""
+    """Save the sound of the film: its score, which can take the cues of the page, or the cues alone.
+
+    A score without a chosen target keeps the loudness that ``compose()`` gave it.
+    """
     warn_about_late(cues, spec.duration)
     if spec.score is None:
         return save_cue_sound(cues, spec, target)
@@ -338,11 +346,12 @@ def compose_score(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue
     score = load_score(root / spec.score, spec.score)
     if cues and not score.takes_cues:
         warn(f"the sounds of cue() in the film page are not heard, write compose(cues) in {spec.score} to get them")
-    sound = score.sound(cues)
+    sound, level = score.sound(cues), spec.chosen_lufs
     try:
-        return write_wav(target, sound)
+        composed = write_wav(target if level is None else target.with_stem(f"{target.stem}-composed"), sound)
     except (TypeError, ValueError) as error:
         raise ValueError(f"compose() in {spec.score} returns no usable sound: {error}") from None
+    return composed if level is None else level_score(composed, spec.duration, level, target)
 
 
 def render(
@@ -355,6 +364,7 @@ def render(
     workers: int = 6,
     span: Span | None = None,
     on_length: LengthReport | None = None,
+    on_steady: SteadyReport | None = None,
     inspect: Inspection[None] | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
@@ -365,7 +375,7 @@ def render(
         progress.start("sound")
         audio = compose_score(spec, root, folder / "score.wav", read_cues(spec, root))
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, inspect)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, out, on_length, on_steady, inspect)
         progress.start("joining", len(span.frames))
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
         if audio is not None:

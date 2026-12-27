@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from reelskit.film.soundtrack import one_gain, save_sound
 from reelskit.sound.cues import Cue
 
 
@@ -50,3 +51,10 @@ def load_score(file: Path, name: str) -> Score:
     if not callable(compose):
         raise ValueError(f"{name} has no compose() function")
     return Score(file, name, compose)
+
+
+def level_score(score: Path, duration: float, lufs: float, out: Path) -> Path:
+    """Bring a score to the target of its project with one gain. Sound after the end of the film does not count."""
+    track = one_gain(score, lufs, f"atrim=duration={duration:g}")
+    save_sound(["-i", str(track.file), "-af", track.filters], out)
+    return out

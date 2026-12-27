@@ -24,6 +24,6 @@ def save_cue_sound(cues: Sequence[Cue], spec: MotionSpec, target: Path) -> Path 
     if not peak:
         return None
     mixed = write_wav(target.with_stem(f"{target.stem}-cues"), bus.data / max(peak, 1))
-    track = level_effects(mixed, spec.audio_lufs)
+    track = level_effects(mixed, spec.lufs)
     save_sound(["-i", str(track.file), "-af", track.filters], target)
     return target
