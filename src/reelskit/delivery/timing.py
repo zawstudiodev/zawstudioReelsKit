@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import ceil
 
+from reelskit.standards import MAX_SERIES_FRAMES
+
 
 @dataclass(frozen=True, slots=True)
 class Span:
@@ -53,3 +55,18 @@ def require_moment(second: float, duration: float) -> None:
     """Refuse a moment that the film does not show. NaN is refused as well."""
     if not 0 <= second < duration:
         raise ValueError(f"{second:g} s is outside the film, choose a moment from 0 to less than {duration:g} s")
+
+
+def series_frames(every: float, duration: float, fps: int) -> list[int]:
+    """Return the frames on screen at 0 s and after each full interval, each frame once."""
+    count = ceil(round(duration / every, 6))
+    if count > MAX_SERIES_FRAMES:
+        raise ValueError(
+            f"--every {every:g} s gives {count} frames, more than {MAX_SERIES_FRAMES}, choose a longer interval"
+        )
+    return sorted({frame_at(index * every, duration, fps).first for index in range(count)})
+
+
+def frame_name(frame: int, fps: int) -> str:
+    """Name a frame of a series by its time, padded so that the names sort in the order of the film."""
+    return f"frame-{frame / fps:07.3f}s.png"

@@ -629,6 +629,12 @@ A picture shows at most three lines, and `and 2 more` stands for the rest. With 
 A text film is drawn with the same filters as its render, so texts, fades, boxes, the logo, clips and captions look as in the finished film. It needs only `ffmpeg`, and `ffprobe` for clips.
 A composition is drawn by [HyperFrames](03-providers.md#hyperframes-optional-tested). The sheet shows no compression, so look for that in the finished file.
 
+### One file for every few seconds
+
+`reels frames <folder> --every 1s` saves separate PNG files instead of a sheet: the frame at 0 s and after every full interval, with its time in the name, such as `frame-002.000s.png`.
+The files go to `out/frames/`, or to the folder given with `--out`. A film from `motion.json` is drawn at 1080p without motion blur, a text film in the size of its layout.
+One run saves at most 600 frames. `--every` does not work together with `--at` or `--zones`. Pictures of an earlier run are never removed, and a `[WARN]` counts them.
+
 ## `data/film.json`
 
 | Field | Required | Rule |

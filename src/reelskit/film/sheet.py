@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from reelskit.delivery.profiles import Zones
@@ -53,6 +54,20 @@ def _tile(pictures: bytes, count: int, out: Path, zones: Zones | None) -> None:
     result = subprocess.run(command, input=pictures, capture_output=True, check=False)
     if result.returncode != 0:
         raise RuntimeError(f"ffmpeg failed: {result.stderr.decode('utf-8', 'replace').strip()[-600:]}")
+
+
+def save_frames(spec: FilmSpec, root: Path, files: Mapping[int, Path]) -> None:
+    """Draw each frame with the engine of the film and save it to its file as PNG."""
+    provider = require_provider(spec.provider)
+    frames = sorted(files)
+    with work_folder("reels-sheet-") as temporary:
+        folder = temporary / "frames"
+        folder.mkdir()
+        drawn = provider.stills(spec, root, frames, folder)
+        if len(drawn) != len(frames):
+            raise RuntimeError(f"{provider.name} drew {len(drawn)} of {len(frames)} frames")
+        for frame, picture in zip(frames, drawn, strict=True):
+            shutil.copyfile(picture, files[frame])
 
 
 def contact_sheet(spec: FilmSpec, root: Path, frames: list[int], out: Path, zones: Zones | None = None) -> Path:

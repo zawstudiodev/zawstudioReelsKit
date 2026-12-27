@@ -10,7 +10,7 @@ from pathlib import Path
 
 from reelskit import progress
 from reelskit.cli import animations, checks, console, json_data, params, platforms, ratio, safe_area, stems, versions
-from reelskit.cli.arguments import Commands, positive
+from reelskit.cli.arguments import Commands, interval, positive
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import (
     explain_quiet,
@@ -28,7 +28,7 @@ from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
 from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve, target_platform
-from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
+from reelskit.delivery.timing import Span, choose_span, frame_at, frame_name, require_moment, series_frames
 from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.film.clip_voice import loud_clips
@@ -350,12 +350,57 @@ def _motion_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float
     return times
 
 
-def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
-    """Draw the sheet at the frame rate of the render, because a text film changes only on whole frames."""
+def _series_files(out: Path, frames: list[int], fps: int) -> dict[int, Path]:
+    out.mkdir(parents=True, exist_ok=True)
+    return {frame: out / frame_name(frame, fps) for frame in frames}
+
+
+def _motion_series(args: argparse.Namespace, path: Path, out: Path) -> dict[float, Path]:
+    spec = motion.load_spec(path, ratio.chosen(args), params.given(args))
+    frames = series_frames(args.every, spec.duration, spec.fps)
+    checks.require_renderable(spec)
+    files = {frame / spec.fps: file for frame, file in _series_files(out, frames, spec.fps).items()}
+    motion_render.stills(spec, Path.cwd(), files, SIZES["1080p"], on_animations=animations.report)
+    return files
+
+
+def _film_at_render_rate(args: argparse.Namespace, path: Path) -> tuple[film.FilmSpec, Settings]:
+    """Load a text film at the frame rate of its render, because it changes only on whole frames."""
     settings = resolve(args.project_dir, Choice(None, "1080p", ratio=args.ratio))
     for problem in settings.footage_warnings:
         console.warning(problem)
-    spec = replace(film.load_spec(path, settings.ratio, params.given(args)), fps=settings.fps)
+    return replace(film.load_spec(path, settings.ratio, params.given(args)), fps=settings.fps), settings
+
+
+def _film_series(args: argparse.Namespace, path: Path, out: Path) -> dict[float, Path]:
+    spec, settings = _film_at_render_rate(args, path)
+    frames = series_frames(args.every, spec.duration_s, spec.fps)
+    checks.require_renderable(spec)
+    checks.warn_about_platform(spec, settings.platform)
+    files = _series_files(out, frames, spec.fps)
+    sheet.save_frames(spec, Path.cwd(), files)
+    return {frame / spec.fps: file for frame, file in files.items()}
+
+
+def _save_series(args: argparse.Namespace, path: Path, name: str) -> int:
+    """Save one picture for every interval into a folder. Pictures of an earlier run are named, never removed."""
+    if args.zones:
+        raise ValueError("--zones works only with the sheet, remove --every")
+    out: Path = args.out or claim_results(args.project_dir) / name
+    if out.suffix.lower() == ".png" or (out.exists() and not out.is_dir()):
+        raise ValueError(f"--out must be a folder with --every, not '{out.name}'")
+    draw = _motion_series if path.name == "motion.json" else _film_series
+    files = draw(args, path, out)
+    console.provide(times_s=list(files), frame_files=list(files.values()))
+    console.success(f"saved {len(files)} frames into the folder: {out}")
+    if old := set(out.glob("frame-*s.png")) - set(files.values()):
+        console.warning(f"frames of an earlier run are still in {out}: {len(old)}, delete them if you do not need them")
+    return 0
+
+
+def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
+    """Draw the sheet of a text film."""
+    spec, settings = _film_at_render_rate(args, path)
     chosen = [frame_at(second, spec.duration_s, spec.fps).first for second in args.at or ()]
     checks.require_renderable(spec)
     checks.warn_about_platform(spec, settings.platform)
@@ -366,9 +411,11 @@ def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
 
 
 def _frames(args: argparse.Namespace) -> int:
-    """Save the review sheet of the film that a render would make."""
+    """Save the review sheet of the film that a render would make, or a series of its frames with ``--every``."""
     path = checks.require_engine_file(args.project_dir)
     name = params.named(ratio.named(args.project_dir, "frames", ratio.chosen(args)), params.choose(args, path))
+    if args.every:
+        return _save_series(args, path, name)
     out: Path = args.out or claim_results(args.project_dir) / f"{name}.png"
     require_type(out, ".png")
     draw = _motion_sheet if path.name == "motion.json" else _film_sheet
@@ -418,10 +465,16 @@ def register(commands: Commands) -> None:
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
     frames.add_argument("project_dir", type=Path)
-    frames.add_argument("--at", type=float, nargs="+", metavar="SECOND", help="exact moments of the film")
+    moments = frames.add_mutually_exclusive_group()
+    moments.add_argument("--at", type=float, nargs="+", metavar="SECOND", help="exact moments of the film")
+    moments.add_argument(
+        "--every", type=interval, metavar="SECONDS", help="save one PNG file every so many seconds, such as 1s"
+    )
     ratio.add_option(frames)
     frames.add_argument("--zones", action="store_true", help="shade what the platform covers and the side margins")
-    frames.add_argument("--out", type=Path, help="PNG file (default: out/frames.png)")
+    frames.add_argument(
+        "--out", type=Path, help="PNG file, or a folder with --every (default: out/frames.png or out/frames/)"
+    )
     params.add_options(frames)
     frames.set_defaults(handler=_frames)
 

@@ -1,8 +1,20 @@
 from __future__ import annotations
 
 import argparse
+import math
 
 type Commands = argparse._SubParsersAction[argparse.ArgumentParser]
+
+
+def interval(text: str) -> float:
+    """Argument type for a time between two moments, with or without the unit: ``2`` or ``0.5s``."""
+    try:
+        value = float(text.removesuffix("s"))
+    except ValueError:
+        value = 0
+    if not 0 < value < math.inf:
+        raise argparse.ArgumentTypeError(f"must be a number of seconds above 0, such as 1s, not '{text}'")
+    return value
 
 
 def positive(text: str) -> int:
