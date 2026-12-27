@@ -510,6 +510,10 @@ CATALOGUE = (
     ("render.not_opened", r"^the film was not opened: "),
     ("render.file_size", r"^file size .+ MB \("),
     ("export.planned", r"^nothing was rendered, an export would make \d+ files in the folders of .+$"),
+    (
+        "export.stems_not_counted",
+        r"^--stems also saves a file for each sound of the film, they are not counted here\.$",
+    ),
     ("export.declined", r"^Nothing was written\. Answer y or add --yes to replace the files\.$"),
     ("export.folder", r"^the export needs the folder .+, but a file has this name\. Rename the file$"),
     ("export.cover_moment", r"^the cover shows the film at \S+ s, choose another moment with --cover-at SECOND\.$"),

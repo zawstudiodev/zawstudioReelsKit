@@ -15,7 +15,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.platform_limits import listed
 from reelskit.delivery.post_text import POST_TEXT, post_file
 from reelskit.delivery.timing import require_moment
-from reelskit.film import sheet
+from reelskit.film import sheet, stems
 from reelskit.film import spec as film
 from reelskit.project import captions
 from reelskit.project.config import film_length
@@ -36,6 +36,7 @@ class Sources:
     cover_at: float
     captions: Path | None
     given: Given
+    stems: bool = False
 
 
 def _captions_file(path: Path, spec: film.FilmSpec | None) -> Path | None:
@@ -84,7 +85,7 @@ def find(args: argparse.Namespace, path: Path, found: Sequence[Target]) -> Sourc
         console.show(f"Note: the project has no captions, so there is no {CAPTIONS}.")
     if without := [target.name for target in found if post_file(project, target.name) is None]:
         console.show(f"Note: no post text for {listed(tuple(without), 'and')}: write it to {project / POST_TEXT}.")
-    return Sources(path, name, finished, moment, spoken, params.given(args))
+    return Sources(path, name, finished, moment, spoken, params.given(args), args.stems)
 
 
 def planned(project: Path, target: Target, sources: Sources) -> dict[str, Path]:
@@ -99,7 +100,10 @@ def planned(project: Path, target: Target, sources: Sources) -> dict[str, Path]:
 
 def replaced(project: Path, target: Target, sources: Sources) -> list[Path]:
     """Return the files that are there already and that an export of one platform would replace."""
-    return [file for file in (target.film, *planned(project, target, sources).values()) if file.exists()]
+    files = [target.film, *planned(project, target, sources).values()]
+    if sources.stems:
+        files += stems.stem_files(target.film).values()
+    return [file for file in files if file.exists()]
 
 
 def _draw_cover(sources: Sources, target: Target, folder: Path) -> Path:
