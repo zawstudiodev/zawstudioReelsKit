@@ -1770,6 +1770,11 @@ class ClipTests(LiveTestCase):
         pictures = [picture[-8:] for picture in raw_pictures(file, (8, 4))]
         return [sum((value > 128) << bit for bit, value in enumerate(bars)) for bars in pictures]
 
+    def test_held_clip_keeps_one_picture_until_the_end_of_its_scene(self) -> None:
+        clip = self.video("held.mp4", self.NUMBERS, source="color=black:s=144x256:r=30:d=4")
+        self.film({"start": 0, "end": 3, "clip": {"file": clip, "hold": 0.5}})
+        self.assertEqual(self.numbers(self.render()[1]), [*range(75), *[74] * 15])
+
     def test_each_film_frame_shows_the_right_frame_of_its_clip(self) -> None:
         fast = self.video("fast clip.mkv", self.NUMBERS, source="color=black:s=144x256:r=60:d=2")
         open_gop = ("-x264-params", "keyint=30:min-keyint=30:scenecut=0:open-gop=1")

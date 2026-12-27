@@ -359,7 +359,7 @@ A new command needs no code for this, because every message that it prints with 
 | `footage.grades` | `The grades rate the picture and the sound, not the content. Look at the contact sheet before you choose.` |
 | `footage.next_step` | `` Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one clip. `` |
 | `clip.missing` | `film.json: scene 1: missing clip file: work/assets/video/shop.mp4 (put it in work/assets/video)` |
-| `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip` |
+| `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s, set a longer hold or use a longer clip` |
 | `clip.no_sound` | `film.json: scene 1: the clip shop.mp4 has no sound, set its volume to 0` |
 | `clip.hdr` | `clip("shop.mp4") has HDR or wide colors, and this ffmpeg has no zscale to convert them. Install a full build of ffmpeg or save the clip with BT.709 colors` |
 | `clip.colors` | `clip("shop.mp4") has colors that ffmpeg cannot convert. Save the clip with BT.709 colors` |

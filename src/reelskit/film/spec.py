@@ -61,7 +61,7 @@ class Logo:
 class Clip(Fill):
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
-    ``stabilize`` is true, false or a strength.
+    ``stabilize`` is true, false or a strength. The last ``hold`` seconds of the scene keep one picture, without sound.
     """
 
     file: str
@@ -69,10 +69,13 @@ class Clip(Fill):
     fit: str = "cover"
     volume: float = 0
     stabilize: object = False
+    hold: float = 0
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
             raise ValueError("from_s cannot be negative")
+        if self.hold < 0:
+            raise ValueError("hold cannot be negative")
         if self.fit not in CLIP_FITS:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
         if not 0 <= self.volume <= 1:
@@ -116,6 +119,8 @@ class Scene(TextBlock):
             text = self.text or next((block.text for block in self.texts), "")
             name = text[:20] or (self.clip.file if self.clip else "")
             raise ValueError(f"scene '{name}': start must be lower than end")
+        if self.clip and self.clip.hold >= self.end - self.start:
+            raise ValueError(f"hold of the clip {self.clip.file} must be shorter than its scene")
         if self.texts:
             self._check_texts()
         else:

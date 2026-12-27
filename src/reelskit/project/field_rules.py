@@ -220,6 +220,9 @@ FIELDS: dict[type, dict[str, Schema]] = {
     Clip: {
         "file": _about(f"Video file, {_RUN_FOLDER}."),
         "from_s": _about("Second of the video that the scene starts with.", minimum=0),
+        "hold": _about(
+            "Seconds at the end of the scene that keep one picture, without the sound of the video.", minimum=0
+        ),
         "fit": _about(
             "How the video fills the frame.",
             _choice(

@@ -401,7 +401,7 @@ CATALOGUE = (
     (
         "clip.too_short",
         (
-            r"(, the scene lasts \S+ s\. Shorten the scene, lower from_s or use a longer clip"
+            r"(, the scene lasts \S+ s\. Shorten the scene, lower from_s, set a longer hold or use a longer clip"
             r"|, but the video ends at \S+ s|\. Set duration to \S+ or less, or a smaller from or speed)$"
         ),
     ),
@@ -448,7 +448,8 @@ CATALOGUE = (
     (
         "clip.setting",
         (
-            rf"^({_FIELD})?(from_s cannot be negative|fit must be .+, not .+"
+            rf"^({_FIELD})?(from_s cannot be negative|hold cannot be negative|fit must be .+, not .+"
+            r"|hold of the clip .+ must be shorter than its scene"
             r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
             r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
             r"|the fill \w+ needs fill_.+"

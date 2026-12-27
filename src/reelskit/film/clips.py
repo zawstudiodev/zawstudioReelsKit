@@ -56,6 +56,10 @@ class Part:
     frames: range
     plan: Plan | None = None
 
+    def moving(self, fps: int) -> int:
+        """Return how many frames pass before the picture is held. A scene always shows at least one."""
+        return max(len(self.frames) - round(self.clip.hold * fps), min(len(self.frames), 1))
+
 
 def _ask(file: Path, *arguments: str) -> str:
     command = ["ffprobe", "-v", "error", *arguments, *video_input(file)]
@@ -152,7 +156,7 @@ def _steadied(part: Part, root: Path, fps: int) -> Part:
         return part
     progress.start("stabilizing")
     source, pictures = part.source, _frame_rate(part, fps)
-    shot = Shot(source.file, inputs([part]), pictures, source.upright_size, len(part.frames), fps)
+    shot = Shot(source.file, inputs([part]), pictures, source.upright_size, part.moving(fps), fps)
     return replace(part, plan=steady(shot, asked, root, _run))
 
 
@@ -172,10 +176,11 @@ def save_moves(parts: Sequence[Part], folder: Path) -> None:
             part.plan.save(folder / _moves_file(number))
 
 
-def _place(frames: range) -> list[str]:
-    """Fill every frame of the scene, and hold the last picture when the video ends a moment too early."""
+def _place(frames: range, moving: int) -> list[str]:
+    """Fill every frame of the scene, and hold the last picture after ``moving`` frames or where the video ends."""
     return [
         "format=rgb24",
+        *([f"trim=end_frame={moving}"] if moving < len(frames) else []),
         "tpad=stop=-1:stop_mode=clone",
         f"trim=end_frame={len(frames)}",
         f"setpts=PTS+{frames.start}",
@@ -216,8 +221,9 @@ def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> Clip
 
 def chains(parts: Sequence[Part], first_input: int, size: tuple[int, int], fps: int) -> list[str]:
     """Return the filters that turn each video into RGB pictures at the size, frame rate and time of its scene."""
+    places = [",".join(_place(part.frames, part.moving(fps))) for part in parts]
     return [
-        f"[{first_input + index}:V:0]{_treatment(part, size, fps, index)},{','.join(_place(part.frames))}[clip{index}]"
+        f"[{first_input + index}:V:0]{_treatment(part, size, fps, index)},{places[index]}[clip{index}]"
         for index, part in enumerate(parts)
     ]
 
@@ -233,7 +239,7 @@ def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
 
     Loudness is measured in blocks of 0.4 s, so the sound of a shorter scene is filled up with silence.
     """
-    length = len(part.frames) / fps
+    length = part.moving(fps) / fps
     whole = max(length, MEASURABLE_S)
     filters = f"{IN_PLACE},aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
     cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{length:.6f}", *video_input(part.source.file)]
@@ -275,10 +281,10 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
     """Compare a scene with its video. One frame may be missing, because a file rarely ends at a full second."""
     problems: list[str] = []
     length, left = scene.end - scene.start, max(source.duration - clip.from_s, 0)
-    if round((length - left) * fps, 6) > 1:
+    if round((length - clip.hold - left) * fps, 6) > 1:
         problems.append(
             f"the clip {clip.file} is shorter than its scene: {left:.2f} s are left after from_s {clip.from_s:g}, "
-            f"the scene lasts {length:g} s. Shorten the scene, lower from_s or use a longer clip"
+            f"the scene lasts {length:g} s. Shorten the scene, lower from_s, set a longer hold or use a longer clip"
         )
     if clip.volume and not source.has_sound:
         problems.append(f"the clip {clip.file} has no sound, set its volume to 0")
