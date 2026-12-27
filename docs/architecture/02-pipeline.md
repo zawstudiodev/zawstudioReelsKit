@@ -1475,6 +1475,25 @@ The licenses of the recordings count for the clip. `reels check` and `reels cred
 The clip keeps a check sum of its list in its metadata, without the names of your files. A changed `note` does not count, because the clip stays the same.
 A text film takes over no metadata of its clips and sounds, so nothing of this is in the finished film.
 
+## Name plates
+
+`namePlate(parent, name, role, options)` shows who speaks, at the bottom left:
+
+```js
+import { createFilm, namePlate } from 'motion';
+
+const plate = namePlate(document.getElementById('stage'), '[name]', '[role]', { at: 1, duration: 4 });
+createFilm({ duration: 8, scenes: [], always: plate });
+```
+
+It returns a function of the film time. `at` is the second when the plate slides in, 0 without it. `duration` is how long it stays,
+to the end of the film without it. The role can be `''`.
+
+The plate takes `--brand-background` and `--brand-accent` of the [brand theme](09-store-assets.md#brand-theme), and its text is black or
+white, whichever is easier to read. It starts 150 px from the left and ends 36 % above the bottom, so it stays out of the covered zones
+of a vertical film. [Captions](#caption-styles) end at the same height, so move one of them when both show at once.
+Your own CSS for `.name-plate`, `.name` and `.role` is stronger.
+
 ## `data/captions.json`
 
 `reels captions <folder> <file>` creates it from an SRT, WebVTT or ASS file in UTF-8, UTF-16 or Windows-1250. The suffix says how to read the file,

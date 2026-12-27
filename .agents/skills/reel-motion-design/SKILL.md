@@ -38,6 +38,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `bezier(x1, y1, x2, y2)`, `steps(count)`, `linear(text)` | a curve copied from a design tool or CSS, in place of `ease` |
    | `pulse(t, at, decay)` | hit on the beat: scale, flash, shake |
    | `track(t, keys)` | camera path through several points |
+   | `namePlate(parent, name, role, { at, duration })` | who speaks, in the colors of the brand. Never invent a name or a role |
    | `split` and `reveal` | letters rising from a mask |
    | `sequence(parts)` | start and end of named parts, so one new length moves all later ones |
    | `stagger(count, { each, from })` | delays of a list, grid or letters from the start, end, center or in a random order |
