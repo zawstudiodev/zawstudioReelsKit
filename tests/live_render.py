@@ -666,6 +666,18 @@ def compose(cues):
     play(track, [replace(cue, at=cue.at + 0.4) for cue in cues if cue.sound == "bell"])
     return mix.master(track.data)
 """
+NAME_PLATE_FILM = """
+import { createFilm, namePlate } from 'motion';
+
+const plate = namePlate(document.getElementById('stage'), '<b>Name</b>', 'Role', { at: 1, duration: 2 });
+createFilm({ duration: 4, scenes: [], always: plate });
+"""
+READ_NAME_PLATE = """(times) => times.map((t) => {
+  window.film.seek(t);
+  const node = document.querySelector('.name-plate');
+  const { left, right } = node.getBoundingClientRect();
+  return node.style.display === 'none' ? '' : [node.innerText, node.style.opacity, left >= 150, right <= 930];
+})"""
 CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
@@ -2941,6 +2953,15 @@ class MotionFilmTests(LiveTestCase):
         self.assertEqual(min(left), 255)
         self.assertLess(min(right), 100)
         self.assertIn("Sound: made from the project", self.reels("wave", self.project))
+
+    def test_name_plate_shows_the_text_as_written_for_its_time(self) -> None:
+        self.write("work/projects/motion/film/film.js", NAME_PLATE_FILM)
+        page = self.film_page()
+        page.set_viewport_size({"width": 1080, "height": 1920})
+        page.wait_for_function("!!window.film?.seek")
+        before, shown, after = page.evaluate(READ_NAME_PLATE, [0.9, 2, 3])
+        self.assertEqual((before, after), ("", ""))
+        self.assertEqual(shown, ["<b>Name</b>\nRole", "1", True, True])
 
     def test_wrong_cues_are_explained(self) -> None:
         page = self.film_page()
