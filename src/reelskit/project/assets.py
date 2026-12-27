@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import unicodedata
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from itertools import chain, count
 from pathlib import Path, PurePosixPath
@@ -156,6 +156,17 @@ def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     kept = read_object(path) if path.exists() else {}
     payload = kept | {"version": 1, "assets": [record.to_dict() for record in records]}
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def add(root: Path, kind: str, files: Iterable[Path]) -> None:
+    """Note new files in the manifest without a license. An entry that a person filled in stays."""
+    records = load_manifest(root)
+    known = {record.path for record in records}
+    for file in files:
+        path = file.relative_to(root).as_posix()
+        if path not in known:
+            records.append(AssetRecord("", kind, path, sha256_file(file)))
+    save_manifest(root, _with_unique_ids(records))
 
 
 def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -> list[str]:

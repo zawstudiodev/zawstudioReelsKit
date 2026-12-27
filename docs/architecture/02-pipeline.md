@@ -15,6 +15,7 @@ flowchart LR
 |---|---|---|
 | `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
+| `reels init --from-photos FOLDER` | start | creates a slideshow of the pictures of a folder, see [a slideshow from pictures](#a-slideshow-from-pictures) |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
@@ -318,6 +319,18 @@ What the schema marks as wrong, the kit refuses too. A test compares both.
 
 The schema is built from the Python classes of the files. A new field appears in it at once, and its description and limits belong in `src/reelskit/project/field_rules.py`.
 The workflow `pages.yml` can publish the schemas on the project page. The number in their address changes only when a file that was correct before would become wrong.
+
+## A slideshow from pictures
+
+`reels init --from-photos FOLDER` creates an animated film that shows every picture of a folder for 3 s, in the order of the file names,
+where `2.jpg` comes before `10.jpg`. The name of the project is the name of the folder, or write it after `init`.
+
+- JPG, PNG, WebP, AVIF and SVG files are used. GIF and HEIC files are left out with a `[WARN]`, and folders inside are not read.
+- The pictures are copied to `work/assets/photos/<name>/` and noted in the [manifest](09-store-assets.md#manifest) without a license.
+  Fill in `license` and `source` before you publish the film.
+- The whole picture stays in view, over a blurred copy of itself that fills the frame.
+- `film/scenes.js` holds the pictures and their times. When you change the last time, change `duration` in `data/motion.json` too.
+- A film takes at most 180 s, so at most 60 pictures.
 
 ## `data/reel.json`
 

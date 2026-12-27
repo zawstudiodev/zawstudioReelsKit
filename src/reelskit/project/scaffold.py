@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -47,25 +48,41 @@ def path_from_run_folder(project: Path) -> str:
     return Path(os.path.abspath(project)).relative_to(run_folder(project)).as_posix()
 
 
-def _write_json(path: Path, content: dict[str, Any]) -> None:
+def write_json(path: Path, content: dict[str, Any]) -> None:
     path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str | None = None) -> Path:
-    """Create a new reel project with a sample film that renders at once, and return its directory."""
+def new_project(projects_root: Path, slug: str) -> Path:
+    """Create the empty folders of a new project and return its directory."""
     if not _SLUG.match(slug):
         raise ValueError("a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk`")
     target = projects_root / slug
     if target.exists():
         raise FileExistsError(f"project already exists: {target}")
-    sample = sample_folder()
-    film = read_object(sample / "data" / "motion.json")
     for folder in FOLDERS:
         (target / folder).mkdir(parents=True)
+    return target
+
+
+def write_brief(project: Path, slug: str) -> None:
+    (project / "brief.md").write_text(_BRIEF.format(slug=slug), encoding="utf-8")
+
+
+def slug_from(name: str) -> str:
+    """Make a slug from a file or folder name, or nothing when the name has no letters or digits of Latin."""
+    plain = unicodedata.normalize("NFKD", name.lower().replace("ł", "l")).encode("ascii", "ignore").decode()
+    return "-".join(re.findall(r"[a-z0-9]+", plain))
+
+
+def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str | None = None) -> Path:
+    """Create a new reel project with a sample film that renders at once, and return its directory."""
+    sample = sample_folder()
+    film = read_object(sample / "data" / "motion.json")
+    target = new_project(projects_root, slug)
     shutil.copytree(sample / "film", target / "film", dirs_exist_ok=True)
     page = f"{path_from_run_folder(target)}/film/index.html"
-    _write_json(target / "data" / "motion.json", film | {"page": page})
+    write_json(target / "data" / "motion.json", film | {"page": page})
     config = default_config(slug, content, platform or choose("platform").value) | {"duration_s": film["duration"]}
-    _write_json(target / "data" / "reel.json", config)
-    (target / "brief.md").write_text(_BRIEF.format(slug=slug), encoding="utf-8")
+    write_json(target / "data" / "reel.json", config)
+    write_brief(target, slug)
     return target
