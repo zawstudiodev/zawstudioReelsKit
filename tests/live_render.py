@@ -708,6 +708,17 @@ READ_NAME_PLATE = """(times) => times.map((t) => {
   const { left, right } = node.getBoundingClientRect();
   return node.style.display === 'none' ? '' : [node.innerText, node.style.opacity, left >= 150, right <= 930];
 })"""
+
+SHRINK_TO_FIT = """async () => {
+  const { el, shrinkToFit } = await import('/@reelskit/motion.js');
+  return ['Short', 'A longer title', 'W'.repeat(200)].map((text) => {
+    const node = el(document.body, 'div');
+    node.style.cssText = 'width: 400px; font: 100px sans-serif; white-space: nowrap';
+    node.textContent = text;
+    try { shrinkToFit(node); } catch (error) { return error.message.includes('does not fit at 40 px'); }
+    return [parseFloat(node.style.fontSize || '100'), node.scrollWidth <= 400];
+  });
+}"""
 CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
@@ -3020,6 +3031,11 @@ class MotionFilmTests(LiveTestCase):
         before, shown, after = page.evaluate(READ_NAME_PLATE, [0.9, 2, 3])
         self.assertEqual((before, after), ("", ""))
         self.assertEqual(shown, ["<b>Name</b>\nRole", "1", True, True])
+
+    def test_long_text_shrinks_to_its_box_down_to_the_smallest_size(self) -> None:
+        short, longer, endless = self.film_page().evaluate(SHRINK_TO_FIT)
+        self.assertEqual((short, endless), ([100, True], True))
+        self.assertTrue(40 <= longer[0] < 100 and longer[1], longer)
 
     def test_wrong_cues_are_explained(self) -> None:
         page = self.film_page()

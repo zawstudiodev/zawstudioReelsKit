@@ -8,13 +8,15 @@ from typing import Any
 
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL, Platform, Ratio, ratio_of
 from reelskit.delivery.settings import default_for, own_ratio, read_json
-from reelskit.film.layout import place_problem
+from reelskit.film.fit import fitting_size
+from reelskit.film.font import readable_font
+from reelskit.film.layout import TextBlock, place_problem
 from reelskit.film.ratios import Change
 from reelskit.film.scene import Box, Captions, Logo, Scene
 from reelskit.project import params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
-from reelskit.standards import LAYOUT_SIZE
+from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE
 
 VOICE, MUSIC, EFFECT = TRACK_ROLES = ("voice", "music", "effect")
 COMPOSITION_DEFAULTS = {
@@ -141,10 +143,41 @@ class FilmSpec(TargetFields):
         spec = build(cls, COMPOSITION_DEFAULTS | data if data.get("composition") else data, "film.json")
         if spec.size == spec.ratio.layout:
             spec = spec.reshaped(Change(spec.ratio, ratio or spec.ratio, platform))
+        spec = spec.fitted(platform)
         problems = {name: place_problem(block, platform, spec.ratio) for name, block in spec.blocks.items()}
         if found := [f"film.json: {name}: {problem}" for name, problem in problems.items() if problem]:
             raise SpecError(found)
         return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio) for scene in spec.scenes))
+
+    def fitted(self, platform: Platform) -> FilmSpec:
+        """Make each text with ``fit`` smaller until its widest line fits the width of the frame."""
+        problems: list[str] = []
+
+        def fit[Block: TextBlock](block: Block, name: str) -> Block:
+            if not block.fit or block.size < MIN_TEXT_SIZE:
+                return block
+            font = readable_font(Path(block.font or self.font))
+            size = fitting_size(block, font, platform, self.ratio)
+            if size < min(block.size, MIN_FIT_TEXT_SIZE):
+                advice = "shorten it or break it into lines"
+                problems.append(
+                    f"film.json: {name}: the text is too wide, it fits only at {size} px, below the smallest readable "
+                    f"{MIN_FIT_TEXT_SIZE} px, {advice}"
+                )
+            return replace(block, size=max(size, 1))
+
+        scenes: list[Scene] = []
+        for index, scene in enumerate(self.scenes, start=1):
+            if scene.texts:
+                texts = tuple(
+                    fit(block, f"scene {index}, text {number}") for number, block in enumerate(scene.texts, 1)
+                )
+                scenes.append(replace(scene, texts=texts))
+            else:
+                scenes.append(fit(scene, f"scene {index}"))
+        if problems:
+            raise SpecError(problems)
+        return replace(self, scenes=tuple(scenes))
 
     def reshaped(self, change: Change) -> FilmSpec:
         if self.composition is not None and change.base != change.target:

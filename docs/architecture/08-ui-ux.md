@@ -335,6 +335,7 @@ A new command needs no code for this, because every message that it prints with 
 | `scene.place_and_y` | `film.json: scenes item 1: place and y both set the height of the text, use only one of them` |
 | `scene.line_height` | `film.json: scenes item 1: line_height is 9, it must be from 0.8 to 3` |
 | `scene.text_size` | `film.json: scene 1: size is 9, it must be from 16 to 1464 px` |
+| `scene.text_width` | `film.json: scene 1: the text is too wide, it fits only at 31 px, below the smallest readable 40 px, shorten it or break it into lines` |
 | `scene.text_height` | `film.json: scene 1: the text is 2100 px high, more than the frame, use fewer lines or a smaller size` |
 | `scene.parts_height` | `film.json: scene 2: its texts and boxes are 900 px high together, but the apps leave only 820 px uncovered, set their positions for 16:9 in ratios` |
 | `scene.text_position` | `film.json: scene 1: y is 1900, it must be from 0 to 1812 px to keep the whole text in the frame` |
