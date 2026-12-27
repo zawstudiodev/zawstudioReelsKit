@@ -596,6 +596,9 @@ A batch makes no [versions](#earlier-versions-of-a-film), also with `keep_versio
 `(the file is an older film)` after a result warns about a file that still shows the values of an earlier run.
 The exit code is 0 when every film is ready, 1 when one is not, and 2 when nothing was rendered because of a mistake. A warning, for example about a frozen picture, stands only in the messages above the list.
 
+**Only some rows.** `--rows 2,5-8` renders only these rows, with the numbers that the messages show. The whole table is still checked first, and a number or range without a film is an error.
+The list, the exit code and `--json` cover only the chosen rows. `results.csv` still has every row, and a row outside the list that would need a render is `not rendered`.
+
 **A second run renders only what changed.** Fix the table and run the same command again. A film is rendered again when one of these is different:
 
 - its values, the settings or the version of the kit

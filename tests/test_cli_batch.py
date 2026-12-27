@@ -1,4 +1,6 @@
+import contextlib
 import csv
+import io
 import json
 import unittest
 from collections.abc import Mapping, Sequence
@@ -6,6 +8,7 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from reelskit.cli.app import main
 from reelskit.film.providers import FfmpegProvider
 from reelskit.project import finished_films
 from reelskit.project.assets import sha256_file
@@ -382,6 +385,34 @@ class FailureTests(BatchTestCase):
         with mock.patch("reelskit.cli.batch.require_ffmpeg", side_effect=RuntimeError("ffmpeg was not found")):
             self.assertIn("ffmpeg was not found", self.batch(code=2))
         self.assertEqual(self.rendered(), [])
+
+
+class RowsTests(BatchTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.table(rows_of(5))
+
+    def test_only_the_chosen_rows_are_rendered_and_the_results_keep_every_row(self) -> None:
+        output = self.batch("--rows", "2, 4-5")
+        self.assertEqual(self.rendered(), ["film-01.mp4", "film-03.mp4", "film-04.mp4"])
+        self.assertIn("3 of 3 films are ready", output)
+        self.assertEqual(self.outcomes(), ["rendered", "not rendered", "rendered", "rendered", "not rendered"])
+        output = self.batch("--rows", "4-6")
+        self.assertEqual(self.rendered(), ["film-05.mp4"])
+        self.assertIn("2 of 3 films are finished and did not change", output)
+        self.assertEqual(self.outcomes()[0], "not changed")
+
+    def test_row_without_a_film_stops_before_the_first_render(self) -> None:
+        output = self.batch("--rows", "1,3,7-9", code=2)
+        self.assertIn("--rows: offers.csv has no film in row 1, 7-9", output)
+        self.assertEqual(self.rendered(), [])
+
+    def test_wrong_list_is_refused(self) -> None:
+        for text in ("", "2,", "8-5", "a", "-3"):
+            output = io.StringIO()
+            with self.subTest(text), contextlib.redirect_stderr(output), self.assertRaises(SystemExit):
+                main(["batch", str(PROJECT), "offers.csv", f"--rows={text}"])
+            self.assertIn("must be row numbers such as 2,5-8", output.getvalue())
 
 
 class QuestionTests(BatchTestCase):

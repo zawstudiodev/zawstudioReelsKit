@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,10 +27,34 @@ RESULTS_FILE = "results.csv"
 NOT_RENDERED = "not rendered"
 OLD_FILM = "the file is an older film"
 REASON_LENGTH = 100
+_ROWS = re.compile(r"(\d+)(?:-(\d+))?")
 WHOLE_FILM = {
     **{"start": None, "end": None, "keep": False, "skip_loudness": False, "skip_picture_check": False},
     **{"values": None, "params": None, "chosen": Chosen()},
 }
+
+
+def _row_list(text: str) -> tuple[range, ...]:
+    """Argument type for ``--rows``: numbers and ranges with commas between them, such as ``2,5-8``."""
+    found = []
+    for part in text.split(","):
+        match = _ROWS.fullmatch(part.strip())
+        first, last = (int(match[1]), int(match[2] or match[1])) if match else (1, 0)
+        if first > last:
+            raise argparse.ArgumentTypeError(f"must be row numbers such as 2,5-8, not '{text}'")
+        found.append(range(first, last + 1))
+    return tuple(found)
+
+
+def _chosen_rows(table: Table, films: Sequence[PlannedFilm], wanted: Sequence[range] | None) -> set[int]:
+    """Return the numbers of the rows to render. Every part of ``--rows`` has to name a row of the table."""
+    numbers = {planned.row for planned in films}
+    if wanted is None:
+        return numbers
+    if empty := [part for part in wanted if not any(number in part for number in numbers)]:
+        named = ", ".join(str(part[0]) if part[0] == part[-1] else f"{part[0]}-{part[-1]}" for part in empty)
+        raise SpecError([f"--rows: {table.path.name} has no film in row {named}"])
+    return {number for number in numbers if any(number in part for part in wanted)}
 
 
 @dataclass(slots=True)
@@ -115,23 +140,24 @@ def _is_wanted(count: int, skip_question: bool) -> bool:
 class Batch:
     """Renders the films of a table one after another and remembers the finished ones."""
 
-    def __init__(self, source: Source, table: Table, films: Sequence[PlannedFilm]) -> None:
+    def __init__(self, source: Source, table: Table, films: Sequence[PlannedFilm], rows: set[int]) -> None:
         self.source = source
         self.table = table
         self.folder = batch_plan.folder(source.args)
         finished_films.refuse_other_table(self.folder, table.path)
         self.record = finished_films.load(self.folder)
         self.jobs = [Job(planned) for planned in films]
+        self.chosen = [job for job in self.jobs if job.planned.row in rows]
 
     def find_finished(self) -> list[Job]:
-        """Mark the films that would not change, and return the others."""
+        """Mark the films that would not change, and return the others of the chosen rows."""
         files = self.source.files()
         for job in self.jobs:
             out = job.planned.out
             film = self.record.get(out.name)
             if film and finished_films.is_current(out, film, self.source.made_from(job.planned, files)):
                 job.finish("not changed", film)
-        return [job for job in self.jobs if job.film is None]
+        return [job for job in self.chosen if job.film is None]
 
     def _render(self, job: Job) -> Finished:
         """Render a film. Its sources are read before, so a change during the render makes it outdated."""
@@ -154,7 +180,7 @@ class Batch:
             job.fail(error)
 
     def _show_and_save(self, file: Path) -> None:
-        _show(self.jobs)
+        _show(self.chosen)
         try:
             _save(self.jobs, self.table, file)
             console.success(f"saved the results: {file}")
@@ -179,8 +205,8 @@ class Batch:
             self._show_and_save(file)
 
     def report(self) -> int:
-        others = [str(job.planned.row) for job in self.jobs if not job.ready]
-        text = f"{len(self.jobs) - len(others)} of {len(self.jobs)} films are ready in {self.folder}"
+        others = [str(job.planned.row) for job in self.chosen if not job.ready]
+        text = f"{len(self.chosen) - len(others)} of {len(self.chosen)} films are ready in {self.folder}"
         if others:
             console.failure(f"{text}, look at row {', '.join(others)}")
             return 1
@@ -200,12 +226,13 @@ def _batch(args: argparse.Namespace) -> int:
         raise FileNotFoundError(f"the file does not exist: {args.table}")
     source, table = batch_plan.load(args), film_table.read(args.table)
     try:
-        batch = Batch(source, table, batch_plan.plan(source, table))
+        films = batch_plan.plan(source, table)
+        batch = Batch(source, table, films, _chosen_rows(table, films, args.rows))
     except SpecError as error:
         console.report(error.problems, "")
         return 2
     waiting = batch.find_finished()
-    count = len(batch.jobs)
+    count = len(batch.chosen)
     console.show(f"{args.table.name}: {count - len(waiting)} of {count} films are finished and did not change")
     if waiting:
         _require_programs(source)
@@ -220,6 +247,7 @@ def register(commands: Commands) -> None:
     batch.add_argument("project_dir", type=Path)
     batch.add_argument("table", type=Path, help="CSV file, its columns have the names of the film parameters")
     batch.add_argument("--name", metavar="COLUMN", help=f"column with the names of the films (default: {NAME_COLUMN})")
+    batch.add_argument("--rows", type=_row_list, metavar="LIST", help="only these rows of the table, such as 2,5-8")
     render.add_settings(batch)
     batch.add_argument("--yes", action="store_true", help=f"render more than {MAX_UNCONFIRMED_FILMS} films at once")
     batch.set_defaults(handler=_batch)
