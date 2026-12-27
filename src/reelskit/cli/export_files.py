@@ -92,9 +92,14 @@ def planned(project: Path, target: Target, sources: Sources) -> dict[str, Path]:
     files = {"cover": target.folder / sources.cover_name}
     if sources.captions is not None:
         files["captions"] = target.folder / CAPTIONS
-    if _post_text(project, target.name) is not None:
+    if post_file(project, target.name) is not None:
         files["post text"] = target.folder / POST_TEXT
     return files
+
+
+def replaced(project: Path, target: Target, sources: Sources) -> list[Path]:
+    """Return the files that are there already and that an export of one platform would replace."""
+    return [file for file in (target.film, *planned(project, target, sources).values()) if file.exists()]
 
 
 def _draw_cover(sources: Sources, target: Target, folder: Path) -> Path:

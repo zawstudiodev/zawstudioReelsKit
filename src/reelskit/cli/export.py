@@ -155,7 +155,7 @@ def _limits(platform: Platform) -> str:
     return ", ".join(text.format(value) for text, value in limits.items() if value is not None) or "none stated"
 
 
-def _show_plan(results: Sequence[Result], sources: export_files.Sources, project: Path) -> None:
+def _show_plan(results: Sequence[Result], sources: export_files.Sources, project: Path, place: Path) -> None:
     """Show for every platform what an export would make, without making any of it."""
     rows, values, count = [], [], 0
     for result in results:
@@ -183,8 +183,21 @@ def _show_plan(results: Sequence[Result], sources: export_files.Sources, project
             }
         )
     console.show("\n" + console.table(("Platform", "Size", "FPS", "Limits", "Files"), rows), exports=values)
-    folder = results_place(project)
-    console.success(f"nothing was rendered, an export would make {count} files in the folders of {folder}")
+    console.success(f"nothing was rendered, an export would make {count} files in the folders of {place}")
+
+
+def _may_replace(args: argparse.Namespace, found: Sequence[Target], sources: export_files.Sources) -> bool:
+    """Ask before a file in a chosen folder is replaced, because that folder can hold files of other people."""
+    if args.out is None or args.yes:
+        return True
+    files = [file for target in found for file in export_files.replaced(args.project_dir, target, sources)]
+    if not files:
+        return True
+    names = ", ".join(file.relative_to(args.out).as_posix() for file in files)
+    if console.confirmed(f"Replace these files in {args.out}: {names}?", "nothing was written"):
+        return True
+    console.show("Nothing was written. Answer y or add --yes to replace the files.")
+    return False
 
 
 def _show_settings(found: Sequence[Target]) -> None:
@@ -200,9 +213,11 @@ def _show_settings(found: Sequence[Target]) -> None:
 @console.progress()
 def _export(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
+    if args.yes and args.out is None:
+        raise ValueError("--yes works only with --out")
     path = render.film_file(args)
     params.choose(args, path)
-    found = export_plan.targets(args, claim=not args.dry_run)
+    found = export_plan.targets(args, args.out, claim=not args.dry_run)
     export_plan.require_valid(project, found, params.given(args))
     export_plan.require_writable(path, found, params.given(args))
     if not args.dry_run:
@@ -215,15 +230,18 @@ def _export(args: argparse.Namespace) -> int:
     export.name_conflicts()
     sources = export_files.find(args, path, found)
     pictures = export_plan.pictures(path, found, params.given(args))
+    place = args.out or results_place(project)
     if args.dry_run:
         if len(pictures) > 1:
             console.show(_several(len(pictures)))
-        _show_plan(list(export.results.values()), sources, project)
+        _show_plan(list(export.results.values()), sources, project, place)
         return 0
+    if not _may_replace(args, found, sources):
+        return 1
     export.make_all(pictures, sources)
     results = list(export.results.values())
     export_results.show(results)
-    return export_results.report(results, results_place(project))
+    return export_results.report(results, place)
 
 
 def register(commands: Commands) -> None:
@@ -241,4 +259,6 @@ def register(commands: Commands) -> None:
     export.add_argument("--keep", action="store_true", help="also save every rendered film as a version")
     params.add_options(export)
     export.add_argument("--dry-run", action="store_true", help="show the files and limits, and render nothing")
+    export.add_argument("--out", type=Path, metavar="FOLDER", help="folder for the files (default: out/)")
+    export.add_argument("--yes", action="store_true", help="replace files in the folder of --out without a question")
     export.set_defaults(handler=_export)
