@@ -7,10 +7,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from reelskit.cli import batch_plan, console, render
+from reelskit.cli import batch_plan, console, export_plan, render
 from reelskit.cli.arguments import Commands
 from reelskit.cli.batch_plan import PlannedFilm, Source
+from reelskit.cli.platform_label import labelled
 from reelskit.delivery.output import replacing
+from reelskit.delivery.profiles import PLATFORMS
 from reelskit.delivery.runner import require_ffmpeg
 from reelskit.film import spec as film
 from reelskit.film.providers import require_provider
@@ -90,9 +92,10 @@ class Job:
         self.state = f"failed: {reason[:REASON_LENGTH]}{'...' if len(reason) > REASON_LENGTH else ''}"
 
 
-def _values(job: Job) -> dict[str, object]:
+def _values(job: Job, platform: str | None) -> dict[str, object]:
     """Return what ``--json`` tells about one film."""
-    return {
+    named = {} if platform is None else {"platform": platform}
+    return named | {
         "row": job.planned.row,
         "film": job.planned.out,
         "params": job.planned.values,
@@ -101,20 +104,6 @@ def _values(job: Job) -> dict[str, object]:
         "result": job.result,
         "details": job.details,
     }
-
-
-def _show(jobs: Sequence[Job]) -> None:
-    rows = [
-        (
-            str(job.planned.row),
-            job.planned.out.name,
-            "" if job.length_s is None else f"{job.length_s:.1f} s",
-            job.result,
-        )
-        for job in jobs
-    ]
-    table = console.table(("Row", "File", "Length", "Result"), rows)
-    console.show(f"\n{table}", films=[_values(job) for job in jobs])
 
 
 def _save(jobs: Sequence[Job], table: Table, file: Path) -> None:
@@ -143,7 +132,7 @@ class Batch:
     def __init__(self, source: Source, table: Table, films: Sequence[PlannedFilm], rows: set[int]) -> None:
         self.source = source
         self.table = table
-        self.folder = batch_plan.folder(source.args)
+        self.folder = source.folder
         finished_films.refuse_other_table(self.folder, table.path)
         self.record = finished_films.load(self.folder)
         self.jobs = [Job(planned) for planned in films]
@@ -169,7 +158,25 @@ class Batch:
         facts = measure(planned.out, with_loudness=False)
         return Finished(sources, facts.sha256, facts.length_s, passed=code == 0)
 
-    def _finish(self, job: Job) -> None:
+    def save_results(self) -> None:
+        file = self.folder / RESULTS_FILE
+        try:
+            _save(self.jobs, self.table, file)
+            console.success(f"saved the results: {file}")
+        except OSError as error:
+            console.warning(f"the results were not saved: {error}")
+
+    def prepare(self) -> None:
+        """Save the results before the first render, so a file that cannot be replaced is known at once.
+
+        Another table can take the folder while the question waits for an answer, so the owner is checked again.
+        """
+        claim_results(self.source.args.project_dir)
+        finished_films.refuse_other_table(self.folder, self.table.path)
+        _save(self.jobs, self.table, self.folder / RESULTS_FILE)
+        finished_films.save(self.folder, self.table.path, self.record)
+
+    def render(self, job: Job) -> None:
         """Render a film and keep the result. A failure never stops the films after it."""
         try:
             film = self.record[job.planned.out.name] = self._render(job)
@@ -179,39 +186,69 @@ class Batch:
             console.error(error)
             job.fail(error)
 
-    def _show_and_save(self, file: Path) -> None:
-        _show(self.chosen)
+
+def _show(batches: Sequence[Batch]) -> None:
+    jobs = [(batch.source.platform, job) for batch in batches for job in batch.chosen]
+    named = batches[0].source.platform is not None
+    headers = ("Row", *(("Platform",) if named else ()), "File", "Length", "Result")
+    rows = [
+        (
+            str(job.planned.row),
+            *((platform,) if platform else ()),
+            job.planned.out.name,
+            "" if job.length_s is None else f"{job.length_s:.1f} s",
+            job.result,
+        )
+        for platform, job in jobs
+    ]
+    table = console.table(headers, rows)
+    console.show(f"\n{table}", films=[_values(job, platform) for platform, job in jobs])
+
+
+def _run(batches: Sequence[Batch], waiting: Sequence[tuple[Batch, Job]]) -> None:
+    """Render the films of all platforms, and save the results also when somebody stops the command."""
+    for batch in batches:
+        batch.prepare()
+    try:
+        for number, (batch, job) in enumerate(waiting, 1):
+            platform = f", {batch.source.platform}" if batch.source.platform else ""
+            console.show(f"\nFilm {number} of {len(waiting)}: row {job.planned.row}{platform}, {job.planned.out.name}")
+            batch.render(job)
+    finally:
+        _show(batches)
+        for batch in batches:
+            batch.save_results()
+
+
+def _report(batches: Sequence[Batch], folder: Path) -> int:
+    jobs = [job for batch in batches for job in batch.chosen]
+    others = [str(row) for row in dict.fromkeys(sorted(job.planned.row for job in jobs if not job.ready))]
+    ready = sum(job.ready for job in jobs)
+    text = f"{ready} of {len(jobs)} films are ready in {folder}"
+    if others:
+        console.failure(f"{text}, look at row {', '.join(others)}")
+        return 1
+    console.success(text)
+    return 0
+
+
+def _plan(args: argparse.Namespace, table: Table) -> list[Batch]:
+    """Check every row for every platform, so that all problems are known before the first render.
+
+    ``--rows`` picks the same rows of the table for every platform, after the whole table was checked.
+    """
+    sources = [batch_plan.load(args, name) for name in args.platform or (None,)]
+    planned: list[tuple[Source, list[PlannedFilm]]] = []
+    found: dict[str, list[str]] = {}
+    for source in sources:
         try:
-            _save(self.jobs, self.table, file)
-            console.success(f"saved the results: {file}")
-        except OSError as error:
-            console.warning(f"the results were not saved: {error}")
-
-    def run(self, waiting: Sequence[Job]) -> None:
-        """Render the films. The results are saved first too, so a file that cannot be replaced is known at once.
-
-        Another table can take the folder while the question waits for an answer, so the owner is checked again.
-        """
-        claim_results(self.source.args.project_dir)
-        file = self.folder / RESULTS_FILE
-        finished_films.refuse_other_table(self.folder, self.table.path)
-        _save(self.jobs, self.table, file)
-        finished_films.save(self.folder, self.table.path, self.record)
-        try:
-            for number, job in enumerate(waiting, 1):
-                console.show(f"\nFilm {number} of {len(waiting)}: row {job.planned.row}, {job.planned.out.name}")
-                self._finish(job)
-        finally:
-            self._show_and_save(file)
-
-    def report(self) -> int:
-        others = [str(job.planned.row) for job in self.chosen if not job.ready]
-        text = f"{len(self.chosen) - len(others)} of {len(self.chosen)} films are ready in {self.folder}"
-        if others:
-            console.failure(f"{text}, look at row {', '.join(others)}")
-            return 1
-        console.success(text)
-        return 0
+            planned.append((source, batch_plan.plan(source, table)))
+        except SpecError as error:
+            found[source.platform or ""] = error.problems
+    if found:
+        problems = {name: found.get(name, []) for name in (source.platform or "" for source in sources)}
+        raise SpecError(labelled(problems))
+    return [Batch(source, table, films, _chosen_rows(table, films, args.rows)) for source, films in planned]
 
 
 def _require_programs(source: Source) -> None:
@@ -224,22 +261,22 @@ def _require_programs(source: Source) -> None:
 def _batch(args: argparse.Namespace) -> int:
     if not args.table.is_file():
         raise FileNotFoundError(f"the file does not exist: {args.table}")
-    source, table = batch_plan.load(args), film_table.read(args.table)
+    table = film_table.read(args.table)
     try:
-        films = batch_plan.plan(source, table)
-        batch = Batch(source, table, films, _chosen_rows(table, films, args.rows))
+        batches = _plan(args, table)
     except SpecError as error:
         console.report(error.problems, "")
         return 2
-    waiting = batch.find_finished()
-    count = len(batch.chosen)
+    waiting = [(batch, job) for batch in batches for job in batch.find_finished()]
+    count = sum(len(batch.chosen) for batch in batches)
     console.show(f"{args.table.name}: {count - len(waiting)} of {count} films are finished and did not change")
     if waiting:
-        _require_programs(source)
+        for batch in batches:
+            _require_programs(batch.source)
     if not _is_wanted(len(waiting), args.yes):
         return 0
-    batch.run(waiting)
-    return batch.report()
+    _run(batches, waiting)
+    return _report(batches, batch_plan.folder(args))
 
 
 def register(commands: Commands) -> None:
@@ -249,5 +286,12 @@ def register(commands: Commands) -> None:
     batch.add_argument("--name", metavar="COLUMN", help=f"column with the names of the films (default: {NAME_COLUMN})")
     batch.add_argument("--rows", type=_row_list, metavar="LIST", help="only these rows of the table, such as 2,5-8")
     render.add_settings(batch)
+    names = ", ".join(name for name, platform in PLATFORMS.items() if not platform.covers)
+    batch.add_argument(
+        "--platform",
+        type=export_plan.platform_list,
+        metavar="LIST",
+        help=f"make each film for these platforms, in a folder for each: {names}",
+    )
     batch.add_argument("--yes", action="store_true", help=f"render more than {MAX_UNCONFIRMED_FILMS} films at once")
     batch.set_defaults(handler=_batch)

@@ -659,6 +659,8 @@ The exit code is 0 when every film is ready, 1 when one is not, and 2 when nothi
 **Only some rows.** `--rows 2,5-8` renders only these rows, with the numbers that the messages show. The whole table is still checked first, and a number or range without a film is an error.
 The list, the exit code and `--json` cover only the chosen rows. `results.csv` still has every row, and a row outside the list that would need a render is `not rendered`.
 
+**Several platforms.** `reels batch <folder> offers.csv --platform instagram,tiktok` renders every row once for each platform, with the names of [`reels export`](#files-for-several-platforms). The films of one platform are in their own folder, for example `out/offers/instagram/`, with their own `results.csv`. Every row is checked for every platform first, and the question before many films counts them all. A batch makes only the films, without covers, captions or post texts, and renders each platform on its own. With `--rows`, the same rows are rendered for every platform.
+
 **A second run renders only what changed.** Fix the table and run the same command again. A film is rendered again when one of these is different:
 
 - its values, the settings or the version of the kit
