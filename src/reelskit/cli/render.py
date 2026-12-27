@@ -193,7 +193,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     render = partial(motion_render.render, spec, root, out, size=size, quality=quality, workers=workers, span=span)
 
     def job() -> Path:
-        with stems.saving(args, out, _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
+        with stems.saving(args, out, args.stems_name or _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
             return render(
                 on_length=warn,
                 on_steady=_report_steady,
@@ -257,7 +257,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
         _report_steady_scenes(spec, root)
         _warn_about_loud_clips(spec, root)
         length = round(spec.duration_s * spec.fps) / spec.fps
-        with stems.saving(args, out, _output(args, args.chosen), length, recordings) as on_sound:
+        with stems.saving(args, out, args.stems_name or _output(args, args.chosen), length, recordings) as on_sound:
             return provider.render(spec, root, out, settings.size, settings.quality, span, on_sound)
 
     _logged(args, provider.name, settings, span, job)
@@ -395,7 +395,8 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
-    parser.set_defaults(stems=False, given=None, values=None, params=None, chosen=Chosen())
+    parser.set_defaults(stems=False, stems_name=None, saved_stems=None)
+    parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
 def register(commands: Commands) -> None:

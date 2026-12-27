@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
 from reelskit.cli import console
-from reelskit.delivery.output import require_unused
+from reelskit.delivery.output import replacing, require_unused
 from reelskit.film import stems
 from reelskit.film.clips import CLIP
 from reelskit.film.soundtrack import SoundReport
 from reelskit.film.spec import EFFECT, MUSIC, VOICE
+from reelskit.project import versions
 
 HELP = "also save the voice, music and effects as WAV files, and the film without its music"
 CONTENTS = {
@@ -37,8 +38,27 @@ def saving(
         require_unused(file, recordings)
     with stems.saving(film, files, duration) as found:
         yield found.save
+    saved = {content: files[content] for content in found.saved}
+    if args.saved_stems is not None:
+        args.saved_stems.update(saved)
+    _name_files(files, saved)
+
+
+def _name_files(files: Mapping[str, Path], saved: Collection[str]) -> None:
     for content, file in files.items():
-        if content in found.saved:
+        if content in saved:
             console.success(f"saved the {CONTENTS[content]}: {file}")
         elif file.exists():
             console.warning(f"{file} is from an earlier render, so it does not belong to the new film. Delete it")
+
+
+def copy(saved: Mapping[str, Path], film: Path, encode: Callable[[Path, Path], object] | None) -> None:
+    """Give another ``film`` with the same sound the saved stems. ``encode`` makes the film without music smaller."""
+    files = stems.stem_files(film)
+    for content, source in saved.items():
+        with replacing(files[content]) as unfinished:
+            if content == stems.FILM_WITHOUT_MUSIC and encode is not None:
+                encode(source, unfinished)
+            else:
+                versions.link_or_copy(source, unfinished)
+    _name_files(files, saved)

@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import console, export_files, export_plan, export_results, json_data, params, render
+from reelskit.cli import console, export_files, export_plan, export_results, json_data, params, render, stems
 from reelskit.cli.arguments import Commands
 from reelskit.cli.export_plan import Picture, Target
 from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
@@ -25,6 +25,7 @@ from reelskit.sound.target import LoudnessTarget
 from reelskit.work_folder import work_folder
 
 RENDERED, COPIED, ENCODED = "rendered", "copied", "encoded again"
+STEMS = "stems"
 WHOLE_FILM = {"start": None, "end": None, "skip_loudness": False, "skip_picture_check": False}
 
 
@@ -89,10 +90,24 @@ class Export:
     def _render(self, picture: Picture, results: Sequence[Result]) -> None:
         """Render the first film and make the others from it."""
         first, *others = results
-        self.wanted_loudness = render.make_film(self.args, self.path, first.target.film, picture.settings)
+        saved: dict[str, Path] = {}
+        names = {"stems_name": first.target.film, "saved_stems": saved}
+        args = argparse.Namespace(**vars(self.args) | names)
+        self.wanted_loudness = render.make_film(args, self.path, first.target.film, picture.settings)
         self._finish(first, RENDERED)
         for result in others:
             self._attempt(FILM, [result], partial(self._make_from, results, result))
+            if saved and result.facts is not None:
+                self._attempt(STEMS, [result], partial(self._copy_stems, saved, first.target, result.target))
+
+    def _copy_stems(self, saved: dict[str, Path], source: Target, wanted: Target) -> None:
+        """Give a platform the stems of the render. Its film without music gets the size of its film."""
+        settings = wanted.settings
+
+        def encode(film: Path, out: Path) -> None:
+            resize(film, out, settings.fps, settings.size, settings.quality)
+
+        stems.copy(saved, wanted.film, None if settings.size == source.settings.size else encode)
 
     def _finish(self, result: Result, made: str) -> None:
         result.made, result.facts = made, versions.measure(result.target.film, with_loudness=False)
@@ -156,7 +171,7 @@ def _show_settings(found: Sequence[Target]) -> None:
 @console.progress()
 def _export(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
-    path = render.film_file(args)
+    path = render.film_file(_whole_film(args))
     found = export_plan.targets(args)
     export_plan.require_valid(project, found)
     export_plan.require_writable(path, found)
@@ -188,4 +203,5 @@ def register(commands: Commands) -> None:
     export.add_argument("--cover-at", type=float, metavar="SECOND", help="moment of the film for the cover")
     render.add_settings(export)
     export.add_argument("--keep", action="store_true", help="also save every rendered film as a version")
+    export.add_argument("--stems", action="store_true", help=stems.HELP)
     export.set_defaults(handler=_export)

@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from collections.abc import Callable
 from pathlib import Path
+from subprocess import CompletedProcess
 from typing import Any
 from unittest import mock
 
@@ -14,6 +15,7 @@ from reelskit.delivery.loop import Loop
 from reelskit.delivery.output import replacing
 from reelskit.delivery.settings import Settings
 from reelskit.film.providers import FfmpegProvider
+from reelskit.film.soundtrack import Track
 from reelskit.project.versions import FilmFacts
 from reelskit.sound.meter import SoundLevels
 from support import scene, tiny_font, touch
@@ -80,6 +82,37 @@ class ExportCase(unittest.TestCase):
 
     def files(self) -> dict[str, str]:
         return {file.relative_to(OUT).as_posix(): file.read_text() for file in OUT.rglob("*") if file.is_file()}
+
+
+class StemsTests(ExportCase):
+    def draw_film(self, spec: Any, _: Path, out: Path, size: Any, *arguments: Any) -> Path:
+        report = arguments[2]
+        if report is not None:
+            tracks = tuple(Track(Path(f"{role}.wav"), "anull", role) for role in ("voice", "music"))
+            report(Track(Path("mix.wav"), "anull", sources=tracks))
+        return super().draw_film(spec, _, out, size)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(mock.patch("subprocess.run", side_effect=self.ffmpeg))
+
+    @staticmethod
+    def ffmpeg(command: list[str], **_: Any) -> CompletedProcess[str]:
+        touch(Path(command[-1]), b"sound")
+        return CompletedProcess(command, 0, "", "")
+
+    def test_every_folder_gets_the_stems_of_its_film(self) -> None:
+        self.run_reels("--platform", "x,instagram,tiktok", "--stems")
+        self.engine.assert_called_once()
+        for platform in ("x", "instagram", "tiktok"):
+            names = {file.name for file in (OUT / platform).iterdir()}
+            self.assertLessEqual({"reel.voice.wav", "reel.music.wav", "reel.no-music.mp4"}, names, platform)
+        self.assertFalse((OUT / "reel.voice.wav").exists())
+        self.assertTrue((OUT / "x/reel.no-music.mp4").read_text().startswith("720p from "))
+
+    def test_without_the_option_there_are_no_stems(self) -> None:
+        self.run_reels("--platform", "instagram,tiktok")
+        self.assertEqual(list(OUT.rglob("*.wav")), [])
 
 
 class FilesTests(ExportCase):

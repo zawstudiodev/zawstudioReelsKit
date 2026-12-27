@@ -431,6 +431,7 @@ It uploads and publishes nothing, and needs no account. Without `--platform` it 
 - **One render for equal pictures:** the film is rendered once, in the largest size that one of the platforms needs. A platform with the same size gets a copy,
   and one with a smaller size gets the film encoded again, with the same sound. That takes seconds, also when the render took minutes.
 - **More than one render:** the [named places](#position-of-the-texts) of a text film move with the zones that a platform covers. Platforms where a text stands somewhere else get their own render, and a note says how many there are.
+- **Stems:** with `--stems` every folder also gets the [sound stems](#sound-stems) of its film, named after it. The film without music has the size of the film of that platform.
 - **Settings:** `--fps`, `--size`, `--ratio`, `--quality`, `--provider`, `--workers` and `--keep` work as in `reels render`. A value that is still open is [recommended](13-render-settings.md#who-decides) for each platform.
 - **Checks:** before the first render the project is checked for every platform, and a problem on one of them stops the command. The [checks after a render](#checks-after-a-render) run once for each picture, and the file size is checked for each platform.
   When one render fails, the platforms that do not need it still get their files.
