@@ -431,6 +431,55 @@ class ListTests(VersionTestCase):
         self.assertIn("no saved versions yet: add --keep", self.run_reels("versions", empty, "--note", "a", code=2))
 
 
+class RestoreTests(VersionTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.render("first", "--keep")
+        self.render("second")
+
+    def restore(self, number: str, code: int = 0) -> str:
+        return self.run_reels("versions", self.project.as_posix(), "--restore", number, code=code)
+
+    def test_the_current_film_is_saved_and_the_version_comes_back(self) -> None:
+        text = self.restore("1")
+        self.assertIn("[OK] saved the film that was there as version 2", text)
+        self.assertIn("[OK] restored version 1", text)
+        files = self.files()
+        self.assertEqual(
+            (files["reel.mp4"], files["reel-v01.mp4"], files["reel-v02.mp4"]), ("first", "first", "second")
+        )
+
+    def test_a_film_that_is_saved_already_gets_no_second_version(self) -> None:
+        self.restore("1")
+        self.restore("2")
+        self.assertNotIn("saved the film", self.restore("1"))
+        self.assertNotIn("reel-v03.mp4", self.files())
+        self.assertEqual(self.files()["reel.mp4"], "first")
+
+    def test_a_deleted_film_comes_back(self) -> None:
+        (self.out / "reel.mp4").unlink()
+        self.restore("1")
+        self.assertEqual(self.files()["reel.mp4"], "first")
+
+    def test_nobody_knows_how_the_kept_film_was_made(self) -> None:
+        self.restore("1")
+        text = self.run_reels("versions", self.project.as_posix(), "--version", "2")
+        self.assertIn("not known", text)
+        self.assertIn("saved before version 1 was restored", text)
+        self.assertNotIn("no file changed", text)
+        self.assertNotIn("cannot compare", self.run_reels("versions", self.project.as_posix()))
+
+    def test_a_changed_or_missing_version_is_refused_and_nothing_changes(self) -> None:
+        (self.out / "reel-v01.mp4").write_bytes(b"other")
+        before = self.files()
+        self.assertIn("is not the saved film any more", self.restore("1", code=2))
+        (self.out / "reel-v01.mp4").unlink()
+        self.assertIn("is missing", self.restore("1", code=2))
+        self.assertIn("there is no version 9", self.restore("9", code=2))
+        self.assertEqual(self.files()["reel.mp4"], before["reel.mp4"])
+        self.assertNotIn("reel-v02.mp4", self.files())
+
+
 class RemoveTests(VersionTestCase):
     def setUp(self) -> None:
         super().setUp()

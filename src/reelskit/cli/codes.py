@@ -772,6 +772,8 @@ CATALOGUE = (
     ("versions.left_out", r"^a version is left out: .+$"),
     ("versions.note_saved", r"^saved the note with version \d+$"),
     ("versions.removed", r"^removed version \d+$"),
+    ("versions.current_saved", r"^saved the film that was there as version \d+$"),
+    ("versions.restored", r"^restored version \d+, the film is (?P<file>.+)$"),
     ("versions.nothing_removed", r"^(Nothing was removed|There is nothing to remove)\.$"),
     ("versions.protected", r" is a saved version, choose another --out$"),
     ("flashing.found", r" flashes( between red and another color)? in one second, the limit is \d+$"),

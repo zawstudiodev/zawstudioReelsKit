@@ -12,7 +12,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.settings import Settings
 from reelskit.film import spec as film_spec
 from reelskit.project import versions
-from reelskit.project.results import claim_results, results_folder
+from reelskit.project.results import claim_results, project_name, results_folder
 from reelskit.project.sources import Sources, differences, not_compared, snapshot
 from reelskit.project.versions import Description, RenderSettings, SavedVersion
 from reelskit.sound.target import LoudnessTarget
@@ -110,6 +110,8 @@ def _megabytes(version: SavedVersion) -> str:
 
 def _compared(before: Sources, now: Sources) -> tuple[str, list[str]]:
     """Return one word about all sources of a version and what is known about each file."""
+    if before == versions.UNKNOWN_SOURCES:
+        return "not known", []
     changes = differences(before, now)
     unclear = [f"cannot compare {path}" for path in not_compared(before, now)]
     state = "changed since" if changes else "not certain" if unclear else "same as now"
@@ -161,17 +163,21 @@ def _show(project: Path, version: SavedVersion) -> None:
     settings, film, sources = version.details.settings, version.details.film, version.details.sources
     size = f"{settings.size} ({settings.width} x {settings.height})"
     unsaved = " and changes that were not committed" if sources.uncommitted_changes else ""
+    rendered = f"{_date(version)}, reelskit {version.details.kit_version}, {settings.engine} engine"
+    used = f"{settings.fps} fps, {size}, {settings.quality} quality"
+    if settings.engine == versions.UNKNOWN:
+        rendered, used = f"not known, saved {_date(version)}", "not known"
     rows = [
         ("Film", f"{version.film.name}, {_length(version)}, {_megabytes(version)}"),
-        ("Rendered", f"{_date(version)}, reelskit {version.details.kit_version}, {settings.engine} engine"),
-        ("Settings", f"{settings.fps} fps, {size}, {settings.quality} quality"),
+        ("Rendered", rendered),
+        ("Settings", used),
         ("Options", " ".join(settings.options) or "none"),
         ("Loudness", "not measured" if film.loudness_lufs is None else f"{film.loudness_lufs:.1f} LUFS"),
         ("Commit", f"{sources.commit}{unsaved}" if sources.commit else "none, git does not track this project"),
         ("Note", version.details.note or "none"),
     ]
     state, found = _compared(sources, _snapshot(project))
-    rows += [("Since then", change) for change in found or ["no file changed"]]
+    rows += [("Since then", change) for change in found or [state if state == "not known" else "no file changed"]]
     console.show(console.table((f"Version {version.number}", ""), rows), version=_values(version, state, found))
 
 
@@ -217,11 +223,26 @@ def _removal_row(version: SavedVersion) -> tuple[str, str, str, str]:
     return version.film.name, _date(version), _megabytes(version), version.details.note
 
 
+def _restore(project: Path, saved: Sequence[SavedVersion], number: int) -> None:
+    """Put a saved version in the place of the finished film. The film that is there is saved as a version first."""
+    version = versions.find(saved, number)
+    if problem := _film_problem(version):
+        raise ValueError(f"{version.film.name} {problem}")
+    out = claim_results(project) / f"{project_name(project)}.mp4"
+    with replacing(out) as usual:
+        if out.is_file():
+            kept = versions.keep_film(out, saved, __version__, f"saved before version {number} was restored")
+            if kept is not None:
+                console.success(f"saved the film that was there as version {kept}")
+        versions.link_or_copy(version.film, usual)
+    console.success(f"restored version {number}, the film is {out}")
+
+
 def _refuse_options_without_effect(args: argparse.Namespace) -> None:
     removing = args.remove is not None or args.keep_last is not None
     if args.yes and not removing:
         raise ValueError("--yes works only with --remove or --keep-last")
-    if args.version is not None and removing:
+    if args.version is not None and (removing or args.restore is not None):
         raise ValueError("--version works alone or with --note, --remove takes the number itself")
 
 
@@ -237,6 +258,9 @@ def _versions(args: argparse.Namespace) -> int:
         return _remove([versions.find(saved, args.remove)], args.yes)
     if args.keep_last is not None:
         return _remove(saved[: -args.keep_last], args.yes)
+    if args.restore is not None:
+        _restore(project, saved, args.restore)
+        return 0
     _warn_about_films(saved)
     if args.note is not None:
         version = versions.find(saved, args.version)
@@ -253,12 +277,15 @@ def _versions(args: argparse.Namespace) -> int:
 
 
 def register(commands: Commands) -> None:
-    parser = commands.add_parser("versions", help="list the saved versions of a film, add notes and remove old ones")
+    parser = commands.add_parser(
+        "versions", help="list the saved versions of a film, restore one, add notes and remove old ones"
+    )
     parser.add_argument("project_dir", type=Path)
     parser.add_argument("--version", type=positive, metavar="NUMBER", help="show everything about this version")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--note", help="save a note with the newest version or with the one set in --version")
     action.add_argument("--remove", type=positive, metavar="NUMBER", help="remove this version after a question")
+    action.add_argument("--restore", type=positive, metavar="NUMBER", help="make this version the finished film")
     action.add_argument(
         "--keep-last", type=positive, metavar="COUNT", help="remove all but the newest, after a question"
     )

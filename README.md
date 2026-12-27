@@ -141,7 +141,7 @@ reels render examples/animated-film
 | `reels loudness <file>` | measures the loudness and the peaks of a finished film |
 | `reels flashing <file>` | searches a finished film for dangerous flashing |
 | `reels loop <file>` | checks if a film loops smoothly |
-| `reels versions <project>` | lists the saved versions of a film |
+| `reels versions <project>` | lists the saved versions of a film and restores one with `--restore` |
 | `reels review <project>` | saves a page with the film for the notes of your client |
 | `reels notes <project>` | shows the notes that came back |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |

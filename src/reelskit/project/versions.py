@@ -10,7 +10,7 @@ import subprocess
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
@@ -18,12 +18,15 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.settings import read_json
 from reelskit.delivery.video_input import video_input
 from reelskit.project.assets import sha256_file
-from reelskit.project.sources import Sources
+from reelskit.project.sources import SourceFile, Sources
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound import meter
 from reelskit.sound.loudness import NoSoundTrackError
 
 HOW_TO_KEEP = 'add --keep to `reels render` or "keep_versions": true to reel.json'
+UNKNOWN = "unknown"
+"""Stands for what nobody knows about a film that was kept after its render."""
+UNKNOWN_SOURCES = Sources((SourceFile(".", None),))
 _NUMBERED = re.compile(r".+-v([0-9]{2,})", re.IGNORECASE)
 
 
@@ -161,6 +164,24 @@ def link_or_copy(film: Path, target: Path) -> None:
         os.link(film, target)
     except OSError:
         shutil.copyfile(film, target)
+
+
+def _holds(version: SavedVersion, sha256: str) -> bool:
+    return version.details.film.sha256 == sha256 and not version.is_missing and not version.is_changed
+
+
+def keep_film(film: Path, saved: Sequence[SavedVersion], kit_version: str, note: str) -> int | None:
+    """Save a finished film as a new version and return its number. A film that is saved already gets no second one."""
+    sha256 = sha256_file(film)
+    if any(_holds(version, sha256) for version in saved):
+        return None
+    with next_version(film.parent, film.stem) as (number, kept):
+        link_or_copy(film, kept)
+    now = datetime.now(UTC).astimezone().isoformat(timespec="seconds")
+    settings = RenderSettings(UNKNOWN, 0, UNKNOWN, 0, 0, UNKNOWN)
+    facts = measure(kept, with_loudness=True)
+    save(kept, Description(number, now, kit_version, settings, facts, UNKNOWN_SOURCES, note))
+    return number
 
 
 def keeps_versions(project: Path) -> bool:

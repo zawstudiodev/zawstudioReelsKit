@@ -41,7 +41,7 @@ flowchart LR
 | `reels export <folder> --platform instagram,tiktok,youtube` | publishing | makes a folder with the film, cover, captions and post text [for every platform](#files-for-several-platforms); it uploads nothing |
 | `reels render <folder> --set price=49` | render | renders the film with [other values](#parameters) to a file of its own, `out/<name>.price-49.mp4`; `--params offer.json` reads the values from a file |
 | `reels batch <folder> offers.csv` | render | renders [one film for each row](#many-films-from-a-table) of a table to `out/offers/`; a second run renders only what changed |
-| `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
+| `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, restores one with `--restore`, and removes old versions after a question |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
@@ -210,7 +210,7 @@ A file that another program holds open, or a linked folder whose disk is not con
 Reading 1 GB takes between one and two seconds on a fast disk, so a large linked folder makes `--keep` and `reels versions` slower.
 
 `reels versions work/projects/<slug>` compares these sums with the files as they are now. Run it in the same folder as the render. `--version 1` shows everything about one version.
-`not certain` in the table means that no change was found, but some files had no SHA-256 then or have none now. The line below the table says `cannot compare` with their names.
+`not certain` in the table means that no change was found, but some files had no SHA-256 then or have none now. The line below the table says `cannot compare` with their names. `not known` stands for a film that `--restore` saved: nobody knows which files it was made from.
 
 ```text
 Version  Date              Length  Size    Sources        Note
@@ -221,6 +221,7 @@ Since version 1: changed data/film.json, added film/logo.svg
 ```
 
 - `--note "client liked the ending"` saves a note with the newest version, or with the one in `--version 1`. An empty note deletes it.
+- `--restore 1` puts version 1 back as the film in `out/`. A film there that is not saved yet first becomes a new version, with a note; its settings and sources are not known. Other files in `out/`, such as covers and subtitles, stay as they are. A version whose film is missing or changed is refused.
 - `--remove 1` removes one version, and `--keep-last 3` removes all but the newest three. The command lists them and asks first. `--yes` skips the question.
 - Only films saved by `--keep` or `keep_versions` are removed. A film without its JSON file, or one that another program changed, stays.
 
