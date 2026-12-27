@@ -34,7 +34,7 @@ def scenes(count: int, file: str = "video/talk.mp4") -> list[GradedScene]:
 class LayoutTests(unittest.TestCase):
     def test_pictures_keep_their_shape(self) -> None:
         self.assertEqual([shown_size(size) for size in ((1080, 1920), (1920, 1080))], [(225, 400), (400, 225)])
-        self.assertEqual(shown_size((4000, 2)), (400, 1))
+        self.assertEqual(shown_size((2, 4000)), (1, 400))
 
     def test_cells_do_not_overlap_and_stay_on_the_sheet(self) -> None:
         for sizes in ([(1080, 1920)], [(1920, 1080)], [(1080, 1920), (1920, 1080)]):
@@ -100,6 +100,12 @@ class SheetTests(unittest.TestCase):
             self.assertEqual(label.x, x)
             self.assertTrue(400 < label.baseline - y < cells.height)
         self.assertEqual([second for _, second in sorted(self.read)], [f"{second}.000" for second in (1, 3, 5, 7, 9)])
+
+    def test_number_of_a_very_flat_picture_does_not_cover_its_time(self) -> None:
+        canvas = self.draw(*scenes(1), sizes={"video/talk.mp4": (2000, 40)})
+        time = next(label for label in canvas.labels if " to " in label.text)
+        letters = range(time.baseline - scene_sheet.TEXT_SIZE, time.baseline)
+        self.assertEqual({canvas.color_at(time.x, y) for y in letters}, {"#FFFFFF"})
 
     def test_file_name_is_shown_only_when_there_are_several_files(self) -> None:
         self.assertNotIn("video/talk.mp4", self.texts(self.draw(*scenes(2))))

@@ -47,6 +47,17 @@ class FolderTests(unittest.TestCase):
             touch(self.folder / name)
         self.assertEqual(self.names(), ["a.mkv", "b.mp4", "clips.mp4/one.mp4", "dzień 2/a.MOV"])
 
+    def test_hidden_folders_are_left_out(self) -> None:
+        for name in (".cache/proxy.mp4", "day/.Trashes/501/old.mp4", "day/take.mp4", "clips.old/b.mp4"):
+            touch(self.folder / name)
+        link(self.folder / ".day", self.folder / "day")
+        self.assertEqual(self.names(), ["clips.old/b.mp4", "day/take.mp4"])
+
+    def test_project_in_a_hidden_folder_has_its_videos(self) -> None:
+        self.folder = self.folder / ".work" / "video"
+        touch(self.folder / "take.mp4")
+        self.assertEqual(self.names(), ["take.mp4"])
+
     def test_missing_folder_has_no_videos(self) -> None:
         self.assertEqual(self.names(), [])
 
@@ -157,10 +168,24 @@ class SkippedClipTests(unittest.TestCase):
         self.assertEqual(footage.warnings[:-1], footage.skipped)
         self.assertIn("the same as without footage", footage.warnings[-1])
 
+    def test_linked_folders_are_read_once_even_in_a_circle(self) -> None:
+        touch(self.folder / "good.mp4")
+        touch(self.folder.parent / "disk" / "far.mp4")
+        for name, target in (("disk", self.folder.parent / "disk"), ("a", self.folder), ("b", self.folder)):
+            link(self.folder / name, target)
+        self.assertEqual([clip.name for clip in scan(self.folder).clips], ["far.mp4", "good.mp4"])
+
     def test_video_shorter_than_its_sound_is_still_used(self) -> None:
         touch(self.folder / "good.mp4")
         self.decoded["good.mp4"] = (0, "", "")
         self.assertEqual(scan(self.folder).skipped, ())
+
+    def test_hdr_is_read_from_the_transfer(self) -> None:
+        for transfer, expected in (("arib-std-b67", True), ("smpte2084", True), ("bt709", False), (None, False)):
+            with self.subTest(transfer=transfer):
+                self.probed["a.mp4"] = (0, answer(**({"color_transfer": transfer} if transfer else {})), "")
+                touch(self.folder / "a.mp4", b"clip")
+                self.assertEqual([clip.is_hdr for clip in scan(self.folder).clips], [expected])
 
     def test_missing_tool_is_not_the_fault_of_a_clip(self) -> None:
         touch(self.folder / "good.mp4")
