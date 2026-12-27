@@ -37,6 +37,7 @@ from reelskit.sound.loudness import NoSoundTrackError
 from support import ROOT, scene, tiny_font, touch
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+HAS_SOUND = HAS_NUMPY and importlib.util.find_spec("scipy") is not None
 ROW = re.compile(r"^\| `([a-z_.]+)` \| (.+) \|$", re.MULTILINE)
 PROJECT = Path("reel")
 FILM: dict[str, Any] = {
@@ -129,6 +130,11 @@ NAMED = (
     ("element.size", "{}: y and height must be set together"),
     ("font.not_checked", "{} is damaged, so its characters were not checked"),
     ("footage.few_frames", "{}: saved as 60 fps, but shows about 30 new frames/s"),
+    (
+        "footage.changing_rate",
+        "{}: its frame rate changes around 30 fps, so the render converts it to the fps of the film and keeps the "
+        "sound in place",
+    ),
     ("footage.soft_crop", "{}: a full-screen vertical crop is enlarged 1.8 times and looks soft"),
     ("captions.encoding", "{} was read as Windows-1250. Check the special characters."),
     ("assets.path", "{}: asset path is not allowed: ../song.wav"),
@@ -543,12 +549,14 @@ class RealMessagesTests(unittest.TestCase):
 
     def test_recommendation(self) -> None:
         soft = Clip("soft.mov", 640, 360, 60, 30, 1.0)
-        footage = Footage((soft,), ("footage/empty.mp4 is left out of the recommendation: the file is empty",))
+        phone = Clip("phone.mov", 1080, 1920, 60, 25, 24, 30)
+        footage = Footage((soft, phone), ("footage/empty.mp4 is left out of the recommendation: the file is empty",))
         self.write(reel=REEL | {"platform": "instagram", "resolution": "4k"})
         with mock.patch("reelskit.delivery.settings.scan", return_value=footage):
             found = self.codes("recommend", PROJECT)
         self.assertNotIn(GENERAL, found)
-        self.assertLessEqual({"footage.few_frames", "footage.soft_crop", "footage.skipped"}, set(found))
+        clips = {"footage.few_frames", "footage.changing_rate", "footage.soft_crop", "footage.skipped"}
+        self.assertLessEqual(clips, set(found))
         self.assertLessEqual({"platform.width", "platform.bitrate", "recommend.reason", "recommend.choose"}, set(found))
 
     def test_tools_and_services(self) -> None:
@@ -596,6 +604,7 @@ class RealMessagesTests(unittest.TestCase):
         self.codes("init", "other")
         self.assertEqual(self.codes("list", "--failed"), ["project.none", "project.not_checked"])
 
+    @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
     def test_beats(self) -> None:
         song = {"audio": {"file": "song.wav"}}
         scenes = {"scenes": [scene(end=1.9, size=90, y=900), scene(start=1.9, end=4, size=90, y=900)]}

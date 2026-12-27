@@ -236,6 +236,7 @@ CATALOGUE = (
     ("footage.unusable", r"^no clip can be used, "),
     ("footage.not_analysed", r"^[\w ]+ not found in PATH, so the footage cannot be analysed$"),
     ("footage.few_frames", r": saved as \d+ fps, but shows about \d+ new frames/s\.?$"),
+    ("footage.changing_rate", r": its frame rate changes around \d+ fps, .+ keeps the sound in place\.?$"),
     ("footage.soft_crop", r": a full-screen vertical crop is enlarged \S+ times and looks soft\.?$"),
     (
         "clip.missing",
@@ -333,6 +334,8 @@ CATALOGUE = (
     ("loudness.no_sound", r"^the file has no sound track: "),
     ("loudness.no_result", r"^ffmpeg printed no (loudnorm result|ebur128 result|loudness of .+)$"),
     ("captions.imported", r"^\d+ captions imported to (?P<file>[^\n]+)"),
+    ("captions.exported", r"^\d+ captions exported to (?P<file>[^\n]+)"),
+    ("captions.no_word_times", r"^SRT cannot hold word times\. Use --export vtt to keep them\.$"),
     ("captions.valid", r"^\d+ captions have correct times$"),
     ("captions.encoding", r" was read as \S+\. Check the special characters\.$"),
     ("captions.not_imported", r"^no .+, import an SRT, WebVTT or ASS file first: "),

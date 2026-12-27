@@ -143,6 +143,7 @@ reels check work/projects/my-film --json
 | `check` | `project`, number of `problems` and `warnings`, `film_file`, `reel` with the values from `reel.json`, `safe_area` with the edges in layout pixels, and the loudness as `target_lufs`, `target_source` and `tolerance_lu`, null when there are problems or no sound is planned |
 | `check --deep` | also `texts_outside` with `text`, `side`, `outside_px` and `at_s`, or null when the page was not measured |
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
+| `schema` | `schemas` with `file` and `schema_file`; with the name of a file its `schema`; with `--out` only the saved `files` |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, and `settings` with what a render would use |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below |
@@ -161,6 +162,7 @@ reels check work/projects/my-film --json
 | `captions` with `--shift`, `--scale` or `--merge` | `changes` with `caption`, `old_time`, `new_time` and `text` |
 | `doctor`, `ci` | `checks` with `name`, `ok` and `message`; `doctor` also `ready_engines` |
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
+| `completion` | `script` with the text to save |
 | `profiles`, `skills list` | their tables as objects |
 | `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s`, `at_s` with `settings`, and `version` |
 
@@ -287,6 +289,7 @@ A new command needs no code for this, because every message that it prints with 
 | `footage.unusable` | `no clip can be used, so the recommendation is the same as without footage` |
 | `footage.not_analysed` | `ffprobe not found in PATH, so the footage cannot be analysed` |
 | `footage.few_frames` | `clip.mov: saved as 60 fps, but shows about 30 new frames/s` |
+| `footage.changing_rate` | `clip.mov: its frame rate changes around 30 fps, so the render converts it to the fps of the film and keeps the sound in place` |
 | `footage.soft_crop` | `clip.mov: a full-screen vertical crop is enlarged 1.8 times and looks soft` |
 | `clip.missing` | `film.json: scene 1: missing clip file: work/assets/video/shop.mp4 (put it in work/assets/video)` |
 | `clip.too_short` | `film.json: scene 1: the clip shop.mp4 is shorter than its scene: 2.00 s are left after from_s 0, the scene lasts 4 s. Shorten the scene, lower from_s or use a longer clip` |
@@ -328,6 +331,8 @@ A new command needs no code for this, because every message that it prints with 
 | `loudness.no_sound` | `the file has no sound track: my-film.mp4` |
 | `loudness.no_result` | `ffmpeg printed no loudnorm result` |
 | `captions.imported` | `12 captions imported to work/projects/my-film/data/captions.json` |
+| `captions.exported` | `12 captions exported to work/projects/my-film/out/my-film.pl.srt` |
+| `captions.no_word_times` | `SRT cannot hold word times. Use --export vtt to keep them.` |
 | `captions.valid` | `12 captions have correct times` |
 | `captions.encoding` | `film.srt was read as Windows-1250. Check the special characters.` |
 | `captions.not_imported` | `no work/projects/my-film/data/captions.json, import an SRT, WebVTT or ASS file first: reels captions work/projects/my-film <file>` |
