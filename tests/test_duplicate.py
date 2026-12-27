@@ -29,6 +29,11 @@ class CopyTests(unittest.TestCase):
         self.assertEqual(list((new / "out").iterdir()), [])
         self.assertFalse((new / ".hidden").exists())
 
+    def test_the_status_of_the_source_is_not_copied(self) -> None:
+        self.assertEqual(main(["status", "old", "published"]), 0, self.errors.getvalue())
+        new = copy_project(self.old, workspace.PROJECTS, "new")
+        self.assertFalse((new / "status.json").exists())
+
     def test_paths_and_the_slug_point_to_the_new_project(self) -> None:
         touch(self.old / "film" / "style.css", b"url(/work/projects/old/assets/a.ttf) url(work/projects/older/b)")
         new = copy_project(self.old, workspace.PROJECTS, "new")

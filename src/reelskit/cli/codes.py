@@ -199,8 +199,13 @@ CATALOGUE = (
     ("project.damaged", r"^the project .+ is damaged: .*$"),
     ("project.check_failed", r": [\w ]*in the last check, run `reels check .+`$"),
     ("project.render_failed", r": the last render failed: [\w ]*$"),
-    ("project.none", r"^No (projects in .+\. Create one with .+|failed projects in \d+\.)$"),
+    (
+        "project.none",
+        r"^No (projects in .+\. Create one with .+|failed projects in \d+\.|projects with the status \w+ in \d+\.)$",
+    ),
     ("project.not_checked", r"^\d+ of them have no valid check, run `reels list` to see them\.$"),
+    ("project.status", r"^the status of .+ is (draft|review|approved|published|not set)$"),
+    ("project.status_saved", r"^saved the status (draft|review|approved|published): (?P<file>.+status\.json)$"),
     ("project.not_recorded", r"^the result is not saved for `reels list`: .*$"),
     ("examples.missing", r"^no examples/ here: "),
     (

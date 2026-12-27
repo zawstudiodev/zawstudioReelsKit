@@ -10,6 +10,7 @@ from pathlib import Path
 from reelskit.delivery.freshness import project_files
 from reelskit.project.overview import is_project
 from reelskit.project.scaffold import FOLDERS, new_folder, path_from_run_folder
+from reelskit.project.status import FILE_NAME as STATUS_FILE
 from reelskit.project.used_assets import CODE_TYPES
 
 REWRITTEN = ("data", "film")
@@ -32,7 +33,8 @@ def copy_project(source: Path, projects_root: Path, slug: str) -> Path:
     target = new_folder(projects_root, slug)
     if Path(os.path.abspath(target)).is_relative_to(os.path.abspath(source)):
         raise ValueError(f"{target} is inside {source}, choose another --projects-root")
-    files = list(project_files(source))
+    # The status says what the owner accepted, so a new film starts without one.
+    files = [file for file in project_files(source) if file != source / STATUS_FILE]
     old, new = path_from_run_folder(source), path_from_run_folder(target)
     target.mkdir(parents=True)
     try:

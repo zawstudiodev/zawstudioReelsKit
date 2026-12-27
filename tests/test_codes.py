@@ -910,6 +910,10 @@ class RealMessagesTests(unittest.TestCase):
         shutil.rmtree(project)
         self.codes("init", "other")
         self.assertEqual(self.codes("list", "--failed"), ["project.none", "project.not_checked"])
+        other = workspace.PROJECTS / "other"
+        self.assertEqual(self.codes("status", "other"), ["project.status"])
+        self.assertEqual(self.codes("list", "--status", "draft"), ["project.none"])
+        self.assertEqual(self.codes("status", other, "draft"), ["project.status_saved"])
 
     @unittest.skipUnless(HAS_SOUND, "numpy and scipy are not installed")
     def test_beats(self) -> None:

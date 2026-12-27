@@ -23,6 +23,7 @@ flowchart LR
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
 | `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
+| `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -128,6 +129,7 @@ old: the project changed after this render or check, so do it again.
 | Option | Result |
 |---|---|
 | `--sort` | `name` from A to Z (default), `date` with the newest render first, `length` with the shortest film first, `size` with the biggest project folder first, `status` with damaged and failed projects first, then old, unchecked and passed ones |
+| `--status` | only projects with this [status](#status-of-a-project) |
 | `--failed` | only damaged projects and those whose last check or render failed and is not old |
 | `--examples` | also the shared samples in `examples/` |
 | `--projects-root <folder>` | projects in another folder, as in `reels init` |
@@ -150,6 +152,13 @@ It reads `data/captions.json` of every project in `work/projects/`, or the file 
 Upper and lower case count as the same, and so do line breaks and spaces. The text must stand in one caption, and texts
 that are written in `film.json` or in a film page are not searched. `--projects-root <folder>` searches another folder.
 A project with a damaged caption file is named with a `[WARN]` and the others are searched.
+
+## Status of a project
+
+`reels status <name> draft|review|approved|published` records whether the owner accepted the film. It publishes nothing and renders nothing.
+`<name>` is a folder in `work/projects/` (or in `--projects-root`), or the path of a project. Without a status the command shows the current one.
+The status is saved in `status.json` of the project. It stays until you change it, also after the film changes.
+`reels list` has a **Status** column when a listed project has one, and `--status` filters by it. `--sort status` sorts by the technical state, not by this status.
 
 ## Cleaning up
 

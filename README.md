@@ -126,6 +126,7 @@ reels render examples/animated-film
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
 | `reels search <text>` | finds a text in the captions of all your projects |
 | `reels list` | lists your projects with the last render, the last check and the size |
+| `reels status NAME approved` | records that a film is a draft, in review, approved or published |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
