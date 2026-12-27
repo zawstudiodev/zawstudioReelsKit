@@ -1262,6 +1262,8 @@ The grades rate the picture and the sound, not the content. Look at the contact 
 Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one clip.
 ```
 
+The files go to `out/footage/` in the project. `--out <folder>` saves them in another folder, which is made when it is missing. A relative path starts at the folder where you run the command.
+
 | File in `out/footage/` | Content |
 |---|---|
 | `sheet-01.png`, `sheet-02.png` ... | the picture from the middle of each scene, with its number, its time in the recording and its grade, from the best to the worst. A sheet is at most 2100 pixels wide, and one with many scenes continues on the next |
@@ -1269,7 +1271,7 @@ Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one c
 
 The scenes of a recording follow each other without a gap. So copy the lines you like to `data/cuts.json`, change their times where needed, and run `reels cut <folder>`.
 
-- **Your recordings are only read.** The next run replaces the files in `out/footage/`, so change a copy of the list and not the list itself.
+- **Your recordings are only read.** The next run replaces the sheets (`sheet-01.png` and so on) and `scenes.json` in `out/footage/` or in the folder of `--out`, so change a copy of the list and not the list itself.
 - **What is shown:** all videos in `video/` and its subfolders, but no hidden files and folders, no clips from `reels cut` and no previews from `reels loop`. A file that cannot be read is left out with a `[WARN]`.
 - **What is a cut:** a sudden change of the whole picture. A soft transition, a fast pan or a recording without a cut stays one scene. A flash of light can start a new one.
 - **Short scenes:** a scene lasts at least 0.5 s. A shorter one belongs to the scene before it, and at the start of a recording to the one after it.
