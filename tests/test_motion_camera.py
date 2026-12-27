@@ -7,6 +7,7 @@ from reelskit.motion import camera as motion_camera
 from reelskit.motion.camera import CAPTURE_ATTEMPTS, CHROMIUM_FIX, SEEK_TIMEOUT_MS, Camera, MotionError
 from reelskit.motion.spec import MotionSpec
 from reelskit.project.params import Value, page_script
+from reelskit.sound.cues import Cue
 
 PAGE = "http://127.0.0.1:5000/work/projects/demo/film/index.html"
 
@@ -28,9 +29,9 @@ class PageStartTests(unittest.TestCase):
         self.browser = self.playwright.chromium.launch.return_value
         self.page = self.browser.new_page.return_value
 
-    def start(self, params: dict[str, Value] | None = None) -> None:
-        spec = mock.Mock(width=1080, height=1920, allow_network=(), params=params or {})
-        Camera(self.playwright, "http://127.0.0.1:5000/film/index.html", spec)
+    def start(self, params: dict[str, Value] | None = None) -> Camera:
+        spec = MotionSpec("film/index.html", 3, params=params or {})
+        return Camera(self.playwright, "http://127.0.0.1:5000/film/index.html", spec)
 
     def emit(self, event: str, value: object) -> None:
         for name, listener in [call.args for call in self.page.on.call_args_list]:
@@ -42,7 +43,8 @@ class PageStartTests(unittest.TestCase):
         usual = self.page.add_init_script.call_args_list
         self.page.add_init_script.reset_mock()
         self.start({"price": 49})
-        self.assertEqual(self.page.add_init_script.call_args_list, [*usual, mock.call(page_script({"price": 49}))])
+        added = [call for call in self.page.add_init_script.call_args_list if call not in usual]
+        self.assertEqual(added, [mock.call(page_script({"price": 49}))])
 
     def test_ready_that_never_ends_names_the_open_requests(self) -> None:
         requests = [mock.Mock(url=f"https://example.com/{name}.json") for name in ("slow", "loaded", "late")]
@@ -102,6 +104,23 @@ class PageStartTests(unittest.TestCase):
             with self.subTest(requests=requests), self.assertRaises(MotionError) as error:
                 self.start()
             self.assertEqual(str(error.exception), expected)
+
+    def test_cues_are_read_in_the_order_of_the_film(self) -> None:
+        self.page.evaluate.return_value = [
+            {"at": 2.5, "sound": "bell", "strength": 0.5},
+            {"at": 1, "sound": "whoosh", "strength": 1},
+        ]
+        self.assertEqual(self.start().cues(), (Cue(1, "whoosh"), Cue(2.5, "bell", 0.5)))
+
+    def test_page_knows_its_shape_before_it_runs(self) -> None:
+        for name, width, height in (("9:16", 1080, 1920), ("16:9", 1920, 1080)):
+            self.page.add_init_script.reset_mock()
+            Camera(self.playwright, PAGE, MotionSpec("film/index.html", 3, width=width, height=height))
+            scripts = [call.args[0] for call in self.page.add_init_script.call_args_list]
+            with self.subTest(name):
+                shape = f'{{"width": {width}, "height": {height}, "ratio": "{name}"}}'
+                self.assertIn(f"window.film = {{...window.film, ...{shape}}};", scripts)
+                self.assertEqual(self.browser.new_page.call_args.kwargs["viewport"], {"width": width, "height": height})
 
     def test_browser_is_closed_after_every_failed_start(self) -> None:
         self.start()
@@ -197,6 +216,7 @@ class MissingFileTests(unittest.TestCase):
             self.emit("requestfailed", self.ask("https://example.com/cut.js"))
 
         self.page.goto.side_effect = load
+        self.page.evaluate.return_value = "the page needs a player"
         with self.assertRaises(MotionError) as error:
             self.camera()
         self.assertEqual(
@@ -211,6 +231,7 @@ class MissingFileTests(unittest.TestCase):
                 "cannot load https://example.com/logo.svg (status 403)",
                 "cannot load none.woff2 (status 404)",
                 "https://example.com/cut.js: net::ERR_ABORTED",
+                "the page needs a player",
             ],
         )
         self.page.wait_for_function.assert_not_called()
