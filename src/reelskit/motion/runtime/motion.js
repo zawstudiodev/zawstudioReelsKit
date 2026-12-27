@@ -4,6 +4,7 @@ import { film } from './film.js';
 import { loaded } from './loading.js';
 
 export { captionStyles } from './caption-styles.js';
+export { countdown } from './countdown.js';
 export * from './cues.js';
 export * from './easing.js';
 export * from './film.js';

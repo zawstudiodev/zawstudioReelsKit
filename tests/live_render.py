@@ -666,6 +666,17 @@ def compose(cues):
     play(track, [replace(cue, at=cue.at + 0.4) for cue in cues if cue.sound == "bell"])
     return mix.master(track.data)
 """
+COUNTDOWN_FILM = """
+import { countdown, createFilm } from 'motion';
+
+const count = countdown(document.getElementById('stage'), 3, { at: 1, tick: 'tick' });
+createFilm({ duration: 5, scenes: [], always: count });
+"""
+READ_COUNTDOWN = """(times) => times.map((t) => {
+  window.film.seek(t);
+  const node = document.querySelector('.countdown');
+  return node.style.display === 'none' ? '' : node.textContent;
+})"""
 CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
@@ -2948,6 +2959,15 @@ class MotionFilmTests(LiveTestCase):
         self.assertEqual(min(left), 255)
         self.assertLess(min(right), 100)
         self.assertIn("Sound: made from the project", self.reels("wave", self.project))
+
+    def test_countdown_follows_the_film_time_and_names_its_ticks(self) -> None:
+        self.write("work/projects/motion/film/film.js", COUNTDOWN_FILM)
+        page = self.film_page()
+        page.wait_for_function("!!window.film?.seek")
+        times = [0.5, 1, 1.9, 2, 3.5, 4, 1.5]
+        self.assertEqual(page.evaluate(READ_COUNTDOWN, times), ["", "3", "3", "2", "1", "", "3"])
+        cues = page.evaluate("window.filmCues.list().map((cue) => [cue.at, cue.sound])")
+        self.assertEqual(cues, [[1, "tick"], [2, "tick"], [3, "tick"]])
 
     def test_wrong_cues_are_explained(self) -> None:
         page = self.film_page()
