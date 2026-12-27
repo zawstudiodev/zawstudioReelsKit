@@ -10,8 +10,8 @@ NOT_STATED = "not stated"
 CHOICE_HELP = f"where the film will be published, all means {listed(PLATFORMS['all'].covers, 'and')} (default: all)"
 
 
-def _limit(value: int | None, unit: str) -> str:
-    return NOT_STATED if value is None else f"{value} {unit}"
+def _limit(value: float | None, unit: str) -> str:
+    return NOT_STATED if value is None else f"{value:g} {unit}"
 
 
 def _range(low: float | None, high: float | None, unit: str) -> str:
@@ -30,6 +30,7 @@ def _limits(platform: Platform) -> tuple[str, ...]:
         _range(platform.min_fps, platform.max_fps, "fps"),
         ", ".join(platform.ratios) or "every shape",
         ", ".join(platform.formats),
+        _limit(platform.target_lufs, "LUFS"),
     )
 
 
@@ -45,7 +46,7 @@ def _zones(platform: Platform) -> tuple[str, ...]:
 
 
 def tables() -> list[str]:
-    limits = ("Platform", "Max width", "Max bitrate", "Max file", "Length", "Frame rate", "Shapes", "Files")
+    limits = ("Platform", "Max width", "Max bitrate", "Max file", "Length", "Frame rate", "Shapes", "Files", "Loudness")
     zones = ("Platform", "Covered top / bottom", "Left / right", "Zones are", "Read on")
     sources = [(platform.name, source) for platform in PLATFORMS.values() for source in platform.sources]
     return [

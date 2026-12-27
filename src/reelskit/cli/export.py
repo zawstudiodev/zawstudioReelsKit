@@ -22,6 +22,7 @@ from reelskit.delivery.resize import resize
 from reelskit.delivery.runner import require_ffmpeg
 from reelskit.project import versions
 from reelskit.project.config import film_length
+from reelskit.sound.target import LoudnessTarget
 
 RENDERED, COPIED, ENCODED = "rendered", "copied", "encoded again"
 WHOLE_FILM = {"start": None, "end": None, "skip_loudness": False, "skip_picture_check": False}
@@ -40,7 +41,7 @@ class Export:
         self.args = _whole_film(args)
         self.path = path
         self.length = film_length(args.project_dir)
-        self.wanted_loudness: float | None = None
+        self.wanted_loudness: LoudnessTarget | None = None
         self.results = {target.name: Result(target) for target in found}
 
     def name_conflicts(self) -> None:

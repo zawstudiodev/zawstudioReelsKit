@@ -4,12 +4,14 @@ import json
 from collections.abc import Mapping
 from dataclasses import MISSING, fields, is_dataclass
 from difflib import get_close_matches
+from keyword import iskeyword
 from pathlib import Path
 from types import NoneType, UnionType
 from typing import Any, cast, get_args, get_origin, get_type_hints
 
 NUMBER_LIMIT = 1e15
 OBSOLETE = "obsolete"
+SCHEMA_FIELD = "$schema"
 _EXPECTED = {str: "text", int: "a whole number", float: "a number", bool: "true or false"}
 
 
@@ -92,18 +94,31 @@ def _unknown(names: list[str], known: list[str]) -> list[str]:
     return typos + ([f"unknown fields: {', '.join(others)}"] if others else [])
 
 
+def _json_name(field: str) -> str:
+    """Return the name of a field in the file. A dataclass writes a Python keyword with ``_`` at its end: ``from_``."""
+    name = field.removesuffix("_")
+    return name if iskeyword(name) else field
+
+
 def _object(cls: type, raw: object, where: str, problems: list[str]) -> Any:
     if not isinstance(raw, dict):
         problems.append(f"{where} must be an object")
         return None
     found: list[str] = []
     hints = get_type_hints(cls)
-    required = [item.name for item in fields(cls) if item.default is MISSING and item.default_factory is MISSING]
-    current = [item.name for item in fields(cls) if OBSOLETE not in item.metadata]
-    found += [f"{where}: {problem}" for problem in _unknown(sorted(set(raw) - set(hints)), current)]
+    names = {_json_name(field): field for field in hints}
+    required = [
+        _json_name(item.name) for item in fields(cls) if item.default is MISSING and item.default_factory is MISSING
+    ]
+    current = [_json_name(item.name) for item in fields(cls) if OBSOLETE not in item.metadata]
+    found += [f"{where}: {problem}" for problem in _unknown(sorted(set(raw) - set(names)), current)]
     if missing := sorted(set(required) - set(raw)):
         found.append(f"{where}: missing fields: {', '.join(missing)}")
-    values = {name: _value(hints[name], raw[name], f"{where}: {name}", found) for name in hints if name in raw}
+    values = {
+        field: _value(hints[field], raw[name], f"{where}: {name}", found)
+        for name, field in names.items()
+        if name in raw
+    }
     if not found:
         try:
             return cls(**values)
@@ -114,7 +129,12 @@ def _object(cls: type, raw: object, where: str, problems: list[str]) -> Any:
 
 
 def build[T](cls: type[T], raw: object, where: str) -> T:
-    """Create a dataclass from JSON values and report every wrong field with its place in the file."""
+    """Create a dataclass from JSON values and report every wrong field with its place in the file.
+
+    ``$schema`` tells an editor how to check the file, so it is not a field of the kit.
+    """
+    if isinstance(raw, dict):
+        raw = {name: value for name, value in raw.items() if name != SCHEMA_FIELD}
     problems: list[str] = []
     result = _object(cls, raw, where, problems)
     if problems:

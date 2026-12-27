@@ -72,7 +72,9 @@ class ScaffoldTests(unittest.TestCase):
         self.assertIn(f"const DURATION = {film['duration']};", (target / "film" / "film.js").read_text("utf-8"))
 
     def test_sample_comes_from_the_package_or_the_clone(self) -> None:
-        self.assertEqual(sample_folder(), ROOT / CLONED_SAMPLE)
+        code = ROOT / "src" / "reelskit" / "project" / "scaffold.py"
+        with mock.patch.object(scaffolding, "__file__", str(code)):
+            self.assertEqual(sample_folder(), ROOT / CLONED_SAMPLE)
         packed = self.root / "reelskit" / PACKED_SAMPLE
         packed.mkdir(parents=True)
         with mock.patch.object(scaffolding, "__file__", str(self.root / "reelskit" / "project" / "scaffold.py")):
@@ -262,8 +264,10 @@ class ConfigTests(unittest.TestCase):
         captions.save(texts, captions.load(texts))
         save_manifest(self.project, load_manifest(self.project))
         saved = [path for path in self.project.rglob("*") if path.is_file()]
-        self.assertEqual(len(saved), 8)
-        self.assertEqual([path.name for path in saved if path.read_bytes().startswith(BOM_UTF8)], [])
+        self.assertEqual(len(saved), 9)
+        self.assertEqual(
+            [path.name for path in saved if path.read_bytes().startswith(BOM_UTF8)], ["captions.backup-1.json"]
+        )
 
     def film_problems(self, content: object) -> list[str]:
         (self.project / "data" / "motion.json").unlink(missing_ok=True)
@@ -412,6 +416,24 @@ class ConfigTests(unittest.TestCase):
         self.assertIn("ffmpeg and ffprobe not found in PATH, so the length, sound and colors", unchecked)
         self.assertEqual(len(notes), 1)
         self.assertIn("film.json: work/assets/video/a.mp4 has no license in an asset manifest", notes[0])
+
+    def test_deleted_recording_of_a_cut_clip_is_only_a_warning(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        self.enterContext(mock.patch("shutil.which", return_value=None))
+        self.configure(duration_s=15)
+        assets, project = Path("work/assets"), Path()
+        clip = touch(project / "video" / "cut-01.mp4").as_posix()
+        names = [f"work/assets/video/{name}.mp4" for name in ("town", "oven")]
+        cuts = [{"file": name, "from": 0, "to": 1} for name in names]
+        assets.mkdir(parents=True)
+        touch(Path("Main.ttf"), tiny_font("A"))
+        touch(project / "data" / "cuts.json", json.dumps({"cuts": cuts}).encode())
+        save_manifest(assets, [AssetRecord("town", "video", "video/town.mp4", "", "own work")])
+        film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
+        self.assertEqual(self.film_problems(film | {"scenes": [scene(clip={"file": clip})]}), [])
+        licenses = [note for note in warnings(project) if "license" in note]
+        advice = "put it back, run `reels assets scan` and fill in its license"
+        self.assertEqual(licenses, [f"film.json: {names[1]} has no license in an asset manifest, {advice}"])
 
     def test_overlapping_texts_give_a_warning(self) -> None:
         self.enterContext(contextlib.chdir(self.project))

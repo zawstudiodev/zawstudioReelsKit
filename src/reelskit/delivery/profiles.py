@@ -7,7 +7,7 @@ from dataclasses import KW_ONLY, astuple, dataclass, replace
 from datetime import date
 from math import ceil
 
-from reelskit.standards import LAYOUT_SIZE, SAFE_MARGIN
+from reelskit.standards import LAYOUT_SIZE, LOUDNESS_TOLERANCE_LU, SAFE_MARGIN
 
 AUTO = "auto"
 PUBLISHED = "published"
@@ -103,12 +103,13 @@ def strictest(zones: Iterable[Zones]) -> Zones:
 
 @dataclass(frozen=True, slots=True)
 class Platform:
-    """Upload limits and covered zones of a platform. ``None`` means that its documentation names no limit.
+    """Upload limits, covered zones and loudness of a platform. ``None`` means that its documentation names no number.
 
     Without ``ratios`` the platform takes every shape. ``best_size`` is set when a platform plays another size than
     1080p. ``covers`` names the platforms that a shared profile stands for. ``limits_for`` names the uploads that the
     limits are about when other ones can differ. ``zones_basis`` tells where the zones come from, and ``checked`` when a
-    person read the ``sources``.
+    person read the ``sources``. ``tolerance_lu`` is how far a finished film may be from the loudness target of its
+    project.
     """
 
     name: str
@@ -131,6 +132,8 @@ class Platform:
     zones_basis: str = PUBLISHED
     covers: tuple[str, ...] = ()
     limits_for: str = ""
+    target_lufs: float | None = None
+    tolerance_lu: float = LOUDNESS_TOLERANCE_LU
 
     def zones_for(self, ratio: Ratio) -> Zones:
         """Return the edges that stay free in a film of this shape: the covered part, but at least the safe margin.

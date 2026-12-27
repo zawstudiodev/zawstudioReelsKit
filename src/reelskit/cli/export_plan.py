@@ -19,6 +19,7 @@ from reelskit.delivery.profiles import PLATFORMS, Platform, pick
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve, target_platform
 from reelskit.film import spec as film
 from reelskit.project.config import check_project
+from reelskit.project.loudness_target import loudness_target
 from reelskit.schema import SpecError
 
 
@@ -106,10 +107,14 @@ def require_writable(path: Path, found: Sequence[Target]) -> None:
             require_replaceable(target.film)
 
 
-def _frames(path: Path, settings: Settings) -> tuple[int, film.FilmSpec | None]:
-    """Return what decides about the frames of a film. Only a text film has places that depend on the platform."""
+def _content(path: Path, settings: Settings) -> tuple[object, ...]:
+    """Return what decides about the frames and the sound of a film.
+
+    Only a text film has places that depend on the platform, and a platform can ask for its own loudness.
+    """
     spec = None if path.name == "motion.json" else film.load_spec(path, settings.ratio, platform=settings.platform)
-    return settings.fps, spec
+    loudness = loudness_target(path.parents[1], settings.platform)
+    return settings.fps, spec, loudness.lufs, loudness.tolerance_lu
 
 
 def _picture(found: Sequence[Target]) -> Picture:
@@ -121,10 +126,10 @@ def pictures(path: Path, found: Sequence[Target]) -> list[Picture]:
     """Put the platforms together that can share one render."""
     groups: list[tuple[object, list[Target]]] = []
     for target in found:
-        frames = _frames(path, target.settings)
-        same = next((group for known, group in groups if known == frames), None)
+        content = _content(path, target.settings)
+        same = next((group for known, group in groups if known == content), None)
         if same is None:
-            groups.append((frames, [target]))
+            groups.append((content, [target]))
         else:
             same.append(target)
     return [_picture(group) for _, group in groups]

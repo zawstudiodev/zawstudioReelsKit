@@ -1,5 +1,7 @@
 import { film } from './film.js';
+import { loaded } from './loading.js';
 
+export * from './cues.js';
 export * from './easing.js';
 export * from './film.js';
 export * from './timeline.js';
@@ -156,12 +158,13 @@ export function captions(parent, list) {
 }
 
 export { clip } from './clip.js';
+export { lottie } from './lottie.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   window.film = {
     ...film,
     duration,
-    ready,
+    ready: loaded(ready),
     seek(t) {
       for (const scene of scenes) {
         const active = t >= scene.from && t < scene.to;

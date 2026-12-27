@@ -15,6 +15,7 @@ from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICA
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
 from reelskit.project.config import check_project, film_length, warnings
+from reelskit.project.loudness_target import planned_target
 from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
 
 
@@ -59,6 +60,9 @@ def _check(args: argparse.Namespace) -> int:
     notes = [] if problems else ratio.messages(ratio.find_in(ratios, partial(warnings, project)))
     for note in notes:
         console.warning(note)
+    target = None if problems else planned_target(project)
+    if target:
+        console.success(f"loudness {target}")
     if args.beats and not problems:
         show_distances(project)
     if args.deep and not problems:
@@ -66,7 +70,7 @@ def _check(args: argparse.Namespace) -> int:
         problems = ratio.messages(found)
     elif not problems:
         safe_area.name_unchecked(project, ratios)
-    console.provide(**json_data.checked_project(project, ratios, problems, notes))
+    console.provide(**json_data.checked_project(project, ratios, problems, notes, target))
     if not ratio.is_other(project, ratios[0]):
         record_check(project, found[ratios[0]])
     shapes = f" for {', '.join(item.name for item in ratios)}" if args.ratio else ""

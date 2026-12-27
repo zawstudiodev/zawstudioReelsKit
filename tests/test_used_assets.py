@@ -1,3 +1,4 @@
+import contextlib
 import json
 import tempfile
 import unittest
@@ -49,6 +50,20 @@ class UsedAssetsTests(unittest.TestCase):
             self.write(f"reel/film/{name.replace('_', '.')}", text)
         return self.files("motion.json", page=PAGE)
 
+    def test_clip_of_a_cut_list_stands_for_its_recordings(self) -> None:
+        clip = "reel/video/cut-01.mp4"
+        self.add("reel/video/talk.mp4", "clips/sea.mp4", clip)
+        scenes = [{"clip": {"file": clip}}]
+        self.assertEqual(self.files("film.json", scenes=scenes), [clip])
+        names = ("video/talk.mp4", "clips/sea.mp4", "video/talk.mp4", "video/lost.mp4")
+        cuts = [{"file": name, "from": 0, "to": 1} for name in names]
+        self.write("reel/data/cuts.json", json.dumps({"cuts": cuts}))
+        recordings = ["reel/video/talk.mp4", "clips/sea.mp4", "reel/video/lost.mp4"]
+        with contextlib.chdir(self.root):
+            self.assertEqual(self.files("film.json", scenes=scenes), recordings)
+        self.write("reel/data/cuts.json", "broken")
+        self.assertEqual(self.files("film.json", scenes=scenes), [clip])
+
     def test_every_text_field_of_film_json_can_name_a_file(self) -> None:
         self.add("music/song.mp3", "voice/one.wav", "voice/Żółty kot.OPUS", "clips/sea.mp4", "fonts/Main.ttf")
         found = self.files(
@@ -64,7 +79,7 @@ class UsedAssetsTests(unittest.TestCase):
 
     def test_every_file_of_a_text_film_is_found(self) -> None:
         names = ["fonts/a.ttf", "voice/one.wav", "music/song.mp3", "clips/sea.mp4", "fonts/b.otf", "fonts/c.ttf"]
-        self.add(*names, "data/texts.srt")
+        self.add(*names, "photos/wall.jpg", "data/texts.srt")
         found = self.files(
             "film.json",
             font=names[0],
@@ -74,6 +89,8 @@ class UsedAssetsTests(unittest.TestCase):
             captions={"file": "data/texts.srt", "font": names[5]},
         )
         self.assertEqual(found, names)
+        behind = {"file": names[3], "fit": "contain", "fill": "image", "fill_image": "photos/wall.jpg"}
+        self.assertEqual(self.files("film.json", scenes=[{"clip": behind}]), [names[3], "photos/wall.jpg"])
 
     def test_names_of_the_theme_in_a_text_film_stand_for_its_files(self) -> None:
         self.write(THEME.as_posix(), json.dumps(LOOK))
@@ -218,6 +235,17 @@ class UsedAssetsTests(unittest.TestCase):
         self.write("reel/film/data/pictures.json", '["img/near page.png", "near data.png"]')
         found = self.page_files("<script>fetch('data/pictures.json')</script>")
         self.assertEqual(found, ["reel/film/img/near page.png", "reel/film/data/near data.png"])
+
+    def test_an_animation_is_an_asset_and_its_names_are_not_followed(self) -> None:
+        self.add("reel/film/icon.lottie", "reel/film/img/layer.png")
+        texts = {"fr": 30, "ip": 0, "op": 60, "layers": [{"nm": "logo.ai"}, {"nm": "img/layer.png"}, {"nm": "old.png"}]}
+        found = self.page_files(
+            '<script src="film.js"></script>',
+            film_js="lottie(a, 'icon.lottie'); lottie(b, 'star.json'); fetch('data.json')",
+            star_json=json.dumps(texts),
+            data_json='["img/layer.png"]',
+        )
+        self.assertEqual(sorted(found), ["reel/film/icon.lottie", "reel/film/img/layer.png", "reel/film/star.json"])
 
     def test_the_score_names_files_from_the_root_or_next_to_itself(self) -> None:
         self.add("music/beat.wav", "reel/film/hit.wav", "old.wav")

@@ -82,6 +82,30 @@ A missing `ffmpeg` or `ffprobe` is still an error.
 A file saved as 60 fps may show each picture twice. `delivery/footage.py` compares neighbouring frames in the middle six seconds of a clip.
 A frame that changes four times less than its neighbours counts as a repeat. Pauses are left out. The result is an estimate, so check a surprising one by eye.
 
+### Changing frame rate
+
+Phones and screen recorders drop pictures when they are busy or when it is dark. `reels recommend` names such a clip and says what will happen:
+
+```text
+Note: clip-02.mov: its frame rate changes around 30 fps, so the render converts it to the fps of the film and keeps the sound in place.
+```
+
+You do not have to convert the clip yourself. The render takes the picture that belongs to the time of each film frame, and the sound follows its own time stamps.
+A clip counts as changing when more than 1% of its length has other distances between the pictures than the usual one, with a tolerance of 10%.
+The recommendation then uses the usual frame rate and not the average, which is too low. `delivery/frame_rate.py` reads the header of an MP4 or MOV file first.
+Only when the header leaves a doubt, and for other formats, it reads the times of all pictures, which takes longer for a large file. A file that does not store them all, such as some AVI files, is not named.
+
+### HDR clips
+
+Many phones record HDR, as HLG or as PQ. `reels recommend` names such a clip:
+
+```text
+Note: clip-02.mov is HDR, it will be converted to the normal colors of the film.
+```
+
+You do not have to convert the clip yourself. Every render, preview and cover does it in the same way, and [03-providers.md](03-providers.md#ffmpeg-ready-tested) says how.
+The conversion of a 4K HLG clip is slow: about 2.4 s of processor time for each picture, against 0.6 s in 1080p, when ffmpeg has no `libplacebo`.
+
 ## Size
 
 | Size | Pixels | Peak bitrate | Recommended when |
@@ -130,6 +154,9 @@ so the messages say whose limit it is, for example `the limit for facebook is 90
 - **LinkedIn:** a [member](https://www.linkedin.com/help/linkedin/answer/a548372) can post up to 15 minutes, a Page up to 10.
 - **X:** subscribers can upload longer and larger files. 1080p plays only from their accounts, so `reels recommend` advises `720p`. The pages of the X help center did not open for us, so
   their numbers are not here.
+
+None of the pages above states a loudness for normal posts (checked on 2026-12-25), so every platform uses the [target of the project](02-pipeline.md#loudness-target) or −14 LUFS.
+Snapchat names −16 LUFS, but only for the sound of [ads](https://businesshelp.snapchat.com/s/article/top-snap-specs?language=en_US).
 
 | Moment | What the kit does |
 |---|---|
@@ -214,7 +241,7 @@ visible.
 
 ## Adding a choice
 
-Add an entry to `CONTENT`, `RATIOS`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit or zone needs an official source.
+Add an entry to `CONTENT`, `RATIOS`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit, zone or loudness (`target_lufs`, `tolerance_lu`) needs an official source.
 
 For a platform write the page into `sources` and the day on which you read it into `checked`. Leave a number out when the platform does not state it: `None` prints
 "not stated". `zones_basis` says whether the zones are published, measured on a picture or template of the platform, or not published.
