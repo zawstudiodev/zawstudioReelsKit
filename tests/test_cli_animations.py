@@ -25,6 +25,7 @@ class AnimationReportTests(unittest.TestCase):
         self.errors = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
         main(["init", "reel"])
         self.enterContext(mock.patch("shutil.which", return_value="ffmpeg"))
+        self.enterContext(mock.patch("reelskit.cli.render.has_sound", return_value=False))
         self.output.truncate(self.output.seek(0))
         self.found = Animations()
 
