@@ -5,7 +5,7 @@ import contextlib
 import io
 import unittest
 from pathlib import Path
-from unittest import mock
+from unittest.mock import patch
 
 from reelskit.cli import notify
 from reelskit.cli.app import main
@@ -13,30 +13,33 @@ from reelskit.cli.app import main
 
 class NotifiedTests(unittest.TestCase):
     def test_without_the_option_nothing_is_shown(self) -> None:
-        with mock.patch("reelskit.integrations.notification.show") as show:
+        with patch("reelskit.integrations.notification.show") as show:
             self.assertEqual(_run(_ending(0), wanted=False), 0)
         show.assert_not_called()
 
     def test_notification_tells_how_the_command_ended(self) -> None:
         for code, result in ((0, "finished"), (1, "finished with problems")):
-            with self.subTest(code), mock.patch("reelskit.integrations.notification.show") as show:
+            with self.subTest(code), patch("reelskit.integrations.notification.show") as show:
                 self.assertEqual(_run(_ending(code)), code)
             show.assert_called_once_with("ZAWStudio Reels Kit", f"reels render demo: {result}")
 
     def test_failed_command_keeps_its_error(self) -> None:
-        with mock.patch("reelskit.integrations.notification.show") as show, self.assertRaises(ValueError):
+        with patch("reelskit.integrations.notification.show") as show, self.assertRaises(ValueError):
             _run(_fail)
         show.assert_called_once_with("ZAWStudio Reels Kit", "reels render demo: failed")
 
     def test_stopped_command_says_nothing(self) -> None:
-        with mock.patch("reelskit.integrations.notification.show") as show, self.assertRaises(KeyboardInterrupt):
+        with (
+            patch("reelskit.integrations.notification.show") as show,
+            self.assertRaises(KeyboardInterrupt),
+        ):
             _run(_stop)
         show.assert_not_called()
 
     def test_computer_without_notifications_keeps_the_result(self) -> None:
         errors = io.StringIO()
         missing = FileNotFoundError("notify-send not found in PATH")
-        show = mock.patch("reelskit.integrations.notification.show", side_effect=missing)
+        show = patch("reelskit.integrations.notification.show", side_effect=missing)
         with show, contextlib.redirect_stderr(errors):
             self.assertEqual(_run(_ending(0)), 0)
         self.assertIn("the desktop notification was not shown: notify-send not found", errors.getvalue())
