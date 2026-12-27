@@ -64,6 +64,18 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 
 ## Adding a file
 
+One command copies a file into the folder of its kind and writes its entry:
+
+```sh
+reels assets add song.mp3 --license "CC BY 4.0" --source https://example.com/song
+```
+
+The file type says the kind. A picture goes to `photos/`, so add `--kind brand` for a logo, and add `--kind` for a file
+of an unknown type such as a text. `--source` is optional. The command never replaces a file, and it adds nothing when
+the manifest already has the same path or content. Add `author` to the entry by hand when the license asks for a credit.
+
+Or do it by hand:
+
 1. Put the file in the folder of its kind.
 2. Run `reels assets scan` to build the entries with their sums. It reads only the seven folders above. A file anywhere
    else, such as `pictures/a.png` or `loose.png`, gets no entry, and a `[WARN]` line says where to move it.

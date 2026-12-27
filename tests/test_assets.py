@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 
 from reelskit.cli.app import main
 from reelskit.delivery.loop_preview import MARK
@@ -264,6 +265,60 @@ class AssetTests(unittest.TestCase):
             load_manifest(self.root)
         self.assertEqual(caught.exception.problems[0], "manifest.json: assets item 1 must be an object")
         self.assertIn("manifest.json: assets item 2: missing field kind", caught.exception.problems)
+
+
+class AddTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        self.song = touch(Path("Old Song.mp3"), b"sound")
+        self.root = workspace.ASSETS
+
+    def add(self, *options: str, file: Path | None = None, code: int = 0) -> dict[str, Any]:
+        output = io.StringIO()
+        command = ["assets", "add", str(file or self.song), "--license", "CC0 1.0", *options, "--json"]
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main(command), code, output.getvalue())
+        answer: dict[str, Any] = json.loads(output.getvalue())
+        return answer
+
+    def test_file_is_copied_and_listed_with_its_license(self) -> None:
+        answer = self.add("--source", "https://example.com/song")
+        (record,) = load_manifest(self.root)
+        self.assertEqual((record.id, record.kind, record.path), ("music-old-song", "music", "music/Old Song.mp3"))
+        self.assertEqual((record.license, record.source), ("CC0 1.0", "https://example.com/song"))
+        self.assertEqual((self.root / record.path).read_bytes(), b"sound")
+        self.assertEqual(self.song.read_bytes(), b"sound")
+        self.assertEqual(verify(self.root, [record]), [])
+        self.assertEqual(answer["data"]["entry"]["sha256"], sha256(b"sound").hexdigest())
+        self.assertEqual(len(answer["files"]), 2)
+
+    def test_kind_can_be_chosen(self) -> None:
+        self.add("--kind", "brand", file=touch(Path("logo.png"), b"logo"))
+        self.add("--kind", "copy", file=touch(Path("claim.txt"), b"claim"))
+        self.assertEqual([record.path for record in load_manifest(self.root)], ["brand/logo.png", "copy/claim.txt"])
+
+    def test_file_in_its_folder_only_gets_an_entry(self) -> None:
+        answer = self.add(file=touch(self.root / "music" / "there.mp3", b"there"))
+        self.assertEqual(len(answer["files"]), 1)
+        self.assertEqual(load_manifest(self.root)[0].path, "music/there.mp3")
+
+    def test_nothing_is_replaced_or_listed_twice(self) -> None:
+        touch(self.root / "music" / "Old Song.mp3", b"other")
+        self.assertIn("another file is at", self.add(code=2)["messages"][0]["text"])
+        self.assertEqual((self.root / "music" / "Old Song.mp3").read_bytes(), b"other")
+        self.assertEqual(load_manifest(self.root), [])
+        first = touch(Path("a.mp3"), b"a")
+        self.add(file=first)
+        (self.root / "music" / "a.mp3").unlink()
+        for file in (first, touch(Path("b.mp3"), b"a"), touch(Path("new") / "A.mp3", b"new")):
+            self.assertEqual(self.add(file=file, code=2)["messages"][0]["code"], "assets.not_added", file)
+        self.assertEqual(len(load_manifest(self.root)), 1)
+
+    def test_unusable_input_is_refused(self) -> None:
+        for file in (touch(Path("notes.xyz")), touch(Path(".hidden.mp3")), Path("missing.mp3")):
+            self.add(file=file, code=2)
+        self.add("--license", " ", code=2)
+        self.assertFalse(self.root.exists())
 
 
 if __name__ == "__main__":

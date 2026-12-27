@@ -573,6 +573,8 @@ A new command needs no code for this, because every message that it prints with 
 | `text.not_looked_at` | `the text of the film page is not checked for 4:5, 1:1, add --deep to look at it in a browser.` |
 | `text.not_measured` | `` the film page has no text that the browser can measure, look at text in a canvas or a picture with `reels frames work/projects/my-film --zones`. `` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
+| `assets.added` | `added work/assets/music/song.wav with the id music-song` |
+| `assets.not_added` | `work/assets/music/song.wav already has an entry, so nothing was added` |
 | `assets.scanned` | `saved 4 entries. Fill in the license and source fields by hand.` |
 | `assets.moved` | `moved: music/song.wav -> music/intro.wav` |
 | `assets.entry_removed` | `removed the old entry of music/song.wav (license: CC0), another entry has this file now` |

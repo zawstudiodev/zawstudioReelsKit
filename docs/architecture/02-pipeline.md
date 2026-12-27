@@ -55,6 +55,7 @@ flowchart LR
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
+| `reels assets add <file> --license <name>` | assets | copies one file into `work/assets/` and writes its [entry](09-store-assets.md#adding-a-file) |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |

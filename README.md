@@ -147,6 +147,7 @@ reels render examples/animated-film
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
 | `reels skills list` | lists the agent skills |
 | `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |
+| `reels assets add <file> --license <name>` | adds one shared file with its license |
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
