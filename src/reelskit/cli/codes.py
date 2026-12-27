@@ -507,6 +507,7 @@ CATALOGUE = (
     ("picture.part", r"^(black picture|frozen picture|silence) from \S+ s to \S+ s$"),
     ("picture.look", r"^look at each of these parts in the film\. To keep one, allow it in data/reel\.json: .+$"),
     ("picture.not_checked", r"^the film was not checked for black, frozen and silent parts: .+$"),
+    ("notify.not_shown", r"^the desktop notification was not shown: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
     ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),

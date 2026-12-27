@@ -420,6 +420,7 @@ A new command needs no code for this, because every message that it prints with 
 | `picture.part` | `frozen picture from 1.0 s to 3.5 s` |
 | `picture.look` | `look at each of these parts in the film. To keep one, allow it in data/reel.json: {"allowed_parts": [{"kind": "frozen", "start": 1.0, "end": 3.5}]}` |
 | `picture.not_checked` | `the film was not checked for black, frozen and silent parts: ffmpeg was not found in PATH. Install it and try again.` |
+| `notify.not_shown` | `the desktop notification was not shown: notify-send not found in PATH` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |

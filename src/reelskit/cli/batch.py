@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from reelskit.cli import batch_plan, console, render
+from reelskit.cli import batch_plan, console, notify, render
 from reelskit.cli.arguments import Commands
 from reelskit.cli.batch_plan import PlannedFilm, Source
 from reelskit.delivery.output import replacing
@@ -222,4 +222,4 @@ def register(commands: Commands) -> None:
     batch.add_argument("--name", metavar="COLUMN", help=f"column with the names of the films (default: {NAME_COLUMN})")
     render.add_settings(batch)
     batch.add_argument("--yes", action="store_true", help=f"render more than {MAX_UNCONFIRMED_FILMS} films at once")
-    batch.set_defaults(handler=_batch)
+    batch.set_defaults(handler=notify.notified(_batch))

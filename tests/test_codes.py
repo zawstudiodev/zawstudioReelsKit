@@ -166,6 +166,7 @@ QUOTED = (
     ("clip.not_loaded", 'cannot load work/projects/my-film/film/.shop.mp4 of clip(".shop.mp4"): {}'),
     ("picture.look", "look at each of these parts in the film. To keep one, allow it in data/reel.json: {}"),
     ("picture.not_checked", "the film was not checked for black, frozen and silent parts: {}"),
+    ("notify.not_shown", "the desktop notification was not shown: {}"),
     ("captions.format", "line 3: cannot read the time: '{}'"),
     (
         "captions.words",

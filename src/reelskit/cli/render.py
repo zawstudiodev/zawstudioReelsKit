@@ -9,7 +9,19 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import animations, checks, console, json_data, params, platforms, ratio, safe_area, stems, versions
+from reelskit.cli import (
+    animations,
+    checks,
+    console,
+    json_data,
+    notify,
+    params,
+    platforms,
+    ratio,
+    safe_area,
+    stems,
+    versions,
+)
 from reelskit.cli.arguments import Commands, positive
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import (
@@ -395,6 +407,7 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
+    notify.add_option(parser)
     parser.set_defaults(stems=False, given=None, values=None, params=None, chosen=Chosen())
 
 
@@ -414,7 +427,7 @@ def register(commands: Commands) -> None:
     )
     render.add_argument("--stems", action="store_true", help=stems.HELP)
     params.add_options(render)
-    render.set_defaults(handler=run)
+    render.set_defaults(handler=notify.notified(run))
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
     frames.add_argument("project_dir", type=Path)

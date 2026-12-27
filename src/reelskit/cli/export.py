@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import console, export_files, export_plan, export_results, json_data, params, render
+from reelskit.cli import console, export_files, export_plan, export_results, json_data, notify, params, render
 from reelskit.cli.arguments import Commands
 from reelskit.cli.export_plan import Picture, Target
 from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
@@ -188,4 +188,4 @@ def register(commands: Commands) -> None:
     export.add_argument("--cover-at", type=float, metavar="SECOND", help="moment of the film for the cover")
     render.add_settings(export)
     export.add_argument("--keep", action="store_true", help="also save every rendered film as a version")
-    export.set_defaults(handler=_export)
+    export.set_defaults(handler=notify.notified(_export))

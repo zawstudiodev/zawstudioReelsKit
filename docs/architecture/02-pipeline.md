@@ -37,6 +37,7 @@ flowchart LR
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --ratio 4:5` | render | renders the same film in another [shape](13-render-settings.md#shape) to `out/<name>.4x5.mp4`; also `1:1` and `16:9` |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
+| `reels render <folder> --notify` | render | shows a [desktop notification](#desktop-notification) when the command ends |
 | `reels render <folder> --stems` | sound | also saves the voice, the music and the effects as WAV files, and the film without its music, see [Sound stems](#sound-stems) |
 | `reels export <folder> --platform instagram,tiktok,youtube` | publishing | makes a folder with the film, cover, captions and post text [for every platform](#files-for-several-platforms); it uploads nothing |
 | `reels render <folder> --set price=49` | render | renders the film with [other values](#parameters) to a file of its own, `out/<name>.price-49.mp4`; `--params offer.json` reads the values from a file |
@@ -226,6 +227,16 @@ Since version 1: changed data/film.json, added film/logo.svg
 
 The usual file and the newest version are one file on the disk with two names when the file system allows it, and two copies otherwise.
 `reels render` never writes into an old file, so it cannot change a version. Another program that edits `out/my-film.mp4` in place changes the newest version too, and `reels versions` then prints `[WARN]`. Edit a copy instead.
+
+## Desktop notification
+
+`--notify` on `reels render`, `reels batch` and `reels export` shows a desktop notification when the command ends, so
+you do not have to watch the terminal. It says `finished`, `finished with problems` or `failed`, with the command and
+the name of the project folder. It is off by default, and a command that you stop with Ctrl+C shows none.
+
+The kit uses what the system already has: Windows PowerShell on Windows, `osascript` on macOS and `notify-send` on Linux,
+which is in the `libnotify` package of most distributions. A computer that cannot show it gets `[WARN]`, and the result
+of the command stays the same. Do Not Disturb and similar settings of the system can hide the notification.
 
 ## Sound stems
 
