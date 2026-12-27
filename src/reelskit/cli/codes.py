@@ -22,7 +22,13 @@ CATALOGUE = (
     ("command.help", r"^usage: reels[^\n:]* \[-h\]"),
     ("argument.missing", r"^the following arguments are required: \S+(, \S+)*$"),
     ("argument.unknown", r"^unrecognized arguments: .+$"),
-    ("argument.invalid", r"^((argument \S+|ambiguous option): .+|--limit must be above 0 seconds, not \S+)$"),
+    (
+        "argument.invalid",
+        (
+            r"^((argument \S+|ambiguous option): .+|--limit must be above 0 seconds, not \S+"
+            r"|--target must be (a number|from \S+ to \S+, not \S+))$"
+        ),
+    ),
     (
         "argument.no_effect",
         (
@@ -115,7 +121,14 @@ CATALOGUE = (
         "setting.layout_size",
         rf"^{_FILE}(width and height|size is the layout and) must be 1080 x 1920, choose the output with --size$",
     ),
-    ("setting.loudness", rf"^{_FILE}audio_lufs must be from \S+ to \S+, not \S+$"),
+    (
+        "setting.loudness",
+        (
+            rf"^{_FILE}((target|audio)_lufs must be from \S+ to \S+, not \S+"
+            r"|target_lufs and audio_lufs are two names for the same loudness, keep only target_lufs)$"
+        ),
+    ),
+    ("setting.no_effect", rf"^{_FILE}loudness_lufs has no effect, write .+ instead of it$"),
     ("setting.motion_blur", rf"^{_FILE}(samples must be 1 or more|shutter must be from 0 to 1)$"),
     (
         "margin.left",
@@ -224,6 +237,7 @@ CATALOGUE = (
     ("footage.not_analysed", r"^[\w ]+ not found in PATH, so the footage cannot be analysed$"),
     ("footage.few_frames", r": saved as \d+ fps, but shows about \d+ new frames/s\.?$"),
     ("footage.changing_rate", r": its frame rate changes around \d+ fps, .+ keeps the sound in place\.?$"),
+    ("footage.hdr", r" is HDR, it will be converted to the normal colors of the film\.?$"),
     ("footage.soft_crop", r": a full-screen vertical crop is enlarged \S+ times and looks soft\.?$"),
     (
         "clip.missing",
@@ -247,11 +261,11 @@ CATALOGUE = (
     (
         "clip.hdr",
         (
-            r"( has HDR or wide colors, and this ffmpeg has no [\w ]+ to convert them\. Install a full build of "
-            r"ffmpeg or save the clip with BT\.709 colors| is an HDR video, and this ffmpeg has no zscale "
-            r"filter\. Install a full ffmpeg or save the video without HDR)$"
+            r" has HDR or wide colors, and this ffmpeg has no [\w ]+ to convert them\. Install a full build of "
+            r"ffmpeg or save the clip with BT\.709 colors$"
         ),
     ),
+    ("clip.colors", r" has colors that ffmpeg cannot convert\. Save the clip with BT\.709 colors$"),
     (
         "clip.unreadable",
         (
@@ -307,7 +321,8 @@ CATALOGUE = (
     ("picture.not_checked", r"^the film was not checked for black, frozen and silent parts: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
-    ("loudness.measured", r"^loudness .+ LUFS \(target "),
+    ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),
+    ("loudness.measured", r"^loudness \S+ LUFS, target \S+ LUFS \("),
     (
         "loudness.peak",
         r"^true peak \S+ dB \(limit \S+\): the highest point of the sound wave, also between two samples$",
@@ -324,6 +339,8 @@ CATALOGUE = (
     ("loudness.no_sound", r"^the file has no sound track: "),
     ("loudness.no_result", r"^ffmpeg printed no (loudnorm result|ebur128 result|loudness of .+)$"),
     ("captions.imported", r"^\d+ captions imported to (?P<file>[^\n]+)"),
+    ("captions.exported", r"^\d+ captions exported to (?P<file>[^\n]+)"),
+    ("captions.no_word_times", r"^SRT cannot hold word times\. Use --export vtt to keep them\.$"),
     ("captions.valid", r"^\d+ captions have correct times$"),
     ("captions.encoding", r" was read as \S+\. Check the special characters\.$"),
     ("captions.not_imported", r"^no .+, import an SRT, WebVTT or ASS file first: "),

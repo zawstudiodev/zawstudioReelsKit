@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import unittest
+import zipfile
 from base64 import b64decode
 from bisect import bisect_right
 from collections.abc import Callable
@@ -29,6 +30,7 @@ from live_support import (
     STRIPES,
     LiveTestCase,
     bright_rows,
+    film_loudness,
     numbered_clip,
     picture_distance,
     picture_likeness,
@@ -46,7 +48,7 @@ from reelskit.delivery.picture_check import unexpected_parts
 from reelskit.delivery.preview_image import FORMATS, Request, Source, encode, plan
 from reelskit.delivery.profiles import PLATFORMS, QUALITIES, SIZES
 from reelskit.delivery.timing import Span
-from reelskit.film import ffmpeg
+from reelskit.film import ffmpeg, libplacebo
 from reelskit.film.font import load_font
 from reelskit.film.spec import load_spec
 from reelskit.loopback import LoopbackServer
@@ -539,6 +541,56 @@ CLIP_WITH_TEXT_STYLE = """
 .card img { height: 560px; }
 .card p { margin: 0; font: 40px/60px sans-serif; }
 """
+LOTTIE_PLAYER = """
+export class DotLottie extends EventTarget {
+  static setWasmUrl(url) { DotLottie.file = url; }
+  static async preload() {
+    const answer = await fetch(DotLottie.file);
+    if (answer.ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    throw new Error('no wasm file');
+  }
+  constructor({ canvas, data }) {
+    super();
+    this.paper = canvas.getContext('2d');
+    const text = typeof data === 'string' ? data : new TextDecoder().decode(data);
+    const found = text.match(/{"fr".*?]}/s);
+    this.isLoaded = Boolean(found);
+    this.totalFrames = found ? JSON.parse(found[0]).op : 0;
+    this.duration = found ? this.totalFrames / JSON.parse(found[0]).fr : 0;
+    setTimeout(() => this.dispatchEvent(new Event('ready')), 50);
+  }
+  resize() {}
+  setFrame(frame) {
+    if (frame > this.totalFrames - 1) return;
+    const { width, height } = this.paper.canvas;
+    this.paper.clearRect(0, 0, width, height);
+    this.paper.fillStyle = '#fff';
+    this.paper.fillRect((frame / this.totalFrames) * width, 0, width / 8, height);
+    for (let y = 0; y < 100; y += 10) this.paper.fillRect(0, y, width, 1);
+  }
+}
+"""
+LOTTIE_FILM = """
+import { createFilm, el, lottie } from 'motion';
+
+const stage = document.getElementById('stage');
+const play = [['icon.json', { at: 0.2, speed: 0.5 }], ['icon.lottie', { speed: 2, loop: true }]].map(
+  ([file, options]) => lottie(el(stage, 'div.icon'), `../assets/${file}`, options),
+);
+createFilm({ duration: 3, scenes: [], always: (t) => play.forEach((show) => show(t)) });
+"""
+LOTTIE_MESSAGE = """async ([file, options]) => {
+  const { createFilm, lottie } = await import('motion');
+  try {
+    lottie(document.body, file, options);
+    createFilm({ duration: 3, scenes: [] });
+    await film.ready;
+    return 'no mistake';
+  } catch (error) {
+    return error.message;
+  }
+}"""
 STOPPED_CUT = STOPPED_RENDER.replace(
     'Path(tempfile.gettempdir()).glob("reels-*/*.mp4")', 'Path(".").glob("work/projects/*/.cache/clips/*/0/*.jpg")'
 )
@@ -709,6 +761,19 @@ class TextFilmTests(PaletteTestCase):
         self.assertLess(max(empty) - min(empty), 10, "the second scene shows too early")
         self.assertIn("render_finished", self.reels("events"))
 
+    def test_one_number_in_the_project_changes_the_film_and_every_check(self) -> None:
+        run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=4", self.root / "song.wav")
+        film = self.film | {"audio": {"file": "song.wav"}}
+        for reel, own, lufs, source in (
+            (None, None, -14, "default"),
+            (-20, None, -20, "from reel.json"),
+            (-20, -17, -17, "from film.json"),
+        ):
+            self.write("work/projects/text/data/film.json", film | {"target_lufs": own})
+            self.set_reel(self.project, target_lufs=reel)
+            with self.subTest(source=source):
+                self.assert_target_everywhere(self.project, lufs, source)
+
     def test_own_sound_that_grows_louder_passes_the_check_of_the_film(self) -> None:
         self.write("work/projects/text/data/film.json", self.film | {"duration_s": 6, "audio": {"file": "song.wav"}})
         chord = "+".join(f"sin({tone}*2*PI*t)" for tone in (220, 277, 330))
@@ -787,7 +852,7 @@ class TextFilmTests(PaletteTestCase):
         self.write("work/projects/text/data/film.json", self.film)
         config = json.loads((self.project / "data/reel.json").read_text(encoding="utf-8"))
         options = ("--quality", "draft", "--size", "720p", "--skip-loudness")
-        self.assertNotIn("loop", self.reels("render", self.project, *options))
+        self.assertNotIn("loop of", self.reels("render", self.project, *options))
         self.write("work/projects/text/data/reel.json", config | {"loop": True})
         output = self.reels("render", self.project, *options)
         self.assertRegex(output, r"\[WARN\] loop of text\.mp4, picture: (small|clear) jump, sound: ")
@@ -1055,7 +1120,7 @@ class TextFilmTests(PaletteTestCase):
         path = self.project / "data/film.json"
         film = json.loads(path.read_text(encoding="utf-8"))
         first = film["scenes"][0] | {"color": "#FFFFFF", "end": 1.5, "fade_s": 0.5}
-        second = {"start": 1.5, "end": 3, "text": "Two", "size": 400, "y": 900, "fade_s": 0.5}
+        second = {"start": 1.5, "end": 3, "text": "Two", "size": 380, "y": 900, "fade_s": 0.5}
         path.write_text(json.dumps(film | {"duration_s": 3, "scenes": [first, second]}), encoding="utf-8")
         self.reels("render", self.project, "--quality", "draft", "--size", "720p")
         shown = raw_pictures(self.project / "out/text.mp4", (90, 160), "rgb24")
@@ -1175,7 +1240,7 @@ class TextFilmTests(PaletteTestCase):
         self.voice_and_music()
         out, part = self.project / "out/text.mp4", self.root / "part.mp4"
         output = self.reels("render", self.project, "--quality", "draft", "--size", "720p")
-        self.assertIn("[OK] voice is 14 dB above the music", output)
+        self.assertRegex(output, r"\[OK\] voice is 1[45] dB above the music")
         self.assertAlmostEqual(analyse(out).integrated, -14, delta=0.5)
         music = sound_levels(out, self.ONLY_MUSIC)
         self.assertAlmostEqual(len(music), 800, delta=5)
@@ -1198,7 +1263,7 @@ class TextFilmTests(PaletteTestCase):
     def test_covered_and_silent_voices_are_named(self) -> None:
         self.voice_and_music(duck_db=1)
         options = ("--quality", "draft", "--size", "720p", *self.SHORT_PART)
-        self.assertIn("[WARN] voice is 3 dB above the music", self.reels("render", self.project, *options))
+        self.assertRegex(self.reels("render", self.project, *options), r"\[WARN\] voice is [34] dB above the music")
         self.track("voice.wav", "volume=0")
         self.assertIn("voice.wav is silent", self.reels("render", self.project, code=2))
         film = json.loads((self.project / "data/film.json").read_text(encoding="utf-8"))
@@ -1206,7 +1271,10 @@ class TextFilmTests(PaletteTestCase):
         self.assertIn("[FAIL] film.json: audio cannot be used", self.reels("check", self.project, code=1))
 
     def voice_and_music(self, **changes: float) -> None:
-        """Make an 8 s film. The voice is a low tone from 1 to 3 s and from 5.5 to 6.4 s, the music is a high tone."""
+        """Make an 8 s film. The voice is a low tone from 1 to 3 s and from 5.5 to 6.4 s, the music is a high tone.
+
+        ffmpeg 6.1 measures the voice 14.8 dB above the lowered music and ffmpeg 8.0 measures 14.1 dB.
+        """
         silent = "+".join(f"between(t,{start},{end})" for start, end in ((0, 1), (2.2, 2.4), (3, 5.5), (6.4, 7)))
         self.track("voice.wav", f"volume=0:enable='{silent}',atrim=end=6.5,lowpass=f=500,lowpass=f=500")
         self.track("music.mp3", "volume=7,aresample=22050", frequency=3000)
@@ -1371,6 +1439,7 @@ class ClipTests(LiveTestCase):
 
     NUMBERS = "geq=lum='if(bitand(N,pow(2,floor(X/18))),255,0)':cb=128:cr=128"
     COLORS = ("#804020", "#208040", "#404088", "#808080")
+    LIBPLACEBO_TOLERANCE = 12
     DRAFT = ("--quality", "draft", "--size", "720p")
 
     def setUp(self) -> None:
@@ -1470,7 +1539,7 @@ class ClipTests(LiveTestCase):
         kinds = {
             "small": f"{drawn},scale=out_color_matrix=bt601:{yuv}",
             "large": f"{drawn},scale=720:1280:out_color_matrix=bt709:{yuv}",
-            "hlg": f"{linear},zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv:npl=203,format=yuv420p10le",
+            "hlg": f"{linear},zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv:npl=203:agamma=0,format=yuv420p10le",
             "pq": f"{linear},zscale=p=bt2020:t=smpte2084:m=bt2020nc:r=tv:npl=203,format=yuv420p10le",
         }
         source = "color=black:s=144x256:r=30:d=1,format=rgb24"
@@ -1480,11 +1549,15 @@ class ClipTests(LiveTestCase):
         self.film(*({"start": index, "end": index + 1, "clip": {"file": clip}} for index, clip in enumerate(clips)))
         film = self.render()[1]
         points = [(540, 240 + 480 * row) for row in range(4)]
-        for index, clip in enumerate(clips):
+        exact = PaletteTestCase.TOLERANCE
+        mapped = self.LIBPLACEBO_TOLERANCE if libplacebo.is_usable() else exact
+        for index, (clip, tolerance) in enumerate(zip(clips, (exact, exact, mapped, mapped), strict=True)):
             for name, color in zip(self.COLORS, shown_colors(film, index + 0.5, points), strict=True):
                 with self.subTest(clip=clip, expected=name, shown=color):
                     distance = max(abs(a - b) for a, b in zip(color, bytes.fromhex(name[1:]), strict=True))
-                    self.assertLessEqual(distance, PaletteTestCase.TOLERANCE)
+                    self.assertLessEqual(distance, tolerance)
+        names = ("color_space", "color_primaries", "color_transfer", "color_range")
+        self.assertEqual([probe(film)["video"].get(name) for name in names], ["bt709", "bt709", "bt709", "tv"])
 
     def test_space_around_a_wide_clip_is_filled_in_four_ways(self) -> None:
         bars = "geq=lum='if(bitand(255-N,pow(2,floor(X/40))),255,0)':cb=128:cr=128"
@@ -1758,7 +1831,7 @@ class ReviewPageTests(LiveTestCase):
             (video["codec_name"], video["pix_fmt"], streams["audio"]["codec_name"]), ("h264", "yuv420p", "aac")
         )
         self.assertNotIn(b"private", film.read_bytes())
-        self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1)), 4)
+        self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1), "rgb24"), 4)
 
 
 class MotionFilmTests(LiveTestCase):
@@ -1803,6 +1876,20 @@ class MotionFilmTests(LiveTestCase):
         self.assertEqual((streams["video"]["width"], streams["video"]["nb_frames"]), (720, "90"))
         self.assertEqual(streams["audio"]["channels"], 2)
         self.assertGreater(picture_distance((out, 0), (out, 1.5)), 2)
+
+    def test_score_is_brought_to_a_chosen_loudness_and_otherwise_kept(self) -> None:
+        score = "work/projects/motion/film/score.py"
+        self.write(score, SCORE.replace("(track.data)", "(track.data, target_lufs=-18)"))
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "score": score})
+        options = ("--quality", "draft", "--size", "720p", "--workers", "2")
+        for reel, code, target, lufs in (
+            (None, 1, "target -14 LUFS (default)", -18),
+            (-22, 0, "target -22 LUFS (from reel.json)", -22),
+        ):
+            self.set_reel(self.project, target_lufs=reel)
+            with self.subTest(target=target):
+                self.assertIn(target, self.reels("render", self.project, *options, code=code))
+                self.assertAlmostEqual(film_loudness(self.project / "out/motion.mp4"), lufs, delta=0.6)
 
     def test_score_that_prints_does_not_break_the_json(self) -> None:
         score = "work/projects/motion/film/score.py"
@@ -2446,6 +2533,96 @@ class FilmNetworkTests(LiveTestCase):
         self.assertEqual(asked, [])
 
 
+class LottieFilmTests(LiveTestCase):
+    """A small player replaces dotlottie-web. It draws a box that moves from the left to the right edge of the canvas
+    and lines with the height of one pixel, which show a change of the canvas size.
+
+    Like the real player, it leaves the canvas as it is when the frame is after the last one.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "icons")
+        self.project = self.root / "work/projects/icons"
+        self.assets, self.player = self.project / "assets", self.project / "film/vendor/dotlottie-web"
+        self.write("work/projects/icons/film/vendor/dotlottie-web/index.js", LOTTIE_PLAYER)
+        self.write("work/projects/icons/film/vendor/dotlottie-web/dotlottie-player.wasm", "")
+        self.write(
+            "work/projects/icons/film/style.css", "body { margin: 0; background: #000; } .icon { height: 960px; }"
+        )
+        self.write("work/projects/icons/film/film.js", LOTTIE_FILM)
+        self.page = "work/projects/icons/film/index.html"
+        self.write("work/projects/icons/data/motion.json", {"page": self.page, "duration": 3, "samples": 4})
+        animation = {"fr": 25, "ip": 0, "op": 25, "layers": []}
+        self.write("work/projects/icons/assets/icon.json", animation)
+        with zipfile.ZipFile(self.assets / "icon.lottie", "w") as packed:
+            packed.writestr("animations/icon.json", json.dumps(animation))
+
+    def render(self, name: str, *options: str) -> list[bytes]:
+        """Return the first and the last row of every frame in the first 0.9 s."""
+        out = self.root / f"{name}.mp4"
+        self.reels("render", self.project, *options, "--to", "0.9", "--size", "720p", "--skip-loudness", "--out", out)
+        return raw_pictures(out, (720, 2))
+
+    def test_speed_is_the_same_at_30_and_60_fps(self) -> None:
+        for fps in (30, 60):
+            pictures = self.render(str(fps), "--quality", "draft", "--fps", str(fps), "--workers", "2")
+            self.assertEqual(len(pictures), fps * 0.9)
+            for frame, picture in enumerate(pictures):
+                moment = frame / fps
+                places = (max(0, moment - 0.2) * 0.5, min(moment * 2 % 1, 24 / 25))
+                for row, place in enumerate(places):
+                    white = [x for x, value in enumerate(picture[720 * row :][:720]) if value > 127]
+                    with self.subTest(fps=fps, frame=frame, row=row):
+                        self.assertAlmostEqual(white[0], place * 720, delta=2)
+                        self.assertAlmostEqual(white[-1], min(719, (place + 1 / 8) * 720), delta=2)
+
+    def test_blurred_film_is_the_same_with_any_number_of_workers(self) -> None:
+        one, two = (self.render(workers, "--workers", workers) for workers in ("1", "2"))
+        self.assertEqual((self.root / "1.mp4").read_bytes(), (self.root / "2.mp4").read_bytes())
+        self.assertEqual(len(one), len(two))
+        resting, moving = one[3][:720], one[9][720:]
+        self.assertLess(sum(20 < value < 235 for value in resting), 6)
+        self.assertGreater(sum(20 < value < 235 for value in moving), 12, "no motion blur")
+
+    def message(self, page: Any, file: str, options: dict[str, int]) -> str:
+        page.reload()
+        return str(page.evaluate(LOTTIE_MESSAGE, [f"../assets/{file}", options]))
+
+    def test_missing_and_damaged_files_are_named(self) -> None:
+        from playwright.sync_api import sync_playwright
+
+        (self.assets / "cut.lottie").write_bytes((self.assets / "icon.lottie").read_bytes()[:40])
+        self.write("work/projects/icons/assets/cut.json", '{"fr": 25, "ip": 0,')
+        self.write("work/projects/icons/assets/data.json", {"title": "Hello"})
+        picture = {"fr": 25, "ip": 0, "op": 25, "layers": [], "assets": [{"u": "images/", "p": "sun.png", "e": 0}]}
+        self.write("work/projects/icons/assets/picture.json", picture)
+        damaged = "the file is damaged or is not a Lottie animation"
+        with serve(self.root, MotionSpec(self.page, 3)) as base, sync_playwright() as playwright:
+            page = playwright.chromium.launch().new_page()
+            page.goto(f"{base}/{self.page}")
+            for file, options, expected in (
+                ("cut.lottie", {}, damaged),
+                ("cut.json", {}, damaged),
+                ("data.json", {}, damaged),
+                ("picture.json", {}, "it needs the separate file sun.png, so export it with the pictures inside"),
+                ("icon.json", {"speed": 0}, "speed must be a number above 0, for example 0.5 or 2"),
+            ):
+                with self.subTest(file=file):
+                    self.assertEqual(self.message(page, file, options), f'lottie("../assets/{file}"): {expected}')
+        self.write("work/projects/icons/film/film.js", LOTTIE_FILM.replace("icon.lottie", "gone.lottie"))
+        output = self.reels("frames", self.project, "--at", "0.5", code=2)
+        self.assertIn('lottie("../assets/gone.lottie"): cannot load the file (status 404)', output)
+
+    def test_missing_player_is_explained(self) -> None:
+        for name, reason in (("dotlottie-player.wasm", "no wasm file"), ("index.js", "Failed to fetch")):
+            (self.player / name).unlink()
+            with self.subTest(name=name):
+                output = self.reels("frames", self.project, "--at", "0.5", code=2)
+                self.assertIn("Take index.js and dotlottie-player.wasm from the folder dist of the npm", output)
+                self.assertIn(f"put them into work/projects/icons/film/vendor/dotlottie-web/ ({reason}", output)
+
+
 class ClipFilmTests(LiveTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -2498,7 +2675,7 @@ class ClipFilmTests(LiveTestCase):
         self.assertLess(picture_distance((cover, 0), (phone, 0)), 3)
         for transfer, white in (("smpte2084", 143), ("arib-std-b67", 180)):
             with self.subTest(transfer=transfer):
-                tags = f"setparams=range=tv:colorspace=bt2020nc:color_primaries=bt2020:color_trc={transfer}"
+                tags = f"setparams=range=tv:color_trc={transfer}"
                 source = f"color=gray:s=180x320:r=30:d=0.5,format=yuv420p,geq=lum={white}:cb=128:cr=128,{tags}"
                 hdr = self.assets / f"{transfer}.mp4"
                 run("ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-c:v", "libx264", hdr)
@@ -2871,11 +3048,14 @@ class FootageTests(LiveTestCase):
         self.assertIn("doubled.mp4", output)
         self.assertIn("30 fps", output)
 
-    def test_only_a_clip_with_a_changing_frame_rate_gets_a_note(self) -> None:
+    def test_only_a_clip_from_a_phone_gets_notes(self) -> None:
         self.reels("init", "clip")
         project = self.root / "work/projects/clip"
-        for name, kept in (("steady.mp4", "1"), ("phone.mov", "lt(n,120)+gt(mod(n,5),1)")):
-            filters = ("-vf", f"select='{kept}'", "-fps_mode", "vfr")
+        for name, kept, transfer in (
+            ("steady.mp4", "1", "bt709"),
+            ("phone.mov", "lt(n,120)+gt(mod(n,5),1)", "arib-std-b67"),
+        ):
+            filters = ("-vf", f"select='{kept}',setparams=color_trc={transfer}", "-fps_mode", "vfr")
             run(
                 "ffmpeg",
                 "-v",
@@ -2889,7 +3069,8 @@ class FootageTests(LiveTestCase):
             )
         output = self.reels("recommend", project)
         self.assertIn("phone.mov: its frame rate changes around 25 fps, so the render converts it", output)
-        self.assertNotIn("steady.mp4: ", output)
+        self.assertIn("phone.mov is HDR, it will be converted to the normal colors of the film", output)
+        self.assertNotIn("steady.mp4", output)
         self.assertRegex(output, r"fps +25 ")
 
     def test_damaged_clip_is_skipped_and_the_good_one_sets_the_fps(self) -> None:
