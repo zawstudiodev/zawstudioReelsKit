@@ -182,6 +182,7 @@ CATALOGUE = (
     ("project.exists", r"^project already exists: "),
     ("project.missing", r"^(no such project|the project folder does not exist): "),
     ("project.slug", r"^a slug may contain only "),
+    ("project.inside", r" is inside .+, choose another --projects-root$"),
     ("project.valid", r"^configuration and margins are valid( for [\d:, ]+)?$"),
     ("project.damaged", r"^the project .+ is damaged: .*$"),
     ("project.check_failed", r": [\w ]*in the last check, run `reels check .+`$"),

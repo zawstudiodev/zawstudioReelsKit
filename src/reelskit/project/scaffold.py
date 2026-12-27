@@ -51,13 +51,19 @@ def _write_json(path: Path, content: dict[str, Any]) -> None:
     path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str | None = None) -> Path:
-    """Create a new reel project with a sample film that renders at once, and return its directory."""
+def new_folder(projects_root: Path, slug: str) -> Path:
+    """Return the folder for a new project. A wrong name and a taken one are refused."""
     if not _SLUG.match(slug):
         raise ValueError("a slug may contain only lowercase letters, digits and hyphens, e.g. `summer-in-gdansk`")
     target = projects_root / slug
     if target.exists():
         raise FileExistsError(f"project already exists: {target}")
+    return target
+
+
+def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str | None = None) -> Path:
+    """Create a new reel project with a sample film that renders at once, and return its directory."""
+    target = new_folder(projects_root, slug)
     sample = sample_folder()
     film = read_object(sample / "data" / "motion.json")
     for folder in FOLDERS:
