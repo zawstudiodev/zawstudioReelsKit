@@ -9,7 +9,8 @@ from dataclasses import dataclass
 from itertools import count
 from math import ceil
 
-from reelskit.film.spec import FilmSpec, Scene
+from reelskit.film.scene import Scene
+from reelskit.film.spec import FilmSpec
 from reelskit.project.captions import Caption, reading_problems
 from reelskit.standards import DEFAULT_FADE_S
 

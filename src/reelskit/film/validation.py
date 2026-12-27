@@ -12,7 +12,8 @@ from reelskit.film.font import Font, FontError, describe, load_font, readable_fo
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
-from reelskit.film.spec import MUSIC, VOICE, FilmSpec, Logo, Scene, is_hex_color
+from reelskit.film.scene import Logo, Scene, is_hex_color
+from reelskit.film.spec import MUSIC, VOICE, FilmSpec
 from reelskit.film.track_checks import track_problems
 from reelskit.film.tracks import all_tracks
 from reelskit.project import theme

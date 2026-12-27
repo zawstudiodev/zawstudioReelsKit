@@ -6,7 +6,8 @@ from pathlib import Path
 from reelskit.delivery.profiles import Platform, Ratio
 from reelskit.film.font import Font, readable_font
 from reelskit.film.layout import BOX_PADDING_Y, TextBlock, line_widths
-from reelskit.film.spec import Captions, FilmSpec, Scene
+from reelskit.film.scene import Captions, Scene
+from reelskit.film.spec import FilmSpec
 from reelskit.project import captions
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import SpecError

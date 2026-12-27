@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from reelskit.delivery.profiles import Platform, Ratio
 from reelskit.film.layout import BOX_PADDING_Y, TextBlock, free_height, own_values, placed
+from reelskit.film.scene import Box, Captions, Scene
 from reelskit.standards import MAX_CAPTION_LINES
-
-if TYPE_CHECKING:
-    from reelskit.film.spec import Box, Captions, Scene
 
 
 def _along(start: int, length: int, old: int, new: int, shift: int) -> tuple[int, int]:

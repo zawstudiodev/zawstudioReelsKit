@@ -12,8 +12,9 @@ from reelskit import progress
 from reelskit.delivery.video_input import is_turned, video_input
 from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
 from reelskit.film.clip_fill import background, blur_size, on_background
+from reelskit.film.scene import Clip, Scene
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
-from reelskit.film.spec import Audio, Clip, FilmSpec, Scene
+from reelskit.film.spec import Audio, FilmSpec
 from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
 from reelskit.sound.in_place import IN_PLACE
 

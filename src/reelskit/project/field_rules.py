@@ -14,20 +14,8 @@ from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATI
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
-from reelskit.film.spec import (
-    CLIP_FITS,
-    TRACK_ROLES,
-    Audio,
-    Box,
-    CaptionPosition,
-    Captions,
-    Clip,
-    FilmSpec,
-    Logo,
-    Scene,
-    ScenePosition,
-    SoundTrack,
-)
+from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip, Logo, Scene, ScenePosition
+from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
 from reelskit.project.captions import Caption, CaptionFile, Word

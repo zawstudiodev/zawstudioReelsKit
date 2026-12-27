@@ -9,7 +9,8 @@ from reelskit.delivery.profiles import Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import first_frame
 from reelskit.film.providers import require_provider
-from reelskit.film.spec import FilmSpec, Scene
+from reelskit.film.scene import Scene
+from reelskit.film.spec import FilmSpec
 from reelskit.work_folder import work_folder
 
 

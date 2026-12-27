@@ -10,6 +10,7 @@ from reelskit.delivery.profiles import VERTICAL, Ratio
 from reelskit.delivery.review_page import SCENE_TEXT_LENGTH, Check, Part, Review
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.film import spec as film
+from reelskit.film.scene import Scene
 from reelskit.motion import spec as motion
 from reelskit.project import captions, params
 from reelskit.project.config import check_project, film_length, warnings
@@ -37,7 +38,7 @@ def _part(number: int, start: float, end: float, text: str, appears: float) -> P
     return Part(number, round(start, 3), round(end, 3), " ".join(text.split())[:SCENE_TEXT_LENGTH], round(shown, 2))
 
 
-def _scenes(scenes: Iterable[film.Scene], duration: float) -> tuple[Part, ...]:
+def _scenes(scenes: Iterable[Scene], duration: float) -> tuple[Part, ...]:
     return tuple(
         _part(number, scene.start, min(scene.end, duration), scene.text, max(scene.fade_s, APPEARANCE_S))
         for number, scene in enumerate(scenes, start=1)
