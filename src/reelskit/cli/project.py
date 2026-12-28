@@ -182,8 +182,6 @@ def examine(args: argparse.Namespace) -> ratio.Found:
     notes = [] if problems else ratio.messages(ratio.find_in(ratios, partial(warnings, project, given=given)))
     if not problems and (path := engine_file(project)):
         notes += expiry.film_notes(path, Path.cwd(), date.today())
-    if not problems and (path := engine_file(project)):
-        notes += expiry.film_notes(path, Path.cwd(), date.today())
     for note in notes:
         console.warning(note)
     target = None if problems else planned_target(project)
