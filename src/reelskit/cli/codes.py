@@ -1247,6 +1247,7 @@ CATALOGUE = (
     ("verify.differs", r"^the frame at [\d.]+ s differs between two browsers"),
     ("verify.same", r"checked frames are the same in two browsers and two drawing orders$"),
     ("timeline.note", r"^timeline: "),
+    ("doctor.encoder", r"^hardware encoder: "),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
     ("doctor.filter", r"^(zscale|libvmaf|libplacebo|xpsnr): "),

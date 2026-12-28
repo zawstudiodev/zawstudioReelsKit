@@ -442,3 +442,23 @@ jobs:
 ```
 
 The project lives in `work/`, which git ignores, so a CI job has to fetch it from your own private storage. Uploading it anywhere is your decision.
+
+## Encoding with the graphics card
+
+`--encoder auto|cpu|nvenc|qsv|amf|videotoolbox` chooses who encodes H.264 in the final step.
+
+- `auto`, the default, uses a card for `--quality draft` only. `standard` and `master` keep `libx264`, which gives a better picture at the same size.
+- Every encoder is first tried with a short clip, because `ffmpeg` also lists encoders whose card or driver is missing. A named encoder that fails is replaced by `libx264` with a warning.
+- `hevc` and `av1` stay on the processor. `reels join` and the fitting of `--max-size` use `libx264`.
+- The colour filter is the same, so the BT.709 tags do not change.
+
+`reels doctor` shows the encoders that work. Only the encoding gets faster, the drawing of the frames does not.
+
+Encoding a 10 s test picture with draft settings on one Windows computer with an NVIDIA and an AMD chip (December 2026):
+
+| Size | `libx264` | `nvenc` | `amf` | File size with `libx264`, `nvenc`, `amf` |
+|---|---|---|---|---|
+| 1080p | 2.0 s | 2.0 s | 2.0 s | 3.6, 11.8, 10.1 MB |
+| 4K | 5.4 s | 2.7 s | 4.7 s | 27.5, 54.9, 59.6 MB |
+
+A card helps mainly at 4K and makes larger files. `qsv` and `videotoolbox` were not measured.

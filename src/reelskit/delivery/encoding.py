@@ -45,10 +45,23 @@ def require_encoder(codec: str) -> str:
     return found
 
 
+def _hardware_arguments(encoder: str, level: str) -> list[str]:
+    """Constant quality in the words of each encoder of a graphics card."""
+    if encoder == "h264_nvenc":
+        return ["-preset", "p4", "-rc", "vbr", "-cq", level, "-b:v", "0"]
+    if encoder == "h264_qsv":
+        return ["-preset", "veryfast", "-global_quality", level]
+    if encoder == "h264_amf":
+        return ["-rc", "cqp", "-qp_i", level, "-qp_p", level]
+    return ["-q:v", "55"]
+
+
 def _codec_arguments(quality: Quality, size: Size) -> list[str]:
     """Settings of one encoder. The same quality asks for another CRF number in each of them."""
     codec = quality.codec
     crf = str(quality.crf + _CRF_SHIFT[codec])
+    if quality.encoder:
+        return ["-c:v", quality.encoder, *_hardware_arguments(quality.encoder, crf)]
     if codec == "h264":
         return ["-c:v", "libx264", "-preset", quality.preset, "-crf", crf]
     encoder = require_encoder(codec)
@@ -86,5 +99,14 @@ def video_arguments(fps: float, size: Size, quality: Quality) -> list[str]:
         *("-abort_on", "empty_output"),
         *_codec_arguments(quality, size),
         *("-maxrate", f"{size.peak_mbps}M", "-bufsize", f"{size.peak_mbps * 2}M"),
-        *("-pix_fmt", "yuv420p", "-g", str(round(fps * KEYFRAME_INTERVAL_S)), "-flags", "+cgop", "-r", str(fps)),
+        *(
+            "-pix_fmt",
+            "nv12" if quality.encoder == "h264_qsv" else "yuv420p",
+            "-g",
+            str(round(fps * KEYFRAME_INTERVAL_S)),
+            "-flags",
+            "+cgop",
+            "-r",
+            str(fps),
+        ),
     ]

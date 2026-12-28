@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from reelskit import ci
+from reelskit.delivery import hardware
 from reelskit.film.hyperframes import INSTALL, PROGRAM
 from reelskit.film.stabilize import FILTERS as STABILIZE_FILTERS
 from reelskit.motion.camera import CHROMIUM_FIX, NOT_INSTALLED
@@ -120,6 +121,14 @@ def check_optional_filters(system: str) -> list[Finding]:
     ]
 
 
+def check_hardware_encoder() -> Finding:
+    """Try each encoder of a graphics card, because ffmpeg lists them also without the card."""
+    found = hardware.working()
+    message = f"{', '.join(found)} can encode drafts" if found else "no graphics card encoder works"
+    fix = "a current driver of the graphics card and a full build of ffmpeg, only to make drafts faster"
+    return Finding("hardware encoder", bool(found), message, fix, optional=True, allows="faster drafts")
+
+
 def check_work_folder(root: Path) -> Finding:
     folder = root / workspace.WORK
     try:
@@ -187,6 +196,7 @@ def examine(root: Path) -> list[Finding]:
         check_ffmpeg(system),
         check_stabilizing(system),
         *check_optional_filters(system),
+        check_hardware_encoder(),
         check_work_folder(root),
         check_packages(),
         check_chromium(system),

@@ -830,6 +830,7 @@ A new command needs no code for this, because every message that it prints with 
 | `verify.differs` | `the frame at 1.20 s differs between two browsers and drawing orders, see out/verify.png` |
 | `verify.same` | `the 18 checked frames are the same in two browsers and two drawing orders` |
 | `timeline.note` | `timeline: no stems, so the sound is one track. `reels render --stems` saves them` |
+| `doctor.encoder` | `hardware encoder: nvenc can encode drafts` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.filter` | `zscale: ready, ffmpeg has the zscale filter` |
