@@ -565,6 +565,7 @@ CATALOGUE = (
     ("frames.old", r"^frames of an earlier run are still in "),
     ("notify.not_shown", r"^the desktop notification was not shown: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
+    ("watch.waiting", r"^Watching .+, Ctrl\+C ends it\.$"),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
     ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),
     ("loudness.measured", r"^loudness \S+ LUFS, target \S+ LUFS \("),

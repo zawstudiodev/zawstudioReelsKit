@@ -142,6 +142,7 @@ reels render examples/animated-film
 | `reels captions <project> --export srt` | saves the captions as SRT, WebVTT, ASS or plain text (`--export ass`, `--export txt`) |
 | `reels beats <project>` | finds the beats of the music, so that scenes change on them |
 | `reels frames <project>` | saves a sheet of frames to review before the render |
+| `reels watch <project>` | checks the project and refreshes that sheet after each saved change |
 | `reels frames <project> --every 1s` | saves one frame for every second, with its time in the name |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |

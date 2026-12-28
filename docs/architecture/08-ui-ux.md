@@ -156,7 +156,8 @@ reels check work/projects/my-film --json
 - Compare the `code`, never the `text`. A text can be improved in any release, a code stays the same. It also does not depend on a
   caption, a name or an error of another program inside the text.
 - The exit codes are the same as without the option. The object is also printed for a wrong argument, an error and Ctrl+C.
-- The object comes at the end of the command. `reels webhook serve --json` prints it when the receiver stops.
+- The object comes at the end of the command. `reels webhook serve --json` prints it when the receiver stops, and
+  `reels watch --json` after Ctrl+C, with the messages of every check until then.
 - Standard output holds nothing but the object, and failures and warnings are in it too. What other programs print, for example a tool
   that `score.py` starts, goes to standard error, together with the traceback of an unexpected error.
 - Characters outside ASCII are escaped (`\u017c`), so the object is read correctly in every terminal. Windows paths keep their backslashes.
@@ -175,7 +176,7 @@ reels check work/projects/my-film --json
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
 | `render` | `project`, `film_file`, `settings`, `engine`, `preview` with `from_s` and `to_s`; for a whole film also `file_size_mb`, `max_file_size_mb`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db` and `unexpected_parts` with `kind`, `start` and `end`. With stabilized clips also `stabilized` with `clip`, `zoom` and `strength`, both from 0 to 1. A text film also gives `voice_over_music_db`, null when it has no voice or no music. With `"loop": true` also `loop`, as below. The files of `--stems` are in `files` |
 | `export` | `project`, `film_file`, `settings` for every platform, and `exports`, one object for every platform with `platform`, `ready`, `result`, `made`, which is `rendered`, `copied` or `encoded again`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `length_s`, `file_size_mb`, `loudness_lufs`, `warnings`, and `details` with the values of its render; a file that was not saved is null. With `--dry-run`, `exports` has `platform`, `folder`, `film`, `cover`, `captions`, `post_text`, `width`, `height`, `fps`, `min_s`, `max_s`, `max_file_size_mb` and `warnings`, and nothing is written. The files of `--stems` are in `files` |
-| `render`, `check`, `frames`, `cover`, `preview-image`, `review` | also `params` with every value of a film that has parameters |
+| `render`, `check`, `frames`, `watch`, `cover`, `preview-image`, `review` | also `params` with every value of a film that has parameters |
 | `batch` | `films`, one object for every row, or every row of `--rows`, with `row`, `film`, `params`, `length_s`, `ready`, `result` and `details` with the `data` of its render |
 | `versions` | `versions`, or one `version` with `--version`: `number`, `film`, `rendered_at`, `kit_version`, `note`, `settings`, `measured`, `commit`, `uncommitted_changes`, `sources` and `differences`; `--remove` and `--keep-last` give `to_remove` |
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
@@ -198,7 +199,7 @@ reels check work/projects/my-film --json
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `completion` | `script` with the text to save |
 | `profiles`, `skills list` | their tables as objects |
-| `captions`, `assets`, `frames`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version` |
+| `captions`, `assets`, `frames`, `watch`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version` |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
 
@@ -470,6 +471,7 @@ A new command needs no code for this, because every message that it prints with 
 | `frames.old` | `frames of an earlier run are still in work/projects/my-film/out/frames: 2, delete them if you do not need them` |
 | `notify.not_shown` | `the desktop notification was not shown: notify-send not found in PATH` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
+| `watch.waiting` | `Watching work/projects/my-film, Ctrl+C ends it.` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |
 | `loudness.measured` | `loudness -14.1 LUFS, target -14 LUFS (default)` |
