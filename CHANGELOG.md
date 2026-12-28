@@ -52,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reels theme check` shows the contrast of the text and background colors of the brand theme and warns about the pairs that are hard to read.
 - `reels theme show` prints the values of the current brand theme and `reels theme export <file>` saves it to a file that `theme import` reads.
 - A `watermark` entry in the brand theme puts a picture in a corner of every text film and animated film, with its corner, size and opacity.
+- `reels watch <project>` checks a project and saves its review sheet again after each saved change. It takes the options of `reels frames`, keeps the browser open between the sheets of a `motion.json` film, and ends with Ctrl+C.
 
 ### Fixed
 
