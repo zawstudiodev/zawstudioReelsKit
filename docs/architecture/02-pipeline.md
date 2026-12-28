@@ -21,6 +21,7 @@ flowchart LR
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
 | `reels check --all` | configuration | checks every project in `work/projects`, one line for each with its first problem, and ends with `1` when one fails |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
+| `reels lint <folder>` | page files | [finds code that can give another picture](#unsafe-code-in-a-film-page) with file and line |
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
@@ -783,6 +784,24 @@ A scene lasts as long as its text takes to read at the [reading speed of caption
 The text stands in the middle and is broken into lines. The font is the first font of the [brand theme](09-store-assets.md#brand-theme),
 or else the first font file in `work/assets/fonts`. Without any, add one and name it as `font` in `data/film.json`.
 A very long paragraph can be too tall for the frame, then `reels check` says so and you split it with an empty line.
+
+## Unsafe code in a film page
+
+Workers draw the frames of an animated film in any order, so a picture may depend only on the time of the film. `reels lint <folder>` reads the HTML, CSS and JavaScript files in the folder of the page and prints every unsafe line with what to use instead. `reels check` prints the same lines as `[WARN]`.
+
+| It finds | Use instead |
+|---|---|
+| `Math.random()`, `crypto.getRandomValues()`, `crypto.randomUUID()` | `random(seed)` from `motion.js` |
+| `Date.now()`, `new Date()` without a date, `performance.now()` | the time that `update(t)` gets, or a written date |
+| `setTimeout()`, `setInterval()`, `requestAnimationFrame()` | the time that `update(t)` gets |
+| a CSS `transition` with a duration | a CSS animation or `tween()` |
+| `.play()`, `autoplay` | `clip()` and `cue()` |
+| a GIF | a still picture or a video clip |
+| a picture, font or script from the internet | a file in the project |
+
+To accept one line, write `reels-allow` in a comment on it or on the line above, for example `// reels-allow: only for the preview in a browser`. The check reads text and does not run the page: it can miss code that hides these names, and it does not read files outside the folder of the page.
+
+A render also freezes what it can: `Math.random()` starts from the same seed on every page, and `Date` shows 1 January 2026, 12:00 UTC. This makes values that a page draws once while it loads the same in every run. It does not help `Math.random()` inside `update(t)`, whose numbers depend on the order of the frames.
 
 ## `data/film.json`
 

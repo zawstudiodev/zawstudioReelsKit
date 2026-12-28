@@ -1082,6 +1082,8 @@ CATALOGUE = (
     ("doctor.packages", r"^packages: "),
     ("doctor.chromium", r"^chromium: "),
     ("doctor.hyperframes", r"^hyperframes: "),
+    ("lint.unsafe", r"^(?P<file>[^\n]+?):\d+: unsafe in a film: "),
+    ("lint.clean", r"^the film page has no unsafe code$"),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
     ("doctor.engines", r"^ready engines: "),

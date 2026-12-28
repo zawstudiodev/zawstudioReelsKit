@@ -22,6 +22,7 @@ from reelskit.motion.page import font_files
 from reelskit.project import captions, cut_list, params, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
+from reelskit.project.page_lint import page_findings
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
 from reelskit.standards import (
     FRAME_RATES,
@@ -270,6 +271,7 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
+    notes += page_findings(project_dir) or []
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec) + _source_notes(project_dir, spec)]
     return (
