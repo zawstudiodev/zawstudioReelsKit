@@ -75,7 +75,7 @@ The limits come from [WCAG 2.2, success criterion 2.3.1](https://www.w3.org/TR/W
 ### Softening
 
 The best repair is in the film: fewer, smaller, slower or weaker flashes. `--soften` offers a quick one. It asks first, or takes `--yes` as the answer, and writes `<file>.softened.mp4`, for example `my-film.mp4.softened.mp4`, next to the film with the [`photosensitivity`](https://ffmpeg.org/ffmpeg-filters.html#photosensitivity) filter of ffmpeg.
-The film itself never changes. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
+The film itself never changes. The copy of an HEVC or AV1 film has the same format, and any other film gives H.264. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
 The filter mixes neighbouring frames, so a strobe turns into an almost still gray picture and text in it loses contrast. Watch the whole copy before you publish it.
 
 ## Quiet output
