@@ -200,7 +200,7 @@ reels check work/projects/my-film --json
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `completion` | `script` with the text to save |
 | `profiles`, `skills list` | their tables as objects |
-| `captions`, `assets`, `frames`, `watch`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version` |
+| `captions`, `assets`, `frames`, `watch`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version`. `cover` with several moments gives `covers` with `at_s`, `file`, `contrast`, `edge_px`, `cut_by_grid` and `small_texts`, the last two null when the text cannot be measured |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
 
@@ -430,6 +430,14 @@ A new command needs no code for this, because every message that it prints with 
 | `platform.outdated` | `` the limits of the platform facebook were read on 2026-12-25, more than six months ago, and can be out of date: update reelskit or compare them with the sources in `reels profiles` `` |
 | `output.folder` | `cannot save to out, it is a folder: give --out a file name that ends with .mp4` |
 | `cover.suggested` | `saved cover suggestions at 1.25, 3.5 s, best first: work/projects/my-film/out/cover_suggestions.png` |
+| `cover.grid_cut` | `at 4.5 s, scene 2 falls outside the 3:4 profile grid` |
+| `cover.small_text` | `at 4.5 s the text of scene 2 is about 5 px high in a profile tile, hard to read` |
+| `cover.low_contrast` | `at 4.5 s the picture has little contrast` |
+| `cover.soft` | `at 4.5 s the picture is soft, look for a sharper moment` |
+| `cover.unmeasured` | `at 4.5 s the text cannot be measured, look at the small tile yourself` |
+| `cover.full` | `saved the full cover at 4.5 s, 1080p (1080 x 1920): work/projects/my-film/out/cover.at-4.5s.png` |
+| `cover.compared` | `saved the cover comparison: work/projects/my-film/out/cover_compare.png` |
+| `cover.too_many` | `compare at most 6 covers at once` |
 | `cover.option` | `--suggest saves a sheet of moments, use --grid and --size together with --at` |
 | `output.file_type` | `--out must end with .mp4, not 'film.mov'` |
 | `output.locked` | `cannot replace out/my-film.mp4: close the program that has it open, remove its write protection or choose another --out` |

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
+from reelskit.delivery import cover_compare
 from reelskit.film.providers import FfmpegProvider
 from reelskit.motion.safe_area import Moment, TextBox
 from support import scene, touch
@@ -52,6 +53,20 @@ class TextFilmCoverTests(CoverTestCase):
         self.write(scenes=[scene(end=4, y=300)], size=[1920, 1080])
         self.run_film("cover", "--at", "1", "--platform", "pinterest")
         self.assertTrue((OUT / "cover.9x16.pinterest.png").is_file())
+
+    def test_several_moments_are_compared_and_text_cut_by_the_grid_is_named(self) -> None:
+        look = cover_compare.Look(200, 2)
+        with (
+            patch.object(cover_compare, "measure", return_value=look),
+            patch.object(cover_compare, "save_sheet") as sheet,
+        ):
+            output = self.run_film("cover", "--at", "1", "3")
+        self.assertIn("at 1 s, scene 1 falls outside the 3:4 profile grid", output)
+        self.assertEqual(output.count("falls outside"), 1)
+        self.assertEqual(sheet.call_args.args[1:], ([1.0, 3.0], sheet.call_args.args[2]))
+        self.assertEqual(sheet.call_args.args[2].name, "cover_compare.png")
+        self.assertTrue((OUT / "cover.at-1s.png").is_file())
+        self.assertTrue((OUT / "cover.at-3s.png").is_file())
 
 
 class AnimatedFilmCoverTests(CoverTestCase):

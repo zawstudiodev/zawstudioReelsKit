@@ -1,0 +1,1 @@
+`reels cover --at` takes several moments: it saves each cover, puts them side by side as profiles show them and warns about text that the 3:4 grid cuts, small text and weak pictures. `--source` draws a cover from a separate film file.

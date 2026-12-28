@@ -162,6 +162,14 @@ def caption_problems(spec: FilmSpec, root: Path, platform: Platform | None = Non
     return problems + _layout_problems(style, items, font, spec.ratio, platform)
 
 
+def shown_captions(spec: FilmSpec, root: Path, second: float) -> list[tuple[Element, float]]:
+    """Return the box and the letter height of each caption that shows at ``second``."""
+    if spec.captions is None or spec.composition is not None:
+        return []
+    items, _ = _load(spec.captions.file, root)
+    return [(element, spec.captions.size) for element in _elements(spec.captions, items, None, spec.ratio, second)]
+
+
 def covered_captions(spec: FilmSpec, root: Path, platform: Platform, second: float | None = None) -> list[str]:
     """List captions under the interface of a platform, all of them or only the ones that show at ``second``.
 

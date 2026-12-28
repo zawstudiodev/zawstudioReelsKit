@@ -52,6 +52,7 @@ flowchart LR
 | `reels batch <folder> offers.csv` | render | renders [one film for each row](#many-films-from-a-table) of a table to `out/offers/`; a second run renders only what changed |
 | `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, restores one with `--restore`, and removes old versions after a question |
 | `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows; `--platform tiktok` makes the [cover of one platform](#cover-of-one-platform) |
+| `reels cover <folder> --at 1.2 4.5 9` | publishing | [compares up to 6 covers](#compare-several-covers) on one sheet and checks each |
 | `reels cover <folder> --suggest` | publishing | saves `out/cover_suggestions.png` with up to 6 sharp, bright moments and their times, best first. It compares 24 moments spread over the film, so look at them and pass one to `--at` |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
@@ -695,6 +696,22 @@ The code at the end keeps films apart whose values look the same in a file name,
 `reels cover <folder> --at 2.5 --platform tiktok` draws the cover in the size for this platform and saves it as `out/cover.tiktok.png`. The shape is the one of `--ratio`, else the one of the project when the platform takes it, else the first shape that the platform asks for. The named places of a text film move with the [covered zones](13-render-settings.md#covered-zones) of the platform.
 
 After the picture is saved, the command names every text of this moment that the platform covers or that leaves the side margins. An animated film is checked in the browser. The text of a composition is not checked. `reels export` does not use this file, it still looks for `out/cover.png`.
+
+## Compare several covers
+
+`reels cover <folder> --at 1.2 4.5 9` saves every cover in full, such as `out/cover.at-4.5s.png`, and one sheet, `out/cover_compare.png`. Each column of the sheet shows one cover three times: the whole picture, the part that a 3:4 profile grid shows, and a small tile between grey ones, about as large as on a phone. `--grid` also saves the grid part of each cover as a file.
+
+Each cover is checked, and the command warns about:
+
+- text that the 3:4 grid cuts;
+- text lower than 8 px in a tile 130 px wide;
+- a picture with little contrast or soft edges in the grid part.
+
+The text boxes come from a text film, or from the page of an animated film in the browser. The text of a composition, or in a canvas or a picture, cannot be measured, and a warning says so. In an animated film the height of a text box stands for the size of its letters, so a text of several lines can pass although its letters are small. The checks are hints, look at the sheet yourself.
+
+To keep the one you choose, save it under its usual name: `reels cover <folder> --at 4.5` writes `out/cover.png`, which `reels export` uses.
+
+`--source <file>` draws from another file instead of the film, for a cover page or scene that the film does not show. Keep it in `data/`, so that `reel.json` still applies: a text film as any `.json` file, such as `data/cover.json`, and an animated one with a name that ends with `motion.json`, such as `data/cover.motion.json`.
 
 ## Many films from a table
 

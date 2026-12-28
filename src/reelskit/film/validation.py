@@ -224,16 +224,22 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
     return problems + caption_problems(spec, root, platform)
 
 
-def covered_at(spec: FilmSpec, root: Path, platform: Platform, second: float) -> list[str]:
-    """Name the texts and captions of one moment that the interface of the platform covers, or the margins cut."""
+def shown_texts(spec: FilmSpec, root: Path, second: float) -> list[tuple[Element, float]]:
+    """Return the box and the letter height of each text of the scenes that shows at ``second``."""
     fonts = _load_fonts(spec, root)
-    elements: list[Element] = []
+    texts: list[tuple[Element, float]] = []
     for name, block in spec.blocks.items():
         if block.start <= second < block.end and _has_valid_size(block):
             width = max(line_widths(block, fonts[block.font or spec.font]))
             x, y = block.left(width, spec.ratio.width) - block.reach, block.top - block.reach
             size = width + 2 * block.reach, block.height + 2 * block.reach
-            elements.append(Element(name=name, x=x, width=size[0], y=y, height=size[1]))
+            texts.append((Element(name=name, x=x, width=size[0], y=y, height=size[1]), block.size))
+    return texts
+
+
+def covered_at(spec: FilmSpec, root: Path, platform: Platform, second: float) -> list[str]:
+    """Name the texts and captions of one moment that the interface of the platform covers, or the margins cut."""
+    elements = [box for box, _ in shown_texts(spec, root, second)]
     found = violations(elements, ratio=spec.ratio, platform=platform) + covered(elements, platform, spec.ratio)
     return found + covered_captions(spec, root, platform, second)
 

@@ -22,7 +22,7 @@ MEASURED_WIDTH = 540
 TEXT_SIZE, LINE, MARGIN = 28, 36, 10
 INK = "#202020"
 LOOKS = "looks.txt"
-_VALUE = re.compile(r"^lavfi\.(?:signalstats\.)?(YAVG|blur)=(\S+)$", re.MULTILINE)
+_VALUE = re.compile(r"^lavfi\.(?:signalstats\.)?(YAVG|YMIN|YMAX|blur)=(\S+)$", re.MULTILINE)
 
 
 class Look(NamedTuple):
@@ -42,13 +42,14 @@ def time_of_frame(frame: int, fps: int) -> float:
     return math.ceil(round(frame / fps * 1000, 6)) / 1000
 
 
-def parse_looks(printed: str) -> list[Look]:
+def parse_values(printed: str) -> list[dict[str, float]]:
     """Read what ffmpeg prints for every picture. A picture without edges has no width of edges or ``nan``."""
-    looks = []
-    for picture in re.split(r"^frame:", printed, flags=re.MULTILINE)[1:]:
-        values = {name: float(value) for name, value in _VALUE.findall(picture) if "nan" not in value}
-        looks.append(Look(values.get("YAVG", 0), values.get("blur") or math.inf))
-    return looks
+    pictures = re.split(r"^frame:", printed, flags=re.MULTILINE)[1:]
+    return [{name: float(value) for name, value in _VALUE.findall(text) if "nan" not in value} for text in pictures]
+
+
+def parse_looks(printed: str) -> list[Look]:
+    return [Look(values.get("YAVG", 0), values.get("blur") or math.inf) for values in parse_values(printed)]
 
 
 def best(looks: Sequence[Look]) -> list[int]:
