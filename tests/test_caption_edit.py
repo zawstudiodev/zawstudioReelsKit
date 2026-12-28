@@ -364,7 +364,7 @@ class CommandTests(unittest.TestCase):
         Path("text.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nHi\n", encoding="utf-8")
         for options, message in (
             (("--from", "3", "--merge", "1"), "--from needs --shift or --scale"),
-            (("--dry-run",), "--dry-run needs --shift, --scale or --merge"),
+            (("--dry-run",), "--dry-run needs --shift, --scale, --merge or --wrap"),
             (("text.srt", "--shift", "1"), "import text.srt first without them"),
             (("--replace", "--merge", "1"), "--replace belongs to an import"),
         ):
@@ -390,3 +390,67 @@ class CommandTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     self.captions(option, text)
                 self.assertIn(message, self.errors.getvalue())
+
+
+class WrapTests(unittest.TestCase):
+    def lines(self, text: str, width: int = 20) -> list[str]:
+        result = edited([{"start": 0, "end": 30, "text": text}], width=width)
+        return [value["text"] for value in values(result)]
+
+    def test_a_long_line_becomes_two_lines_of_similar_length(self) -> None:
+        self.assertEqual(
+            self.lines("Every film gets a cover and a post text", 24), ["Every film gets\na cover and a post text"]
+        )
+
+    def test_a_one_letter_word_moves_to_the_next_line(self) -> None:
+        self.assertEqual(self.lines("Kawa z mlekiem i cukrem", 14), ["Kawa z mlekiem\ni cukrem"])
+        self.assertEqual(self.lines("Kupisz to u nas w sklepie", 16), ["Kupisz to\nu nas w sklepie"])
+
+    def test_short_lines_that_end_with_one_letter_are_wrapped_again(self) -> None:
+        self.assertEqual(self.lines("Teraz i\nzawsze"), ["Teraz i zawsze"])
+
+    def test_captions_within_the_limits_keep_their_lines(self) -> None:
+        self.assertEqual(self.lines("One\ntwo words here"), ["One\ntwo words here"])
+
+    def test_a_caption_too_long_for_two_lines_is_split_and_shares_the_time(self) -> None:
+        text = "one two three four five six seven eight nine ten"
+        result = edited([{"start": 2, "end": 8, "text": text, "speaker": "a"}], width=12)
+        pages = values(result)
+        self.assertEqual(" ".join(page["text"] for page in pages).split(), text.split())
+        self.assertGreater(len(pages), 1)
+        for page in pages:
+            lines = page["text"].splitlines()
+            self.assertLessEqual(len(lines), 2)
+            self.assertLessEqual(max(map(len, lines)), 12)
+            self.assertEqual(page["speaker"], "a")
+        self.assertEqual((pages[0]["start"], pages[-1]["end"]), (2, 8))
+        self.assertEqual([page["start"] for page in pages[1:]], [page["end"] for page in pages[:-1]])
+
+    def test_pages_start_with_their_first_word(self) -> None:
+        words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"]
+        item = {
+            "start": 0,
+            "end": 8,
+            "text": " ".join(words),
+            "words": [{"text": word, "start": number, "end": number + 0.5} for number, word in enumerate(words)],
+        }
+        pages = values(edited([item], width=12))
+        for page in pages:
+            self.assertEqual(page["start"], page["words"][0]["start"])
+            self.assertEqual([word["text"] for word in page["words"]], page["text"].split())
+
+    def test_a_new_speaker_keeps_the_caption_as_it_is(self) -> None:
+        text = "- Where did you put all of the boxes?\n- In the garage."
+        result = edited([{"start": 0, "end": 9, "text": text}], width=20)
+        self.assertEqual(values(result)[0]["text"], text)
+        self.assertIn("a new speaker starts inside it", result.notes[0])
+
+    def test_a_field_that_may_point_at_words_stops_a_split(self) -> None:
+        item = {"start": 0, "end": 9, "text": "one two three four five six seven", "marks": [1]}
+        result = edited([item], width=10)
+        self.assertEqual(values(result), [item])
+        self.assertIn("its field marks", result.notes[0])
+
+    def test_a_word_longer_than_the_width_is_named(self) -> None:
+        result = edited([{"start": 0, "end": 9, "text": "a konstantynopolitańczykowianeczka"}], width=20)
+        self.assertIn("longer than 20 characters", result.notes[0])

@@ -7,6 +7,7 @@ from pathlib import Path
 from reelskit.cli import console
 from reelskit.project import caption_edit
 from reelskit.project.config import caption_notes, film_length
+from reelskit.standards import CAPTION_LINE_LENGTH, MIN_WRAP_WIDTH
 
 HEADERS = ("caption", "old time", "new time", "text")
 SHOWN_LINES = 10
@@ -36,20 +37,30 @@ def _above_zero(text: str) -> float:
     return value
 
 
+def _width(value: str) -> int:
+    if not value.isdecimal() or int(value) < MIN_WRAP_WIDTH:
+        raise argparse.ArgumentTypeError(f"must be {MIN_WRAP_WIDTH} or more characters, not '{value}'")
+    return int(value)
+
+
 def requested(args: argparse.Namespace) -> bool:
-    return args.dry_run or any(value is not None for value in (args.shift, args.scale, args.start, args.merge))
+    return args.dry_run or any(
+        value is not None for value in (args.shift, args.scale, args.start, args.merge, args.wrap)
+    )
 
 
 def _refuse_wrong_options(args: argparse.Namespace) -> None:
     moves = args.shift is not None or args.scale is not None
     if args.start is not None and not moves:
         raise ValueError("--from needs --shift or --scale")
-    if not moves and args.merge is None:
-        raise ValueError("--dry-run needs --shift, --scale or --merge")
+    if not moves and args.merge is None and args.wrap is None:
+        raise ValueError("--dry-run needs --shift, --scale, --merge or --wrap")
     if args.file is not None:
-        raise ValueError(f"--shift, --scale and --merge change saved captions: import {args.file} first without them")
+        raise ValueError(
+            f"--shift, --scale, --merge and --wrap change saved captions: import {args.file} first without them"
+        )
     if args.replace:
-        raise ValueError("--replace belongs to an import: --shift, --scale and --merge always save a backup")
+        raise ValueError("--replace belongs to an import: a change of saved captions always saves a backup")
 
 
 def _rest(count: int, limit: int | None) -> list[str]:
@@ -78,13 +89,13 @@ def run(args: argparse.Namespace, target: Path) -> int:
     """Change the saved captions, or only show the whole change with ``--dry-run``."""
     _refuse_wrong_options(args)
     document = _load(target)
-    edit = caption_edit.Edit(args.shift or 0.0, args.scale or 1.0, args.start, args.merge)
+    edit = caption_edit.Edit(args.shift or 0.0, args.scale or 1.0, args.start, args.merge, args.wrap)
     result = caption_edit.apply(document, edit, film_length(args.project_dir))
     limit = None if args.dry_run else SHOWN_LINES
     _warn(result.notes, limit)
     if result.problems:
         return _report_problems(result.problems, args.start)
-    rows = caption_edit.changes(document, result.parts)
+    rows = caption_edit.changes(document, result.parts, args.wrap is not None)
     values = [dict(zip(("caption", "old_time", "new_time", "text"), row, strict=True)) for row in rows]
     console.provide(changes=values)
     if not rows:
@@ -92,7 +103,7 @@ def run(args: argparse.Namespace, target: Path) -> int:
     console.show("\n".join([console.table(HEADERS, rows[:limit]), *_rest(len(rows), limit)]), changes=values)
     _warn([f"result: {note}" for note in caption_notes(args.project_dir, result.captions)], limit)
     before, after = len(document["captions"]), len(result.parts)
-    change = f"{before} captions became {after}" if after < before else f"{len(rows)} of {before} captions changed"
+    change = f"{before} captions became {after}" if after != before else f"{len(rows)} of {before} captions changed"
     if args.dry_run:
         return console.report([], f"{change}, only shown and not saved")
     backup = caption_edit.save(target, document, result.parts)
@@ -105,4 +116,12 @@ def add_options(command: argparse.ArgumentParser) -> None:
     command.add_argument("--scale", type=_above_zero, metavar="FACTOR", help="stretch their times, 0.96 is faster")
     command.add_argument("--from", dest="start", type=_moment, metavar="SECOND", help="shift or scale from this moment")
     command.add_argument("--merge", type=_above_zero, metavar="SECONDS", help="join captions shorter than this time")
+    command.add_argument(
+        "--wrap",
+        type=_width,
+        nargs="?",
+        const=CAPTION_LINE_LENGTH,
+        metavar="CHARACTERS",
+        help=f"break long captions into two lines of this width, default {CAPTION_LINE_LENGTH}",
+    )
     command.add_argument("--dry-run", action="store_true", help="show the change of the captions and save nothing")

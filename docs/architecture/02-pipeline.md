@@ -36,7 +36,7 @@ flowchart LR
 | `reels cut <folder> --remove-silence` | footage | takes [long pauses](#long-pauses) out of the cut list, or makes the list from a recording; you read it before the next `reels cut` |
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
-| `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
+| `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--wrap` breaks long ones, `--dry-run` only shows the result |
 | `reels captions <folder> --export srt` | captions | saves the checked captions as a separate SRT, WebVTT, ASS or text file in `out/` |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
@@ -1241,7 +1241,8 @@ A steady picture needs room at the edges, so the clip is enlarged just enough th
 
 The captions are drawn last, over the scenes and the logo, in the frames from `start` up to, but not including, `end`. `reels frames` and `reels cover` show them too.
 Every caption starts at `y`, and each further line of it stands 1.2 × `size` lower. All lines are centered.
-The kit does not wrap a long line. Put a line break in the text of the caption, in `captions.json` or in the file that you import.
+The kit does not wrap a long line while it draws. Put a line break in the text of the caption, in `captions.json` or in the file that you import, or run
+[`reels captions <folder> --wrap`](#wrap-long-captions).
 A text film shows a whole caption at once, so it checks the word times in `words` but does not use them.
 A box is wider than its line by 0.35 × `size` on each side, and it adds 0.15 × `size` above and below the caption.
 
@@ -1818,6 +1819,25 @@ Fields that the kit does not know, such as `speaker`, stay in the file, although
 The kit does not hear who speaks. `Anna:` does not stop it either, because a sentence can start in the same way: "Remember: check the chain".
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
+
+### Wrap long captions
+
+```sh
+reels captions work/projects/launch --wrap --dry-run
+reels captions work/projects/launch --wrap 32
+```
+
+`--wrap` breaks every caption that has more than two lines, a line longer than 42 characters, or a line that ends with a one-letter word such as `i`, `w` or `a`.
+`--wrap 32` sets another width, at least 10 characters. Captions within these limits keep your line breaks.
+
+- The two lines are as equal in length as possible. A one-letter word goes to the next line.
+- A caption that does not fit in two lines becomes several captions, as few as possible. With `words` each one starts with its first word, without them they
+  share the time by their number of characters. Other fields such as `speaker` are copied to each of them.
+- A caption in which a new speaker starts is left as it is and named, and so is one with a field that holds a list or an object and needs more captions.
+- A word longer than the width stays whole on its line.
+
+The table shows the new lines with ` / ` between them. The reading speed is checked again for the new captions, and the old file is kept as with the options above.
+`--wrap` works after `--scale`, `--shift` and `--merge` in one command.
 
 ## Progress in an animated film
 

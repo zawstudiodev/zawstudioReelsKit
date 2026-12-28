@@ -40,7 +40,7 @@ CATALOGUE = (
         (
             r"^(--(provider|workers|yes) works only with .+|--limit and --yes work only together with --snap"
             r"|--version works alone or with --note, .+|--(keep|stems) saves only the whole film, .+|--(from"
-            r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
+            r"|dry-run) needs --shift.+|--shift, --scale, --merge and --wrap change saved captions: .+"
             r"|--replace belongs to an import: .+|--model, --language and --yes work only with --from-audio, .+"
             r"|--from-audio works alone: .+|--zones works only with the sheet, .+)$"
         ),
@@ -645,6 +645,7 @@ CATALOGUE = (
     ("captions.reversed", rf"^{_CAPTION}ends before it starts$"),
     ("captions.overlap", rf"^{_CAPTION}overlaps caption \d+, \S+ is its end$"),
     ("captions.too_fast", rf"^{_CAPTION}\d+ characters in \S+ s, readers need \S+ s$"),
+    ("captions.not_wrapped", r"^captions? \d+( to \d+)?: (not wrapped, |not split, |the word '.*' is longer than )"),
     ("captions.still_short", r"^captions? \d+( to \d+)?: still \S+ s long, .+$"),
     ("captions.result", r"^result: .+$"),
     ("captions.more", r"^and \d+ more$"),

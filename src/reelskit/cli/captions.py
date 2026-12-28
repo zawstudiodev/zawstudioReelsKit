@@ -74,7 +74,7 @@ def _captions(args: argparse.Namespace) -> int:
     if args.export and (args.file is not None or args.from_audio is not None):
         raise ValueError("--export uses saved captions, omit the input file and --from-audio")
     if args.export and caption_edit.requested(args):
-        raise ValueError("--export cannot be used with --shift, --scale or --merge, change the captions first")
+        raise ValueError("--export cannot be used with --shift, --scale, --merge or --wrap, change the captions first")
     data = args.project_dir / "data"
     if not data.is_dir():
         raise FileNotFoundError(f"no such project: {args.project_dir}")

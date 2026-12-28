@@ -505,6 +505,7 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.reversed` | `caption 2 (0:04.000 to 0:02.000): ends before it starts` |
 | `captions.overlap` | `caption 2 (0:01.000 to 0:04.000): overlaps caption 1, 0:02.000 is its end` |
 | `captions.too_fast` | `captions.json: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
+| `captions.not_wrapped` | `caption 4: not wrapped, a new speaker starts inside it: split it yourself` |
 | `captions.still_short` | `caption 2: still 0.4 s long, not joined with caption 1 (a new speaker starts there)` |
 | `captions.result` | `result: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
 | `captions.more` | `and 12 more` |
