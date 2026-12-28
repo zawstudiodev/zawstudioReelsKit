@@ -2435,6 +2435,22 @@ A cue after the end of the film gives a warning too.
 
 `reels frames` writes the cues [under its pictures](#review-sheet), and `reels wave` shows them in a row under the sound.
 
+## Music from a MIDI file
+
+A `score.py` can play a melody that you export from any music program:
+
+```python
+from pathlib import Path
+
+from reelskit.sound import midi
+
+def compose():
+    tune = midi.read(Path(__file__).with_name("tune.mid"))
+    return midi.play(tune)
+```
+
+`read` takes format 0 or 1 and follows every change of the tempo. It returns `notes` (time, length, pitch, strength, channel), `beats`, `bars` and `duration` in seconds, so scenes can follow them. A damaged file is refused with the byte where the problem is. `play` gives the channels a piano, a bass, a bell and a plucked string in turn and plays channel 9 as drums. Choose your own with `midi.play(tune, {0: instruments.choir})`. Instrument numbers, pedals, pitch bend and volume changes in the file are not used.
+
 ## Instruments and effects for score.py
 
 `reelskit.sound.instruments` and `reelskit.sound.processing` add sounds to the basic ones of `reelskit.sound.synth`. They are made only when a `score.py` calls them, so the sound of other films does not change.
