@@ -337,6 +337,16 @@ A new command needs no code for this, because every message that it prints with 
 | `share.address` | `found no address in a home network, connect to one or give its address with --address` |
 | `share.no_film` | `there is no film in work/projects/my-film/out, render one first` |
 | `share.stopped` | `the server stopped` |
+| `results.no_work` | `there is no work folder here, run reels in the folder of your workspace` |
+| `results.column_form` | `--column takes NAME=HEADER, where NAME is one of: title, link, views, watch, shares` |
+| `results.column_unknown` | `--column shares=Nope names a column that stats.csv does not have` |
+| `results.no_views` | `found no column with the views in stats.csv, name it with --column views=HEADER` |
+| `results.no_name` | `found no column with the title or the link in stats.csv, name one with --column title=HEADER` |
+| `results.number` | `row 3 of stats.csv: 'many' is not a number of views` |
+| `results.empty` | `there is no video in stats.csv` |
+| `results.match_form` | `--match a=nothing must be TITLE=PROJECT or LINK=PROJECT with a project in work/projects` |
+| `results.match_video` | `--match b=my-film names a video that is not in the file` |
+| `results.imported` | `imported 4 videos, 3 with a project` |
 | `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |

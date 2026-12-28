@@ -30,6 +30,7 @@ flowchart LR
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
+| `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
@@ -2250,3 +2251,12 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 
 A firewall may ask whether Python may accept connections. Allow it for private networks only.
 
+## Results of published films
+
+`reels results import stats.csv` reads a CSV file that a platform exported. The columns can be separated by commas, semicolons or tabs. It needs the views and the title or the link of each video, and reads the average watch time and the shares when the file has them. It knows common English headers. `--column views=Seen` names another header; the names are `title`, `link`, `views`, `watch` and `shares`. The platform comes from the link, or from `--platform`.
+
+A video belongs to a project when its title is the name of the project folder in `work/projects`. When only a similar name exists, the command asks. `--match "Title or link=project"` answers without a question. A later import keeps the answer and replaces the numbers of the same video.
+
+`reels results` shows the views, the average watch time and the shares next to the length of the film, the time of its first text, the number of scenes and the tempo from `data/beats.json`. These facts come from the files of the project as they are now, so they can differ from the published film. A part that the files do not say shows as `-`; an animated film has no scene count or text time. The report never names a cause, and it says when fewer than 10 films have results.
+
+The numbers stay in `work/analytics/results.json`, which git ignores. Nothing is sent anywhere.

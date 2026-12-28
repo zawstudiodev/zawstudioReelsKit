@@ -175,6 +175,7 @@ reels render examples/animated-film
 | `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
 | `reels share-local PROJECT --lan` | shows the newest film on a phone in the same network |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
+| `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |
 | `reels unpack FILE` | restores a pack and checks every path and checksum first |
 | `reels approve <project>` | records your approval or rejection of a film in the local log |
 | `reels events` | shows the latest local events, of one project with `--project` |
