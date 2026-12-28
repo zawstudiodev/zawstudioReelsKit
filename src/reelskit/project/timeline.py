@@ -154,7 +154,7 @@ def _texts(spec: MotionSpec | FilmSpec, root: Path, data: Path, cues: Sequence[C
     file = root / own.file if own else data / captions.FILE_NAME
     texts = {
         "scenes": [Caption(block.start, block.end, block.text) for block in blocks],
-        "captions": captions.load(file) if file.is_file() else [],
+        "captions": list(map(captions.unmarked, captions.load(file))) if file.is_file() else [],
         "cues": [Caption(cue.at, cue.at + CUE_LENGTH_S, cue.sound) for cue in cues],
     }
     return {name: found for name, found in texts.items() if found}

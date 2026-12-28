@@ -50,12 +50,16 @@ class Change:
         """Return the top and bottom of all parts that move together. A logo or a clip counts only with its top."""
         own = self._own(scene)
         texts = [replace(block, ratios={}, **self._own(block)) for block in _texts(scene)]
-        parts = [(block.top, block.top + block.height) for block in texts if block.place is None]
+        parts = [
+            (block.top - block.reach, block.top + block.height + block.reach) for block in texts if block.place is None
+        ]
         if "boxes" not in own:
             inner = (box for box in scene.boxes if box.y > 0 and box.y + box.h < self.base.height)
             parts += [(box.y, box.y + box.h) for box in inner]
         if scene.logo and "logo" not in own:
             parts.append((scene.logo.y, scene.logo.y))
+        if "images" not in own:
+            parts += [(image.y, image.y) for image in scene.images]
         if scene.clip and scene.clip.y is not None:
             parts.append((scene.clip.y, scene.clip.y))
         return (min(top for top, _ in parts), max(bottom for _, bottom in parts)) if parts else None
@@ -104,6 +108,9 @@ class Change:
             moved = replace(moved, boxes=tuple(self._box(box, right, down) for box in scene.boxes))
         if scene.logo and "logo" not in own:
             moved = replace(moved, logo=replace(scene.logo, x=scene.logo.x + right, y=scene.logo.y + down))
+        if scene.images and "images" not in own:
+            images = tuple(replace(image, x=image.x + right, y=image.y + down) for image in scene.images)
+            moved = replace(moved, images=images)
         if scene.clip and scene.clip.y is not None:
             moved = replace(moved, clip=replace(scene.clip, y=scene.clip.y + down))
         return moved

@@ -106,6 +106,14 @@ visible => {
 
   const isSeen = ({ left, top, right, bottom }) => right - left >= 1 && bottom - top >= 1;
 
+  // While a wipe leaves less than a letter of a line, nothing can be read and the edge of the cover would be measured.
+  const isSliver = (whole, left, em) =>
+    ['width', 'height'].some((side) => {
+      const [from, to] = side === 'width' ? ['left', 'right'] : ['top', 'bottom'];
+      const rest = left[to] - left[from];
+      return rest < whole[to] - whole[from] - 0.5 && rest < (side === 'width' ? em : em / 2);
+    });
+
   const blockOf = (element) => {
     const { style } = look(element);
     const partOfLine = !leavesFlow(style) && (element.localName === 'span' || /^(inline|contents)/.test(style.display));
@@ -114,6 +122,25 @@ visible => {
 
   const place = (element) =>
     element === document.body ? '' : `${place(element.parentElement)}/${[...element.parentElement.children].indexOf(element)}`;
+
+  const swatch = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+  const hex = (color) => {
+    swatch.clearRect(0, 0, 1, 1);
+    swatch.fillStyle = color;
+    swatch.fillRect(0, 0, 1, 1);
+    return `#${Array.from(swatch.getImageData(0, 0, 1, 1).data, (value) => value.toString(16).padStart(2, '0')).join('')}`;
+  };
+  const paint = (element, style, opacity, box, size) => {
+    const stroked = parseFloat(style.webkitTextStrokeWidth) > 0;
+    return {
+      ...box,
+      color: hex(element.ownerSVGElement ? style.fill : style.webkitTextFillColor),
+      outline: stroked ? hex(style.webkitTextStrokeColor) : '',
+      size,
+      opacity,
+    };
+  };
+  const paints = new Map();
 
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
@@ -129,15 +156,25 @@ visible => {
       const matrix = paintedMatrix(element, line);
       if (Number.isNaN(matrix.a)) continue;
       const letters = trim(line, space, matrix);
-      const box = meet(isSeen(letters) ? letters : line, meet(overflow, inset));
-      if (!isSeen(meet(box, frame))) continue;
+      const whole = isSeen(letters) ? letters : line;
+      const box = meet(whole, meet(overflow, inset));
+      const em = parseFloat(style.fontSize) * Math.hypot(matrix.c, matrix.d);
+      if (!isSeen(meet(box, frame)) || isSliver(whole, meet(whole, inset), em)) continue;
       const block = blockOf(element);
-      blocks.set(block, blocks.has(block) ? join(blocks.get(block), box) : box);
+      const known = blocks.get(block) ?? { box, size: Infinity, fine: true };
+      const fine = element.closest('[data-fine-print]') !== null;
+      const smallest = fine ? known.size : Math.min(known.size, em);
+      blocks.set(block, { box: join(known.box, box), size: smallest, fine: known.fine && fine });
+      if (!paints.has(block)) paints.set(block, []);
+      paints.get(block).push(paint(element, style, opacity, meet(box, frame), em));
     }
   }
-  const boxes = Array.from(blocks, ([block, box]) => ({
+  const boxes = Array.from(blocks, ([block, { box, size, fine }]) => ({
     ...box,
+    size: fine ? 0 : size,
+    fine,
     element: place(block),
+    parts: paints.get(block),
     text: (block.innerText ?? block.textContent).replace(/\s+/g, ' ').trim(),
   }));
   const isUnread = (element) => (element.localName === 'iframe' || element.shadowRoot) && !element.closest('[data-decor]');

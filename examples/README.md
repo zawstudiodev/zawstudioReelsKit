@@ -1,11 +1,12 @@
 # Examples
 
-Two finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
+Finished films to learn from. Run the commands from the main folder of the repository, after the [installation](../README.md#install).
 
 | Example | Engine | What it shows |
 |---|---|---|
 | [text-film](text-film/) | `ffmpeg` | scenes, fades, colored backgrounds and captions from JSON files, without any code |
 | [animated-film](animated-film/) | `motion` | five animated scenes cut to the beat, music written in Python and highlighted captions |
+| [logo-draw](logo-draw/) | `motion` | an SVG logo that draws itself, an icon that morphs and a dot that follows a line |
 
 ```sh
 reels render examples/text-film

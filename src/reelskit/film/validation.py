@@ -6,13 +6,15 @@ from itertools import combinations, product
 from pathlib import Path
 
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
+from reelskit.film import animation, images, transitions
 from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
 from reelskit.film.clips import clip_problems
+from reelskit.film.effects import is_hex_color
 from reelskit.film.font import Font, FontError, describe, load_font, readable_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
-from reelskit.film.scene import Logo, Scene, is_hex_color
+from reelskit.film.scene import Logo, Scene
 from reelskit.film.spec import MUSIC, VOICE, FilmSpec
 from reelskit.film.track_checks import track_problems
 from reelskit.film.tracks import all_tracks
@@ -21,10 +23,13 @@ from reelskit.project.margins import Element, covered, violations
 from reelskit.standards import (
     DEFAULT_FADE_S,
     FRAME_RATES,
+    LARGE_TEXT_PX,
     MAX_DUCK_DB,
     MAX_DURATION_S,
     MAX_TEXT_SIZE,
     MIN_DURATION_S,
+    MIN_LARGE_TEXT_CONTRAST,
+    MIN_TEXT_CONTRAST,
     MIN_TEXT_SIZE,
 )
 
@@ -48,7 +53,7 @@ def _composition_problems(spec: FilmSpec, page: Path) -> list[str]:
         problems.append(f"composition needs the provider '{HYPERFRAMES}', not '{spec.provider}'")
     if page.suffix.lower() != ".html" or not page.is_file():
         problems.append(f"missing composition: {spec.composition} (give the path to its HTML file)")
-    media = ("scenes", "logo", "audio", "voice", "music", "tracks", "captions", "params")
+    media = ("scenes", "logo", "audio", "voice", "music", "tracks", "captions", "progress", "params")
     if unused := [name for name in media if getattr(spec, name)]:
         problems.append(f"{', '.join(unused)}: not used with a composition, put them in its HTML file")
     return problems
@@ -60,8 +65,11 @@ def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
         problems.append(f"the provider '{HYPERFRAMES}' needs a composition, the path to its HTML file")
     elif not spec.scenes:
         problems.append("scenes is empty, add at least one scene")
-    if not is_hex_color(spec.background):
+    if isinstance(spec.background, str) and not is_hex_color(spec.background):
         problems.append(f"invalid background color: {spec.background}")
+    for file in dict.fromkeys(look.file for look in spec.backgrounds.values() if look.file):
+        if not (root / file).is_file():
+            problems.append(f"missing background file: {file} (put it in work/assets/photos or videos)")
     for font in spec.fonts:
         if not (root / font).is_file():
             problems.append(f"missing font file: {font} (put it in work/assets/fonts)")
@@ -119,7 +127,29 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec, picture: tuple[int
     return problems
 
 
-def _load_fonts(spec: FilmSpec, root: Path) -> dict[str, Font | None]:
+def _image_problems(index: int, scene: Scene, spec: FilmSpec, root: Path) -> list[str]:
+    """Name each picture that is missing, or whose turned box leaves the frame. A shadow may leave it."""
+    width, height = spec.ratio.layout
+    problems: list[str] = []
+    for image in scene.images:
+        if not (root / image.file).is_file():
+            problems.append(f"missing picture file: {image.file} (put it in work/assets/photos)")
+            continue
+        picture = picture_size(root / image.file)
+        tall = scaled_height(picture, image.w) if picture else None
+        across, down = images.size(image, picture, tall)
+        middle_x, middle_y = image.x + image.w / 2, image.y + (tall or 1) / 2
+        inside_x = middle_x - across / 2 >= -0.5 and middle_x + across / 2 <= width + 0.5
+        inside_y = middle_y - down / 2 >= -0.5 and middle_y + down / 2 <= height + 0.5
+        if not (inside_x and inside_y):
+            shape = f"{image.w} px wide" if tall is None else f"{image.w} x {tall} px"
+            turned = f", turned by {image.rotate:g} degrees" if image.rotate else ""
+            place = f"{shape} at x {image.x} and y {image.y}{turned}, the frame is {width} x {height} px"
+            problems.append(f"the picture {image.file} in scene {index} leaves the frame: {place}")
+    return problems
+
+
+def load_fonts(spec: FilmSpec, root: Path) -> dict[str, Font | None]:
     """Read each font of the film once. A font that cannot be read is None, and ``font_notes`` names it."""
     return {name: readable_font(root / name) for name in spec.fonts}
 
@@ -156,15 +186,42 @@ def _range_problems(block: Scene, ratio: Ratio) -> list[str]:
     size = block.size if _has_valid_size(block) else MIN_TEXT_SIZE
     if size != block.size:
         problems.append(f"size is {block.size}, it must be from {MIN_TEXT_SIZE} to {MAX_TEXT_SIZE} px")
-    height = replace(block, size=size).height
-    lowest = ratio.height - height
-    if lowest < 0:
+    height, reach = replace(block, size=size).height, block.reach
+    lowest = ratio.height - height - reach
+    if lowest < reach:
         problems.append(f"the text is {height} px high, more than the frame, use fewer lines or a smaller size")
-    elif not 0 <= block.top <= lowest:
-        problems.append(f"y is {block.top}, it must be from 0 to {lowest} px to keep the whole text in the frame")
+    elif not reach <= block.top <= lowest:
+        problems.append(f"y is {block.top}, it must be from {reach} to {lowest} px to keep the whole text in the frame")
     length = round(block.end - block.start, 6)
     if not 0 <= block.fade_s <= length and block.fade_s != DEFAULT_FADE_S:
         problems.append(f"fade_s is {block.fade_s:g}, it must be from 0 to {length:g} s, the time of the text")
+    return problems
+
+
+def _progress_problems(spec: FilmSpec, root: Path, platform: Platform | None) -> list[str]:
+    """Refuse a progress without a scene to count, outside the frame or over a text."""
+    if (progress := spec.progress) is None:
+        return []
+    steps = progress.steps(spec.scenes)
+    if not steps:
+        return [f"progress: skip_first and skip_last leave none of the {len(spec.scenes)} scenes to count"]
+    if problems := progress.size_problems(spec.ratio):
+        return problems
+    assert progress.y is not None and progress.width is not None
+    x = (spec.ratio.width - progress.width) / 2
+    element = Element(name="progress", x=x, width=progress.width, y=progress.y, height=progress.height)
+    problems = violations([element], ratio=spec.ratio, platform=platform)
+    problems += covered([element], platform, spec.ratio) if platform else []
+    fonts = load_fonts(spec, root)
+    taken = Area(x, progress.y, progress.width, progress.height)
+    start, end = steps[0].start, max(step.end for step in steps)
+    for name, block in (spec.blocks | caption_blocks(spec, root)).items():
+        if max(block.start, start) >= min(block.end, end) or not _has_valid_size(block):
+            continue
+        areas = block.areas(line_widths(block, fonts.get(block.font or spec.font)), spec.ratio.width)
+        if any(area.meets(taken) for area in areas):
+            below = progress.y + progress.height + block.reach
+            problems.append(f"{name}: the text is under the progress, move it to y {below} or lower, or use place")
     return problems
 
 
@@ -176,30 +233,40 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
     problems = _shared_problems(spec)
     if spec.composition is not None:
         return problems + _composition_problems(spec, root / spec.composition)
-    fonts = _load_fonts(spec, root)
+    fonts = load_fonts(spec, root)
     problems += _text_problems(spec, root) + clip_problems(spec, root) + _character_problems(spec, fonts)
     picture = picture_size(root / spec.logo) if spec.logo is not None else None
     elements: list[Element] = []
     for index, scene in enumerate(spec.scenes, start=1):
-        problems += _scene_problems(index, scene, spec, picture)
+        problems += _scene_problems(index, scene, spec, picture) + _image_problems(index, scene, spec, root)
     for name, block in spec.blocks.items():
         problems += [f"{name}: {problem}" for problem in _range_problems(block, spec.ratio)]
         if _has_valid_size(block):
             width = max(line_widths(block, fonts[block.font or spec.font]))
-            elements.append(Element(name=name, x=block.left(width, spec.ratio.width), width=width))
+            x = block.left(width, spec.ratio.width) - block.reach
+            elements.append(Element(name=name, x=x, width=width + 2 * block.reach))
     problems += violations(elements, ratio=spec.ratio, platform=platform)
+    problems += transitions.problems(spec.scenes)
+    problems += _progress_problems(spec, root, platform)
     return problems + caption_problems(spec, root, platform)
+
+
+def shown_texts(spec: FilmSpec, root: Path, second: float) -> list[tuple[Element, float]]:
+    """Return the box and the letter height of each text of the scenes that shows at ``second``."""
+    fonts = load_fonts(spec, root)
+    texts: list[tuple[Element, float]] = []
+    for name, block in spec.blocks.items():
+        if block.start <= second < block.end and _has_valid_size(block):
+            width = max(line_widths(block, fonts[block.font or spec.font]))
+            x, y = block.left(width, spec.ratio.width) - block.reach, block.top - block.reach
+            size = width + 2 * block.reach, block.height + 2 * block.reach
+            texts.append((Element(name=name, x=x, width=size[0], y=y, height=size[1]), block.size))
+    return texts
 
 
 def covered_at(spec: FilmSpec, root: Path, platform: Platform, second: float) -> list[str]:
     """Name the texts and captions of one moment that the interface of the platform covers, or the margins cut."""
-    fonts = _load_fonts(spec, root)
-    elements: list[Element] = []
-    for name, block in spec.blocks.items():
-        if block.start <= second < block.end and _has_valid_size(block):
-            width = max(line_widths(block, fonts[block.font or spec.font]))
-            x = block.left(width, spec.ratio.width)
-            elements.append(Element(name=name, x=x, width=width, y=block.top, height=block.height))
+    elements = [box for box, _ in shown_texts(spec, root, second)]
     found = violations(elements, ratio=spec.ratio, platform=platform) + covered(elements, platform, spec.ratio)
     return found + covered_captions(spec, root, platform, second)
 
@@ -225,12 +292,101 @@ def _overlap_note(text: _Shown, others: Sequence[_Shown], advice: str) -> str:
     return f"{names}: the texts overlap from {start:g} to {end:g} s, {advice}"
 
 
+def _blend(color: str, opacity: float, under: str) -> str:
+    """Return the color that a see-through color shows over another one."""
+    mixed = (round(int(color[i : i + 2], 16) * opacity + int(under[i : i + 2], 16) * (1 - opacity)) for i in (1, 3, 5))
+    return "#" + "".join(f"{channel:02X}" for channel in mixed)
+
+
+def _behind(spec: FilmSpec, block: Scene) -> set[str] | None:
+    """Return the colors of the backgrounds while a text is shown, or None for a picture or a clip."""
+    own = [
+        scene.background
+        for scene in spec.scenes
+        if scene.background is not None and max(scene.start, block.start) < min(scene.end, block.end)
+    ]
+    colors: set[str] = set()
+    for look in own or [spec.background]:
+        if isinstance(look, str):
+            colors.add(look)
+        elif look.gradient is not None:
+            colors |= {_blend("#000000", look.dim, color) for color in look.gradient}
+        else:
+            return None
+    return colors
+
+
+def _backgrounds(spec: FilmSpec, block: Scene, areas: Sequence[Area]) -> set[str]:
+    """Return the colors behind the lines of a text: the background, or the boxes that lie on it."""
+    colors: set[str] = set()
+    for area in areas:
+        found = _behind(spec, block) or set()
+        for scene in spec.scenes:
+            if max(scene.start, block.start) >= min(scene.end, block.end):
+                continue
+            for box in scene.boxes:
+                if not area.meets(Area(box.x, box.y, box.w, box.h)):
+                    continue
+                inside = box.x <= area.left and box.y <= area.top
+                if inside and box.x + box.w >= area.left + area.width and box.y + box.h >= area.top + area.height:
+                    found = {box.color}
+                else:
+                    found.add(box.color)
+        colors |= found
+    return colors
+
+
+def _contrast_note(name: str, block: Scene, behind: set[str]) -> str | None:
+    needed = MIN_LARGE_TEXT_CONTRAST if block.size >= LARGE_TEXT_PX else MIN_TEXT_CONTRAST
+    if plate := block.plate:
+        behind = {_blend(plate.color, plate.opacity, color) for color in behind}
+    if outline := block.outline:
+        ringed = {_blend(outline.color, outline.opacity, color) for color in behind}
+        if min(theme.contrast(block.color, color) for color in ringed) >= needed:
+            return None
+    found = min(theme.contrast(block.color, color) for color in behind)
+    if found >= needed:
+        return None
+    if block.plate:
+        advice = "make its plate more opaque or change a color"
+    else:
+        color = max(("#000000", "#FFFFFF"), key=lambda shade: theme.contrast(block.color, shade))
+        advice = f'add a plate behind it, such as "plate": {{"color": "{color}"}}'
+    return f"{name}: the text has a contrast of {found:.1f}:1, it needs {needed:g}:1, {advice}"
+
+
+def reading_notes(spec: FilmSpec) -> list[str]:
+    """Name each animated text that is complete on screen for too short a time."""
+    notes = ((name, animation.reading_note(block)) for name, block in spec.blocks.items())
+    return [f"{name}: {note}" for name, note in notes if note]
+
+
+def contrast_notes(spec: FilmSpec, root: Path) -> list[str]:
+    """Name each text that is hard to read on the colors behind it. Over a clip the colors are not known."""
+    if isinstance(spec.background, str) and not is_hex_color(spec.background):
+        return []
+    fonts = load_fonts(spec, root)
+    notes: list[str] = []
+    for name, block in spec.blocks.items():
+        over_clip = any(
+            scene.clip and max(scene.start, block.start) < min(scene.end, block.end) for scene in spec.scenes
+        )
+        if over_clip or _behind(spec, block) is None or not _has_valid_size(block):
+            continue
+        areas = replace(block, plate=None, outline=None).areas(
+            line_widths(block, fonts[block.font or spec.font]), spec.ratio.width
+        )
+        if areas and (note := _contrast_note(name, block, _backgrounds(spec, block, areas))):
+            notes.append(note)
+    return notes
+
+
 def overlapping_texts(spec: FilmSpec, root: Path) -> list[str]:
     """Name each pair of texts that are on screen together and have lines that cross.
 
     One message for each text covers all captions, because they stand in the same place.
     """
-    fonts = _load_fonts(spec, root)
+    fonts = load_fonts(spec, root)
 
     def shown(blocks: Mapping[str, Scene]) -> list[_Shown]:
         return [

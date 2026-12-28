@@ -1,0 +1,112 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+#stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#stage.mirrored {
+  transform: scaleX(-1);
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  color: #ffd54a;
+}
+
+#view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+#view::before {
+  content: "\25B6";
+  position: absolute;
+  top: calc(35% - 0.6em);
+  left: 0.2rem;
+  color: #ffd54a;
+}
+
+#script {
+  position: absolute;
+  top: 35%;
+  right: 0;
+  left: 0;
+  padding: 0 1.6rem;
+  font-size: var(--size, 3rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: break-word;
+  will-change: transform;
+}
+
+#script p {
+  padding-bottom: 1em;
+  opacity: 0.5;
+}
+
+#script p.current {
+  opacity: 1;
+}
+
+#script p.silent {
+  color: #888;
+  font-style: italic;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.6rem;
+}
+
+button {
+  min-width: 3rem;
+  min-height: 3rem;
+  padding: 0 1rem;
+  border: 1px solid #555;
+  border-radius: 0.5rem;
+  background: #1a1a1a;
+  color: #fff;
+  font: inherit;
+}
+
+button[aria-pressed="true"] {
+  border-color: #ffd54a;
+  color: #ffd54a;
+}
+
+button:focus-visible {
+  outline: 3px solid #ffd54a;
+}

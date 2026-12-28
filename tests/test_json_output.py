@@ -203,7 +203,7 @@ class ForeignCommandTests(JsonTestCase):
         content = self.run_handler(handler)
         self.assertEqual([message["text"] for message in content["messages"]], ["a line without values"])
         self.assertEqual(content["files"], ["a.json"])
-        rows = [{"name": "tool", "ok": True, "message": "found", "fix": "", "optional": False}]
+        rows = [{"name": "tool", "ok": True, "message": "found", "fix": "", "optional": False, "allows": ""}]
         values = {"silence": None, "length": 1.5, "count": 2, "missing": None, "names": {"1": "żółw"}}
         self.assertEqual(content["data"], {"rows": rows, "file": "a.json"} | values)
 

@@ -1,0 +1,8 @@
+{
+  "description": "a heading with points that appear one by one",
+  "blocks": [
+    "title",
+    "list",
+    "ending"
+  ]
+}

@@ -3,11 +3,14 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
 from reelskit.project.backup import replace_file
+from reelskit.project.caption_marks import plain
+from reelskit.project.caption_snap import snap
+from reelskit.project.caption_wrap import starts_turn, wrap
 from reelskit.project.captions import (
     FILE_NAME,
     STREAM_GAP_S,
@@ -20,24 +23,26 @@ from reelskit.project.captions import (
     timing_problems,
 )
 from reelskit.schema import SCHEMA_FIELD, SpecError, build, read_object
-from reelskit.standards import CAPTION_LINE_LENGTH, MAX_CAPTION_LINES
+from reelskit.standards import CAPTION_LINE_LENGTH, CAPTION_SNAP_LIMIT_S, MAX_CAPTION_LINES
 
 TIME_DIGITS = 3
 PREVIEW_LENGTH = 40
 _OWN_FIELDS = {"start", "end", "text", "words"}
-_TURNS = ("-", "\N{EN DASH}", "\N{EM DASH}", ">>")
 
 type Values = dict[str, Any]
 
 
 @dataclass(frozen=True, slots=True)
 class Edit:
-    """What to do with the captions: scale the times from ``origin`` on, add ``shift``, then join the short ones."""
+    """What to do with the captions: scale from ``origin`` on, add ``shift``, join, wrap and snap to pauses."""
 
     shift: float = 0.0
     scale: float = 1.0
     origin: float | None = None
     shortest: float | None = None
+    width: int | None = None
+    pauses: tuple[tuple[float, float], ...] | None = None
+    limit: float = CAPTION_SNAP_LIMIT_S
 
     @property
     def moves(self) -> bool:
@@ -77,6 +82,7 @@ class Result:
     captions: list[Caption]
     problems: list[str]
     notes: list[str]
+    breaks: tuple[int, int, int] | None = None
 
 
 def _known(kind: type, values: Values) -> Values:
@@ -157,12 +163,6 @@ def _joined_text(earlier: str, later: str) -> str | None:
     return None
 
 
-def _starts_turn(text: str) -> bool:
-    """Tell if a text starts with a sign of a new speaker: a hyphen, ``>>`` or a name such as ``ANNA:``."""
-    name, colon, _ = text.partition(":")
-    return text.lstrip().startswith(_TURNS) or (colon != "" and name.isupper())
-
-
 def _separate_fields(earlier: Values, later: Values) -> list[str]:
     """List fields that one caption cannot hold for both. A list or an object may point at words, so it never fits."""
     names = sorted((earlier.keys() | later.keys()) - _OWN_FIELDS)
@@ -180,7 +180,7 @@ def _obstacle(earlier: Values, later: Values) -> str:
         return f"a pause of {pause:g} s is between them"
     if separate := _separate_fields(earlier, later):
         return f"one caption cannot hold the {separate[0]} of both"
-    if _starts_turn(later["text"]):
+    if starts_turn(later["text"]):
         return "a new speaker starts there"
     if bool(earlier.get("words")) != bool(later.get("words")):
         return "only one of them has word times"
@@ -198,7 +198,7 @@ def _join(earlier: Part, later: Part) -> Part:
 
 
 def _too_fast(part: Part, speed: int) -> str:
-    length = len(part.values["text"])
+    length = len(plain(part.values["text"]))
     if length <= speed * part.length:
         return ""
     return f"together {length} characters in {part.length:.1f} s, readers need {length / speed:.1f} s"
@@ -258,25 +258,61 @@ def _checked(parts: list[Part], notes: list[str], duration: float | None) -> Res
     return Result(parts, captions, text_problems(captions) + timing_problems(captions, duration), notes)
 
 
+def _wrapped(parts: list[Part], width: int) -> tuple[list[Part], list[str]]:
+    result: list[Part] = []
+    notes: list[str] = []
+    for part in parts:
+        pages, note = wrap(part.values, width)
+        result += [Part(part.first, part.last, page) for page in pages]
+        if note:
+            notes.append(f"{part.name}: {note}")
+    return result, notes
+
+
+def _snapped(parts: list[Part], edit: Edit) -> tuple[list[Part], list[str], tuple[int, int, int]]:
+    """Return the parts after the move to pauses, the breaks that stay, and how many moved, stayed and exist."""
+    assert edit.pauses is not None
+    result = snap([part.values for part in parts], edit.pauses, edit.limit, STREAM_GAP_S)
+    notes = []
+    for place, reason in result.blocked:
+        before, after = parts[place - 1], parts[place]
+        moment = clock(after.values["start"])
+        notes.append(f"captions {before.first} and {after.first}: the break at {moment} stays, {reason}")
+    changed = [Part(part.first, part.last, values) for part, values in zip(parts, result.captions, strict=True)]
+    return changed, notes, (result.moved, result.kept, max(len(parts) - 1, 0))
+
+
 def apply(document: Values, edit: Edit, duration: float | None) -> Result:
-    """Edit the captions and check them. Broken times are reported before a merge, with the numbers of the file."""
+    """Edit the captions and check them. Broken times are reported first, with the numbers of the file."""
     items = document["captions"]
     parts = [Part(n, n, _retimed(item, edit) if edit.moves else item) for n, item in enumerate(items, start=1)]
     result = _checked(parts, [], duration)
-    if edit.shortest is None or result.problems:
+    if result.problems or (edit.shortest is None and edit.width is None and edit.pauses is None):
         return result
-    return _checked(*_merged(parts, edit.shortest, reading_speed(result.captions)), duration)
+    notes: list[str] = []
+    if edit.shortest is not None:
+        parts, notes = _merged(parts, edit.shortest, reading_speed(result.captions))
+    if edit.width is not None:
+        parts, wrapping = _wrapped(parts, edit.width)
+        notes += wrapping
+    breaks = None
+    if edit.pauses is not None:
+        parts, staying, breaks = _snapped(parts, edit)
+        notes += staying
+    return replace(_checked(parts, notes, duration), breaks=breaks)
 
 
-def _preview(part: Part) -> str:
+def _preview(part: Part, lines: bool) -> str:
     """Shorten a long text. A joined one stays whole, because two speakers could meet at its end."""
+    if lines:
+        return " / ".join(part.values["text"].splitlines())
     words = " ".join(part.values["text"].split())
     if part.first != part.last or len(words) <= PREVIEW_LENGTH:
         return words
     return f"{words[: PREVIEW_LENGTH - 3].rstrip()}..."
 
 
-def changes(document: Values, parts: list[Part]) -> list[tuple[str, str, str, str]]:
+def changes(document: Values, parts: list[Part], lines: bool = False) -> list[tuple[str, str, str, str]]:
     """Return the number, the old time, the new time and the text of every caption that is not as before."""
     items = document["captions"]
     rows = []
@@ -285,7 +321,7 @@ def changes(document: Values, parts: list[Part]) -> list[tuple[str, str, str, st
         if new != first:
             old_time = f"{clock(first['start'])} to {clock(last['end'])}"
             new_time = f"{clock(new['start'])} to {clock(new['end'])}"
-            rows.append((part.numbers, old_time, new_time, _preview(part)))
+            rows.append((part.numbers, old_time, new_time, _preview(part, lines)))
     return rows
 
 

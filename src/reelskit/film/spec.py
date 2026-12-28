@@ -8,9 +8,11 @@ from typing import Any
 
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL, Platform, Ratio, ratio_of
 from reelskit.delivery.settings import default_for, own_ratio, read_json
+from reelskit.film.background import FILM, Background
 from reelskit.film.fit import fitting_size
 from reelskit.film.font import readable_font
 from reelskit.film.layout import TextBlock, place_problem
+from reelskit.film.progress_bar import Progress
 from reelskit.film.ratios import Change
 from reelskit.film.scene import Box, Captions, Logo, Scene
 from reelskit.project import params, theme
@@ -72,7 +74,7 @@ class FilmSpec(TargetFields):
 
     duration_s: float
     size: tuple[int, int]
-    background: str
+    background: str | Background
     font: str
     scenes: tuple[Scene, ...]
     fps: int = 30
@@ -82,6 +84,7 @@ class FilmSpec(TargetFields):
     logo: str | None = None
     audio: Audio | None = None
     captions: Captions | None = None
+    progress: Progress | None = None
     voice: Audio | None = None
     music: Audio | None = None
     duck_db: float | None = None
@@ -101,11 +104,19 @@ class FilmSpec(TargetFields):
         return {name: sound for name, sound in files.items() if sound is not None}
 
     @property
+    def backgrounds(self) -> dict[int, Background]:
+        """Return the backgrounds that are no plain color, by scene number from 0, the film's own as ``FILM``."""
+        found = [(FILM, self.background), *((index, scene.background) for index, scene in enumerate(self.scenes))]
+        return {number: look for number, look in found if isinstance(look, Background)}
+
+    @property
     def recordings(self) -> list[str]:
         """Own video, picture and sound files that the film shows or plays."""
         clips = [scene.clip for scene in self.scenes if scene.clip]
         shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
-        return [*shown, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
+        behind = [look.file for look in self.backgrounds.values() if look.file]
+        placed_on = [image.file for scene in self.scenes for image in scene.images]
+        return [*shown, *behind, *placed_on, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
 
     @property
     def volume_db(self) -> float:
@@ -144,10 +155,14 @@ class FilmSpec(TargetFields):
         if spec.size == spec.ratio.layout:
             spec = spec.reshaped(Change(spec.ratio, ratio or spec.ratio, platform))
         spec = spec.fitted(platform)
-        problems = {name: place_problem(block, platform, spec.ratio) for name, block in spec.blocks.items()}
+        headroom = 0
+        if spec.progress is not None:
+            headroom = spec.progress.headroom if spec.progress.y is None else 0
+            spec = replace(spec, progress=spec.progress.resolved(platform, spec.ratio))
+        problems = {name: place_problem(block, platform, spec.ratio, headroom) for name, block in spec.blocks.items()}
         if found := [f"film.json: {name}: {problem}" for name, problem in problems.items() if problem]:
             raise SpecError(found)
-        return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio) for scene in spec.scenes))
+        return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio, headroom) for scene in spec.scenes))
 
     def fitted(self, platform: Platform) -> FilmSpec:
         """Make each text with ``fit`` smaller until its widest line fits the width of the frame."""
@@ -199,11 +214,14 @@ class FilmSpec(TargetFields):
                 scene.grown(factor),
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
+                images=tuple(image.grown(factor) for image in scene.images),
                 clip=scene.clip.grown(factor) if scene.clip else None,
             )
             for scene in self.scenes
         )
-        return replace(self, size=(grow(self.size[0]), grow(self.size[1])), scenes=scenes)
+        progress = self.progress.grown(factor) if self.progress else None
+        size = grow(self.size[0]), grow(self.size[1])
+        return replace(self, size=size, scenes=scenes, progress=progress)
 
     @property
     def fonts(self) -> dict[str, str]:

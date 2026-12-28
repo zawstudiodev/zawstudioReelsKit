@@ -17,9 +17,15 @@ def _factors(spec: FilmSpec, root: Path, size: Size) -> Iterator[tuple[str, floa
     scale = size.width / spec.size[0]
     width, height = spec.size
     reads_video = shutil.which("ffprobe") is not None
+    for look in spec.backgrounds.values():
+        if look.picture is not None and (image := picture_size(root / look.picture)):
+            yield look.picture, scale * max(width / image[0], height / image[1])
     for scene in spec.scenes:
         if scene.logo is not None and spec.logo is not None and (logo := picture_size(root / spec.logo)):
             yield spec.logo, scene.logo.w * scale / logo[0]
+        for placed in scene.images:
+            if image := picture_size(root / placed.file):
+                yield placed.file, placed.w * scale / image[0]
         if (clip := scene.clip) is None:
             continue
         if clip.fill_image is not None and (image := picture_size(root / clip.fill_image)):

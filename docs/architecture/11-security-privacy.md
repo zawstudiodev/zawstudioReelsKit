@@ -18,6 +18,7 @@ The project handles footage, client data and tokens. The rule is simple: what do
 | path traversal in assets | relative paths without `..` | `project/assets.py` |
 | publishing private projects | `work/` is outside git, `privacy` check in `reels ci` | `.gitignore`, `ci.py` |
 | review page that sends or loads something | no address in the page, a Content Security Policy that allows only its own script and style by hash | `delivery/review_page.py` |
+| script read by others in the network | the teleprompter is served only to this computer; `--phone` adds a random address and a warning | `delivery/prompter/` |
 | commands for an agent or a terminal hidden in the notes of a client | size and type limits, control and invisible characters removed, every line printed as a quote, also when it is longer than the terminal | `project/notes.py` |
 | voice recording that leaves the computer | the speech model runs on this computer, only the model itself is downloaded, and only after a yes; no sign-in and no usage data are sent | `sound/speech_model.py` |
 | changed speech model | a name stands for one fixed commit of the published files | `sound/speech_model.py` |
@@ -101,3 +102,8 @@ HyperFrames compositions are served by HyperFrames, so these rules do not apply 
 - The receiver forgets used signatures when it stops. After a restart, a captured request can be repeated once while its time is still inside the 300 s window.
 - Other processes of the same user can read environment variables. Use a secret manager on a shared computer.
 - `score.py` is Python code and can read every file of yours. Render only projects you trust.
+
+## Sharing in the home network
+
+[`reels share-local`](02-pipeline.md#watching-on-a-phone) is the only command that accepts connections from other computers. It is off unless `--lan` is given, serves one film over plain HTTP under a random address and stops by itself.
+

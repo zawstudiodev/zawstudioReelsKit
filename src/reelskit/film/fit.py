@@ -23,7 +23,7 @@ def free_width(align: str, platform: Platform, ratio: Ratio) -> int:
 
 def fitting_size(block: TextBlock, font: Font | None, platform: Platform, ratio: Ratio) -> int:
     """Return the size of the text, made smaller only as far as its widest line needs."""
-    limit = free_width(block.align, platform, ratio)
+    limit = free_width(block.align, platform, ratio) - 2 * block.reach
 
     def width(size: int) -> float:
         return max(line_widths(replace(block, size=size), font), default=0)

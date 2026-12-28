@@ -202,6 +202,14 @@ The clips are read with `ffprobe`. The pictures and videos of an animated film a
 The time between samples is constant, so blur looks equally smooth at every frame rate. `samples` in `motion.json` is used until you pass `--fps` or `--quality`.
 When the first and last sample of a frame are identical, nothing moves and the samples in between are not captured.
 
+### Automatic quality
+
+`reels render <project> --quality auto` chooses the CRF for this film instead of taking a fixed number. It first renders short samples without loss, a tenth of the film and at least one second, encodes them with several CRF values and compares each with its original by XPSNR. It then renders the whole film with the standard motion blur and the highest tried CRF that keeps the weakest sample at 40 dB or more. The values are 12 to 28, a higher one gives a smaller file.
+
+The command prints the chosen CRF, the measured value, the weakest frame of the samples with its time, and the extra time. Only the samples are measured, so a hard moment between them can be weaker. Heavy grain can stay below 40 dB even at CRF 12, because the bitrate limit of the size holds the file back; a warning says so. The extra time is often below half of the render time of an animated film, but a short text film renders so fast that the choice can take longer than the render.
+
+An ffmpeg without the `xpsnr` filter renders with `standard` quality and says so. `--quality auto` works only for the whole film in `reels render`, not in `reel.json`.
+
 ## Platform limits
 
 `platform` in `reel.json` names the place where the film goes. `all` stands for `instagram`, `tiktok` and `youtube` together, with the strictest
@@ -330,6 +338,53 @@ The browser cannot measure text in a canvas, a picture, a video, a form field or
 not read text in an `iframe`, a shadow root or an SVG `<use>`. When the page has an `iframe` or an open shadow root,
 `reels check --deep` says so. Look at such text with `reels frames <folder> --zones`. Text behind another element still counts as
 visible.
+### Size and reading time of texts
+
+A text on a phone needs a size and enough time. `reels check` looks at text films, and `reels check --deep` at animated films, with the same limits:
+
+- **Size:** at least 34 px in a frame 1080 px wide, and twice as much in a frame 2160 px wide. In an animated film the size counts with the scale of the element.
+- **Time:** at most 20 characters for each second, and 17 when the film has Polish letters, as for captions. A text film counts while all of the text is on screen, from the end of its entrance to the start of its exit or fade-out. A text with an animation also needs at least 1 s, and each text gets one message about its time. An animated film is measured every 0.2 s while the text is fully visible, a text typed letter by letter counts as one, and of a number that counts only the value where it stops is read.
+
+Each finding is a `[WARN]` such as `scene 3: 62 characters in 1.8 s, needs about 3.6 s`.
+
+A logo written as text or small legal text is an exception: set `"fine_print": true` on a scene or a text of `film.json`, or add the attribute `data-fine-print` to an element of the page. Text in a canvas or a picture cannot be measured. Captions of `captions.json` have their own reading check.
+
+## Video format
+
+`reels render --codec h264|hevc|av1` chooses the format of the film. `"codec"` in `reel.json` sets it for a project,
+and `reels export` uses that value. H.264 is the default and the one for upload. HEVC and AV1 give a smaller file for a
+website or an archive. All three keep the BT.709 tags, and HEVC has the `hvc1` tag, so that Apple devices play it. The
+file name stays the same, so use `--out` to keep two formats.
+
+| Codec | Encoder of ffmpeg |
+|---|---|
+| `h264` | `libx264` |
+| `hevc` | `libx265` |
+| `av1` | `libsvtav1`, or else `libaom-av1` |
+
+The command stops before the render when ffmpeg has none of the encoders of the codec.
+
+One sample, the 12 s film of `examples/animated-film` at 1080 x 1920, 30 fps, standard quality and 4 browsers, on a
+Windows computer that also ran other work, with `libaom-av1`, on 2026-12-28. The time is the whole command with the
+browser capture, so compare it only roughly.
+
+| Codec | File size | Time | SSIM against the H.264 film |
+|---|---|---|---|
+| `h264` | 1.7 MB | 91 s | 1 |
+| `hevc` | 1.5 MB | 76 s | 0.999 |
+| `av1` | 1.0 MB | 159 s | 0.999 |
+
+`reels check` and `reels render` warn when a chosen platform does not list the format. What the official pages listed
+on 2026-12-28:
+
+| Platform | H.264 | HEVC | AV1 | Source |
+|---|---|---|---|---|
+| facebook | yes | yes | yes | [Reels publishing](https://developers.facebook.com/documentation/video-api/guides/reels-publishing) |
+| instagram | yes | yes | not listed | [IG user media](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media) |
+| tiktok | yes | yes | not listed | [Media requirements](https://developers.tiktok.com/doc/content-posting-api-media-requirements) |
+| youtube | yes | not listed | not listed | [Recommended upload settings](https://support.google.com/youtube/answer/1722171?hl=en) |
+
+The pages of the other platforms were not checked for this, so the kit warns for HEVC and AV1 there.
 
 ## Adding a choice
 

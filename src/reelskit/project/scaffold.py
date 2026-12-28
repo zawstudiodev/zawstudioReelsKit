@@ -5,11 +5,13 @@ import os
 import re
 import shutil
 import unicodedata
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from reelskit.defaults import choose
 from reelskit.delivery.profiles import AUTO
+from reelskit.project.brief import brief_text, seconds
 from reelskit.project.config import default_config
 from reelskit.schema import read_object
 
@@ -17,14 +19,6 @@ FOLDERS = ("assets", "data", "film", "out", "video")
 PACKED_SAMPLE = Path("project") / "sample"
 CLONED_SAMPLE = Path("templates") / "project"
 _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-_BRIEF = """# Brief: {slug}
-
-- Goal (reach / leads / portfolio):
-- Length (seconds):
-- Tone:
-- Footage and materials you already have:
-- Main idea in one sentence:
-"""
 
 
 def sample_folder() -> Path:
@@ -70,8 +64,8 @@ def new_project(projects_root: Path, slug: str) -> Path:
     return target
 
 
-def write_brief(project: Path, slug: str) -> None:
-    (project / "brief.md").write_text(_BRIEF.format(slug=slug), encoding="utf-8")
+def write_brief(project: Path, slug: str, answers: Mapping[str, str] | None = None) -> None:
+    (project / "brief.md").write_text(brief_text(slug, answers or {}), encoding="utf-8")
 
 
 def slug_from(name: str) -> str:
@@ -80,8 +74,17 @@ def slug_from(name: str) -> str:
     return "-".join(re.findall(r"[a-z0-9]+", plain))
 
 
-def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str | None = None) -> Path:
-    """Create a new reel project with a sample film that renders at once, and return its directory."""
+def scaffold(
+    projects_root: Path,
+    slug: str,
+    content: str = AUTO,
+    platform: str | None = None,
+    answers: Mapping[str, str] | None = None,
+) -> Path:
+    """Create a new reel project with a sample film that renders at once, and return its directory.
+
+    The wanted length and the platform of the brief also go to ``reel.json``.
+    """
     sample = sample_folder()
     film = read_object(sample / "data" / "motion.json")
     target = new_project(projects_root, slug)
@@ -89,6 +92,8 @@ def scaffold(projects_root: Path, slug: str, content: str = AUTO, platform: str 
     page = f"{path_from_run_folder(target)}/film/index.html"
     write_json(target / "data" / "motion.json", film | {"page": page})
     config = default_config(slug, content, platform or choose("platform").value) | {"duration_s": film["duration"]}
+    if length := (answers or {}).get("length"):
+        config["target_seconds"] = seconds(length)
     write_json(target / "data" / "reel.json", config)
-    write_brief(target, slug)
+    write_brief(target, slug, answers)
     return target

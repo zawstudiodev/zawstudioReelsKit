@@ -229,6 +229,7 @@ class RenderTests(OverviewTestCase):
         self.log("render_finished", 1)
         self.log("render_finished", 2, preview=True)
         self.log("render_finished", 2.5, with_values=True)
+        self.log("render_failed", 2.7, transparent=True)
         self.log("render_failed", 3, reason="stopped by the user")
         self.log("render_started", 4)
         self.assertEqual(self.rendered(), ("finished", 1, False))
@@ -444,7 +445,7 @@ class OrderTests(OverviewTestCase):
 
 class RecordTests(OverviewTestCase):
     def events(self) -> list[dict[str, Any]]:
-        return EventLog(workspace.EVENTS).read()
+        return [event for event in EventLog(workspace.EVENTS).read() if event["event"] != "project_created"]
 
     def test_a_check_is_recorded_for_the_list(self) -> None:
         self.run_list("check", "work/projects/reel")

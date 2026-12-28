@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from reelskit.delivery.profiles import NOT_PUBLISHED, Platform, Ratio
+from reelskit.delivery.profiles import CODECS, NOT_PUBLISHED, PLATFORMS, Platform, Ratio
 from reelskit.standards import PLATFORM_MAX_AGE_DAYS
 
 
@@ -23,6 +23,19 @@ def film_conflicts(platform: Platform, ratio: Ratio, length: float | None) -> li
         found.append(f"the film is {length:g} s long, the limit for {platform.name} is {platform.max_s:g} s{uploads}")
     if platform.ratios and ratio.name not in platform.ratios:
         found.append(f"the film is {ratio.name}, {platform.name} asks for {listed(platform.ratios, 'or')}{uploads}")
+    return found
+
+
+def codec_conflicts(platform: Platform, codec: str) -> list[str]:
+    """Return a warning for each platform where nothing says that it takes this video format. All take H.264."""
+    if codec == CODECS[0]:
+        return []
+    found = []
+    for item in (PLATFORMS[name] for name in platform.covers) if platform.covers else (platform,):
+        if item.codecs and codec not in item.codecs:
+            found.append(f"{item.name} does not list {codec} for uploads, use h264 for {item.name}")
+        elif not item.codecs:
+            found.append(f"nobody has checked whether {item.name} takes {codec}, use h264 for {item.name}")
     return found
 
 

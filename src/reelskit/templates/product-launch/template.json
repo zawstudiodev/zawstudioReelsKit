@@ -1,0 +1,9 @@
+{
+  "description": "show a new product and where to get it",
+  "blocks": [
+    "title",
+    "app-screen",
+    "price",
+    "ending"
+  ]
+}

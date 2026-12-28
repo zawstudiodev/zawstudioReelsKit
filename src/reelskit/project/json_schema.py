@@ -14,7 +14,7 @@ from reelskit.delivery.profiles import RATIOS
 from reelskit.film.spec import FilmSpec
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
-from reelskit.project.captions import CaptionFile
+from reelskit.project.captions import CaptionFile, Speaker
 from reelskit.project.config import ReelConfig
 from reelskit.project.field_rules import FIELDS, OBJECTS, Schema
 from reelskit.schema import SCHEMA_FIELD
@@ -53,6 +53,8 @@ def _type(kind: Any, shared: dict[str, Schema]) -> Schema:
         entry = _type(get_args(kind)[1], shared)
         if "$ref" not in entry:
             return {"type": "object"}
+        if get_args(kind)[1] is Speaker:
+            return {"type": "object", "additionalProperties": entry}
         return {"type": "object", "properties": dict.fromkeys(RATIOS, entry), "additionalProperties": False}
     if get_origin(kind) is tuple:
         items = get_args(kind)
@@ -87,10 +89,12 @@ def _rule(cls: type, name: str) -> Schema:
 
 def _field(cls: type, field: Field[Any], kind: Any, shared: dict[str, Schema]) -> Schema:
     rule = _rule(cls, field.name)
-    optional = isinstance(kind, UnionType)
-    if optional:
-        kind = next(option for option in get_args(kind) if option is not NoneType)
-    schema = rule if _REPLACES_THE_TYPE & rule.keys() else _type(kind, shared) | rule
+    options = [option for option in get_args(kind) if option is not NoneType] if isinstance(kind, UnionType) else []
+    optional = isinstance(kind, UnionType) and NoneType in get_args(kind)
+    if len(options) == 1:
+        kind = options[0]
+    choices = {"anyOf": [_type(option, shared) for option in options]} if len(options) > 1 else None
+    schema = rule if _REPLACES_THE_TYPE & rule.keys() else (choices or _type(kind, shared)) | rule
     if isinstance(field.default, (str, int, float)):
         schema = {"default": field.default} | schema
     schema = {key: value for key, value in schema.items() if key != "default" or value is not None}

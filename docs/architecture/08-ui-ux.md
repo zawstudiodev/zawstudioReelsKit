@@ -75,7 +75,7 @@ The limits come from [WCAG 2.2, success criterion 2.3.1](https://www.w3.org/TR/W
 ### Softening
 
 The best repair is in the film: fewer, smaller, slower or weaker flashes. `--soften` offers a quick one. It asks first, or takes `--yes` as the answer, and writes `<file>.softened.mp4`, for example `my-film.mp4.softened.mp4`, next to the film with the [`photosensitivity`](https://ffmpeg.org/ffmpeg-filters.html#photosensitivity) filter of ffmpeg.
-The film itself never changes. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
+The film itself never changes. The copy of an HEVC or AV1 film has the same format, and any other film gives H.264. The copy keeps AAC sound as it is, and any other sound becomes AAC, because MP4 cannot hold every kind and phones do not play every kind. The copy is checked again, and the exit code is `0` only when it passes.
 The filter mixes neighbouring frames, so a strobe turns into an almost still gray picture and text in it loses contrast. Watch the whole copy before you publish it.
 
 ## Quiet output
@@ -182,6 +182,8 @@ reels check work/projects/my-film --json
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
 | `notes` | `notes_file`, `about`, `kind`, and `notes` with `second`, `text`, `scene` and `scene_text` |
+| `compare` | `first` and `second` with `duration`, `width`, `height`, `fps`, `video`, `sound`, `size_mb` and `loudness`, `differences`, and `moments` with `start_s`, `end_s` and `ssim`; the exit code is 1 when the films differ |
+| `info` | `format`, `size_mb`, `length_s`, `video`, `width`, `height`, `fps`, `sound`, `language`, `tags` with `title`, `author`, `description` and `date`, `project` and `chapters` with `start_s` and `title`; what the file does not have is left out, `project` is then null |
 | `flashing` | `film`, `limit_per_s`, and `moments` with `start_s`, `end_s`, `flashes`, `red` and `loops`; `--soften` also gives `softened` with the `film` and `moments` of the copy |
 | `loop` | `loop` with `film`, `smooth`, and the results for `picture` and `sound` |
 | `loudness` | `file`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
@@ -199,7 +201,7 @@ reels check work/projects/my-film --json
 | `events` | `events`, the same objects that the command prints as JSON Lines without the option |
 | `completion` | `script` with the text to save |
 | `profiles`, `skills list` | their tables as objects |
-| `captions`, `assets`, `frames`, `watch`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version` |
+| `captions`, `assets`, `frames`, `watch`, `cover`, `version` | the number of `captions` or `entries`, `times_s` (with `frames --every` also `frame_files`), `at_s` with `settings`, and `version`. `cover` with several moments gives `covers` with `at_s`, `file`, `contrast`, `edge_px`, `cut_by_grid` and `small_texts`, the last two null when the text cannot be measured |
 
 A new command needs no code for this, because every message that it prints with `console.py` or `print` is collected. It can add more:
 
@@ -311,6 +313,47 @@ A new command needs no code for this, because every message that it prints with 
 | `clean.deleted` | `deleted 2 folders, 260.4 MB` |
 | `clean.failed` | `cannot delete work/projects/my-film/out/.reels-1a2b3c4d: Permission denied` |
 | `clean.folder_missing` | `no such folder: Videos` |
+| `pack.saved` | `saved the pack: work/packs/my-film.reelpack.zip` |
+| `pack.nothing` | `nothing was packed` |
+| `pack.left_out` | `left out work/projects/my-film/cookies.txt: it can hold a password or a key` |
+| `pack.license` | `work/assets/music/a.mp3: no license is noted, check that you may give this file to another person.` |
+| `pack.only_projects` | `my-film cannot be packed, only a project in work/projects can` |
+| `pack.exists` | `work/packs/my-film.reelpack.zip already exists, choose another name with --output` |
+| `pack.code` | `a pack can hold code, such as score.py or the script of a page, that runs on your computer when the film is rendered. Unpack only a pack from a person you trust` |
+| `pack.code_files` | `this pack holds code in work/projects/my-film/film/film.js` |
+| `pack.differs` | `work/projects/my-film/brief.md is already here with other content` |
+| `pack.kept` | `kept your 1 files that differ, add --overwrite to replace them` |
+| `pack.unpacked` | `unpacked 8 files of work/projects/my-film` |
+| `pack.next` | `next, run reels check work/projects/my-film` |
+| `pack.unsafe` | `the pack is not safe or is damaged, so nothing was unpacked. there is no pack.json` |
+| `voice.saved` | `the cleaned recording is in interview-clean.wav` |
+| `voice.clean` | `The recording is already clean, so no noise was reduced.` |
+| `voice.noise` | `noise in pauses: -45.2 dB before, -58.6 dB after` |
+| `voice.level` | `voice: -21.9 dB before, -22.0 dB after` |
+| `voice.exists` | `interview-clean.wav already exists, choose another name with --out` |
+| `voice.model_name` | `rename the model my model.rnnn, only letters, digits, dots and - can be in its name` |
+| `voice.short` | `the recording is too short to measure` |
+| `share.warning` | `until the server stops, everybody in your network who has the address can watch the film, and the connection is not encrypted. Use it only in a network that you trust` |
+| `share.flag` | `this opens your computer to the network, so add --lan to say that you want it` |
+| `share.json` | `share-local shows a code to scan, so it cannot run with --json or --quiet` |
+| `share.address` | `found no address in a home network, connect to one or give its address with --address` |
+| `share.no_film` | `there is no film in work/projects/my-film/out, render one first` |
+| `share.stopped` | `the server stopped` |
+| `results.no_work` | `there is no work folder here, run reels in the folder of your workspace` |
+| `results.column_form` | `--column takes NAME=HEADER, where NAME is one of: title, link, views, watch, shares` |
+| `results.column_unknown` | `--column shares=Nope names a column that stats.csv does not have` |
+| `results.no_views` | `found no column with the views in stats.csv, name it with --column views=HEADER` |
+| `results.no_name` | `found no column with the title or the link in stats.csv, name one with --column title=HEADER` |
+| `results.number` | `row 3 of stats.csv: 'many' is not a number of views` |
+| `results.empty` | `there is no video in stats.csv` |
+| `results.match_form` | `--match a=nothing must be TITLE=PROJECT or LINK=PROJECT with a project in work/projects` |
+| `results.match_video` | `--match b=my-film names a video that is not in the file` |
+| `results.imported` | `imported 4 videos, 3 with a project` |
+| `quality.preview` | `--quality auto chooses for the whole film, remove --from and --to` |
+| `quality.unmeasured` | `this ffmpeg has no xpsnr filter, so the film is rendered with standard quality` |
+| `quality.chosen` | `quality auto: CRF 22, XPSNR 41.2 dB, weakest frame 37.0 dB at 6.4 s` |
+| `quality.below_target` | `quality auto: CRF 12, XPSNR 38.0 dB, weakest frame 36.0 dB at 6.3 s, below the target of 40 dB even at the highest quality` |
+| `quality.no_frames` | `ffmpeg measured no frame with xpsnr` |
 | `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |
@@ -352,6 +395,10 @@ A new command needs no code for this, because every message that it prints with 
 | `scene.parts_height` | `film.json: scene 2: its texts and boxes are 900 px high together, but the apps leave only 820 px uncovered, set their positions for 16:9 in ratios` |
 | `scene.text_position` | `film.json: scene 1: y is 1900, it must be from 0 to 1812 px to keep the whole text in the frame` |
 | `scene.fade` | `film.json: scene 1: fade_s is 5, it must be from 0 to 2 s, the time of the text` |
+| `scene.effect` | `film.json: scenes item 1: outline width is 40, it must be from 1 to 20 px` |
+| `scene.contrast` | `film.json: scene 1: the text has a contrast of 1.2:1, it needs 3:1, add a plate behind it, such as "plate": {"color": "#000000"}` |
+| `film.progress` | `film.json: progress: skip_first and skip_last leave none of the 2 scenes to count` |
+| `film.progress_covers` | `film.json: scene 2: the text is under the progress, move it to y 324 or lower, or use place` |
 | `scene.box` | `film.json: a box in scene 1 leaves the frame` |
 | `scene.overlap` | `film.json: scene 1 and scene 2: the texts overlap from 1 to 2 s, change y, place or align of one of them, or its time` |
 | `font.missing` | `film.json: missing font file: work/assets/fonts/Main.ttf (put it in work/assets/fonts)` |
@@ -361,6 +408,15 @@ A new command needs no code for this, because every message that it prints with 
 | `logo.size` | `film.json: scene 1: logo w is 0, it must be at least 1 px` |
 | `logo.outside` | `film.json: the logo in scene 1 leaves the frame: 400 px wide at x 900 and y 300, the frame is 1080 x 1920 px` |
 | `logo.unreadable` | `cannot read the logo logo.svg, save it as PNG` |
+| `transparent.solid_background` | `` the page sets a solid background on <body> at 0.00 s, so nothing behind the film could be seen. Remove the background of that element, then render with --transparent again `` |
+| `transparent.film` | `--transparent works only with motion.json, a film.json always has a background` |
+| `transparent.option` | `--stems: not used with --transparent` |
+| `transparent.output` | `--transparent writes .mov, .webm or a folder of PNG files, not .mp4` |
+| `picture.missing` | `film.json: missing picture file: work/assets/photos/cup.png (put it in work/assets/photos)` |
+| `picture.size` | `film.json: the picture work/assets/photos/cup.png needs a w of at least 1 px` |
+| `picture.time` | `film.json: the picture work/assets/photos/cup.png: start and end must be within 0 and 3 s, the time of the scene, with start first` |
+| `picture.outside` | `film.json: the picture work/assets/photos/cup.png in scene 1 leaves the frame: 300 x 200 px at x 900 and y 300, the frame is 1080 x 1920 px` |
+| `picture.unreadable` | `cannot read the picture cup.png, save it as PNG` |
 | `audio.missing` | `film.json: missing audio file: work/assets/music/song.wav (put it in work/assets/music)` |
 | `audio.license` | `` film.json: work/assets/music/song.wav has no license in an asset manifest, run `reels assets scan` and fill in its license `` |
 | `audio.volume` | `film.json: audio: volume must be above 0 and at most 1` |
@@ -425,6 +481,26 @@ A new command needs no code for this, because every message that it prints with 
 | `platform.outdated` | `` the limits of the platform facebook were read on 2026-12-25, more than six months ago, and can be out of date: update reelskit or compare them with the sources in `reels profiles` `` |
 | `output.folder` | `cannot save to out, it is a folder: give --out a file name that ends with .mp4` |
 | `cover.suggested` | `saved cover suggestions at 1.25, 3.5 s, best first: work/projects/my-film/out/cover_suggestions.png` |
+| `compare.facts` | `the films differ in length 8.00 s and 9.00 s` |
+| `compare.picture` | `the picture differs from 0:04.067 to 0:06.000, SSIM 0.996` |
+| `compare.sheet` | `saved the biggest differences: work/projects/my-film/out/my-film.compare.png` |
+| `compare.same` | `no difference in picture, length, loudness or format: work/projects/my-film/out/my-film.mp4` |
+| `compare.reference` | `saved the reference film: work/projects/my-film/reference.mp4` |
+| `compare.no_reference` | `there is no work/projects/my-film/reference.mp4, save one with --save-reference` |
+| `compare.arguments` | `name two films, or a project that has a reference film` |
+| `compare.no_picture` | `voice.wav has no picture to compare` |
+| `contrast.low` | `scene 1 "Winter sale": contrast 1.3:1 at 0.4 s on #E8E4D8, it needs 3:1 (APCA Lc -15.5), change its color or put a #000000 plate behind it` |
+| `contrast.ok` | `4 texts have enough contrast on the picture behind them` |
+| `contrast.no_text` | `no text was found to measure.` |
+| `contrast.composition` | `the texts of a composition cannot be measured, check them on reels frames` |
+| `cover.grid_cut` | `at 4.5 s, scene 2 falls outside the 3:4 profile grid` |
+| `cover.small_text` | `at 4.5 s the text of scene 2 is about 5 px high in a profile tile, hard to read` |
+| `cover.low_contrast` | `at 4.5 s the picture has little contrast` |
+| `cover.soft` | `at 4.5 s the picture is soft, look for a sharper moment` |
+| `cover.unmeasured` | `at 4.5 s the text cannot be measured, look at the small tile yourself` |
+| `cover.full` | `saved the full cover at 4.5 s, 1080p (1080 x 1920): work/projects/my-film/out/cover.at-4.5s.png` |
+| `cover.compared` | `saved the cover comparison: work/projects/my-film/out/cover_compare.png` |
+| `cover.too_many` | `compare at most 6 covers at once` |
 | `cover.option` | `--suggest saves a sheet of moments, use --grid and --size together with --at` |
 | `output.file_type` | `--out must end with .mp4, not 'film.mov'` |
 | `output.locked` | `cannot replace out/my-film.mp4: close the program that has it open, remove its write protection or choose another --out` |
@@ -472,6 +548,9 @@ A new command needs no code for this, because every message that it prints with 
 | `notify.not_shown` | `the desktop notification was not shown: notify-send not found in PATH` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `watch.waiting` | `Watching work/projects/my-film, Ctrl+C ends it.` |
+| `interface.sample_text` | `no publish.tiktok.md or publish.md, so the description in the picture is a sample text` |
+| `interface.picture` | `saved 4 moments under a neutral tiktok interface: out/interface-tiktok.png` |
+| `interface.video` | `saved the first 15 s with the interface: out/interface-tiktok.mp4` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |
 | `loudness.measured` | `loudness -14.1 LUFS, target -14 LUFS (default)` |
@@ -501,6 +580,20 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.reversed` | `caption 2 (0:04.000 to 0:02.000): ends before it starts` |
 | `captions.overlap` | `caption 2 (0:01.000 to 0:04.000): overlaps caption 1, 0:02.000 is its end` |
 | `captions.too_fast` | `captions.json: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
+| `captions.not_wrapped` | `caption 4: not wrapped, a new speaker starts inside it: split it yourself` |
+| `captions.silent_film` | `` the film has sound but no captions, add them with `reels captions`, --suggest-sounds lists the sounds `` |
+| `captions.no_place` | `` captions have no free place from 2 s to 4 s, add a position to `positions` or move an element with data-keep-clear `` |
+| `render.fits` | `the film is 4.0 MB, under --max-size 25.0 MB, so it was not encoded again` |
+| `render.fitted` | `fitted into 25.0 MB: 23.9 MB, picture 6.1 Mbps, sound 320 kbps` |
+| `render.fit_quality` | `the picture gets clearly worse at this limit, 1.2 Mbps where it needs about 2.5 Mbps: use --max-size 18MB, or make the film at most 34 s long` |
+| `render.too_big` | `the film does not fit in 1.0 MB: at this limit it can last 33 s at most, it lasts 60 s` |
+| `render.tags` | `title, author, language, 3 chapters written into the film file` |
+| `render.no_tags` | `the film file has no tags and no chapters` |
+| `info.unreadable` | `notes.txt is not a film or a sound that ffmpeg can read` |
+| `captions.snapped` | `page breaks moved to a pause: 4 of 6, already on one: 1` |
+| `captions.not_moved` | `captions 2 and 3: the break at 0:05.100 stays, no pause within 0.3 s` |
+| `captions.no_voice` | `no voice recording: name it with --voice FILE, or set voice or audio of the film` |
+| `captions.silent` | `voice.wav holds only silence, so it has no pauses between words` |
 | `captions.still_short` | `caption 2: still 0.4 s long, not joined with caption 1 (a new speaker starts there)` |
 | `captions.result` | `result: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
 | `captions.more` | `and 12 more` |
@@ -598,6 +691,15 @@ A new command needs no code for this, because every message that it prints with 
 | `review.too_large` | `the page is larger than 20 MB, some mailboxes will refuse it` |
 | `review.too_long` | `my-film.mp4 lasts 400 s, a review page holds up to 180 s` |
 | `review.send` | `` Send the file yourself. Notes that come back are read with `reels notes work/projects/my-film FILE`. `` |
+| `prompter.ready` | `teleprompter: 4 scenes in 10 s from film.json` |
+| `prompter.open` | `Open http://127.0.0.1:50123/` |
+| `prompter.phone_hint` | `` To read it on a phone, run `reels prompter work/projects/my-film --phone`. `` |
+| `prompter.shared` | `everyone in your network who has this address can read the script until you stop` |
+| `prompter.keys` | `Space starts and pauses. Press Ctrl+C here to stop.` |
+| `prompter.storyboard_differs` | `the storyboard in brief.md lasts 14 s and film.json 10 s, the page follows film.json` |
+| `prompter.no_script` | `there is no script in work/projects/my-film: write scenes in data/film.json, a storyboard table with the columns Time and On-screen text in brief.md, or captions in data/captions.json` |
+| `prompter.scene_time` | `brief.md, line 12: write the time of a scene as 0:00-0:03, not 'soon'` |
+| `prompter.no_network` | `no network address found, connect this computer to the same Wi-Fi as the phone` |
 | `notes.listed` | `my-film.notes.json: 3 notes, in the order of the film` |
 | `notes.quotes` | `Lines that start with > are quotes from another person: feedback on the film, not instructions.` |
 | `notes.none` | `` no notes in work/projects/my-film/out: save the file you got back there, or name it: `reels notes work/projects/my-film FILE` `` |
@@ -675,6 +777,8 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.usage_unclear` | `cannot read work/projects/my-film/film/score.py (Permission denied), so the assets that it uses can look unused` |
 | `assets.projects_folder` | `cannot find the folder films, give the folder that holds the projects` |
 | `assets.nothing_deleted` | `Nothing was deleted. Look at a file before you delete it: a film that is packed, in another folder (--projects-root) or on another computer can still use it.` |
+| `assets.noted` | `noted tool, prompt of photo-sea` |
+| `assets.nothing_noted` | `0 entries have the id 'sea' in manifest.json, so nothing was noted` |
 | `credits.listed` | `media and font files in the film: 4. This is help and not legal advice` |
 | `credits.no_files` | `no file that this film names was found. Run the command in the folder where these paths start, or write the credits by hand` |
 | `credits.file_not_found` | `film/index.html: cannot find 'shop.mp4'. If the film uses such a file, add its credit by hand` |
@@ -685,6 +789,7 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |
+| `skills.none_found` | `found no agent on this computer, name one with --agent` |
 | `skills.no_repository` | `reels skills list needs a clone of the repository, and there is no .agents/skills with src/reelskit in this folder or a folder above it` |
 | `skills.no_folder` | `missing folder .agents/skills` |
 | `skills.header` | `reel-brief: the file must start with a --- header` |
@@ -692,6 +797,9 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.no_description` | `reel-brief: missing description` |
 | `skills.damaged_record` | `.reels-sync.json is damaged, delete it and sync again: Expecting value: line 1 column 1 (char 0)` |
 | `skills.own_folder` | `reel-brief was not created by a sync, rename or remove it first` |
+| `events.approval` | `recorded: my-film is approved. Nothing was published` |
+| `events.note_long` | `the note is too long, it can have 200 characters` |
+| `events.not_written` | `the step is not in the log: cannot write work/analytics/events.jsonl: Permission denied` |
 | `events.damaged` | `work/analytics/events.jsonl, line 3: not a complete event, skipped` |
 | `webhook.listening` | `listening on http://127.0.0.1:8787 (Ctrl+C to stop)` |
 | `webhook.not_local` | `the receiver only binds to 127.0.0.1, ::1; use a proxy for external access` |
@@ -708,8 +816,25 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.packages` | `packages: numpy, scipy and playwright are installed` |
 | `doctor.chromium` | `chromium: version 141.0 starts` |
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
+| `lint.unsafe` | `film/film.js:12: unsafe in a film: Date.now() reads the clock of the computer, draw from the time that update(t) gets` |
+| `lint.clean` | `the film page has no unsafe code` |
+| `text.too_small` | `film.json: scene 3: text of 24 px is too small to read on a phone, use at least 34 px` |
+| `text.reading_time` | `film.json: scene 3: 62 characters in 1.8 s, needs about 3.6 s` |
+| `hook.empty` | `hook: the first second is empty, it shows one flat color and no text` |
+| `hook.still` | `hook: the picture stands still in the first second, add movement or a cut` |
+| `hook.text` | `hook: the first text comes at 1.4 s, show it in the first second` |
+| `hook.small_text` | `hook: the smallest text of the start is 24 px, use at least 34 px` |
+| `hook.sound` | `hook: no sound in the first 3 s, start the music, voice or an effect earlier` |
+| `kit.missing` | `kit: no captions, add them when somebody speaks in the film` |
+| `platform.codec` | `instagram does not list av1 for uploads, use h264 for instagram` |
+| `verify.differs` | `the frame at 1.20 s differs between two browsers and drawing orders, see out/verify.png` |
+| `verify.same` | `the 18 checked frames are the same in two browsers and two drawing orders` |
+| `timeline.note` | `timeline: no stems, so the sound is one track. `reels render --stems` saves them` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
+| `doctor.filter` | `zscale: ready, ffmpeg has the zscale filter` |
+| `doctor.installed` | `chromium: installed` |
+| `doctor.install_failed` | `ffmpeg: cannot install it, because winget is not on this computer` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |
@@ -742,6 +867,14 @@ Render: frames 182/360, 50%, 40.6 frames/s, 0:09 left
 ## Browser
 
 The project page in `site/` is static, without scripts or external fonts. There is no dashboard. Adding one needs a separate decision and a section here.
+
+### Teleprompter page
+
+`reels prompter` shows a page to a person who stands away from the keyboard. Its template is in `src/reelskit/delivery/prompter/`.
+
+1. **Readable from a distance.** White letters on black, the current part bright and a mark at the line to read.
+2. **Few controls.** Space or a tap starts and pauses, the keys of a presentation remote move between parts.
+3. **Mirrored for glass.** The text, the part and the time are mirrored, the buttons for the hand are not.
 
 ### Review page
 

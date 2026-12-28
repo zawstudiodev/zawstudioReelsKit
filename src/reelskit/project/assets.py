@@ -12,6 +12,7 @@ from typing import Any, NamedTuple
 
 from reelskit.delivery.loop_preview import is_loop_preview
 from reelskit.delivery.output import replacing
+from reelskit.project import origin
 from reelskit.schema import SpecError, read_object
 
 KINDS = frozenset({"animation", "brand", "font", "music", "photo", "video", "copy"})
@@ -179,6 +180,19 @@ def remove(root: Path, record: AssetRecord, file: Path) -> None:
     save_manifest(root, [other for other in load_manifest(root) if other.id != record.id])
 
 
+def note_origin(root: Path, asset_id: str, values: Mapping[str, str]) -> AssetRecord:
+    """Write how an asset was made into its entry. An empty value removes the field."""
+    records = load_manifest(root)
+    found = [number for number, record in enumerate(records) if record.id == asset_id]
+    if len(found) != 1:
+        raise ValueError(f"{len(found)} entries have the id '{asset_id}' in {MANIFEST_NAME}, so nothing was noted")
+    record = records[found[0]]
+    extra = {name: value for name, value in (record.extra | dict(values)).items() if values.get(name) != ""}
+    records[found[0]] = replace(record, extra=extra)
+    save_manifest(root, records)
+    return records[found[0]]
+
+
 def note_files(root: Path, kind: str, files: Iterable[Path]) -> None:
     """Note new files in the manifest without a license. An entry that a person filled in stays."""
     records = load_manifest(root)
@@ -187,6 +201,15 @@ def note_files(root: Path, kind: str, files: Iterable[Path]) -> None:
         path = file.relative_to(root).as_posix()
         if path not in known:
             records.append(AssetRecord("", kind, path, sha256_file(file)))
+    save_manifest(root, _with_unique_ids(records))
+
+
+def merge_records(root: Path, incoming: Sequence[AssetRecord], replaced: Container[str]) -> None:
+    """Add the entries of files that another computer sent. An entry here stays unless its file was ``replaced``."""
+    records = [record for record in load_manifest(root) if record.path not in replaced]
+    known = {_composed(record.path).casefold() for record in records}
+    records += [record for record in incoming if _composed(record.path).casefold() not in known]
+    root.mkdir(parents=True, exist_ok=True)
     save_manifest(root, _with_unique_ids(records))
 
 
@@ -314,7 +337,7 @@ def add(root: Path, file: Path, kind: str, terms: str, source: str = "") -> tupl
     if not copied and (not target.is_file() or sha256_file(target) != sha):
         raise _refused(f"another file is at {target}")
     record = AssetRecord("", kind, path, sha, terms.strip(), source.strip())
-    record = replace(record, id=_new_id(record, {item.id for item in records}))
+    record = replace(record, id=_new_id(record, {item.id for item in records}), extra=origin.read_file(file))
     if copied:
         with replacing(target) as unfinished:
             shutil.copyfile(file, unfinished)
@@ -336,7 +359,8 @@ def scan(root: Path) -> ScanResult:
         if record.path != path:
             moved.append((record.path, path))
             record = replace(record, kind=kinds[path], path=path)
-        records.append(replace(record, sha256=sha))
+        read = origin.read_file(root / path)
+        records.append(replace(record, sha256=sha, extra=read | record.extra))
     used = set(pairs.values())
     lost = [record for record in entries if record not in used]
     missing = [record for record in lost if record.notes and record.path not in files]

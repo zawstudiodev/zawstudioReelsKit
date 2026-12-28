@@ -29,6 +29,9 @@ description: >-
 ## Approval
 
 Show the copy in one block and ask whether to save it as `publish.md` in the project. A text for one platform only goes to `publish.<platform>.md`, for example `publish.tiktok.md`.
+Save the alternative text alone to `alt.md`.
 
 `reels export work/projects/<slug> --platform instagram,tiktok,youtube` then puts the film, the cover, the captions and this text in one folder for each platform.
-It uploads nothing. Publishing on a platform is a separate decision.
+It uploads nothing.
+`reels kit work/projects/<slug>` collects the same files, the alternative text, the credits and a checklist in
+`out/kit/` for one post. Read `checklist.md` to the user and fix what it lists. Publishing on a platform is a separate decision.

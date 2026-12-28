@@ -24,10 +24,10 @@ MIN_NAME = 12
 MAX_REASON = 160
 
 
-def record_check(project: Path, problems: Sequence[str]) -> None:
+def record_check(project: Path, problems: Sequence[str], warnings: int | None = None) -> None:
     """Save the result for ``reels list``. A read-only folder does not turn a good check into a failed command."""
     try:
-        overview.record_check(project, problems)
+        overview.record_check(project, problems, warnings)
     except OSError as error:
         console.warning(f"the result is not saved for `reels list`: cannot write {workspace.EVENTS}: {error.strerror}")
 

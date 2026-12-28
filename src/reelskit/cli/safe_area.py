@@ -9,6 +9,7 @@ from reelskit.cli.platform_label import labelled
 from reelskit.cli.ratio import Found, as_option, is_other
 from reelskit.delivery.profiles import Platform, Ratio, strictest
 from reelskit.delivery.settings import engine_file, read_json, target_platform
+from reelskit.motion import caption_places
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.render import survey
 from reelskit.motion.safe_area import (
@@ -19,9 +20,11 @@ from reelskit.motion.safe_area import (
     moment_at,
     outside_at,
     problems,
+    shown_texts,
     texts_outside,
 )
 from reelskit.motion.spec import MotionSpec, load_spec
+from reelskit.project import readability
 from reelskit.project.params import NOTHING, Given
 from reelskit.shell import quoted
 from reelskit.standards import OUTSIDE_LIMIT_S
@@ -32,9 +35,17 @@ def _values(ratio: Ratio, edge: Edge) -> dict[str, object]:
     return {"ratio": ratio.name, "text": edge.text} | place
 
 
-def _look_at(path: Path, platform: Platform, ratio: Ratio, given: Given) -> list[Moment]:
+def _look_at(path: Path, platform: Platform, ratio: Ratio, given: Given, unreadable: list[str]) -> list[Moment]:
+    """Return the moments for the safe area, and add the texts that are too small or too short on the screen."""
     spec = load_spec(path, ratio, given)
-    return survey(spec, Path.cwd(), partial(look, spec, zones=platform.zones_for(ratio)))
+
+    def inspect(camera: Camera) -> list[Moment]:
+        report_blocked(camera.blocked_captions())
+        moments = look(spec, camera, platform.zones_for(ratio))
+        unreadable.extend(readability.problems(shown_texts(spec, camera), (spec.width, spec.height)))
+        return moments
+
+    return survey(spec, Path.cwd(), inspect)
 
 
 def _measured(project: Path, platform: Platform, ratio: Ratio, moments: Sequence[Moment]) -> list[Edge] | None:
@@ -61,7 +72,12 @@ def film_problems(project: Path, ratios: Sequence[Ratio], given: Given = NOTHING
         print("Note: --deep looks at the page of an animated film, and this project has no motion.json.")
         return {ratio: [] for ratio in ratios}
     platform = target_platform(read_json(path.with_name("reel.json")))
-    seen = {ratio: _look_at(path, platform, ratio, given) for ratio in ratios}
+    seen = {}
+    for ratio in ratios:
+        unreadable: list[str] = []
+        seen[ratio] = _look_at(path, platform, ratio, given, unreadable)
+        for problem in unreadable:
+            console.warning(f"{ratio.name}: {problem}" if is_other(project, ratio) else problem)
     found = {ratio: _measured(project, platform, ratio, moments) for ratio, moments in seen.items()}
     for ratio in ratios[1:]:
         for text in lost_texts(seen[ratios[0]], seen[ratio], (ratios[0].name, ratio.name)):
@@ -94,6 +110,12 @@ def name_unchecked(project: Path, ratios: Sequence[Ratio]) -> None:
         print(f"Note: the text of the film page is not checked for {others}, add --deep to look at it in a browser.")
 
 
+def report_blocked(blocked: Sequence[tuple[float, float]]) -> None:
+    """Warn about the parts of an animated film without a free place for its captions."""
+    for problem in caption_places.problems(blocked):
+        console.warning(problem)
+
+
 def warn(spec: MotionSpec, platforms: Sequence[Platform], camera: Camera) -> None:
     """Warn about text outside the safe area during a render. The film may be meant so, so it does not stop.
 
@@ -104,6 +126,7 @@ def warn(spec: MotionSpec, platforms: Sequence[Platform], camera: Camera) -> Non
         moments = look(spec, camera, zones)
         edges = {platform.name: texts_outside(moments, platform, spec.ratio) for platform in platforms}
         found = labelled({name: problems(outside) for name, outside in edges.items()})
+        report_blocked(camera.blocked_captions())
     except MotionError as error:
         found = [f"the safe area was not checked: {error}"]
     for problem in found:

@@ -11,7 +11,7 @@ from reelskit.film.spec import FilmSpec
 from reelskit.project import captions
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import SpecError
-from reelskit.standards import DEFAULT_LINE_HEIGHT, MAX_TEXT_SIZE, MIN_TEXT_SIZE
+from reelskit.standards import DEFAULT_LINE_HEIGHT, MAX_TEXT_SIZE, MIN_TEXT_SIZE, SOUND_CAPTION_SCALE
 
 BASELINE = 0.95
 BOX_PADDING_X = 0.35
@@ -29,13 +29,15 @@ def _lines(caption: captions.Caption) -> list[str]:
     return [line.strip() for line in caption.text.splitlines() if line.strip()]
 
 
-def _scene(style: Captions, caption: captions.Caption) -> CaptionScene:
+def _scene(style: Captions, caption: captions.Caption, speaker: captions.Speaker | None = None) -> CaptionScene:
+    scale = SOUND_CAPTION_SCALE if caption.kind == captions.SOUND else 1
     return CaptionScene(
         start=caption.start,
         end=caption.end,
         text="\n".join(_lines(caption)),
-        size=style.size,
-        color=style.color,
+        size=max(MIN_TEXT_SIZE, round(style.size * scale)),
+        color=(speaker and speaker.color) or style.color,
+        align=(speaker and speaker.side) or "center",
         y=style.y,
         font=style.font,
         box_color=style.box_color,
@@ -47,18 +49,23 @@ def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
     style = spec.captions
     if style is None:
         return spec
-    shown = tuple(_scene(style, caption) for caption in captions.load(root / style.file))
+    content = captions.load_file(root / style.file)
+    speakers = captions.speakers_of(content.captions, content.speakers)
+    items = map(captions.unmarked, content.captions)
+    shown = tuple(_scene(style, caption, speakers.get(caption.speaker or "")) for caption in items)
     return replace(spec, scenes=spec.scenes + shown, captions=None)
 
 
-def caption_layers(caption: CaptionScene, font: str, files: list[str], enable: str) -> list[str]:
+def caption_layers(
+    caption: CaptionScene, font: str, files: list[str], enable: str, frame: tuple[int, int], drawn: bool = True
+) -> list[str]:
     """Draw every box before the first text, because the box of a line reaches into the letters of its neighbours.
 
     Lines stand on a baseline. Without it ffmpeg moves each line up or down with the height of its letters.
     """
     size = caption.size
     texts = [
-        (f"drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize={size}:x=(w-text_w)/2", top)
+        (f"drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize={size}:x={caption.drawn_left(frame)}", top)
         for file, top in zip(files, caption.line_tops, strict=True)
     ]
     boxes: list[str] = []
@@ -67,6 +74,8 @@ def caption_layers(caption: CaptionScene, font: str, files: list[str], enable: s
         box = f"fontcolor={color}:box=1:boxcolor={color}:boxborderw={padding}:boxh={round(size * DEFAULT_LINE_HEIGHT)}"
         boxes = [f"{text}:y={top}:y_align=font:{box}:enable={enable}" for text, top in texts]
     letters = f"y_align=baseline:fontcolor={caption.color}:enable={enable}"
+    if not drawn:
+        return boxes
     return boxes + [f"{text}:y={top + round(size * BASELINE)}:{letters}" for text, top in texts]
 
 
@@ -126,7 +135,7 @@ def _load(file: str, root: Path) -> tuple[list[captions.Caption], list[str]]:
         advice = "give the path to a captions.json, `reels captions` makes it from an SRT, WebVTT or ASS file"
         return [], [f"missing captions file: {file} ({advice})"]
     try:
-        items = captions.load(path)
+        items = list(map(captions.unmarked, captions.load(path)))
     except SpecError as error:
         return [], error.problems
     return items, [] if items else [f"{path.name}: the file has no captions"]
@@ -160,6 +169,14 @@ def caption_problems(spec: FilmSpec, root: Path, platform: Platform | None = Non
     if font is not None:
         problems += [f"captions: {problem}" for problem in captions.font_problems(items, root, [file])]
     return problems + _layout_problems(style, items, font, spec.ratio, platform)
+
+
+def shown_captions(spec: FilmSpec, root: Path, second: float) -> list[tuple[Element, float]]:
+    """Return the box and the letter height of each caption that shows at ``second``."""
+    if spec.captions is None or spec.composition is not None:
+        return []
+    items, _ = _load(spec.captions.file, root)
+    return [(element, spec.captions.size) for element in _elements(spec.captions, items, None, spec.ratio, second)]
 
 
 def covered_captions(spec: FilmSpec, root: Path, platform: Platform, second: float | None = None) -> list[str]:

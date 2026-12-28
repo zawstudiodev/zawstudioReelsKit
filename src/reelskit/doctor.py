@@ -28,6 +28,7 @@ FFMPEG_FIX = {
     "linux": "sudo apt install ffmpeg",
 }
 
+BINARIES = ("ffmpeg", "ffprobe")
 FILTERS = ("drawtext", "loudnorm", "tmix")
 ENCODERS = ("libx264", "aac")
 SHARED = ("python", "ffmpeg", "work folder")
@@ -50,6 +51,27 @@ class Finding:
     message: str
     fix: str = ""
     optional: bool = False
+    allows: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Install:
+    """Commands that add one missing part. The next one runs only when the one before it succeeded."""
+
+    part: str
+    commands: tuple[tuple[str, ...], ...]
+
+
+WINGET_FFMPEG = (("winget", "install", "--exact", "--id", "Gyan.FFmpeg"),)
+BREW_FFMPEG = (("brew", "install", "ffmpeg-full"), ("brew", "link", "--overwrite", "--force", "ffmpeg-full"))
+APT_FFMPEG = (("sudo", "apt-get", "install", "ffmpeg"),)
+FFMPEG_INSTALL = {"win32": WINGET_FFMPEG, "darwin": BREW_FFMPEG, "linux": APT_FFMPEG}
+OPTIONAL_FILTERS = {
+    "zscale": "exact colour conversion of HDR recordings",
+    "libvmaf": "VMAF measurements of picture quality",
+    "libplacebo": "HDR tone mapping on the graphics card",
+    "xpsnr": "`reels render --quality auto`",
+}
 
 
 def check_python(system: str) -> Finding:
@@ -65,7 +87,7 @@ def _listed(kind: str) -> set[str]:
 
 
 def check_ffmpeg(system: str) -> Finding:
-    if absent := [program for program in ("ffmpeg", "ffprobe") if shutil.which(program) is None]:
+    if absent := [program for program in BINARIES if shutil.which(program) is None]:
         return Finding("ffmpeg", False, f"{' and '.join(absent)} not found in PATH", FFMPEG_FIX[system])
     available = _listed("filters") | _listed("encoders")
     missing = [name for name in (*FILTERS, *ENCODERS) if name not in available]
@@ -78,7 +100,24 @@ def check_stabilizing(system: str) -> Finding:
     available = _listed("filters") if shutil.which("ffmpeg") else set()
     missing = [name for name in STABILIZE_FILTERS if name not in available]
     message = f"ffmpeg has no {' and '.join(missing)}" if missing else "ffmpeg can steady shaky clips"
-    return Finding("stabilize", not missing, message, FFMPEG_FIX[system], optional=True)
+    return Finding(
+        "stabilize", not missing, message, FFMPEG_FIX[system], optional=True, allows="steadying of shaky clips"
+    )
+
+
+def check_optional_filters(system: str) -> list[Finding]:
+    available = _listed("filters") if shutil.which("ffmpeg") else set()
+    return [
+        Finding(
+            name,
+            name in available,
+            f"ffmpeg has the {name} filter" if name in available else f"ffmpeg has no {name}",
+            FFMPEG_FIX[system],
+            optional=True,
+            allows=allows,
+        )
+        for name, allows in OPTIONAL_FILTERS.items()
+    ]
 
 
 def check_work_folder(root: Path) -> Finding:
@@ -118,31 +157,36 @@ def check_chromium(system: str) -> Finding:
 def check_hyperframes() -> Finding:
     program = shutil.which(PROGRAM)
     if program is None:
-        return Finding(PROGRAM, False, "not installed", f"{INSTALL} (needs Node.js 22.19 or newer)", optional=True)
+        fix = f"{INSTALL} (needs Node.js 22.19 or newer)"
+        return Finding(PROGRAM, False, "not installed", fix, optional=True, allows="films made with HyperFrames")
     result = subprocess.run([program, "--version"], capture_output=True, text=True, check=False)
     ok = result.returncode == 0
     message = f"version {result.stdout.strip()} starts" if ok else "is installed but does not start"
-    return Finding(PROGRAM, ok, message, INSTALL, optional=True)
+    return Finding(PROGRAM, ok, message, INSTALL, optional=True, allows="films made with HyperFrames")
 
 
 def check_speech() -> Finding:
     missing = ", ".join(speech_model.missing_packages())
     message = f"missing {missing} for captions from a recording" if missing else "faster-whisper is installed"
-    return Finding("speech", not missing, message, packages_fix(speech_model.EXTRA), optional=True)
+    fix = packages_fix(speech_model.EXTRA)
+    return Finding("speech", not missing, message, fix, optional=True, allows="captions from a recording")
 
 
 def check_whisper_filter() -> Finding:
     problem = speech_filter.shortcoming() if shutil.which("ffmpeg") else "cannot be checked without ffmpeg"
     fix = "a build of ffmpeg 9.0 or newer with whisper, only for captions from a recording without faster-whisper"
-    return Finding("whisper filter", not problem, problem or "found, with word times", fix, optional=True)
+    message = problem or "found, with word times"
+    allows = "captions from a recording without faster-whisper"
+    return Finding("whisper filter", not problem, message, fix, optional=True, allows=allows)
 
 
 def examine(root: Path) -> list[Finding]:
-    system = sys.platform if sys.platform in FFMPEG_FIX else "linux"
+    system = system_name()
     return [
         check_python(system),
         check_ffmpeg(system),
         check_stabilizing(system),
+        *check_optional_filters(system),
         check_work_folder(root),
         check_packages(),
         check_chromium(system),
@@ -150,6 +194,25 @@ def examine(root: Path) -> list[Finding]:
         check_speech(),
         check_whisper_filter(),
     ]
+
+
+def installs(findings: list[Finding], system: str) -> list[Install]:
+    """Return what the kit can install itself. Everything else stays advice for the user.
+
+    Linux builds of ffmpeg cannot gain filters, so a present ffmpeg with a missing optional part is left alone there.
+    """
+    missing = {finding.name for finding in findings if not finding.ok}
+    steps = []
+    filters = missing & {"stabilize", *OPTIONAL_FILTERS}
+    if "ffmpeg" in missing or (filters and system != "linux"):
+        steps.append(Install("ffmpeg", FFMPEG_INSTALL[system]))
+    if "chromium" in missing and importlib.util.find_spec("playwright") is not None:
+        steps.append(Install("chromium", ((sys.executable, "-m", "playwright", "install", "chromium"),)))
+    return steps
+
+
+def system_name() -> str:
+    return sys.platform if sys.platform in FFMPEG_FIX else "linux"
 
 
 def ready_engines(findings: list[Finding]) -> list[str]:

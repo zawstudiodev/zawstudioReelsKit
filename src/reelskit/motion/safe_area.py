@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from operator import attrgetter
 from pathlib import Path
+from typing import Any
 
 from reelskit.delivery.profiles import Platform, Ratio, Zones
 from reelskit.motion.camera import Camera
 from reelskit.motion.spec import MotionSpec
+from reelskit.project.readability import ShownText
 from reelskit.standards import (
+    FULL_OPACITY,
     OUTSIDE_LIMIT_S,
     OUTSIDE_STEP_S,
     OUTSIDE_TOLERANCE,
+    TEXT_STEP_S,
     VISIBLE_OPACITY,
 )
 
@@ -22,6 +27,7 @@ MAX_MESSAGES = 10
 MAX_QUOTE = 40
 WINDOW = round(OUTSIDE_LIMIT_S / OUTSIDE_STEP_S)
 SCRIPT = Path(__file__).with_name("text_boxes.js")
+_NUMBER = re.compile(r"\d(?:[\d.,\s]*\d)?")
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +40,9 @@ class TextBox:
     top: float
     right: float
     bottom: float
+    parts: Sequence[dict[str, Any]] = ()
+    size: float = 0
+    fine: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +110,56 @@ def moment_at(spec: MotionSpec, camera: Camera, second: float) -> Moment:
     """Read the boxes of the texts that are visible at one moment."""
     answer = camera.ask(second, SCRIPT.read_text(encoding="utf-8"), VISIBLE_OPACITY)
     return Moment(second, tuple(TextBox(**box) for box in answer["boxes"]), answer["unread"])
+
+
+def moments_until(spec: MotionSpec, camera: Camera, end: float) -> list[Moment]:
+    """Read the fully visible texts at short steps from the start to ``end``."""
+    script = SCRIPT.read_text(encoding="utf-8")
+    moments = []
+    for index in range(math.ceil(end / TEXT_STEP_S)):
+        time = round(index * TEXT_STEP_S, 3)
+        answer = camera.ask(time, script, FULL_OPACITY)
+        moments.append(Moment(time, tuple(TextBox(**box) for box in answer["boxes"]), answer["unread"]))
+    return moments
+
+
+def shown_texts(spec: MotionSpec, camera: Camera) -> list[ShownText]:
+    """Read every text that is fully visible, with the longest time that it stays and its size at that time.
+
+    A text that grows, as one that is typed letter by letter, counts as one text for the whole time.
+    Of a number that counts, only the value where it stops is read. Marks of fine print, ``data-fine-print``,
+    leave a text out.
+    """
+    script = SCRIPT.read_text(encoding="utf-8")
+    running: dict[str, tuple[str, int, float, float]] = {}
+    found: dict[tuple[str, str], tuple[int, float, float]] = {}
+
+    def keep(element: str) -> None:
+        text, steps, size, since = running.pop(element)
+        if steps > found.get((element, text), (0, 0, 0))[0]:
+            found[element, text] = (steps, size, since)
+
+    for index in range(math.ceil(spec.duration / TEXT_STEP_S)):
+        time = round(index * TEXT_STEP_S, 3)
+        boxes = camera.ask(time, script, FULL_OPACITY)["boxes"]
+        now = {box.element: box for box in (TextBox(**values) for values in boxes) if not box.fine}
+        for element in [name for name, item in running.items() if name not in now]:
+            keep(element)
+        for element, box in now.items():
+            if element in running and not box.text.startswith(old := running[element][0]):
+                if _NUMBER.sub("0", box.text) == _NUMBER.sub("0", old):
+                    del running[element]
+                else:
+                    keep(element)
+            _, steps, size, since = running.get(element, ("", 0, 0.0, time))
+            running[element] = (box.text, steps + 1, max(size, box.size), since)
+    for element in list(running):
+        keep(element)
+    ordered = sorted(found.items(), key=lambda item: item[1][2])
+    return [
+        ShownText(f"{_quote(text)} at {since:g} s", text, size, steps * TEXT_STEP_S)
+        for (_, text), (steps, size, since) in ordered
+    ]
 
 
 def outside_at(moment: Moment, platform: Platform, ratio: Ratio) -> list[Edge]:

@@ -8,6 +8,7 @@ from pathlib import Path
 from reelskit.delivery.profiles import Zones
 from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import first_frame
+from reelskit.film import animation
 from reelskit.film.providers import require_provider
 from reelskit.film.scene import Scene
 from reelskit.film.spec import FilmSpec
@@ -20,7 +21,9 @@ def _scene_frames(scene: Scene, fps: int, total: int) -> tuple[int, ...]:
     first, last = frames.start, min(frames.stop, total) - 1
     if last < first:
         return ()
-    shown = max((block.start + block.fade_s for block in scene.blocks), default=scene.start)
+    shown = max((block.start + animation.enter_length(block) for block in scene.blocks), default=scene.start)
+    if scene.transition is not None:
+        shown = max(shown, scene.start + scene.transition.length)
     whole = min(first_frame(shown, fps), last)
     return whole, max(whole, (first + last) // 2), last
 

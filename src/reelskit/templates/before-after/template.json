@@ -1,0 +1,9 @@
+{
+  "description": "show what changed",
+  "blocks": [
+    "title",
+    "before-after",
+    "review",
+    "ending"
+  ]
+}

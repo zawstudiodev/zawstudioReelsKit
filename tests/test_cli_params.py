@@ -64,7 +64,7 @@ class ParamsTestCase(unittest.TestCase):
         return self.run_film("render", "--skip-picture-check", "--skip-loudness", *options, code=code)
 
     def events(self) -> list[dict[str, Any]]:
-        return EventLog(workspace.EVENTS).read()
+        return [event for event in EventLog(workspace.EVENTS).read() if event["event"] != "project_created"]
 
 
 class AnimatedFilmTests(ParamsTestCase):

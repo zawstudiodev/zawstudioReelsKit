@@ -4,6 +4,7 @@ import base64
 import json
 import posixpath
 import sys
+import warnings
 from collections.abc import Callable, Sequence
 from http import HTTPStatus
 from pathlib import Path
@@ -15,7 +16,7 @@ from reelskit.motion.animations import LIST_SCRIPT, Animations
 from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import params, theme, watermark
-from reelskit.sound.cues import Cue
+from reelskit.sound.cues import Cue, PageNote
 
 CHROMIUM_FIX = {"linux": "playwright install --with-deps chromium"}
 CHROMIUM_FIX |= dict.fromkeys(("win32", "darwin"), "playwright install chromium")
@@ -33,6 +34,27 @@ for (const type of ['error', 'unhandledrejection']) {
   addEventListener(type, (event) => { window.filmFailed ||= event instanceof ErrorEvent || type !== 'error' });
 }
 """
+_FREEZE_CHANCE = """
+(() => {
+  let state = 0x2545f491;
+  Math.random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  const Clock = Date;
+  const now = Clock.UTC(2026, 0, 1, 12);
+  function Frozen(...parts) {
+    if (!new.target) return new Clock(now).toString();
+    return Reflect.construct(Clock, parts.length ? parts : [now], new.target);
+  }
+  Object.assign(Frozen, { now: () => now, parse: Clock.parse, UTC: Clock.UTC });
+  Frozen.prototype = Clock.prototype;
+  Clock.prototype.constructor = Frozen;
+  window.Date = Frozen;
+})();
+"""
 _SHAPE = "window.film = {...window.film, ...%s};"
 _STARTED = "window.film?.seek !== undefined"
 _READY = """limit => Promise.race([
@@ -43,6 +65,7 @@ _REASON = """limit => Promise.race([
   Promise.resolve(window.film?.ready).then(() => '', (error) => error?.message ?? String(error)),
   new Promise((resolve) => setTimeout(resolve, limit, '')),
 ])"""
+_NOTES = "window.filmNotes ?? []"
 _DRAW_CLIPS = _READY.replace("window.film.ready", "window.filmClips.draw()")
 _BROWSER_ARGS = ["--ignore-gpu-blocklist", "--force-color-profile=srgb"]
 _WINDOWS_GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu"]
@@ -108,6 +131,7 @@ class Camera:
     """
 
     _plays_clips = False
+    _clear = False
 
     def __init__(
         self,
@@ -167,13 +191,14 @@ class Camera:
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
         self._page.on("requestfailed", self._note_failure)
         self._page.add_init_script(_WATCH_ERRORS)
+        self._page.add_init_script(_FREEZE_CHANCE)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
         if mark := theme.load(Path.cwd()).watermark:
             self._page.add_init_script(watermark.page_script(mark, spec.ratio))
         if spec.params:
             self._page.add_init_script(params.page_script(spec.params))
-        shape = {**viewport, "ratio": spec.ratio.name}
+        shape = {**viewport, "ratio": spec.ratio.name, "fps": spec.fps}
         self._page.add_init_script(_SHAPE % json.dumps(shape))
         self._session = self._page.context.new_cdp_session(self._page)
         self._stop_animation_clock()
@@ -189,6 +214,9 @@ class Camera:
             self._page.evaluate(f"if (!({_STARTED})) throw new Error('window.film is missing')")
             self._wait_until_ready()
             self._page.evaluate("window.filmCues?.close()")
+            notes = self._page.evaluate(_NOTES)
+            for note in notes if isinstance(notes, list) else []:
+                warnings.warn(str(note), PageNote, stacklevel=2)
             self._free_animation_clock()
         except Exception as error:
             raise MotionError(f"the film page did not start: {self._explain() or error}") from error
@@ -315,8 +343,15 @@ class Camera:
                 return base64.b64decode(answer["data"])
         raise AssertionError("unreachable")
 
+    def clear_background(self) -> None:
+        """Take away the white of an empty page, and capture PNG pictures, which keep what is clear."""
+        clear = {"r": 0, "g": 0, "b": 0, "a": 0}
+        self._session.send("Emulation.setDefaultBackgroundColorOverride", {"color": clear})
+        self._clear = True
+
     def shoot(self, time: float) -> bytes:
-        return self._screenshot(time, {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True})
+        picture: dict[str, Any] = {"format": "png"} if self._clear else {"format": "jpeg", "quality": JPEG_QUALITY}
+        return self._screenshot(time, picture | {"optimizeForSpeed": True})
 
     def photograph(self, time: float) -> bytes:
         """Capture one moment as a lossless PNG."""
@@ -333,6 +368,15 @@ class Camera:
         """Return the sounds that the page asked for while it loaded, in the order of the film."""
         cues = [Cue(**cue) for cue in self._page.evaluate("window.filmCues?.list() ?? []")]
         return tuple(sorted(cues, key=lambda cue: cue.at))
+
+    def blocked_captions(self) -> list[tuple[float, float]]:
+        """Return the parts of the film in which captions with ``positions`` found no free place."""
+        parts = self._page.evaluate("window.filmCaptionsBlocked ?? []")
+        return [(part["from"], part["to"]) for part in parts]
+
+    def mark_blocked_captions(self) -> None:
+        """Draw a red frame around captions without a free place, for a review picture."""
+        self._page.evaluate("window.filmMarkBlocked = true")
 
     def ask(self, time: float, script: str, argument: Any = None) -> Any:
         """Show one moment and return what a script reads from the page, without taking a picture."""

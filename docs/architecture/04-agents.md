@@ -2,10 +2,18 @@
 
 Skills have one source: `.agents/skills/<name>/SKILL.md`.
 
-| Agent | How it reads skills | What you do |
-|---|---|---|
-| Codex | directly from `.agents/skills/` | nothing |
-| Claude Code | copies in `.claude/skills/` | `reels skills sync --agent claude-code` |
+| `--agent` | How it reads skills | What you do | Official documentation, checked 2026-12-28 |
+|---|---|---|---|
+| `codex` | directly from `.agents/skills/` | nothing | [Codex](https://learn.chatgpt.com/docs/build-skills) |
+| `claude-code` | copies in `.claude/skills/` | `reels skills sync` | [Claude Code](https://code.claude.com/docs/en/skills) |
+| `gemini-cli` | directly from `.agents/skills/` | nothing | [Gemini CLI](https://geminicli.com/docs/cli/skills/), which says that Antigravity CLI replaced it on 2026-06-18 |
+| `github-copilot` | directly from `.agents/skills/` | nothing | [GitHub Copilot](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills) |
+| `opencode` | directly from `.agents/skills/` | nothing | [OpenCode](https://opencode.ai/docs/skills/) |
+| `windsurf` (now Devin Desktop) | directly from `.agents/skills/` | nothing | [Devin](https://docs.devin.ai/desktop/cascade/skills) |
+
+These rows follow the documentation. Loading a skill was not tried in every one of these tools. Cursor is not listed, because its documentation page redirects to the pages of another product, so its folders are not confirmed.
+
+`reels skills sync --detect` copies for every listed agent that has its command in `PATH` or its settings folder in your home folder. It runs none of them. `reels skills list` shows the folders that hold each skill, and marks a copy that differs from the source as old.
 
 ## Skill format
 

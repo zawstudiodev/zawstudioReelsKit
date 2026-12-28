@@ -39,17 +39,19 @@ CATALOGUE = (
         "argument.no_effect",
         (
             r"^(--(provider|workers|yes) works only with .+|--limit and --yes work only together with --snap"
-            r"|--version works alone or with --note, .+|--(keep|stems) saves only the whole film, .+|--(from"
-            r"|dry-run) needs --shift.+|--shift, --scale and --merge change saved captions: .+"
-            r"|--replace belongs to an import: .+|--model, --language and --yes work only with --from-audio, .+"
+            r"|--version works alone or with --note, .+|--(keep|stems) saves only the whole film, .+"
+            r"|--max-size fits only .+|--(from"
+            r"|dry-run) needs --shift.+|--shift, --scale, --merge, --wrap and --snap-to-pauses change .+"
+            r"|--replace belongs to an import: .+|--voice needs --snap-to-pauses"
+            r"|--model, --language and --yes work only with --from-audio, .+"
             r"|--from-audio works alone: .+|--zones works only with the sheet, .+)$"
         ),
     ),
     (
         "argument.no_answer",
         (
-            r"^nothing was (removed|rendered|written|downloaded|changed), because nobody answered the question\. "
-            r"Add --yes to skip it$"
+            r"^nothing was (removed|rendered|written|downloaded|changed|installed|packed|unpacked), "
+            r"because nobody answered the question\. Add --yes to skip it$"
         ),
     ),
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
@@ -227,6 +229,59 @@ CATALOGUE = (
     ("clean.deleted", r"^deleted \d+ folders?, \S+ [kMG]?B$"),
     ("clean.failed", r"^cannot delete .+: .*$"),
     ("clean.folder_missing", r"^no such folder: .+$"),
+    ("pack.saved", r"^saved the pack: (?P<file>.+\.zip)$"),
+    ("pack.nothing", r"^nothing was (packed|unpacked)$"),
+    (
+        "pack.left_out",
+        (
+            r"^left out .+: (the event log|it can hold a password or a key|a temporary file or a backup"
+            r"|it is outside this folder|it cannot be read|it is not in this project or in work/assets)$"
+        ),
+    ),
+    (
+        "pack.license",
+        (
+            r"(: no license is noted, check that you may give this file to another person\.|"
+            r"' lets you give this file to another person\.)( A desktop or web font often may not be passed on\.)?$"
+        ),
+    ),
+    ("pack.only_projects", r" cannot be packed, only a project in work/projects can$"),
+    ("pack.exists", r" already exists, choose another name with --output$"),
+    ("pack.code", r"^a pack can hold code, such as score\.py or the script of a page, that runs on your computer "),
+    ("pack.code_files", r"^this pack holds code in .+$"),
+    ("pack.differs", r" is already here with other content$"),
+    ("pack.kept", r"^kept your \d+ files that differ, add --overwrite to replace them$"),
+    ("pack.unpacked", r"^unpacked \d+ files of work/projects/.+$"),
+    ("pack.next", r"^next, run reels check work/projects/.+$"),
+    ("pack.unsafe", r"^the pack is not safe or is damaged, so nothing was unpacked\. .+$"),
+    ("voice.saved", r"^the cleaned recording is in (?P<file>.+\.(wav|m4v|mkv|mov|mp4))$"),
+    ("voice.clean", r"^The recording is already clean, so no noise was reduced\.$"),
+    ("voice.noise", r"^noise in pauses: -?[\d.]+ dB before, -?[\d.]+ dB after$"),
+    ("voice.level", r"^voice: -?[\d.]+ dB before, -?[\d.]+ dB after$"),
+    ("voice.exists", r" already exists, choose another name with --out$"),
+    ("voice.model_name", r"^rename the model .+, only letters, digits, dots and - can be in its name$"),
+    ("voice.short", r"^the recording is too short to measure$"),
+    ("share.warning", r"^until the server stops, everybody in your network who has the address can watch the film, "),
+    ("share.flag", r"^this opens your computer to the network, so add --lan to say that you want it$"),
+    ("share.json", r"^share-local shows a code to scan, so it cannot run with --json or --quiet$"),
+    ("share.address", r"^found no address in a home network, connect to one or give its address with --address$"),
+    ("share.no_film", r"^there is no film in .+, render one first$"),
+    ("share.stopped", r"^the server stopped$"),
+    ("results.no_work", r"^there is no work folder here, run reels in the folder of your workspace$"),
+    ("results.column_form", r"^--column takes NAME=HEADER, where NAME is one of: title, link, views, watch, shares$"),
+    ("results.column_unknown", r"^--column .+ names a column that .+ does not have$"),
+    ("results.no_views", r"^found no column with the views in .+, name it with --column views=HEADER$"),
+    ("results.no_name", r"^found no column with the title or the link in .+, name one with --column title=HEADER$"),
+    ("results.number", r"^row \d+ of .+ is not a (number of views|watch time|number of shares)$"),
+    ("results.empty", r"^there is no video in .+\.(csv|tsv|txt)$"),
+    ("results.match_form", r"^--match .+ with a project in work/projects$"),
+    ("results.match_video", r"^--match .+ names a video that is not in the file$"),
+    ("results.imported", r"^imported \d+ videos, \d+ with a project$"),
+    ("quality.preview", r"^--quality auto chooses for the whole film, remove --from and --to$"),
+    ("quality.unmeasured", r"^this ffmpeg has no xpsnr filter, so the film is rendered with standard quality$"),
+    ("quality.chosen", r"^quality auto: CRF \d+, XPSNR [\d.]+ dB, weakest frame [\d.]+ dB at [\d.]+ s$"),
+    ("quality.below_target", r"^quality auto: CRF .+, below the target of [\d.]+ dB even at the highest quality$"),
+    ("quality.no_frames", r"^ffmpeg measured no frame with xpsnr$"),
     ("setting.format", rf"^{_FILE}format must be one of: .+$"),
     ("setting.fps", rf"^{_FILE}fps must be (one of: [\w, ]+|greater than 0)$"),
     (
@@ -295,7 +350,10 @@ CATALOGUE = (
     ("film.no_length", r"^no length of the film in .+, find the reason: reels check .+$"),
     ("film.not_checked", r"^cannot (check .+: .+|read all of .+, so it is not checked: .+)$"),
     ("film.no_scenes", rf"^{_FILE}scenes is empty, add at least one scene$"),
-    ("film.color", rf"^({_FIELD})?(text \d+: )?invalid (box |background |\w+_)?color: .*$"),
+    (
+        "film.color",
+        rf"^({_FIELD})?(text \d+: )?invalid (box |background |outline |shadow |plate |progress |\w+_)?color: .*$",
+    ),
     ("composition.missing", rf"^{_FILE}(missing composition: |the provider '\w+' needs a composition, )"),
     ("composition.provider", rf"^{_FILE}composition needs the provider '\w+', not '.*'$"),
     ("composition.unused_fields", rf"^{_FILE}[\w, ]+: not used with a composition, put them in its HTML file$"),
@@ -332,6 +390,29 @@ CATALOGUE = (
     ),
     ("scene.fade", rf"^{_FILE}scene \d+(, text \d+)?: fade_s is \S+, it must be from "),
     (
+        "scene.effect",
+        (
+            rf"^({_FIELD})?(text \d+: )?((outline|shadow|plate) (opacity|width|padding) is \S+, it must be "
+            r".+|shadow x and y must be from -\d+ to \d+ px)$"
+        ),
+    ),
+    (
+        "scene.contrast",
+        rf"^{_FILE}scene \d+(, text \d+)?: the text has a contrast of \S+:1, it needs \S+:1, .+$",
+    ),
+    (
+        "film.progress",
+        (
+            rf"^{_FILE}progress: (unknown progress style '.*', use one of: .+|skip_first and skip_last (cannot be "
+            r"negative|leave none of the \d+ scenes to count)|(width|y) is -?\d+, it must be from .+ px)$"
+        ),
+    ),
+    (
+        "film.progress_covers",
+        rf"^{_FILE}(scene \d+(, text \d+)?|caption \d+( '.*')?): the text is under the progress, move it to y \d+ "
+        r"or lower, or use place$",
+    ),
+    (
         "scene.box",
         rf"^({_FILE}a box in scene \d+ leaves the frame|({_FIELD})?a box needs a positive width and height)$",
     ),
@@ -346,6 +427,15 @@ CATALOGUE = (
     ("logo.size", rf"^{_FILE}scene \d+: logo w is "),
     ("logo.outside", rf"^{_FILE}the logo in scene \d+ leaves the frame: "),
     ("logo.unreadable", r"^cannot read the logo "),
+    ("transparent.solid_background", r"^the page sets a solid background on "),
+    ("transparent.film", r"^--transparent works only with motion\.json"),
+    ("transparent.option", r": not used with --transparent$"),
+    ("transparent.output", r"^--transparent (writes \.mov|needs a new or empty folder)"),
+    ("picture.missing", rf"^{_FILE}missing picture file: "),
+    ("picture.size", rf"^{_FILE}.*(the picture .+ needs a w of |the radius of the picture |rotate of the picture )"),
+    ("picture.time", rf"^{_FILE}.*the picture .+: start and end must be within "),
+    ("picture.outside", rf"^{_FILE}the picture .+ in scene \d+ leaves the frame: "),
+    ("picture.unreadable", r"^cannot read the picture "),
     ("audio.missing", rf"^{_FILE}(track \d+: )?missing (audio|voice|music|effect) file: "),
     (
         "audio.license",
@@ -504,6 +594,32 @@ CATALOGUE = (
     ("platform.outdated", r"^the limits of the platform \w+ were read on "),
     ("output.folder", r"^cannot save to .+, it is a folder: "),
     ("cover.suggested", r"^saved cover suggestions at [\d., ]+ s, best first: (?P<file>.+\.png)$"),
+    ("compare.facts", r"^the films differ in "),
+    ("compare.picture", r"^the picture differs from [\d:.]+ to [\d:.]+, SSIM [\d.]+$"),
+    ("compare.sheet", r"^saved the biggest differences: .+\.png$"),
+    ("compare.same", r"^no difference in picture, length, loudness or format: "),
+    ("compare.reference", r"^saved the reference film: .+\.mp4$"),
+    ("compare.no_reference", r"^there is no .+, save one with --save-reference$"),
+    (
+        "compare.arguments",
+        r"^(name two films, or a project that has a reference film|--save-reference takes one project)$",
+    ),
+    ("compare.no_picture", r" has no picture to compare$"),
+    (
+        "contrast.low",
+        r": contrast [\d.]+:1 at [\d.]+ s on #[0-9A-F]{6}, it needs [\d.]+:1 \(APCA Lc -?[\d.]+\), ",
+    ),
+    ("contrast.ok", r"^\d+ texts have enough contrast on the picture behind them$"),
+    ("contrast.no_text", r"^no text was found to measure\.$"),
+    ("contrast.composition", r"^the texts of a composition cannot be measured, check them on reels frames$"),
+    ("cover.grid_cut", r"^at [\d.]+ s, .+ falls outside the 3:4 profile grid$"),
+    ("cover.small_text", r"^at [\d.]+ s the text of .+ is about \d+ px high in a profile tile, hard to read$"),
+    ("cover.low_contrast", r"^at [\d.]+ s the picture has little contrast$"),
+    ("cover.soft", r"^at [\d.]+ s the picture is soft, look for a sharper moment$"),
+    ("cover.unmeasured", r"^at [\d.]+ s the text cannot be measured, look at the small tile yourself$"),
+    ("cover.full", r"^saved the full cover at [\d.]+ s, [^:]+: .+\.png$"),
+    ("cover.compared", r"^saved the cover comparison: .+\.png$"),
+    ("cover.too_many", r"^compare at most \d+ covers at once$"),
     ("cover.option", r"^--suggest saves a sheet of moments, use --grid and --size together with --at$"),
     (
         "output.file_type",
@@ -566,6 +682,9 @@ CATALOGUE = (
     ("notify.not_shown", r"^the desktop notification was not shown: .+$"),
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("watch.waiting", r"^Watching .+, Ctrl\+C ends it\.$"),
+    ("interface.sample_text", r"so the description in the picture is a sample text$"),
+    ("interface.picture", r"moments under a neutral \S+ interface: "),
+    ("interface.video", r"s with the interface: "),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),
     ("loudness.target", r"^loudness target \S+ LUFS \(.+\)$"),
     ("loudness.measured", r"^loudness \S+ LUFS, target \S+ LUFS \("),
@@ -619,6 +738,23 @@ CATALOGUE = (
     ("captions.reversed", rf"^{_CAPTION}ends before it starts$"),
     ("captions.overlap", rf"^{_CAPTION}overlaps caption \d+, \S+ is its end$"),
     ("captions.too_fast", rf"^{_CAPTION}\d+ characters in \S+ s, readers need \S+ s$"),
+    ("captions.not_wrapped", r"^captions? \d+( to \d+)?: (not wrapped, |not split, |the word '.*' is longer than )"),
+    ("captions.silent_film", r"^the film has sound but no captions, "),
+    ("captions.no_place", r"^captions have no free place from \S+ s to \S+ s, "),
+    ("render.fits", r"^the film is \S+ MB, under --max-size \S+ MB, so it was not encoded again$"),
+    ("render.fitted", r"^fitted into \S+ MB: \S+ MB, picture \S+ Mbps, sound \d+ kbps$"),
+    ("render.fit_quality", r"^the picture gets clearly worse at this limit, "),
+    ("render.too_big", r"^the film (does not fit in |could not be encoded under )"),
+    (
+        "render.tags",
+        r"^(?:(?:title|author|description|date|language|\d+ chapters)(?:, )?)+ written into the film file$",
+    ),
+    ("render.no_tags", r"^the film file has no tags and no chapters$"),
+    ("info.unreadable", r" is not a film or a sound that ffmpeg can read$"),
+    ("captions.snapped", r"^page breaks moved to a pause: \d+ of \d+, already on one: \d+$"),
+    ("captions.not_moved", r"^captions \d+ and \d+: the break at \S+ stays, "),
+    ("captions.no_voice", r"^(no voice recording: |missing voice recording: )"),
+    ("captions.silent", r" holds only silence, so it has no pauses between words$"),
     ("captions.still_short", r"^captions? \d+( to \d+)?: still \S+ s long, .+$"),
     ("captions.result", r"^result: .+$"),
     ("captions.more", r"^and \d+ more$"),
@@ -860,6 +996,15 @@ CATALOGUE = (
     ("review.too_large", r"^the page is larger than \d+ MB, some mailboxes will refuse it$"),
     ("review.too_long", r" lasts \d+ s, a review page holds up to \d+ s$"),
     ("review.send", r"^Send the file yourself\. Notes that come back are read with `reels notes .+ FILE`\.$"),
+    ("prompter.ready", r"^teleprompter: \d+ (scene|caption)s? in \S+ s from \S+$"),
+    ("prompter.open", r"^Open http://\S+$"),
+    ("prompter.phone_hint", r"^To read it on a phone, run `reels prompter .+ --phone`\.$"),
+    ("prompter.shared", r"^everyone in your network who has this address can read the script until you stop$"),
+    ("prompter.keys", r"^Space starts and pauses\. Press Ctrl\+C here to stop\.$"),
+    ("prompter.storyboard_differs", r", the page follows film\.json$"),
+    ("prompter.no_script", r"^there is no script in .+: write scenes in data/film\.json, a storyboard table with .+$"),
+    ("prompter.scene_time", r"^brief\.md, line \d+: write the time of a scene as .+$"),
+    ("prompter.no_network", r"^no network address found, connect this computer to the same Wi-Fi as the phone$"),
     ("notes.listed", r": (1 note|\d+ notes, in the order of the film)$"),
     (
         "notes.quotes",
@@ -1021,6 +1166,8 @@ CATALOGUE = (
         ),
     ),
     ("assets.nothing_deleted", r"^Nothing was deleted\. Look at a file before you delete it: "),
+    ("assets.noted", r"^noted (tool|model|prompt|seed|created|terms)(, \w+)* of .+$"),
+    ("assets.nothing_noted", r"(^nothing to note, add at least one of --tool.*|, so nothing was noted)$"),
     ("credits.listed", r"^media and font files in the film: \d+\. This is help and not legal advice$"),
     ("credits.no_files", r"^no file that this film names was found\. "),
     ("credits.file_not_found", r": cannot find '.*'\. If the film uses such a file, add its credit by hand$"),
@@ -1058,7 +1205,8 @@ CATALOGUE = (
     ),
     ("skills.valid", r"^\d+ skills$"),
     ("skills.copied", r"^copied: (?P<file>[^\n]+)"),
-    ("skills.not_needed", r"^\w+ reads \.agents/skills directly, "),
+    ("skills.not_needed", r"^[\w-]+ reads \.agents/skills directly, "),
+    ("skills.none_found", r"^found no agent on this computer, name one with --agent$"),
     ("skills.no_repository", r" needs a clone of the repository, "),
     ("skills.no_folder", r"^missing folder "),
     ("skills.header", r": the (file must start with a --- header|header is not closed with ---)$"),
@@ -1066,6 +1214,9 @@ CATALOGUE = (
     ("skills.no_description", r": missing description$"),
     ("skills.damaged_record", r" is damaged, delete it and sync again: "),
     ("skills.own_folder", r" was not created by a sync, rename or remove it first$"),
+    ("events.approval", r"^recorded: .+ is (approved|rejected)\. Nothing was published$"),
+    ("events.note_long", r"^the note is too long, it can have \d+ characters$"),
+    ("events.not_written", r"^the step is not in the log: cannot write .+$"),
     ("events.damaged", r", line \d+: not a complete event, skipped$"),
     ("webhook.listening", r"^listening on http://"),
     ("webhook.not_local", r"^the receiver only binds to .+; use a proxy for external access$"),
@@ -1082,8 +1233,25 @@ CATALOGUE = (
     ("doctor.packages", r"^packages: "),
     ("doctor.chromium", r"^chromium: "),
     ("doctor.hyperframes", r"^hyperframes: "),
+    ("lint.unsafe", r"^(?P<file>[^\n]+?):\d+: unsafe in a film: "),
+    ("lint.clean", r"^the film page has no unsafe code$"),
+    ("text.too_small", r": text of \d+ px is too small to read on a phone, use at least \d+ px$"),
+    ("text.reading_time", r": \d+ characters in [\d.]+ s, needs about [\d.]+ s$"),
+    ("hook.empty", r"^hook: the first second is empty"),
+    ("hook.still", r"^hook: the picture stands still in the first second"),
+    ("hook.text", r"^hook: (no text was found in the first|the first text comes at)"),
+    ("hook.small_text", r"^hook: the smallest text of the start is"),
+    ("hook.sound", r"^hook: (the film has no sound, the start|no sound in the first|the first sound comes at)"),
+    ("kit.missing", r"^kit: "),
+    ("platform.codec", r"(does not list|nobody has checked whether \S+ takes) (hevc|av1)"),
+    ("verify.differs", r"^the frame at [\d.]+ s differs between two browsers"),
+    ("verify.same", r"checked frames are the same in two browsers and two drawing orders$"),
+    ("timeline.note", r"^timeline: "),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
+    ("doctor.filter", r"^(zscale|libvmaf|libplacebo|xpsnr): "),
+    ("doctor.installed", r"^(ffmpeg|chromium): installed$"),
+    ("doctor.install_failed", r"^(ffmpeg|chromium): (cannot install it, because |`.+` ended with code -?\d+\. ).*$"),
     ("doctor.engines", r"^ready engines: "),
     ("ci.result", r"^CI: "),
     ("ci.check", r"^(tests|compile|skills|projects|assets|privacy): "),

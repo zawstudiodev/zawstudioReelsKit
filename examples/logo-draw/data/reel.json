@@ -1,0 +1,15 @@
+{
+  "slug": "logo-draw",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 5,
+  "elements": [
+    { "name": "logo", "x": 240, "width": 600, "y": 400, "height": 540 },
+    { "name": "icons", "x": 390, "width": 300, "y": 980, "height": 260 }
+  ],
+  "lines": []
+}

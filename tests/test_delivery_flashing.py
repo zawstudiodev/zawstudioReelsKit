@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
+import subprocess
 import tempfile
 import unittest
 import unittest.mock as mock
@@ -12,6 +14,7 @@ from subprocess import CompletedProcess
 from typing import TYPE_CHECKING
 
 from reelskit import standards
+from reelskit.delivery.encoding import require_encoder
 from reelskit.delivery.footage import Clip
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
@@ -215,6 +218,23 @@ class FileTests(unittest.TestCase):
                 command = commands[-1]
                 chosen = {name: value for name, value in pairwise(command) if name.startswith("-c:a")}
                 self.assertEqual(chosen, {f"-c:a:{number}": codec for number, codec in enumerate(expected)})
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "ffmpeg is not installed")
+    def test_copy_keeps_the_video_format_of_an_hevc_and_an_av1_film(self) -> None:
+        check = flashing.Check(self.film, Clip("film.mp4", 64, 64, 1, 30, None), ())
+        for codec, source in (("hevc", "hevc"), ("av1", "av1"), ("h264", "mpeg4")):
+            with self.subTest(source=source):
+                try:
+                    encoder = "mpeg4" if source == "mpeg4" else require_encoder(source)
+                except RuntimeError as error:
+                    self.skipTest(str(error))
+                command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=64x64:r=30:d=0.2"]
+                subprocess.run(
+                    [*command, "-c:v", encoder, "-pix_fmt", "yuv420p", str(self.film)], check=True, capture_output=True
+                )
+                probe = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name"]
+                copy = [*probe, "-of", "csv=p=0", str(flashing.soften(check))]
+                self.assertEqual(subprocess.run(copy, capture_output=True, text=True, check=True).stdout.strip(), codec)
 
     def test_old_frames_are_removed_and_other_files_stay(self) -> None:
         folder = flashing.frames_folder(self.film)

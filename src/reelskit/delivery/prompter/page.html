@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="$policy">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Teleprompter: $project</title>
+<style>$style</style>
+</head>
+<body>
+<main id="stage">
+  <header>
+    <span id="scene" aria-live="polite"></span>
+    <span id="left" role="timer"></span>
+  </header>
+  <div id="view" title="Tap to start or pause">
+    <div id="script"></div>
+  </div>
+</main>
+<footer>
+  <button type="button" id="play">Start</button>
+  <button type="button" id="back" aria-label="Previous">&#9664;</button>
+  <button type="button" id="next" aria-label="Next">&#9654;</button>
+  <button type="button" id="restart">Restart</button>
+  <button type="button" id="mirror" aria-pressed="false">Mirror</button>
+  <button type="button" id="smaller" aria-label="Smaller letters">A&minus;</button>
+  <button type="button" id="larger" aria-label="Larger letters">A+</button>
+</footer>
+<script type="application/json" id="data">$data</script>
+<script>$script</script>
+</body>
+</html>

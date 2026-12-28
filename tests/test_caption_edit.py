@@ -1,10 +1,12 @@
 import contextlib
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 import unittest.mock as mock
 from pathlib import Path
+from shutil import which
 from typing import Any
 
 from reelskit.cli.app import main
@@ -206,12 +208,12 @@ class FileTests(unittest.TestCase):
         self.path.write_text(json.dumps(document), encoding="utf-8")
 
     def test_unknown_fields_are_kept_and_named(self) -> None:
-        self.write(captions=[caption(0, 1, "Zażółć", speaker="Ola")], language="pl")
+        self.write(captions=[caption(0, 1, "Zażółć", mood="calm")], language="pl")
         document = read(self.path)
-        self.assertEqual(unknown_fields(document), ["language", "speaker"])
+        self.assertEqual(unknown_fields(document), ["language", "mood"])
         save(self.path, document, apply(document, Edit(shift=1), None).parts)
         saved = json.loads(self.path.read_text(encoding="utf-8"))
-        self.assertEqual(saved, {"captions": [caption(1, 2, "Zażółć", speaker="Ola")], "language": "pl"})
+        self.assertEqual(saved, {"captions": [caption(1, 2, "Zażółć", mood="calm")], "language": "pl"})
         self.assertIn("Zażółć", self.path.read_text(encoding="utf-8"))
 
     def test_the_address_of_the_schema_is_no_unknown_field(self) -> None:
@@ -355,16 +357,16 @@ class CommandTests(unittest.TestCase):
         self.assertIn("[WARN] and 2 more", self.errors.getvalue())
 
     def test_reading_time_and_unknown_fields_are_reported(self) -> None:
-        self.write([caption(1, 2, "Twelve chars", speaker="Ola")])
+        self.write([caption(1, 2, "Twelve chars", mood="calm")])
         self.assertEqual(self.captions("--scale", "0.5"), 0)
-        self.assertIn("does not know, they stay as they are: speaker", self.errors.getvalue())
+        self.assertIn("does not know, they stay as they are: mood", self.errors.getvalue())
         self.assertIn("result: caption 1 (0:00.500 to 0:01.000): 12 characters in 0.5 s", self.errors.getvalue())
 
     def test_options_that_do_not_fit_together_are_refused(self) -> None:
         Path("text.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nHi\n", encoding="utf-8")
         for options, message in (
             (("--from", "3", "--merge", "1"), "--from needs --shift or --scale"),
-            (("--dry-run",), "--dry-run needs --shift, --scale or --merge"),
+            (("--dry-run",), "--dry-run needs --shift, --scale, --merge, --wrap or --snap-to-pauses"),
             (("text.srt", "--shift", "1"), "import text.srt first without them"),
             (("--replace", "--merge", "1"), "--replace belongs to an import"),
         ):
@@ -390,3 +392,126 @@ class CommandTests(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     self.captions(option, text)
                 self.assertIn(message, self.errors.getvalue())
+
+
+class WrapTests(unittest.TestCase):
+    def lines(self, text: str, width: int = 20) -> list[str]:
+        result = edited([{"start": 0, "end": 30, "text": text}], width=width)
+        return [value["text"] for value in values(result)]
+
+    def test_a_long_line_becomes_two_lines_of_similar_length(self) -> None:
+        self.assertEqual(
+            self.lines("Every film gets a cover and a post text", 24), ["Every film gets\na cover and a post text"]
+        )
+
+    def test_a_one_letter_word_moves_to_the_next_line(self) -> None:
+        self.assertEqual(self.lines("Kawa z mlekiem i cukrem", 14), ["Kawa z mlekiem\ni cukrem"])
+        self.assertEqual(self.lines("Kupisz to u nas w sklepie", 16), ["Kupisz to\nu nas w sklepie"])
+
+    def test_short_lines_that_end_with_one_letter_are_wrapped_again(self) -> None:
+        self.assertEqual(self.lines("Teraz i\nzawsze"), ["Teraz i zawsze"])
+
+    def test_captions_within_the_limits_keep_their_lines(self) -> None:
+        self.assertEqual(self.lines("One\ntwo words here"), ["One\ntwo words here"])
+
+    def test_a_caption_too_long_for_two_lines_is_split_and_shares_the_time(self) -> None:
+        text = "one two three four five six seven eight nine ten"
+        result = edited([{"start": 2, "end": 8, "text": text, "speaker": "a"}], width=12)
+        pages = values(result)
+        self.assertEqual(" ".join(page["text"] for page in pages).split(), text.split())
+        self.assertGreater(len(pages), 1)
+        for page in pages:
+            lines = page["text"].splitlines()
+            self.assertLessEqual(len(lines), 2)
+            self.assertLessEqual(max(map(len, lines)), 12)
+            self.assertEqual(page["speaker"], "a")
+        self.assertEqual((pages[0]["start"], pages[-1]["end"]), (2, 8))
+        self.assertEqual([page["start"] for page in pages[1:]], [page["end"] for page in pages[:-1]])
+
+    def test_pages_start_with_their_first_word(self) -> None:
+        words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"]
+        item = {
+            "start": 0,
+            "end": 8,
+            "text": " ".join(words),
+            "words": [{"text": word, "start": number, "end": number + 0.5} for number, word in enumerate(words)],
+        }
+        pages = values(edited([item], width=12))
+        for page in pages:
+            self.assertEqual(page["start"], page["words"][0]["start"])
+            self.assertEqual([word["text"] for word in page["words"]], page["text"].split())
+
+    def test_a_new_speaker_keeps_the_caption_as_it_is(self) -> None:
+        text = "- Where did you put all of the boxes?\n- In the garage."
+        result = edited([{"start": 0, "end": 9, "text": text}], width=20)
+        self.assertEqual(values(result)[0]["text"], text)
+        self.assertIn("a new speaker starts inside it", result.notes[0])
+
+    def test_a_field_that_may_point_at_words_stops_a_split(self) -> None:
+        item = {"start": 0, "end": 9, "text": "one two three four five six seven", "marks": [1]}
+        result = edited([item], width=10)
+        self.assertEqual(values(result), [item])
+        self.assertIn("its field marks", result.notes[0])
+
+    def test_a_word_longer_than_the_width_is_named(self) -> None:
+        result = edited([{"start": 0, "end": 9, "text": "a konstantynopolitańczykowianeczka"}], width=20)
+        self.assertIn("longer than 20 characters", result.notes[0])
+
+
+class SnapTests(unittest.TestCase):
+    def snapped(self, items: list[Values], found: tuple[tuple[float, float], ...], limit: float = 0.3) -> Result:
+        return edited(items, pauses=found, limit=limit)
+
+    def test_touching_captions_change_in_the_pause(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 4)], ((2.2, 2.6),))
+        self.assertEqual(times(result), [(0, 2.2), (2.2, 4)])
+        self.assertEqual(result.breaks, (1, 0, 1))
+
+    def test_a_break_on_a_pause_stays(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 4)], ((1.9, 2.1),))
+        self.assertEqual(times(result), [(0, 2), (2, 4)])
+        self.assertEqual(result.breaks, (0, 1, 1))
+
+    def test_a_pause_that_is_too_far_is_named(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 4)], ((2.5, 3),))
+        self.assertEqual(times(result), [(0, 2), (2, 4)])
+        self.assertIn("no pause within 0.3 s", result.notes[0])
+
+    def test_no_caption_gets_shorter_than_the_minimum(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 2.4)], ((2.2, 2.3),))
+        self.assertEqual(times(result), [(0, 2), (2, 2.4)])
+        self.assertIn("shorter than 0.3 s", result.notes[0])
+
+    def test_a_word_is_not_cut(self) -> None:
+        first = caption(0, 2, words=[{"text": "Hi", "start": 0, "end": 2}])
+        result = self.snapped([first, caption(2, 4)], ((1.8, 1.9),))
+        self.assertIn("cut a word", result.notes[0])
+
+    def test_captions_with_a_gap_keep_their_end(self) -> None:
+        result = self.snapped([caption(0, 1), caption(2, 4)], ((2.2, 2.5),))
+        self.assertEqual(times(result), [(0, 1), (2.2, 4)])
+
+
+@unittest.skipUnless(which("ffmpeg"), "ffmpeg is not installed")
+class SnapCommandTests(unittest.TestCase):
+    def test_breaks_fall_on_the_pauses_of_a_recording_and_dry_run_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder) / "film"
+            (project / "data").mkdir(parents=True)
+            voice = Path(folder) / "voice.wav"
+            tone = "aevalsrc='0.5*sin(2*PI*220*t)*(lt(t,2.15)+gt(t,2.65))':s=48000:d=5"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", tone, str(voice)], check=True)
+            target = project / "data" / "captions.json"
+            target.write_text(json.dumps({"captions": [caption(0, 2), caption(2, 4)]}), encoding="utf-8")
+            before = target.read_bytes()
+            arguments = ["captions", str(project), "--snap-to-pauses", "--voice", str(voice)]
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main([*arguments, "--dry-run"]), 0)
+            self.assertEqual(target.read_bytes(), before)
+            self.assertIn("moved to a pause: 1 of 1", output.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(arguments), 0)
+            saved = json.loads(target.read_text(encoding="utf-8"))["captions"]
+            self.assertAlmostEqual(saved[1]["start"], 2.15, delta=0.02)
+            self.assertEqual(saved[0]["end"], saved[1]["start"])

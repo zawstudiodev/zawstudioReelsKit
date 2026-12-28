@@ -22,6 +22,17 @@
       "tags": [
         "license"
       ]
+    },
+    {
+      "id": "logo-draw",
+      "kind": "brand",
+      "path": "logo/logo-draw.svg",
+      "sha256": "0487b3478aab0489ec0d48db9955a7a93e0b9b09e5b00031d49e196994fdb276",
+      "license": "MIT (ZAWStudio Reels Kit)",
+      "source": "drawn for the logo-draw example",
+      "tags": [
+        "logo"
+      ]
     }
   ]
 }

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
-from reelskit.project import captions
+from reelskit.project import captions, config
 from reelskit.project import scaffold as scaffolding
 from reelskit.project.assets import AssetRecord, load_manifest, save_manifest
 from reelskit.project.config import check_project, default_config, length_notes, target_notes, validate_config, warnings
@@ -246,6 +246,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_project_files_work_with_and_without_a_bom(self) -> None:
         self.enterContext(contextlib.chdir(self.project))
+        self.enterContext(mock.patch.object(config, "_silent_notes", return_value=[]))
         for name in ("film.html", "work/assets/music/song.mp3"):
             touch(Path(name))
         touch(Path("Main.ttf"), tiny_font("AHi"))
@@ -418,6 +419,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_audio_without_a_license_gives_a_warning(self) -> None:
         self.enterContext(contextlib.chdir(self.project))
+        self.enterContext(mock.patch.object(config, "_silent_notes", return_value=[]))
         self.configure(duration_s=15)
         film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
         track, assets = touch(Path("work/assets/music/song.mp3")), Path("work/assets")
@@ -487,7 +489,7 @@ class ConfigTests(unittest.TestCase):
                 [scene(start=3.5, end=9, size=100, y=899)],
                 ["1 and scene 2: the texts overlap from 3.5 to 4 s"],
             ),
-            "smaller text inside": ([scene(end=1, size=20, y=850)], ["1 and scene 2: the texts overlap from 0 to 1 s"]),
+            "smaller text inside": ([scene(end=1, size=40, y=850)], ["1 and scene 2: the texts overlap from 0 to 1 s"]),
             "second line": ([scene(size=100, y=700, text="A\nB")], ["1 and scene 2: the texts overlap from 0 to 2 s"]),
             "not only neighbours": (
                 [scene(size=50, y=900), scene(start=1, size=60, y=880)],

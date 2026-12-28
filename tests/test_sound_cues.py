@@ -5,7 +5,7 @@ import warnings
 from collections.abc import Sequence
 
 from reelskit.cli import console
-from reelskit.sound.cues import Cue, CueWarning, moments, warn, warn_about_late
+from reelskit.sound.cues import Cue, CueWarning, PageNote, moments, warn, warn_about_late
 
 
 class CueTests(unittest.TestCase):
@@ -40,6 +40,12 @@ class WarningTests(unittest.TestCase):
             warn("after the command")
         self.assertEqual(errors.getvalue(), "[WARN] no effect has the name 'woosh'\n" * 2)
         self.assertEqual([warning.category for warning in others], [UserWarning, CueWarning])
+
+    def test_a_note_of_the_film_page_is_printed_once(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as errors, console.cue_warnings():
+            for _ in range(2):
+                warnings.warn("the chart names no source", PageNote, stacklevel=1)
+        self.assertEqual(errors.getvalue(), "[WARN] the chart names no source\n")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ from reelskit.motion.render import Inspection
 from reelskit.motion.safe_area import Moment, TextBox
 from reelskit.motion.spec import MotionSpec
 from reelskit.project.config import default_config
-from support import FONT, scene, tiny_font, touch
+from support import FONT, quiet_camera, scene, tiny_font, touch
 
 VALID = "configuration and margins are valid"
 type Frame = tuple[float, float, float, float]
@@ -96,7 +96,7 @@ class CheckTests(RatioCase):
             main(["check", "reel", "--ratio", "1:1"])
             record.assert_not_called()
             main(["check", "reel", "--ratio", "all"])
-            record.assert_called_once_with(self.project, [])
+            record.assert_called_once_with(self.project, [], 0)
 
     def test_json_has_the_free_area_of_every_shape(self) -> None:
         self.write_film()
@@ -125,7 +125,11 @@ class DeepCheckTests(RatioCase):
         self.places: dict[str, Frame | None] = {}
         look = mock.patch("reelskit.cli.safe_area.look", side_effect=self.look)
         self.enterContext(look)
-        survey = mock.patch("reelskit.cli.safe_area.survey", side_effect=lambda _, __, inspect: inspect(None))
+        self.enterContext(mock.patch("reelskit.cli.safe_area.shown_texts", return_value=[]))
+        survey = mock.patch(
+            "reelskit.cli.safe_area.survey",
+            side_effect=lambda _, __, inspect: inspect(quiet_camera()),
+        )
         self.survey = self.enterContext(survey)
 
     def look(self, spec: MotionSpec, _: object, zones: Zones) -> list[Moment]:

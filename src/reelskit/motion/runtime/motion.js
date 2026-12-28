@@ -1,9 +1,12 @@
 import { followTime } from './animations.js';
+import { filmTime, placeCaptions, placedCaptions } from './caption-places.js';
+import { readMarks, spoken, unstarred, write } from './caption-marks.js';
 import { checkOptions, styleCaptions } from './caption-styles.js';
 import { film } from './film.js';
 import { loaded } from './loading.js';
 
 export { captionStyles } from './caption-styles.js';
+export { chart } from './chart.js';
 export { countdown } from './countdown.js';
 export * from './cues.js';
 export * from './easing.js';
@@ -135,41 +138,79 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
   });
 }
 
-function words(node, { start, end, text }) {
-  const spoken = [];
-  let at = start;
-  for (const part of text.split(/(\s+)/)) {
-    if (part.trim()) {
-      const word = el(node, 'span.word');
-      word.textContent = part;
-      spoken.push({ word, from: at });
-    } else {
-      node.append(part);
-    }
-    at += ((end - start) * part.length) / text.length;
-  }
-  return spoken;
+function wordSpan(node, part, at, keys) {
+  const word = el(node, 'span.word');
+  word.textContent = part;
+  if (keys.some(([from, to]) => at < to && at + part.length > from)) word.classList.add('key');
+  return word;
 }
 
-function timedWords(node, { text, words: timed }) {
-  let rest = text;
-  return timed.map(({ text: part, start }) => {
-    const at = rest.indexOf(part);
-    node.append(rest.slice(0, at));
-    rest = rest.slice(at + part.length);
-    const word = el(node, 'span.word');
-    word.textContent = part;
-    return { word, from: start };
-  });
+function words(node, { start, end, text }, keys, folder) {
+  const found = [];
+  let at = start;
+  let place = 0;
+  for (const part of text.split(/(\s+)/)) {
+    const said = spoken(part).trim();
+    if (said) {
+      const [before, ...after] = part.split(said);
+      write(node, before, folder);
+      found.push({ word: wordSpan(node, said, place + before.length, keys), from: at });
+      write(node, after.join(said), folder);
+    } else {
+      write(node, part, folder);
+    }
+    place += part.length;
+    at += ((end - start) * part.length) / text.length;
+  }
+  return found;
+}
+
+function timedWords(node, { text, words: timed }, keys, folder) {
+  let place = 0;
+  const found = [];
+  for (const { text: marked, start } of timed) {
+    const part = unstarred(marked, keys);
+    if (!part) continue;
+    const at = text.indexOf(part, place);
+    write(node, text.slice(place, at), folder);
+    place = at + part.length;
+    found.push({ word: wordSpan(node, part, at, keys), from: start });
+  }
+  write(node, text.slice(place), folder);
+  return found;
+}
+
+const SPEAKER_COLORS = ['#FFD400', '#4CC9F0', '#80ED99', '#FF8FAB'];
+
+function speakerLooks(list, written = {}) {
+  const names = [...new Set(list.map(({ speaker }) => speaker).filter(Boolean))];
+  return new Map(names.map((name, i) => [name, { color: SPEAKER_COLORS[i % SPEAKER_COLORS.length], ...written[name] }]));
+}
+
+function markSpeaker(node, speaker, { color, side }) {
+  node.classList.add(`speaker-${speaker.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}`);
+  node.style.color = color;
+  if (side) node.style.textAlign = side;
 }
 
 export function captions(parent, list, options = {}) {
   checkOptions(options);
+  const folder = options.emoji ?? 'emoji';
+  const voices = speakerLooks(list, options.speakers);
   const blocks = list.map((caption) => {
     const node = el(parent, 'p.caption');
-    return { ...caption, node, words: (caption.words?.length ? timedWords : words)(node, caption) };
+    if (caption.speaker) markSpeaker(node, caption.speaker, voices.get(caption.speaker));
+    const { text, keys } = readMarks(caption.text);
+    if (caption.kind === 'sound') {
+      node.classList.add('sound');
+      write(node, text, folder);
+      return { ...caption, node, words: [] };
+    }
+    const read = caption.words?.length ? timedWords : words;
+    return { ...caption, node, words: read(node, { ...caption, text }, keys, folder) };
   });
   const draw = styleCaptions(blocks, options);
+  const place = options.positions && placedCaptions(blocks, options.positions);
   return (t) => {
     for (const block of blocks) {
       const shown = t >= block.start && t < block.end;
@@ -178,21 +219,30 @@ export function captions(parent, list, options = {}) {
       for (const { word, from } of block.words) word.classList.toggle('spoken', t >= from);
       draw(block, t);
     }
+    place?.();
   };
 }
 
 export { clip } from './clip.js';
 export { compare } from './compare.js';
+export { along, draw, morph, svgFile } from './draw.js';
+export { look } from './look.js';
+export { photo, photoView } from './photo.js';
+export { glow, meshGradient, surface } from './surface.js';
+export { device } from './device.js';
 export { lottie } from './lottie.js';
 export { namePlate } from './name-plate.js';
+export { particles } from './particles.js';
+export { progress } from './progress.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   const moveAnimations = followTime(scenes);
   window.film = {
     ...film,
     duration,
-    ready: loaded(ready),
+    ready: loaded(ready).then(() => placeCaptions((t) => window.film.seek(t), scenes, duration)),
     seek(t) {
+      filmTime(t);
       const active = scenes.filter((scene) => t >= scene.from && t < scene.to);
       for (const scene of scenes) scene.root.style.display = active.includes(scene) ? 'block' : 'none';
       moveAnimations(t);

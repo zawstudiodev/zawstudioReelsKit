@@ -34,7 +34,7 @@
 - A review page on which your client writes notes
 - Saved versions of a film, and credits with licenses
 - Optional rendering of [HyperFrames](docs/architecture/03-providers.md#hyperframes-optional-tested) projects
-- 17 [agent skills](docs/skills.md) for Codex and Claude Code
+- 19 [agent skills](docs/skills.md) for Codex and Claude Code
 - JSON output of every command, signed webhooks and a local event log
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
@@ -111,7 +111,7 @@ Then fill in `brief.md`, change the animation in `film/` and run `reels check wo
 
 ## Examples
 
-Two finished films show how scenes, sound and settings work together: a text film and an animated film with its own music. Both render with one command and are free to reuse. See [examples](examples/README.md).
+Finished films show how scenes, sound and settings work together: a text film, an animated film with its own music and a logo that draws itself. Each renders with one command and is free to reuse. See [examples](examples/README.md).
 
 ```sh
 reels render examples/animated-film
@@ -121,29 +121,39 @@ reels render examples/animated-film
 
 | Command | What it does |
 |---|---|
-| `reels doctor` | checks what your computer needs to render films |
+| `reels doctor` | checks what your computer needs to render films, `--fix` offers to install it after a yes |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
 | `reels search <text>` | finds a text in the captions of all your projects |
+| `reels init <name> --ask` | also asks six short questions and writes `brief.md` from the answers |
 | `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
 | `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
+| `reels init <name> --template quote` | starts from a template: `reels templates` lists them |
 | `reels list` | lists your projects with the last render, the last check and the size |
 | `reels status NAME approved` | records that a film is a draft, in review, approved or published |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
+| `reels lint <project>` | finds code in an animated film, such as `Math.random()`, that can give another picture in a render |
+| `reels verify <project>` | draws frames of an animated film twice, in two browsers and orders, and compares them |
+| `reels hook <project>` | reviews the first 3 seconds of a rendered film: first text, cuts, movement and sound |
+| `reels export <project> --timeline otio` | cuts the finished film into scenes and sounds for a video editor |
+| `reels kit <project>` | collects the film, cover, captions, texts, credits and a checklist for one post |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
 | `reels config set <key> <value>` | checks and saves a default in `reels.toml`, such as `quality draft` |
 | `reels theme show` | shows the colors, fonts and other values of your brand |
 | `reels theme export <file>` | saves the theme to a file for another folder or computer |
 | `reels theme import <file>` | saves the colors and fonts of your brand for all films |
+| `reels blocks list` | shows ready scenes of animated films, `reels blocks add <name> <project>` copies one |
+| `reels shots <project>` | finds the shots of a storyboard that your assets do not have |
 | `reels captions <project> file.srt` | imports captions from SRT, WebVTT or ASS and checks their timing |
 | `reels captions <project> --export srt` | saves the captions as SRT, WebVTT, ASS or plain text (`--export ass`, `--export txt`) |
 | `reels beats <project>` | finds the beats of the music, so that scenes change on them |
 | `reels frames <project>` | saves a sheet of frames to review before the render |
 | `reels watch <project>` | checks the project and refreshes that sheet after each saved change |
 | `reels frames <project> --every 1s` | saves one frame for every second, with its time in the name |
+| `reels frames <project> --interface tiktok` | shows the film under a neutral interface of the app, with the post text |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
 | `reels render <project> --open` | renders the film and opens it with the default video player |
@@ -157,14 +167,21 @@ reels render examples/animated-film
 | `reels versions <project>` | lists the saved versions of a film and restores one with `--restore` |
 | `reels review <project>` | saves a page with the film for the notes of your client |
 | `reels notes <project>` | shows the notes that came back |
+| `reels prompter <project>` | shows the script as a teleprompter while you record |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
-| `reels skills list` | lists the agent skills |
-| `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |
+| `reels skills list` | lists the agent skills and where each is installed |
+| `reels skills sync --agent claude-code` | copies the skills for Claude Code (other [agents](docs/architecture/04-agents.md) read them directly); `--detect` finds the installed ones |
 | `reels assets add <file> --license <name>` | adds one shared file with its license |
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
+| `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
+| `reels share-local PROJECT --lan` | shows the newest film on a phone in the same network |
+| `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
+| `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |
+| `reels unpack FILE` | restores a pack and checks every path and checksum first |
+| `reels approve <project>` | records your approval or rejection of a film in the local log |
 | `reels events` | shows the latest local events, of one project with `--project` |
 | `reels webhook serve` | starts the local webhook receiver |
 | `reels ci` | runs all project checks |

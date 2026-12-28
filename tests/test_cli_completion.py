@@ -22,7 +22,7 @@ ODD_WORDS = ["it's", "$HOME", "back\\slash", "[x]"]
 CASES: dict[tuple[str, ...], set[str]] = {
     ("ren",): {"render"},
     ("render", "--q"): {"--quality", "--quiet"},
-    ("render", "work/projects/summer-sale", "--quality", ""): {"draft", "standard", "master"},
+    ("render", "work/projects/summer-sale", "--quality", ""): {"draft", "standard", "master", "auto"},
     ("render", ""): PROJECTS,
     ("render", "tw"): {"work/projects/two words"},
     ("render", "work/projects/s"): {"work/projects/summer-sale"},

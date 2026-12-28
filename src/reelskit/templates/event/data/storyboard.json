@@ -1,0 +1,30 @@
+{
+  "scenes": [
+    {
+      "title": "opening",
+      "duration_s": 3,
+      "needs": [
+        "venue"
+      ]
+    },
+    {
+      "title": "seats",
+      "duration_s": 3,
+      "needs": []
+    },
+    {
+      "title": "programme",
+      "duration_s": 5,
+      "needs": [
+        "last event"
+      ]
+    },
+    {
+      "title": "ending",
+      "duration_s": 3,
+      "needs": [
+        "logo"
+      ]
+    }
+  ]
+}

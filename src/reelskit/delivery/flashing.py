@@ -10,14 +10,14 @@ import subprocess
 from collections import deque
 from collections.abc import Generator, Iterable
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import cycle, islice, pairwise
 from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
-from reelskit.delivery.encoding import COLOR_TAGS, video_arguments
+from reelskit.delivery.encoding import COLOR_TAGS, ENCODERS, video_arguments
 from reelskit.delivery.footage import HDR_TRANSFERS, Clip, UnusableClipError, probe
 from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES
@@ -322,7 +322,13 @@ def save_frames(check: Check) -> list[Path]:
     folder = frames_folder(check.film)
     rate = check.parts[0].span.fps
     numbers = sorted({frame for part in check.parts for frame in part.frames})
-    chosen = "+".join(f"eq(n,{number})" for number in numbers)
+    runs: list[list[int]] = []
+    for number in numbers:
+        if runs and number == runs[-1][1] + 1:
+            runs[-1][1] = number
+        else:
+            runs.append([number, number])
+    chosen = "+".join(f"between(n,{first},{last})" for first, last in runs)
     with work_folder("reels-flashing-") as temporary:
         command = ["ffmpeg", "-nostdin", "-v", "error", *video_input(check.film), "-map", "0:v:0"]
         command += ["-vf", f"fps={rate},select='{chosen}'", "-fps_mode", "passthrough", *FORMATS[".jpg"]]
@@ -341,16 +347,19 @@ def softened_file(film: Path) -> Path:
 def soften(check: Check) -> Path:
     """Write a copy with weaker flashes next to the film. The film itself is never changed.
 
-    AAC sound is copied. Any other sound becomes AAC, because MP4 cannot hold every codec.
+    An HEVC or AV1 film keeps its format, and any other becomes H.264. AAC sound is copied. Any other sound becomes
+    AAC, because MP4 cannot hold every codec.
     """
     clip, fps = check.clip, max(1, round(check.clip.fps))
     size = next((size for size in SIZES.values() if size.height >= max(clip.width, clip.height)), SIZES["4k"])
     window = min(max(fps, SOFTEN_FRAMES[0]), SOFTEN_FRAMES[1])
     filters = f"photosensitivity=frames={window},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,{COLOR_TAGS}"
+    found = next(iter(_stream_values(check.film, "v:0", "codec_name")), "h264")
+    quality = replace(QUALITIES["standard"], codec=found if found in ENCODERS else "h264")
     out = softened_file(check.film)
     with replacing(out) as target:
         command = ["ffmpeg", "-nostdin", "-v", "error", "-y", *video_input(check.film), "-map", "0:v:0", "-map", "0:a?"]
-        command += ["-vf", filters, *video_arguments(fps, size, QUALITIES["standard"])]
+        command += ["-vf", filters, *video_arguments(fps, size, quality)]
         for number, codec in enumerate(_stream_values(check.film, "a", "codec_name")):
             command += [f"-c:a:{number}", "copy" if codec == "aac" else "aac"]
         _run([*command, "-b:a", "320k", "-ar", "48000", "-movflags", "+faststart", str(target)])
