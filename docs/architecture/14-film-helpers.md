@@ -142,3 +142,21 @@ A scene of `data/storyboard.json` names what it needs:
 `reels templates` lists `product-launch`, `tutorial`, `quote`, `list`, `before-after` and `event`. `reels init <name> --template quote` creates a project with a brief, `data/storyboard.json`, scenes made of [ready blocks](#ready-blocks) and their sound effects, which renders at once. Every text starts with `Sample`: replace them all before you publish.
 
 A folder of your own works too: `reels init client --template path/to/studio-template`. It needs `film/index.html` and `data/motion.json`, and its `film/`, `data/`, `assets/` and `brief.md` are copied. The name of the new project replaces `slug`.
+
+## Right-to-left and joined scripts
+
+```js
+import { reveal, split } from 'motion';
+
+const words = split(title, { lang: 'ar' });
+const update = (t) => reveal(words, t, { at: 0.2, stagger: 0.1, rotate: 6 });
+```
+
+`split(node, { by, lang })` cuts a text into what a person sees as one character (`by: 'grapheme'`) or into words (`by: 'word'`). Without `by`, a text with
+Arabic, Hebrew, Indic, Thai or another script that joins its letters or runs from right to left is split into words, because single letters in their own boxes
+lose their joined shape and order. A text whose first letter runs from right to left gets `dir="rtl"`, so the first word starts on the right,
+`reveal()` mirrors its `rotate` and captions fill in karaoke from the right. `lang` picks the letter forms of a language.
+
+Tested against a normal web page: one line each of Arabic, Hebrew and Hindi, with system fonts. Latin and Cyrillic are split by character as before.
+`reels check` names letters that the fonts of a page do not have. Use an animated film for these scripts: the text films of `film.json` estimate the width
+of a line from the number of characters.

@@ -4,6 +4,7 @@ import { readMarks, spoken, unstarred, write } from './caption-marks.js';
 import { checkOptions, styleCaptions } from './caption-styles.js';
 import { film } from './film.js';
 import { loaded } from './loading.js';
+import { splitsByWord, textDirection } from './scripts.js';
 
 export { captionStyles } from './caption-styles.js';
 export { chart } from './chart.js';
@@ -11,6 +12,7 @@ export { countdown } from './countdown.js';
 export * from './cues.js';
 export * from './easing.js';
 export * from './film.js';
+export { textDirection } from './scripts.js';
 export * from './timeline.js';
 
 export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -79,15 +81,28 @@ export function svg(parent, tag, attributes = {}) {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-export function split(node) {
+export function split(node, { by, lang } = {}) {
   const text = node.textContent;
+  const unit = by ?? (splitsByWord(text) ? 'word' : 'grapheme');
+  if (unit !== 'word' && unit !== 'grapheme') throw new Error(`split(): by must be 'word' or 'grapheme', not ${unit}`);
+  if (textDirection(text) === 'rtl') node.dir = 'rtl';
+  if (lang) node.lang = lang;
   node.textContent = '';
-  return Array.from(graphemes.segment(text), ({ segment: character }) => {
+  const piece = (content) => {
     const mask = el(node, 'span.mask');
     const inner = el(mask, 'span.char');
-    inner.textContent = character === ' ' ? '\u00a0' : character;
+    inner.textContent = content;
     return inner;
-  });
+  };
+  if (unit === 'grapheme') {
+    return Array.from(graphemes.segment(text), ({ segment }) => piece(segment === ' ' ? '\u00a0' : segment));
+  }
+  const found = [];
+  for (const part of text.split(/(\s+)/)) {
+    if (part.trim()) found.push(piece(part));
+    else if (part) node.append(part);
+  }
+  return found;
 }
 
 export function fit(node, width) {
@@ -134,7 +149,8 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
   chars.forEach((node, i) => {
     const enter = tween(t, at + delays[i], duration);
     const leave = out === undefined ? 0 : tween(t, out + delays[i] * 0.5, 0.25, ease.in);
-    node.style.transform = `translateY(${from * (1 - enter) + outTo * leave}%) rotate(${rotate * (1 - enter)}deg)`;
+    const turn = rotate * (1 - enter) * (node.matches(':dir(rtl)') ? -1 : 1);
+    node.style.transform = `translateY(${from * (1 - enter) + outTo * leave}%) rotate(${turn}deg)`;
   });
 }
 
@@ -201,6 +217,7 @@ export function captions(parent, list, options = {}) {
     const node = el(parent, 'p.caption');
     if (caption.speaker) markSpeaker(node, caption.speaker, voices.get(caption.speaker));
     const { text, keys } = readMarks(caption.text);
+    if (textDirection(text) === 'rtl') node.dir = 'rtl';
     if (caption.kind === 'sound') {
       node.classList.add('sound');
       write(node, text, folder);

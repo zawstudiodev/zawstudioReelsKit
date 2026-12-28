@@ -2115,7 +2115,7 @@ const show = captions(stage, file.captions, { style: 'pop', accent: '#FF3B30' })
   The transparent `text-shadow` of the styles makes this area larger. Set one in your own CSS too when it draws such an outline.
 - Without `style` nothing changes in the look: the captions have only the classes above, and `accent` sets the CSS variable `--caption-accent` for your own rules.
 - In `typewriter` every word has its full width from the first letter on, so no word moves while the text is typed. Connected letters, as in Arabic, join as they come.
-  For a text from right to left add `direction: rtl` to your CSS for `.caption`.
+  A caption whose first letter is Hebrew, Arabic or another right-to-left script gets `dir="rtl"` by itself.
 - A wrong style, a misspelled option or an option that is not in an object stops the film with a message that names the right ones,
   for example `captions(): there is no style 'neon', use minimal, karaoke, pop, box, typewriter`.
 - A text film draws whole captions with `color` and `box_color` of its [`captions`](#captions-of-a-text-film) and has no styles, because each of them except `minimal` changes with the words.
