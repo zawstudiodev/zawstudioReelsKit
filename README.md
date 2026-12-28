@@ -111,7 +111,7 @@ Then fill in `brief.md`, change the animation in `film/` and run `reels check wo
 
 ## Examples
 
-Finished films show how scenes, sound and settings work together: a text film, an animated film with its own music and a logo that draws itself. Each renders with one command and are free to reuse. See [examples](examples/README.md).
+Finished films show how scenes, sound and settings work together: a text film, an animated film with its own music and a logo that draws itself. Each renders with one command and is free to reuse. See [examples](examples/README.md).
 
 ```sh
 reels render examples/animated-film
