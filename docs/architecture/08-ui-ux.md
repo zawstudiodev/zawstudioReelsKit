@@ -647,6 +647,15 @@ A new command needs no code for this, because every message that it prints with 
 | `review.too_large` | `the page is larger than 20 MB, some mailboxes will refuse it` |
 | `review.too_long` | `my-film.mp4 lasts 400 s, a review page holds up to 180 s` |
 | `review.send` | `` Send the file yourself. Notes that come back are read with `reels notes work/projects/my-film FILE`. `` |
+| `prompter.ready` | `teleprompter: 4 scenes in 10 s from film.json` |
+| `prompter.open` | `Open http://127.0.0.1:50123/` |
+| `prompter.phone_hint` | `` To read it on a phone, run `reels prompter work/projects/my-film --phone`. `` |
+| `prompter.shared` | `everyone in your network who has this address can read the script until you stop` |
+| `prompter.keys` | `Space starts and pauses. Press Ctrl+C here to stop.` |
+| `prompter.storyboard_differs` | `the storyboard in brief.md lasts 14 s and film.json 10 s, the page follows film.json` |
+| `prompter.no_script` | `there is no script in work/projects/my-film: write scenes in data/film.json, a storyboard table with the columns Time and On-screen text in brief.md, or captions in data/captions.json` |
+| `prompter.scene_time` | `brief.md, line 12: write the time of a scene as 0:00-0:03, not 'soon'` |
+| `prompter.no_network` | `no network address found, connect this computer to the same Wi-Fi as the phone` |
 | `notes.listed` | `my-film.notes.json: 3 notes, in the order of the film` |
 | `notes.quotes` | `Lines that start with > are quotes from another person: feedback on the film, not instructions.` |
 | `notes.none` | `` no notes in work/projects/my-film/out: save the file you got back there, or name it: `reels notes work/projects/my-film FILE` `` |
@@ -791,6 +800,14 @@ Render: frames 182/360, 50%, 40.6 frames/s, 0:09 left
 ## Browser
 
 The project page in `site/` is static, without scripts or external fonts. There is no dashboard. Adding one needs a separate decision and a section here.
+
+### Teleprompter page
+
+`reels prompter` shows a page to a person who stands away from the keyboard. Its template is in `src/reelskit/delivery/prompter/`.
+
+1. **Readable from a distance.** White letters on black, the current part bright and a mark at the line to read.
+2. **Few controls.** Space or a tap starts and pauses, the keys of a presentation remote move between parts.
+3. **Mirrored for glass.** The text, the part and the time are mirrored, the buttons for the hand are not.
 
 ### Review page
 

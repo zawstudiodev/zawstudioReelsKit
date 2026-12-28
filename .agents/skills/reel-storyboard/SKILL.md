@@ -27,4 +27,4 @@ A storyboard is a list of timed scenes. Every scene has one job.
 
 ## Approval
 
-Show the table and ask whether to change anything. Save the approved table in `brief.md`, below the answers. Move to animation and editing only after approval.
+Show the table and ask whether to change anything. Save the approved table in `brief.md`, below the answers. Move to animation and editing only after approval. To record the lines, `reels prompter <folder>` shows them with these times.

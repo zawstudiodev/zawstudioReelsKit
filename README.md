@@ -157,6 +157,7 @@ reels render examples/animated-film
 | `reels versions <project>` | lists the saved versions of a film and restores one with `--restore` |
 | `reels review <project>` | saves a page with the film for the notes of your client |
 | `reels notes <project>` | shows the notes that came back |
+| `reels prompter <project>` | shows the script as a teleprompter while you record |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
 | `reels skills list` | lists the agent skills |
 | `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |
