@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from reelskit.delivery import picture_check
-from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
+from reelskit.delivery.profiles import AUTO, CODECS, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
@@ -105,6 +105,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         ),
         "elements": _about("Important parts of the picture, checked against the safe margins."),
         "content": _about("Kind of film. It decides the recommended frame rate.", _choice(_CONTENT)),
+        "codec": _about("Video format of the film. h264 is the one for upload.", enum=list(CODECS), default="h264"),
         "platform": _about("Where the film goes. It decides the covered zones.", enum=list(PLATFORMS), default=None),
         "quality": _about(
             "Effort of the render.", _choice({name: item.purpose for name, item in QUALITIES.items()}), default=None
@@ -191,6 +192,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "line_height": _about(
             "Distance from line to line as a multiple of size.", minimum=MIN_LINE_HEIGHT, maximum=MAX_LINE_HEIGHT
         ),
+        "fine_print": _about("Small legal text or a logo as text: `reels check` leaves out its size and reading time."),
         "fade_s": _about(
             "Seconds to fade in, and the same to fade out, or a brand duration such as brand.fade.",
             anyOf=[{"type": "number", "minimum": 0, "maximum": MAX_DURATION_S}, _BRAND],

@@ -7,9 +7,9 @@ from typing import Any
 
 from reelskit.delivery import cut_freshness, cut_sources, metadata, settings
 from reelskit.delivery.picture_check import Part
-from reelskit.delivery.platform_limits import film_conflicts
+from reelskit.delivery.platform_limits import codec_conflicts, film_conflicts
 from reelskit.delivery.post_text import post_notes
-from reelskit.delivery.profiles import AUTO, Platform, Ratio
+from reelskit.delivery.profiles import AUTO, CODECS, Platform, Ratio
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
@@ -19,9 +19,10 @@ from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, params, theme
+from reelskit.project import captions, cut_list, params, readability, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
+from reelskit.project.page_lint import page_findings
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
 from reelskit.standards import (
     FRAME_RATES,
@@ -52,6 +53,7 @@ class ReelConfig:
     content: object = AUTO
     platform: object = "all"
     quality: object = "standard"
+    codec: object = "h264"
     keep_versions: bool = False
     loop: object = False
     target_lufs: object = None
@@ -238,6 +240,18 @@ def _source_notes(project_dir: Path, spec: film.FilmSpec) -> list[str]:
     return enlargement_notes(spec, Path.cwd(), size)
 
 
+def _readability_notes(spec: film.FilmSpec) -> list[str]:
+    """Check the size and reading time of the scene texts, and the size of the captions, which have their own times."""
+    texts = [
+        readability.ShownText(name, block.text, block.size, block.end - block.start - block.fade_s)
+        for name, block in spec.blocks.items()
+        if not block.fine_print
+    ]
+    if spec.captions:
+        texts.append(readability.ShownText("captions", "", spec.captions.size, None))
+    return readability.problems(texts, spec.size)
+
+
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
     notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
@@ -246,6 +260,7 @@ def _film_notes(spec: film.FilmSpec) -> list[str]:
     files = dict.fromkeys(path for file in spec.recordings for path in cut_list.sources(Path(file)))
     unlicensed = [path.as_posix() for path in files if not has_license(root, path)]
     advice = {file: scan if Path(file).exists() else f"put it back, {scan}" for file in unlicensed}
+    notes += _readability_notes(spec)
     return notes + [f"{file} has no license in an asset manifest, {steps}" for file, steps in advice.items()]
 
 
@@ -263,8 +278,11 @@ def _platform_notes(project_dir: Path, ratio: Ratio | None) -> list[str]:
     if platform is None:
         return []
     shape = ratio or settings.own_ratio(settings.read_json(project_dir / "data" / "reel.json"))
-    texts = post_notes(project_dir, platform.covers or (platform.name,))
-    return film_conflicts(platform, shape, film_length(project_dir)) + texts
+    names = platform.covers or (platform.name,)
+    codec = str(settings.read_json(project_dir / "data" / "reel.json").get("codec", CODECS[0]))
+    formats = codec_conflicts(platform, codec)
+    texts = post_notes(project_dir, names)
+    return film_conflicts(platform, shape, film_length(project_dir)) + formats + texts
 
 
 def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given = params.NOTHING) -> list[str]:
@@ -277,6 +295,7 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
+    notes += page_findings(project_dir) or []
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec) + _source_notes(project_dir, spec)]
     return (

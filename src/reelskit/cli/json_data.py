@@ -11,7 +11,17 @@ from reelskit.delivery.settings import Settings, default_for, engine_file, read_
 from reelskit.schema import SpecError
 from reelskit.sound.target import LoudnessTarget
 
-REEL_FIELDS = ("content", "platform", "fps", "resolution", "quality", "duration_s", "target_seconds", "target_lufs")
+REEL_FIELDS = (
+    "content",
+    "platform",
+    "fps",
+    "resolution",
+    "quality",
+    "codec",
+    "duration_s",
+    "target_seconds",
+    "target_lufs",
+)
 
 
 def _size(size: Size) -> dict[str, object]:
@@ -27,6 +37,7 @@ def render_settings(settings: Settings) -> dict[str, object]:
         "ratio": settings.ratio.name,
         "quality": settings.quality.name,
         "quality_source": settings.quality_source,
+        "codec": settings.quality.codec,
         "platform": settings.platform.name,
     }
 

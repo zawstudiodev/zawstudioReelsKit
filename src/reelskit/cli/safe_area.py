@@ -19,9 +19,11 @@ from reelskit.motion.safe_area import (
     moment_at,
     outside_at,
     problems,
+    shown_texts,
     texts_outside,
 )
 from reelskit.motion.spec import MotionSpec, load_spec
+from reelskit.project import readability
 from reelskit.project.params import NOTHING, Given
 from reelskit.shell import quoted
 from reelskit.standards import OUTSIDE_LIMIT_S
@@ -32,9 +34,16 @@ def _values(ratio: Ratio, edge: Edge) -> dict[str, object]:
     return {"ratio": ratio.name, "text": edge.text} | place
 
 
-def _look_at(path: Path, platform: Platform, ratio: Ratio, given: Given) -> list[Moment]:
+def _look_at(path: Path, platform: Platform, ratio: Ratio, given: Given, unreadable: list[str]) -> list[Moment]:
+    """Return the moments for the safe area, and add the texts that are too small or too short on the screen."""
     spec = load_spec(path, ratio, given)
-    return survey(spec, Path.cwd(), partial(look, spec, zones=platform.zones_for(ratio)))
+
+    def inspect(camera: Camera) -> list[Moment]:
+        moments = look(spec, camera, platform.zones_for(ratio))
+        unreadable.extend(readability.problems(shown_texts(spec, camera), (spec.width, spec.height)))
+        return moments
+
+    return survey(spec, Path.cwd(), inspect)
 
 
 def _measured(project: Path, platform: Platform, ratio: Ratio, moments: Sequence[Moment]) -> list[Edge] | None:
@@ -61,7 +70,12 @@ def film_problems(project: Path, ratios: Sequence[Ratio], given: Given = NOTHING
         print("Note: --deep looks at the page of an animated film, and this project has no motion.json.")
         return {ratio: [] for ratio in ratios}
     platform = target_platform(read_json(path.with_name("reel.json")))
-    seen = {ratio: _look_at(path, platform, ratio, given) for ratio in ratios}
+    seen = {}
+    for ratio in ratios:
+        unreadable: list[str] = []
+        seen[ratio] = _look_at(path, platform, ratio, given, unreadable)
+        for problem in unreadable:
+            console.warning(f"{ratio.name}: {problem}" if is_other(project, ratio) else problem)
     found = {ratio: _measured(project, platform, ratio, moments) for ratio, moments in seen.items()}
     for ratio in ratios[1:]:
         for text in lost_texts(seen[ratios[0]], seen[ratio], (ratios[0].name, ratio.name)):

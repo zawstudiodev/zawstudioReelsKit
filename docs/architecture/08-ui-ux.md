@@ -498,6 +498,9 @@ A new command needs no code for this, because every message that it prints with 
 | `notify.not_shown` | `the desktop notification was not shown: notify-send not found in PATH` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `watch.waiting` | `Watching work/projects/my-film, Ctrl+C ends it.` |
+| `interface.sample_text` | `no publish.tiktok.md or publish.md, so the description in the picture is a sample text` |
+| `interface.picture` | `saved 4 moments under a neutral tiktok interface: out/interface-tiktok.png` |
+| `interface.video` | `saved the first 15 s with the interface: out/interface-tiktok.mp4` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |
 | `loudness.measured` | `loudness -14.1 LUFS, target -14 LUFS (default)` |
@@ -746,6 +749,20 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.packages` | `packages: numpy, scipy and playwright are installed` |
 | `doctor.chromium` | `chromium: version 141.0 starts` |
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
+| `lint.unsafe` | `film/film.js:12: unsafe in a film: Date.now() reads the clock of the computer, draw from the time that update(t) gets` |
+| `lint.clean` | `the film page has no unsafe code` |
+| `text.too_small` | `film.json: scene 3: text of 24 px is too small to read on a phone, use at least 34 px` |
+| `text.reading_time` | `film.json: scene 3: 62 characters in 1.8 s, needs about 3.6 s` |
+| `hook.empty` | `hook: the first second is empty, it shows one flat color and no text` |
+| `hook.still` | `hook: the picture stands still in the first second, add movement or a cut` |
+| `hook.text` | `hook: the first text comes at 1.4 s, show it in the first second` |
+| `hook.small_text` | `hook: the smallest text of the start is 24 px, use at least 34 px` |
+| `hook.sound` | `hook: no sound in the first 3 s, start the music, voice or an effect earlier` |
+| `kit.missing` | `kit: no captions, add them when somebody speaks in the film` |
+| `platform.codec` | `instagram does not list av1 for uploads, use h264 for instagram` |
+| `verify.differs` | `the frame at 1.20 s differs between two browsers and drawing orders, see out/verify.png` |
+| `verify.same` | `the 18 checked frames are the same in two browsers and two drawing orders` |
+| `timeline.note` | `timeline: no stems, so the sound is one track. `reels render --stems` saves them` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |

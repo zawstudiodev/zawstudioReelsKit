@@ -85,6 +85,7 @@ class TextBlock:
     outline: Outline | None = None
     shadow: Shadow | None = None
     plate: Plate | None = None
+    fine_print: bool = False
     ratios: Mapping[str, Position] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

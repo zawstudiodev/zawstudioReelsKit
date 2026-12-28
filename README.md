@@ -34,7 +34,7 @@
 - A review page on which your client writes notes
 - Saved versions of a film, and credits with licenses
 - Optional rendering of [HyperFrames](docs/architecture/03-providers.md#hyperframes-optional-tested) projects
-- 17 [agent skills](docs/skills.md) for Codex and Claude Code
+- 19 [agent skills](docs/skills.md) for Codex and Claude Code
 - JSON output of every command, signed webhooks and a local event log
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
@@ -125,6 +125,7 @@ reels render examples/animated-film
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
 | `reels search <text>` | finds a text in the captions of all your projects |
+| `reels init <name> --ask` | also asks six short questions and writes `brief.md` from the answers |
 | `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
 | `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
 | `reels list` | lists your projects with the last render, the last check and the size |
@@ -132,6 +133,11 @@ reels render examples/animated-film
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
+| `reels lint <project>` | finds code in an animated film, such as `Math.random()`, that can give another picture in a render |
+| `reels verify <project>` | draws frames of an animated film twice, in two browsers and orders, and compares them |
+| `reels hook <project>` | reviews the first 3 seconds of a rendered film: first text, cuts, movement and sound |
+| `reels export <project> --timeline otio` | cuts the finished film into scenes and sounds for a video editor |
+| `reels kit <project>` | collects the film, cover, captions, texts, credits and a checklist for one post |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
 | `reels config set <key> <value>` | checks and saves a default in `reels.toml`, such as `quality draft` |
@@ -144,6 +150,7 @@ reels render examples/animated-film
 | `reels frames <project>` | saves a sheet of frames to review before the render |
 | `reels watch <project>` | checks the project and refreshes that sheet after each saved change |
 | `reels frames <project> --every 1s` | saves one frame for every second, with its time in the name |
+| `reels frames <project> --interface tiktok` | shows the film under a neutral interface of the app, with the post text |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
 | `reels render <project> --open` | renders the film and opens it with the default video player |

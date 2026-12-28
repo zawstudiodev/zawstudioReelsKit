@@ -33,6 +33,27 @@ for (const type of ['error', 'unhandledrejection']) {
   addEventListener(type, (event) => { window.filmFailed ||= event instanceof ErrorEvent || type !== 'error' });
 }
 """
+_FREEZE_CHANCE = """
+(() => {
+  let state = 0x2545f491;
+  Math.random = () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let value = Math.imul(state ^ (state >>> 15), 1 | state);
+    value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+  const Clock = Date;
+  const now = Clock.UTC(2026, 0, 1, 12);
+  function Frozen(...parts) {
+    if (!new.target) return new Clock(now).toString();
+    return Reflect.construct(Clock, parts.length ? parts : [now], new.target);
+  }
+  Object.assign(Frozen, { now: () => now, parse: Clock.parse, UTC: Clock.UTC });
+  Frozen.prototype = Clock.prototype;
+  Clock.prototype.constructor = Frozen;
+  window.Date = Frozen;
+})();
+"""
 _SHAPE = "window.film = {...window.film, ...%s};"
 _STARTED = "window.film?.seek !== undefined"
 _READY = """limit => Promise.race([
@@ -167,6 +188,7 @@ class Camera:
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
         self._page.on("requestfailed", lambda request: self.errors.append(f"{request.url}: {request.failure}"))
         self._page.add_init_script(_WATCH_ERRORS)
+        self._page.add_init_script(_FREEZE_CHANCE)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
         if mark := theme.load(Path.cwd()).watermark:

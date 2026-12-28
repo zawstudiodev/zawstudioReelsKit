@@ -78,6 +78,7 @@ class Quality:
     preset: str
     blur_step_ms: float | None
     purpose: str
+    codec: str = "h264"
 
     def samples(self, fps: int, shutter: float) -> int:
         """Samples per frame that keep the same blur density at every frame rate."""
@@ -139,6 +140,7 @@ class Platform:
     max_fps: int | None = None
     ratios: tuple[str, ...] = ()
     formats: tuple[str, ...] = ("mp4",)
+    codecs: tuple[str, ...] = ()
     best_size: str | None = None
     zones_basis: str = PUBLISHED
     covers: tuple[str, ...] = ()
@@ -174,6 +176,8 @@ class Platform:
             )
         return found
 
+
+CODECS = ("h264", "hevc", "av1")
 
 CONTENT = {
     item.name: item
@@ -249,6 +253,7 @@ PLATFORMS = {
             Zones(269, 672, 65, 65),
             "Instagram rejects files wider than 1920 px",
             checked=_FIRST_CHECK,
+            codecs=("h264", "hevc"),
             sources=(
                 _INSTAGRAM_MEDIA,
                 f"{_META_GUIDES}/instagram-reels?locale=en_US",
@@ -274,6 +279,7 @@ PLATFORMS = {
             Zones(240, 660),
             "the TikTok upload rules accept 4K but do not mention 4K playback",
             checked=_FIRST_CHECK,
+            codecs=("h264", "hevc"),
             sources=(
                 "https://developers.tiktok.com/doc/content-posting-api-media-requirements",
                 "https://ads.tiktok.com/help/article/video-ads-specifications?lang=en",
@@ -300,6 +306,7 @@ PLATFORMS = {
             Zones(288, 672),
             "YouTube recommends bitrates for 4K uploads",
             checked=_FIRST_CHECK,
+            codecs=("h264",),
             sources=(
                 "https://support.google.com/youtube/answer/1722171?hl=en",
                 "https://support.google.com/youtube/answer/15424877?hl=en",
@@ -326,6 +333,7 @@ PLATFORMS = {
             Zones(269, 672, 65, 65),
             "Facebook recommends 1080 x 1920 px for a reel",
             checked=_SECOND_CHECK,
+            codecs=("h264", "hevc", "av1"),
             sources=(
                 "https://developers.facebook.com/documentation/video-api/guides/reels-publishing",
                 f"{_META_GUIDES}/facebook-facebook-reels?locale=en_US",

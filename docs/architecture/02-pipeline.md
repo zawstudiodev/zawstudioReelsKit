@@ -16,11 +16,13 @@ flowchart LR
 | `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
+| `reels init <slug> --ask` | start | also asks [six questions](#a-brief-from-six-questions) and writes the answers to `brief.md` |
 | `reels init --from-script script.md` | start | creates a text film with one scene per heading or paragraph, see [a film from a script](#a-film-from-a-script) |
 | `reels init --from-photos FOLDER` | start | creates a slideshow of the pictures of a folder, see [a slideshow from pictures](#a-slideshow-from-pictures) |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
 | `reels check --all` | configuration | checks every project in `work/projects`, one line for each with its first problem, and ends with `1` when one fails |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
+| `reels lint <folder>` | page files | [finds code that can give another picture](#unsafe-code-in-a-film-page) with file and line |
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
@@ -388,6 +390,19 @@ What the schema marks as wrong, the kit refuses too. A test compares both.
 
 The schema is built from the Python classes of the files. A new field appears in it at once, and its description and limits belong in `src/reelskit/project/field_rules.py`.
 The workflow `pages.yml` can publish the schemas on the project page. The number in their address changes only when a file that was correct before would become wrong.
+
+## A brief from six questions
+
+`reels init <slug> --ask` asks for the goal, the viewer, the main message, the length, the platform and the next action, each with an example. Press Enter to leave one empty. The answers go to `brief.md`. The platform also goes to `platform` in `data/reel.json`, and the length to `target_seconds`, so `reels check` warns until the film has that length.
+
+An agent or a script passes the answers without questions, as options or as a JSON file:
+
+```
+reels init spring --goal "ten enquiries" --viewer "couples" --message "no staging" --length 30 --platform instagram --action "send your date"
+reels init spring --answers answers.json
+```
+
+The keys of the file are `goal`, `viewer`, `message`, `length`, `platform` and `action`. An option replaces the same key of the file. Without a terminal, and with `--json` or `--quiet`, `--ask` asks nothing and keeps the given answers.
 
 ## A slideshow from pictures
 
@@ -872,6 +887,126 @@ A scene lasts as long as its text takes to read at the [reading speed of caption
 The text stands in the middle and is broken into lines. The font is the first font of the [brand theme](09-store-assets.md#brand-theme),
 or else the first font file in `work/assets/fonts`. Without any, add one and name it as `font` in `data/film.json`.
 A very long paragraph can be too tall for the frame, then `reels check` says so and you split it with an empty line.
+
+## Unsafe code in a film page
+
+Workers draw the frames of an animated film in any order, so a picture may depend only on the time of the film. `reels lint <folder>` reads the HTML, CSS and JavaScript files in the folder of the page and prints every unsafe line with what to use instead. `reels check` prints the same lines as `[WARN]`.
+
+| It finds | Use instead |
+|---|---|
+| `Math.random()`, `crypto.getRandomValues()`, `crypto.randomUUID()` | `random(seed)` from `motion.js` |
+| `Date.now()`, `new Date()` without a date, `performance.now()` | the time that `update(t)` gets, or a written date |
+| `setTimeout()`, `setInterval()`, `requestAnimationFrame()` | the time that `update(t)` gets |
+| a CSS `transition` with a duration | a CSS animation or `tween()` |
+| `.play()`, `autoplay` | `clip()` and `cue()` |
+| a GIF | a still picture or a video clip |
+| a picture, font or script from the internet | a file in the project |
+
+To accept one line, write `reels-allow` in a comment on it or on the line above, for example `// reels-allow: only for the preview in a browser`. The check reads text and does not run the page: it can miss code that hides these names, and it does not read files outside the folder of the page.
+
+A render also freezes what it can: `Math.random()` starts from the same seed on every page, and `Date` shows 1 January 2026, 12:00 UTC. This makes values that a page draws once while it loads the same in every run. It does not help `Math.random()` inside `update(t)`, whose numbers depend on the order of the frames.
+
+## The first three seconds
+
+`reels hook <project>` reviews the start of the rendered film. Many people leave a reel in the first seconds, so look
+at it before you publish. The command measures:
+
+- when the first text comes and the size of the smallest one, from `film.json` and `captions.json`, or from the page of
+  an animated film. Text in a canvas, an iframe or a picture is not measured, and the command says so.
+- the large picture changes, such as cuts, and the share of the time that the picture moves. A new word on the same
+  background is not a large change,
+- whether the picture stands still, or is one flat color, in the first second,
+- the time of the first sound.
+
+It saves `out/hook.png`, one picture with a frame every 0.25 s. Read it left to right and top to bottom. Each advice
+names the value that was measured. The command gives no score and no forecast of views, and it changes nothing. It
+reads the last render, so render again after a change. The limits are in `standards.py`.
+
+## Everything for one post
+
+`reels kit <project>` collects what the upload form asks for in `out/kit/`:
+
+| File | From |
+|---|---|
+| `<project>.mp4` | the last render. The command renders nothing |
+| `cover.png` | `out/cover.png` of `reels cover`, or else the middle of the film |
+| `captions.srt` | the captions of the film |
+| `publish.md`, `publish.<platform>.md` | the post text of the `reel-publish-copy` skill, checked against each platform |
+| `alt-text.md` | `alt.md` in the project, the description for people who do not see the film |
+| `credits.txt` | the licenses of the files in the film, as in `reels credits` |
+| `checklist.md` | what is in the folder, what to fix, and what only a person can check |
+
+The platforms are the ones of `--platform`, or the `platform` in `reel.json`. Every missing or old part is one line in
+`checklist.md` and one warning, and the other files are still saved. The person checks the rights to the music, the AI
+label, the spelling and the dates. The command makes no network request and publishes nothing. `--own` says that you
+made the files that have no license, as in `reels credits`. A new run replaces the files and names the ones that are
+left from an earlier run.
+
+## The same film twice
+
+A render draws parts of an animated film in several browsers at the same time, each part from its own start. A page
+that depends on what it drew before jumps at the joins. `reels verify <project>` draws frames on both sides of the
+joins and some spread over the film in two new browsers, one forwards and one backwards, at half of 1080 x 1920, and
+compares them. It names the first frame that differs and saves `out/verify.png`: the two pictures and their difference,
+made brighter. The graphics card and the browser draw the soft edges of moving letters a little differently from time
+to time. So a pixel counts only when the other picture has no color like it in the same place or next to it, and a
+frame differs when more than one pixel in 10,000 counts. A frame with smaller differences passes, and the command says
+at which times it did. The limits are in `standards.py`.
+
+The command does not render a film. It reads only the chosen frames, so a page that differs in another frame only is
+not found. It also lets a move of one pixel of the half size pass. `reels lint` reads the code for the usual causes.
+
+`Math.random()` gives the same numbers in every browser of the kit, but in the order of the calls. So a page that calls
+it while it draws still differs, and `reels verify` finds it.
+
+## Under the interface of a platform
+
+`reels frames <project> --interface tiktok|instagram|youtube` shows how the film looks in a feed. It draws four
+moments of the film, or the ones of `--at`, puts a neutral interface over each and saves them side by side as
+`out/interface-<platform>.png`. It needs no rendered film. With `--video` it also saves the first 15 seconds of the
+finished film with the interface and the sound, at 540 x 960, as `out/interface-<platform>.mp4`.
+
+The interface has tabs, buttons, an account called `Your account`, a progress bar and a navigation bar. It has no
+logo, name, font or picture of a platform and no invented numbers. The description is the text of `publish.<platform>.md`
+or `publish.md`, with up to four lines for TikTok and three for the others, so a long one covers more of the film.
+Without such a file it is a sample text, and the command says so. Only a 9:16 film can be shown.
+
+The places of the parts follow the covered zones of the platform and the usual layout of these apps. **Nobody has
+compared them with current screenshots yet**, and the apps change them without notice. The picture is for a
+presentation. To check where text may go, use `--zones` and `reels check <project> --deep`.
+
+## A timeline for a video editor
+
+`reels export <project> --timeline otio` cuts the finished film for DaVinci Resolve, Premiere Pro and other editors. It
+renders nothing again and needs no extra package. Everything goes into `out/timeline/`, and the timeline names its files
+without folders, so the whole folder can be moved:
+
+| File or track | Contents |
+|---|---|
+| `<name>.otio` | the [OpenTimelineIO](https://opentimelineio.readthedocs.io) timeline |
+| Scenes, `scene-01.mp4` and so on | one clip for each scene, H.264 at CRF 12, without sound |
+| Captions, `captions.srt` | a marker for each caption, and the same captions as a subtitle file |
+| Markers | a marker for each bar of `data/beats.json` |
+| Voice, Music, Effects and Sound of the clips | the stems of `reels render --stems`, one track each |
+| Sound, `sound.wav` | the whole sound of the film, when there are no stems that are up to date |
+
+The scenes of `film.json` are the ones written there. For an animated film or a composition they are the hard cuts that
+ffmpeg finds in the picture, so a slow fade or a soft transition gives no cut.
+
+**What is lost:**
+
+- The layers. Titles, captions, the logo and effects are part of the picture of each scene, and there are no
+  transparent title layers.
+- The editable text and its font. Captions come back as markers and as the SRT file, which you import by hand.
+- Transitions. An overlap of two scenes becomes its own short clip.
+- Handles. A clip holds only its scene, so it cannot be made longer in the editor.
+- The animation and its settings, and the recordings that the film was made from.
+- The last step of the mix. The stems together are the sound before the limiter.
+- One encoding step of picture quality, because each scene is encoded again.
+
+**Nobody has opened the timeline in DaVinci Resolve or Premiere Pro yet.** The library OpenTimelineIO reads it. Some
+editors leave out markers on an empty track. When an editor does not find a file, point it at the folder of the
+timeline. There is no FCPXML export.
 
 ## `data/film.json`
 

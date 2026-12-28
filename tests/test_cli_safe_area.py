@@ -30,6 +30,7 @@ class SafeAreaCommandTests(unittest.TestCase):
         self.errors = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
         main(["init", "reel"])
         self.look = self.enterContext(mock.patch("reelskit.cli.safe_area.look", return_value=INSIDE))
+        self.enterContext(mock.patch("reelskit.cli.safe_area.shown_texts", return_value=[]))
         survey = mock.patch("reelskit.cli.safe_area.survey", side_effect=lambda _, __, inspect: inspect(None))
         self.survey = self.enterContext(survey)
 

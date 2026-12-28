@@ -13,6 +13,7 @@ from reelskit.cli import (
     animations,
     checks,
     console,
+    interface,
     json_data,
     notify,
     params,
@@ -34,11 +35,13 @@ from reelskit.cli.loudness import (
 )
 from reelskit.defaults import SETTINGS, choose
 from reelskit.delivery import cut_freshness, metadata, size_fit
+from reelskit.delivery.encoding import require_encoder
 from reelskit.delivery.file_type import require_type
+from reelskit.delivery.interface import INTERFACES
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
-from reelskit.delivery.platform_limits import film_conflicts
-from reelskit.delivery.profiles import QUALITIES, SIZES, Platform, Quality
+from reelskit.delivery.platform_limits import codec_conflicts, film_conflicts
+from reelskit.delivery.profiles import CODECS, QUALITIES, SIZES, Platform, Quality
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve, target_platform
 from reelskit.delivery.timing import Span, choose_span, frame_at, frame_name, require_moment, series_frames
 from reelskit.film import sheet
@@ -369,6 +372,8 @@ def _finished(engine: versions.Engine) -> versions.Engine:
 
 def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     """Render the film with its engine and return the loudness that it should have, or None when nobody measures it."""
+    if settings.quality.codec != CODECS[0]:
+        require_encoder(settings.quality.codec)
     engine: versions.Engine = _render_motion if path.name == "motion.json" else _render_film
     return versions.run_engine(_finished(engine), project_name(args.project_dir), args, path, out, settings)
 
@@ -400,7 +405,7 @@ def run(args: argparse.Namespace) -> int:
     if args.max_size is not None and _is_preview(args):
         raise ValueError("--max-size fits only the whole film, remove --from and --to")
     require_type(out, ".mp4")
-    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform))
+    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform, args.codec))
     off_target = [] if _is_preview(args) else target_notes(project)
     for problem in (*settings.footage_warnings, *cut_freshness.notes(project), *off_target):
         console.warning(problem)
@@ -408,6 +413,7 @@ def run(args: argparse.Namespace) -> int:
     console.show(f"Settings: {settings}", settings=json_data.render_settings(settings))
     length = None if _is_preview(args) else film_length(project)
     conflicts = film_conflicts(settings.platform, settings.ratio, length)
+    conflicts += codec_conflicts(settings.platform, settings.quality.codec)
     for conflict in settings.platform.conflicts(settings.size) + conflicts:
         print(f"Note: {conflict}.")
     loudness = make_film(args, path, out, settings)
@@ -516,9 +522,35 @@ def explain_zones(args: argparse.Namespace, path: Path) -> None:
         platforms.explain(target_platform(read_json(path.with_name("reel.json"))))
 
 
+def _interface_frames(args: argparse.Namespace, path: Path, folder: Path) -> dict[float, Path]:
+    """Draw the moments for ``--interface`` at 1080p into a folder."""
+    parts = [(index + 0.5) / interface.MOMENTS for index in range(interface.MOMENTS)]
+    if path.name == "motion.json":
+        spec = motion.load_spec(path, ratio.chosen(args), params.given(args))
+        times = args.at or [spec.duration * part for part in parts]
+        for time_s in times:
+            require_moment(time_s, spec.duration)
+        checks.require_renderable(spec)
+        files = {time_s: folder / f"{index}.png" for index, time_s in enumerate(times)}
+        motion_render.stills(spec, Path.cwd(), files, SIZES["1080p"], on_animations=animations.report)
+        return files
+    text, _ = _film_at_render_rate(args, path)
+    times = args.at or [text.duration_s * part for part in parts]
+    chosen = [frame_at(second, text.duration_s, text.fps).first for second in times]
+    checks.require_renderable(text)
+    saved = {frame: folder / f"{index}.png" for index, frame in enumerate(chosen)}
+    sheet.save_frames(text, Path.cwd(), saved)
+    return {frame / text.fps: file for frame, file in saved.items()}
+
+
 def _frames(args: argparse.Namespace) -> int:
     """Save the review sheet of the film that a render would make, or a series of its frames with ``--every``."""
     path = checks.require_engine_file(args.project_dir)
+    if args.video and not args.interface:
+        raise ValueError("--video works only with --interface")
+    if args.interface:
+        interface.require_options(args, ratio.chosen(args))
+        return interface.save(args, partial(_interface_frames, args, path))
     if args.every:
         return _save_series(args, path, _sheet_name(args, path))
     explain_zones(args, path)
@@ -549,9 +581,8 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
-    parser.set_defaults(
-        stems=False, stems_name=None, saved_stems=None, open=False, platform=None, max_size=None, no_metadata=False
-    )
+    parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None, codec=None)
+    parser.set_defaults(max_size=None, no_metadata=False)
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
@@ -575,6 +606,7 @@ def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
     add_settings(render)
+    render.add_argument("--codec", choices=CODECS, help="video format (default: codec in reel.json, or h264)")
     render.add_argument("--out", type=Path, help="output MP4 file")
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")
     render.add_argument(
@@ -598,6 +630,10 @@ def register(commands: Commands) -> None:
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
     add_sheet_options(frames, series=True)
+    frames.add_argument(
+        "--interface", choices=tuple(INTERFACES), help="show the film under a neutral interface of this platform"
+    )
+    frames.add_argument("--video", action="store_true", help="with --interface, also save a short film of it")
     frames.set_defaults(handler=_frames)
 
     loudness = commands.add_parser("loudness", help="measure the loudness and peaks of a finished file (needs ffmpeg)")

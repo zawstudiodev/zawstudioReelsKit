@@ -151,13 +151,18 @@ visible => {
       const box = meet(isSeen(letters) ? letters : line, meet(overflow, inset));
       if (!isSeen(meet(box, frame))) continue;
       const block = blockOf(element);
-      blocks.set(block, blocks.has(block) ? join(blocks.get(block), box) : box);
+      const known = blocks.get(block) ?? { box, size: Infinity, fine: true };
+      const fine = element.closest('[data-fine-print]') !== null;
+      const size = fine ? Infinity : parseFloat(style.fontSize) * Math.hypot(matrix.c, matrix.d);
+      blocks.set(block, { box: join(known.box, box), size: Math.min(known.size, size), fine: known.fine && fine });
       if (!paints.has(block)) paints.set(block, []);
       paints.get(block).push(paint(element, style, opacity, meet(box, frame)));
     }
   }
-  const boxes = Array.from(blocks, ([block, box]) => ({
+  const boxes = Array.from(blocks, ([block, { box, size, fine }]) => ({
     ...box,
+    size: fine ? 0 : size,
+    fine,
     element: place(block),
     parts: paints.get(block),
     text: (block.innerText ?? block.textContent).replace(/\s+/g, ' ').trim(),

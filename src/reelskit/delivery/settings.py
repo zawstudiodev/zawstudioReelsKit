@@ -11,6 +11,7 @@ from reelskit.delivery.footage import Footage, scan
 from reelskit.delivery.picture_check import Part, allowed_parts
 from reelskit.delivery.profiles import (
     AUTO,
+    CODECS,
     CONTENT,
     PLATFORMS,
     QUALITIES,
@@ -43,6 +44,7 @@ class Choice:
     quality: str | None = None
     ratio: str | None = None
     platform: str | None = None
+    codec: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +127,7 @@ def problems(config: Mapping[str, Any]) -> list[str]:
         lambda: _content(config),
         lambda: target_platform(config),
         lambda: pick(QUALITIES, str(config.get("quality", "standard")), "quality"),
+        lambda: pick(dict.fromkeys(CODECS, True), str(config.get("codec", CODECS[0])), "codec"),
     ):
         try:
             check()
@@ -186,6 +189,8 @@ def resolve(
         *((resolution, draft) if from_defaults else (draft, resolution)),
     )
     ratio = target_ratio(config, choice.ratio)
+    codec = choice.codec or config.get("codec", CODECS[0])
+    quality = replace(quality, codec=codec)
     if fps is None or size is None:
         advice = advice or recommend(project, platform=choice.platform, ratio=ratio, look=look)
         fps, fps_source = _first((fps, fps_source), (advice.fps, "recommended"))
