@@ -37,6 +37,7 @@ from reelskit.cli import (
     status,
     theme,
     versions,
+    watch,
     wave,
 )
 from reelskit.cli import credits as film_credits
@@ -56,6 +57,7 @@ COMMAND_GROUPS = (
     cut,
     footage,
     render,
+    watch,
     export,
     batch,
     versions,

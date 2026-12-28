@@ -1,9 +1,12 @@
 import contextlib
+import io
 import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
+from reelskit.cli.app import main
 from reelskit.project import workspace
 from reelskit.project.assets import AssetRecord, save_manifest
 from reelskit.project.expiry import film_notes, folder_notes, note
@@ -45,6 +48,15 @@ class ExpiryTests(unittest.TestCase):
             self.assertEqual(len(notes), 1)
             self.assertTrue(notes[0].startswith("work/assets/music/song.wav: the license expired"))
         self.assertEqual(film_notes(touch(Path("reel/data/film.json"), b"{}"), Path.cwd(), TODAY), [])
+
+    def test_check_names_each_note_once(self) -> None:
+        self.enterContext(contextlib.chdir(self.enterContext(tempfile.TemporaryDirectory())))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            self.assertEqual(main(["init", "reel", "--projects-root", "."]), 0)
+            with patch("reelskit.cli.project.expiry.film_notes", return_value=["the license expired"]):
+                self.assertEqual(main(["check", "reel"]), 0)
+        self.assertEqual(output.getvalue().count("the license expired"), 1)
 
 
 if __name__ == "__main__":
