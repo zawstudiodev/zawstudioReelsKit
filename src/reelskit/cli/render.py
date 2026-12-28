@@ -55,6 +55,7 @@ from reelskit.film.providers import PROVIDERS, require_provider
 from reelskit.film.soundtrack import has_sound
 from reelskit.film.stabilize import Plan, strength
 from reelskit.film.tracks import voice_over_music
+from reelskit.integrations import outgoing
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
@@ -162,10 +163,21 @@ def _logged(
     except BaseException as error:
         details |= {"seconds": round(time.monotonic() - started, 1), "reason": _failure_reason(error)}
         log.append(Event("render_failed", project, details))
+        if not isinstance(error, KeyboardInterrupt):
+            _send_webhooks(args, "failed", "failed", span, time.monotonic() - started)
         raise
-    log.append(Event("render_finished", project, details | {"seconds": round(time.monotonic() - started, 1)}))
+    seconds = time.monotonic() - started
+    log.append(Event("render_finished", project, details | {"seconds": round(seconds, 1)}))
+    _send_webhooks(args, "finished", "finished", span, seconds)
     console.success(f"rendered: {result}")
     return result
+
+
+def _send_webhooks(args: argparse.Namespace, event: str, status: str, span: Span | None, seconds: float) -> None:
+    """Tell the addresses of ``work/webhooks.json`` about a whole film. A preview tells nobody."""
+    if span is None:
+        length = film_length(args.project_dir)
+        outgoing.send(event, project_name(args.project_dir), status, length, seconds, console.warning)
 
 
 def _is_preview(args: argparse.Namespace) -> bool:
@@ -467,6 +479,7 @@ def run(args: argparse.Namespace) -> int:
         progress.start("checks")
         size_code = report_file_size(out, settings.platform)
         code = max(size_code, check_film(args, path, out, settings, loudness)[0])
+        _send_webhooks(args, "check", "failed" if code else "passed", None, time.monotonic() - started)
     if args.open:
         _open_film(out)
     return code
