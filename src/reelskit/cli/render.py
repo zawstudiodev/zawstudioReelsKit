@@ -373,6 +373,9 @@ def _film_tags(args: argparse.Namespace, path: Path, settings: Settings) -> meta
     if path.name == "film.json":
         spec = film.load_spec(path, settings.ratio, params.given(args), platform=settings.platform)
         chapters = metadata.chapters_of([(scene.start, scene.name) for scene in spec.scenes], spec.duration_s)
+    else:
+        page = motion.load_spec(path, settings.ratio, params.given(args))
+        chapters = metadata.chapters_of([(chapter.start, chapter.name) for chapter in page.chapters], page.duration)
     return metadata.project_tags(read_json(path.with_name("reel.json")), chapters)
 
 
@@ -642,6 +645,12 @@ def add_settings(parser: argparse.ArgumentParser, extra_qualities: tuple[str, ..
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
+def add_metadata_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--no-metadata", action="store_true", help="write no title, tags or chapters into the film file"
+    )
+
+
 def add_sheet_options(parser: argparse.ArgumentParser, series: bool = False) -> None:
     """Add the options that decide what a review sheet shows, with ``series`` also ``--every``."""
     parser.add_argument("project_dir", type=Path)
@@ -681,9 +690,7 @@ def register(commands: Commands) -> None:
     render.add_argument(
         "--max-size", type=_size_limit, metavar="SIZE", help="encode the film to fit in this size, such as 25MB"
     )
-    render.add_argument(
-        "--no-metadata", action="store_true", help="write no title, tags or chapters into the film file"
-    )
+    add_metadata_option(render)
     render.add_argument("--stems", action="store_true", help=stems.HELP)
     render.add_argument("--open", action="store_true", help="open the finished film with the default video player")
     params.add_options(render)

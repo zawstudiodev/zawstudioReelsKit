@@ -524,9 +524,9 @@ Every full `reels render` writes what you filled in `data/reel.json` into the MP
 
 - `title`, `author` (the MP4 `artist` tag), `description` and `date`, with the name of the project as the comment `reels project: <name>`;
 - `language` as the language of the sound track;
-- chapters from the scene `name` values of a text film (`film.json`) that is longer than one minute and has at least two named scenes. An animated film has no named scenes and gets no chapters.
+- chapters from the scene `name` values of a text film (`film.json`) that is longer than one minute and has at least two named scenes. An animated film has no scenes in its data, so it names its parts in `motion.json`: `"chapters": [{"start": 0, "name": "Intro"}, {"start": 30, "name": "Price"}]`.
 
-Nothing else is written: no user name and no path. When no field is filled and there are no chapters, the file is left as it is. `reels render --no-metadata` removes all tags and chapters. A preview gets none.
+Nothing else is written: no user name and no path. When no field is filled and there are no chapters, the file is left as it is. `reels render --no-metadata` removes all tags and chapters, and `reels export` and `reels batch` take the same option. A preview gets none.
 
 `reels info <file>` shows the format, length, size, picture, sound, language, tags, chapters and source project of any film file. It needs `ffprobe`. Players differ in which tags they show.
 
