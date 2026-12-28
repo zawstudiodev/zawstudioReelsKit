@@ -717,6 +717,7 @@ A new command needs no code for this, because every message that it prints with 
 | `hook.text` | `hook: the first text comes at 1.4 s, show it in the first second` |
 | `hook.small_text` | `hook: the smallest text of the start is 24 px, use at least 34 px` |
 | `hook.sound` | `hook: no sound in the first 3 s, start the music, voice or an effect earlier` |
+| `kit.missing` | `kit: no captions, add them when somebody speaks in the film` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |

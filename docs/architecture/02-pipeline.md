@@ -833,6 +833,26 @@ It saves `out/hook.png`, one picture with a frame every 0.25 s. Read it left to 
 names the value that was measured. The command gives no score and no forecast of views, and it changes nothing. It
 reads the last render, so render again after a change. The limits are in `standards.py`.
 
+## Everything for one post
+
+`reels kit <project>` collects what the upload form asks for in `out/kit/`:
+
+| File | From |
+|---|---|
+| `<project>.mp4` | the last render. The command renders nothing |
+| `cover.png` | `out/cover.png` of `reels cover`, or else the middle of the film |
+| `captions.srt` | the captions of the film |
+| `publish.md`, `publish.<platform>.md` | the post text of the `reel-publish-copy` skill, checked against each platform |
+| `alt-text.md` | `alt.md` in the project, the description for people who do not see the film |
+| `credits.txt` | the licenses of the files in the film, as in `reels credits` |
+| `checklist.md` | what is in the folder, what to fix, and what only a person can check |
+
+The platforms are the ones of `--platform`, or the `platform` in `reel.json`. Every missing or old part is one line in
+`checklist.md` and one warning, and the other files are still saved. The person checks the rights to the music, the AI
+label, the spelling and the dates. The command makes no network request and publishes nothing. `--own` says that you
+made the files that have no license, as in `reels credits`. A new run replaces the files and names the ones that are
+left from an earlier run.
+
 ## `data/film.json`
 
 | Field | Required | Rule |
