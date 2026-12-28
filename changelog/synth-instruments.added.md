@@ -1,0 +1,1 @@
+`score.py` has more sounds: FM bell, soft piano, plucked string, warm bass, choir pad, a drum set with variants and a sampler of your own WAV file, plus filter sweep, chorus, soft distortion, reverse and stutter. The sound of existing films does not change.

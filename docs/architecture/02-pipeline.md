@@ -2078,6 +2078,52 @@ A cue after the end of the film gives a warning too.
 
 `reels frames` writes the cues [under its pictures](#review-sheet), and `reels wave` shows them in a row under the sound.
 
+## Instruments and effects for score.py
+
+`reelskit.sound.instruments` and `reelskit.sound.processing` add sounds to the basic ones of `reelskit.sound.synth`. They are made only when a `score.py` calls them, so the sound of other films does not change.
+A note is a MIDI number: 60 is the middle C, and 12 more is one octave higher. Lengths are in seconds. The sounds are arrays that a `mix.Bus` takes.
+
+| Instrument | Example | Sound |
+|---|---|---|
+| FM bell | `instruments.fm_bell(84, 2.0)` | metallic bell with a long end |
+| Soft piano | `instruments.piano(60, 1.5)` | struck note whose bright part fades first |
+| Plucked string | `instruments.string(55, 1.5)` | guitar-like pluck |
+| Warm bass | `instruments.warm_bass(36, 0.5)` | round low note |
+| Choir pad | `instruments.choir(64, 3.0)` | slow stereo "a" of several voices, one note for each call |
+| Drum set | `instruments.drum("snare", 2)` | `kick`, `snare`, `hat`, `open_hat` and `tom`, each number is a variant |
+| Sampler | `instruments.sampler(Path(__file__).parent / "voice.wav", 67, base=60)` | a WAV file of the project at another pitch |
+
+The sampler works like a tape: a note above `base`, the note of the recording, is also shorter. `duration` cuts the sound and fades its end.
+Use only recordings that you made or have the right to use, see [Licenses](09-store-assets.md#licenses).
+
+| Effect | Example | What it does |
+|---|---|---|
+| Filter sweep | `processing.filter_sweep(sound, 200, 8000)` | the cutoff moves from 200 to 8000 Hz, so the sound opens up |
+| Chorus | `processing.chorus(sound, mix=0.4)` | sounds like more players, wider in stereo |
+| Soft distortion | `processing.distortion(sound, 3)` | rounds off the peaks, a higher number is rougher |
+| Reverse | `processing.reverse(sound)` | plays backwards, for a swell before a cut |
+| Stutter | `processing.stutter(sound, piece=0.1, repeats=4, at=0.2)` | repeats a short piece, which makes the sound longer |
+
+```python
+from reelskit.sound import instruments, mix, processing
+
+
+def compose():
+    track = mix.Bus(8)
+    for beat in range(16):
+        at = beat * 0.5
+        track.add(instruments.drum("kick" if beat % 2 == 0 else "snare"), at, 0.6)
+        track.add(instruments.drum("hat", beat % 3 + 1), at + 0.25, 0.25)
+        track.add(instruments.warm_bass(36 if beat < 8 else 41, 0.45), at, 0.5)
+    pad = mix.Bus(4)
+    for note in (60, 64, 67):
+        pad.add(instruments.choir(note, 4), 0, 0.3)
+    track.add(processing.filter_sweep(pad.data, 400, 6000), 0)
+    track.add(processing.chorus(pad.data), 4)
+    track.add(processing.reverse(instruments.fm_bell(84, 1)), 3)
+    return mix.master(track.data)
+```
+
 ## Countdown
 
 `countdown(parent, seconds, options)` shows the numbers from `seconds` down to 1, one for each second of the film:
