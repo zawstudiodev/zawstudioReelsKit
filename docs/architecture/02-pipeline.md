@@ -2138,6 +2138,8 @@ Two marks in the `text` of a caption highlight a word and add a picture:
   [asset manifest](09-store-assets.md). `captions(stage, list, { emoji: '../icons' })` reads them from another folder. A missing picture stops the film
   with its name.
 - With `words` from a recording you only add the marks to `text`.
+- An emoji character such as 🔥 in a caption of an animated film is drawn by the system, so it differs between Windows, macOS and Linux.
+  `reels captions` and `reels check` warn about it. Write `:fire:` with your own picture instead.
 
 `reels captions work/projects/launch --suggest-keywords` lists numbers, names in capitals and words with a capital inside a sentence. It changes
 nothing: you choose the words and put the stars in `data/captions.json`. After a change of a style, draw the picture again with `python scripts/caption_styles.py`. A live test compares

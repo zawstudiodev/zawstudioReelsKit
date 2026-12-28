@@ -21,7 +21,7 @@ from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, reading_notes, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, params, readability, sound_captions, speakers, theme
+from reelskit.project import caption_marks, captions, cut_list, params, readability, sound_captions, speakers, theme
 from reelskit.project.assets import has_license
 from reelskit.project.captions import speed_for
 from reelskit.project.margins import Element, covered, violations
@@ -227,7 +227,8 @@ def caption_notes(project_dir: Path, items: list[captions.Caption]) -> list[str]
     page, font = map(str, theme.apply(named, root).values())
     files = font_files(page, root) if page else [font] if (root / font).is_file() else []
     files += theme.font_files(root) if page and files else []
-    return captions.reading_problems(items) + captions.font_problems(items, root, files)
+    pictures = caption_marks.system_emoji([item.text for item in items]) if page else []
+    return captions.reading_problems(items) + captions.font_problems(items, root, files) + pictures
 
 
 def _speaker_notes(texts: Path, items: list[captions.Caption], background: str | None) -> list[str]:

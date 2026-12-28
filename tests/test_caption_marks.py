@@ -10,7 +10,7 @@ from pathlib import Path
 from reelskit.cli.app import main
 from reelskit.delivery.profiles import VERTICAL
 from reelskit.project import caption_search, review
-from reelskit.project.caption_marks import keywords, plain, plain_words
+from reelskit.project.caption_marks import keywords, plain, plain_words, system_emoji
 from reelskit.project.caption_wrap import wrap
 from reelskit.project.captions import (
     Caption,
@@ -28,6 +28,11 @@ MARKED = Caption(0, 2, "It is *free* :fire: today")
 
 
 class MarksInOtherCommandsTest(unittest.TestCase):
+    def test_emoji_characters_are_reported_because_systems_draw_them_differently(self) -> None:
+        notes = system_emoji(["Hot \U0001f525 deal", "Hot :fire: deal", "Tick \u2714 done"])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("caption 1", notes[0])
+
     def test_wrapping_counts_what_is_seen_and_keeps_both_stars_together(self) -> None:
         shown = "x" * 20 + " :fire: :star: :rocket:"
         self.assertEqual(wrap({"start": 0, "end": 2, "text": shown}, 24), ([{"start": 0, "end": 2, "text": shown}], ""))
