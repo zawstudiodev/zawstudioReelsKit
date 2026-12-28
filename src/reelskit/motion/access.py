@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ntpath
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -34,7 +35,7 @@ def _is_unclear(name: str) -> bool:
     """Find a name that Windows reads in its own way, because it could pass a check and then open another file."""
     if name == ".." or "\0" in name:
         return True
-    return os.name == "nt" and ("\\" in name or ":" in name or compat.is_reserved_path(name))
+    return os.name == "nt" and ("\\" in name or ":" in name or ntpath.isreserved(name))
 
 
 def _names(path: str) -> list[str]:

@@ -49,7 +49,6 @@ from live_support import (
     sound_start,
     stripe_number,
 )
-from reelskit import compat
 from reelskit.delivery.cut_clip import MARK
 from reelskit.delivery.cut_freshness import list_mark
 from reelskit.delivery.encoding import video_arguments, video_filter
@@ -962,7 +961,7 @@ class HyperframesTests(PaletteTestCase):
         sheet = self.project / "out/frames.png"
         self.reels("frames", self.project)
         size = (6 * 2, 4 * 2)
-        rows = list(compat.batched(raw_picture(sheet, 0, size), size[0]))
+        rows = list(itertools.batched(raw_picture(sheet, 0, size), size[0], strict=True))
         self.assertEqual([min(row) > 200 for row in rows], [True, False] * 2 + [False, True] * 2)
         self.reels("frames", self.project, "--at", "1.5", "1.49")
         self.assertEqual([self.half(sheet, tile) for tile in range(2)], ["bottom", "top"])

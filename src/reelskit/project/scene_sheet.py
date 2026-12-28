@@ -140,7 +140,7 @@ def save_sheets(
 ) -> dict[Path, tuple[GradedScene, ...]]:
     """Write ``sheet-01.png`` and so on. Sheets of an earlier run with more scenes would be wrong, so they go."""
     cells = layout(recordings.values(), len(scenes))
-    pages = list(batched(scenes, cells.columns * cells.rows))
+    pages = list(batched(scenes, cells.columns * cells.rows, strict=False))
     sheets = {folder / f"{NAME}-{number:02}.png": page for number, page in enumerate(pages, start=1)}
     progress.start("contact sheets", len(scenes))
     for number, (file, page) in enumerate(sheets.items(), start=1):

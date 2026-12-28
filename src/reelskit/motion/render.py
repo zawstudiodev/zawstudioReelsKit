@@ -43,7 +43,6 @@ POLL_S = 0.1
 INTERRUPT_GRACE_S = 0.5
 STOP_LIMIT_S = 3.0
 JOINING_SHARE = 0.3
-JOIN_STEP_S = 0.02
 CLEAR_FRAMES = "%06d.png"
 CLEAR_CODECS = {
     ".mov": (
@@ -173,10 +172,9 @@ def _supervise(threads: list[threading.Thread], stop: _Stop) -> None:
     try:
         for thread in threads:
             thread.start()
-        # Sleep instead of join: before Python 3.13 an interrupted join marks a running thread as finished.
         for thread in threads:
             while thread.is_alive():
-                time.sleep(JOIN_STEP_S)
+                thread.join(POLL_S)
     finally:
         with shielded():
             stop.request()

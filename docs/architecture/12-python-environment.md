@@ -1,6 +1,6 @@
 # 12. Python environment
 
-The project runs on **Python 3.12, 3.13, 3.14 and 3.15**. CI tests 3.12 and 3.15 on Linux, Windows and macOS, and 3.13 and 3.14 on Linux. The core has no external dependencies.
+The project runs on **Python 3.13, 3.14 and 3.15**. CI tests 3.13 and 3.15 on Linux, Windows and macOS, and 3.14 on Linux. The core has no external dependencies.
 The `speech` extra does not install on 3.15 yet, because one of its dependencies (`onnxruntime`) has no build for it.
 
 | Item | Value |
@@ -33,7 +33,7 @@ A build with the `whisper` filter can also find the words of a recording, see [C
 
 ## Rules
 
-- Code must run on Python 3.12: no syntax or library calls that need a newer version. Ruff and mypy check against 3.12.
+- Code must run on Python 3.13: no syntax or library calls that need a newer version. Ruff and mypy check against 3.13.
 - Justify every new core dependency in the pull request. Prefer the standard library.
 
 ## Installing missing parts

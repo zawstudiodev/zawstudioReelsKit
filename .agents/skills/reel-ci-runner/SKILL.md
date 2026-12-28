@@ -22,4 +22,4 @@ description: >-
 - The exit code is 0 only when every check passes. GitHub Actions relies on it.
 - New check: a function in `src/reelskit/ci.py` that returns `CheckResult`, a test in `tests/test_ci.py` and a row in the docs.
 - Never write secrets into workflows. Tokens come from `REELS_<NAME>_TOKEN` in the environment.
-- The project needs Python 3.12 or newer. If `reels ci` shows another version, use the project `.venv`.
+- The project needs Python 3.13 or newer. If `reels ci` shows another version, use the project `.venv`.

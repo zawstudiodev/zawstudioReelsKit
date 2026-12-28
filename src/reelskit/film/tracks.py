@@ -111,7 +111,7 @@ def _gain(placed: _Placed, music_lufs: float) -> float:
 def _save_sum(tracks: Sequence[Track], duration: float, out: Path) -> Path:
     """Play tracks together. Many of them are added in groups, because a system limits the length of a command."""
     if len(tracks) > INPUTS_AT_ONCE:
-        groups = enumerate(batched(tracks, INPUTS_AT_ONCE))
+        groups = enumerate(batched(tracks, INPUTS_AT_ONCE, strict=False))
         sums = [_save_sum(group, duration, out.with_stem(f"{out.stem}-{index}")) for index, group in groups]
         tracks = [Track(file, "anull") for file in sums]
     add(tracks, duration, out)

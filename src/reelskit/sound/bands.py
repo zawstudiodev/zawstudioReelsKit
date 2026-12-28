@@ -42,7 +42,7 @@ def _filters() -> str:
 
 
 def _summary(speech: Sequence[float], low: Sequence[float], deep: Sequence[float]) -> Bands:
-    tenths = quantiles(speech if len(speech) > 1 else [*speech, *speech], n=10, method="inclusive")
+    tenths = quantiles(speech, n=10, method="inclusive")
     return Bands(tenths[-1], tenths[0], median(low), median(deep))
 
 

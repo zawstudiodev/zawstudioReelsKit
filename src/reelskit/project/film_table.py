@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import csv
 import io
+import ntpath
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from reelskit import compat
 from reelskit.project import params
 from reelskit.project.params import BOOLEAN, INTEGER, MAX_NAME_LENGTH, NUMBER, Entry, Given, Param, quoted
 from reelskit.schema import SpecError
@@ -82,7 +82,7 @@ class Table:
         place = self.place(row.number, column)
         if not name:
             raise SpecError([f"{place}: must have a letter or digit for the name of a film, not {quoted(cell)}"])
-        if compat.is_reserved_path(name + FILM_TYPE):
+        if ntpath.isreserved(name + FILM_TYPE):
             raise SpecError([f"{place}: {quoted(cell)} cannot be the name of a film, Windows keeps it for a device"])
         return name
 

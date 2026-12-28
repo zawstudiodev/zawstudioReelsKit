@@ -6,7 +6,7 @@
 
 | Name | What it verifies | Passes when |
 |---|---|---|
-| `python` | interpreter version | 3.12 or newer |
+| `python` | interpreter version | 3.13 or newer |
 | `tests` | `unittest discover -s tests` | exit code 0 |
 | `compile` | `compileall` for `src` and `tests` | no syntax errors |
 | `skills` | headers in `.agents/skills` | the name matches the folder and a description exists |
@@ -65,7 +65,7 @@ In a public repository the files also get a signed proof of origin, which `gh at
 
 ### Rules for workflows
 
-- Python 3.12 to 3.15.
+- Python 3.13 to 3.15.
 - Workflows can only read the repository. A job that needs more asks for it by name.
 - No secrets in workflow files.
 - Actions are pinned to a full commit SHA with the version in a comment. Dependabot proposes updates every week, a week after a release at the earliest.

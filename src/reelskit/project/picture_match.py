@@ -80,7 +80,7 @@ def _shrink(files: Sequence[Path]) -> list[bytes | None]:
 def fingerprints(files: Sequence[Path]) -> dict[Path, Fingerprint | None]:
     """Shrink every picture with ffmpeg. A file that it cannot read gets None."""
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        small = chain.from_iterable(pool.map(_shrink, batched(files, BATCH)))
+        small = chain.from_iterable(pool.map(_shrink, batched(files, BATCH, strict=False)))
         return {
             file: None if pixels is None else fingerprint(pixels) for file, pixels in zip(files, small, strict=True)
         }

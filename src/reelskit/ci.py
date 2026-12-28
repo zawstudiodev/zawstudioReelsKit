@@ -10,7 +10,7 @@ from reelskit.agents import skills
 from reelskit.project import assets, config, workspace
 from reelskit.schema import SpecError
 
-MIN_PYTHON = (3, 12)
+MIN_PYTHON = (3, 13)
 EXAMPLES = Path("examples")
 
 
