@@ -33,12 +33,12 @@ from reelskit.cli.loudness import (
     warn_about_peak,
 )
 from reelskit.defaults import SETTINGS, choose
-from reelskit.delivery import cut_freshness
+from reelskit.delivery import cut_freshness, size_fit
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
 from reelskit.delivery.platform_limits import film_conflicts
-from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
+from reelskit.delivery.profiles import QUALITIES, SIZES, Platform, Quality
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve, target_platform
 from reelskit.delivery.timing import Span, choose_span, frame_at, frame_name, require_moment, series_frames
 from reelskit.film import sheet
@@ -312,9 +312,38 @@ def refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None:
         raise ValueError("--stems saves only the whole film, remove --from and --to")
 
 
+def _fit(args: argparse.Namespace, out: Path, quality: Quality) -> None:
+    """Encode the film again when it is larger than ``--max-size``, and say what that costs."""
+    progress.start("size limit")
+    limit: int = args.max_size
+    found = size_fit.fit(out, limit, quality)
+    console.provide(max_size_mb=limit / 1e6)
+    if not found.video_bps:
+        message = f"the film is {size_fit.size_text(found.size)}, under --max-size {size_fit.size_text(limit)}"
+        console.success(f"{message}, so it was not encoded again")
+        return
+    console.success(
+        f"fitted into {size_fit.size_text(limit)}: {size_fit.size_text(found.size)}, picture "
+        f"{found.video_bps / 1e6:.1f} Mbps, sound {found.sound_bps / 1000:.0f} kbps"
+    )
+    if note := size_fit.advice(found.film, limit):
+        console.warning(note)
+
+
+def _fitted(engine: versions.Engine) -> versions.Engine:
+    def render(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
+        target = engine(args, path, out, settings)
+        _fit(args, out, settings.quality)
+        return target
+
+    return render
+
+
 def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     """Render the film with its engine and return the loudness that it should have, or None when nobody measures it."""
-    engine = _render_motion if path.name == "motion.json" else _render_film
+    engine: versions.Engine = _render_motion if path.name == "motion.json" else _render_film
+    if args.max_size is not None:
+        engine = _fitted(engine)
     return versions.run_engine(engine, project_name(args.project_dir), args, path, out, settings)
 
 
@@ -342,6 +371,8 @@ def run(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     path = film_file(args)
     out = _output(args, params.choose(args, path))
+    if args.max_size is not None and _is_preview(args):
+        raise ValueError("--max-size fits only the whole film, remove --from and --to")
     require_type(out, ".mp4")
     settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform))
     off_target = [] if _is_preview(args) else target_notes(project)
@@ -473,6 +504,13 @@ def _loudness(args: argparse.Namespace) -> int:
     return print_report(args.file, target_of(args.file, args.target))
 
 
+def _size_limit(text: str) -> int:
+    try:
+        return size_fit.parse_size(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
 def add_settings(parser: argparse.ArgumentParser) -> None:
     """Add the options that decide how a whole film is rendered."""
     parser.add_argument(
@@ -485,7 +523,7 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
-    parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None)
+    parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None, max_size=None)
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
@@ -518,6 +556,9 @@ def register(commands: Commands) -> None:
     render.add_argument("--to", dest="end", type=float, metavar="SECOND", help="render a preview up to this moment")
     render.add_argument(
         "--keep", action="store_true", default=None, help="also save the film as a version, see reels versions"
+    )
+    render.add_argument(
+        "--max-size", type=_size_limit, metavar="SIZE", help="encode the film to fit in this size, such as 25MB"
     )
     render.add_argument("--stems", action="store_true", help=stems.HELP)
     render.add_argument("--open", action="store_true", help="open the finished film with the default video player")

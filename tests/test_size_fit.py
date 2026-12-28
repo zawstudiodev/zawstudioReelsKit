@@ -1,0 +1,71 @@
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from shutil import which
+
+from reelskit.delivery.profiles import QUALITIES
+from reelskit.delivery.size_fit import Film, advice, fit, parse_size, read_film
+
+
+class SizeTextTests(unittest.TestCase):
+    def test_sizes_are_read_with_decimal_units(self) -> None:
+        self.assertEqual(parse_size("25MB"), 25_000_000)
+        self.assertEqual(parse_size("800 kb"), 800_000)
+        self.assertEqual(parse_size("1.5G"), 1_500_000_000)
+
+    def test_other_texts_are_refused(self) -> None:
+        for text in ("25", "MB", "0MB", "-1MB", "25MiB"):
+            with self.subTest(text), self.assertRaises(ValueError):
+                parse_size(text)
+
+
+class AdviceTests(unittest.TestCase):
+    FILM = Film(60.0, 1080, 1920, 30.0, 192_000)
+
+    def test_a_generous_limit_needs_no_advice(self) -> None:
+        self.assertEqual(advice(self.FILM, 100_000_000), "")
+
+    def test_a_tight_limit_names_a_size_a_length_and_a_smaller_picture(self) -> None:
+        note = advice(self.FILM, 12_000_000)
+        self.assertIn("use --max-size 22MB", note)
+        self.assertIn("make the film at most 34 s long", note)
+        self.assertIn("--size 720p", note)
+
+
+@unittest.skipUnless(which("ffmpeg") and which("ffprobe"), "ffmpeg is not installed")
+class FitTests(unittest.TestCase):
+    def film(self, folder: str, seconds: int) -> Path:
+        file = Path(folder) / f"film-{seconds}.mp4"
+        command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=360x640:rate=30"]
+        command += ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000", "-vf", "noise=alls=40:allf=t"]
+        command += ["-t", str(seconds), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-c:a", "aac"]
+        subprocess.run([*command, str(file)], check=True)
+        return file
+
+    def test_films_of_three_lengths_fit_and_use_most_of_the_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for seconds in (2, 5, 9):
+                with self.subTest(seconds=seconds):
+                    file = self.film(folder, seconds)
+                    limit = file.stat().st_size // 3
+                    fit(file, limit, QUALITIES["draft"])
+                    self.assertLessEqual(file.stat().st_size, limit)
+                    self.assertGreaterEqual(file.stat().st_size, limit * 0.9)
+                    self.assertAlmostEqual(read_film(file).duration, seconds, delta=0.1)
+                    self.assertEqual(list(file.parent.glob(".reels-*")), [])
+
+    def test_a_small_film_is_not_touched(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            file = self.film(folder, 1)
+            before = file.read_bytes()
+            self.assertEqual(fit(file, len(before), QUALITIES["draft"]).video_bps, 0)
+            self.assertEqual(file.read_bytes(), before)
+
+    def test_an_impossible_limit_names_a_length_and_keeps_the_film(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            file = self.film(folder, 5)
+            before = file.read_bytes()
+            with self.assertRaisesRegex(ValueError, "it can last . s at most"):
+                fit(file, 40_000, QUALITIES["draft"])
+            self.assertEqual(file.read_bytes(), before)

@@ -449,6 +449,23 @@ One number decides how loud the finished film is. The first place that holds it 
 - `reels loudness` and `reels review` look at a finished film, so other mistakes in `reel.json` do not stop them. When `loudness` cannot use the film file, for example because of an unknown field
   or two names of the target, it prints `[WARN]` with the reason and takes the next place of the list.
 
+## A size limit
+
+```sh
+reels render work/projects/launch --max-size 25MB
+```
+
+A mail, a chat or an upload form can refuse a large file. `--max-size` takes a size such as `25MB`, `800KB` or `1.5GB`, where a megabyte is a million bytes.
+
+- A film that is already smaller stays as it is.
+- A larger one is encoded again from the finished file, in two passes, with a video bitrate that follows from its length. It usually uses at least 90% of the
+  limit. The sound is copied, and only when it would take more than a quarter of the limit it is encoded at 128 kbps.
+- `[WARN]` says when the picture gets clearly worse, under 0.04 bits for every pixel of every frame, which is about 2.5 Mbps for 1080p at 30 fps. It gives a
+  larger limit, a shorter length or `--size 720p` with numbers.
+- A film that cannot fit even at 100 kbps of video stops with a message, and the file of the full quality stays.
+
+It works only for a whole film, not for a preview.
+
 ## Checks after a render
 
 `reels render` checks the finished file in this order: its size, its black, frozen and silent parts, with `"loop": true` in `reel.json` also [its loop](#a-film-that-loops), and its loudness.

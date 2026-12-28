@@ -39,7 +39,8 @@ CATALOGUE = (
         "argument.no_effect",
         (
             r"^(--(provider|workers|yes) works only with .+|--limit and --yes work only together with --snap"
-            r"|--version works alone or with --note, .+|--(keep|stems) saves only the whole film, .+|--(from"
+            r"|--version works alone or with --note, .+|--(keep|stems) saves only the whole film, .+"
+            r"|--max-size fits only .+|--(from"
             r"|dry-run) needs --shift.+|--shift, --scale, --merge, --wrap and --snap-to-pauses change .+"
             r"|--replace belongs to an import: .+|--voice needs --snap-to-pauses"
             r"|--model, --language and --yes work only with --from-audio, .+"
@@ -647,6 +648,10 @@ CATALOGUE = (
     ("captions.overlap", rf"^{_CAPTION}overlaps caption \d+, \S+ is its end$"),
     ("captions.too_fast", rf"^{_CAPTION}\d+ characters in \S+ s, readers need \S+ s$"),
     ("captions.not_wrapped", r"^captions? \d+( to \d+)?: (not wrapped, |not split, |the word '.*' is longer than )"),
+    ("render.fits", r"^the film is \S+ MB, under --max-size \S+ MB, so it was not encoded again$"),
+    ("render.fitted", r"^fitted into \S+ MB: \S+ MB, picture \S+ Mbps, sound \d+ kbps$"),
+    ("render.fit_quality", r"^the picture gets clearly worse at this limit, "),
+    ("render.too_big", r"^the film (does not fit in |could not be encoded under )"),
     ("captions.snapped", r"^page breaks moved to a pause: \d+ of \d+, already on one: \d+$"),
     ("captions.not_moved", r"^captions \d+ and \d+: the break at \S+ stays, "),
     ("captions.no_voice", r"^(no voice recording: |missing voice recording: )"),
