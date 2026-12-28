@@ -154,7 +154,7 @@ class SyncTests(unittest.TestCase):
         self.assertTrue(outside.is_file())
 
     def test_agents_that_read_the_source_need_no_copy(self) -> None:
-        for agent in ("gemini-cli", "github-copilot", "opencode", "windsurf"):
+        for agent in ("cursor", "gemini-cli", "github-copilot", "opencode", "windsurf"):
             self.assertEqual(sync(agent, self.root), ([], []))
         self.assertFalse(self.target.exists())
 
