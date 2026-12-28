@@ -1,11 +1,16 @@
+import contextlib
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from typing import Any, cast
 
 from reelskit.motion import safe_area
 from reelskit.motion.spec import MotionSpec
-from reelskit.project import readability
+from reelskit.project import config, readability
 from reelskit.project.readability import ShownText
 from reelskit.standards import MIN_VIEW_TEXT_SIZE, TEXT_STEP_S
+from support import FONT, scene, touch
 
 
 class Camera:
@@ -41,6 +46,22 @@ class ReadabilityTests(unittest.TestCase):
                 "scene 1: 34 characters in 1.8 s, needs about 2.0 s",
             ],
         )
+
+    def test_an_animated_text_gets_one_message_about_its_time(self) -> None:
+        scenes = [
+            scene(start=0, end=4, text="a long line of words that is typed here", enter="typewriter", enter_s=3.5),
+            scene(start=4, end=5, text="Go", enter="pop", enter_s=0.8),
+            scene(start=5, end=6, text="Terms apply to all", enter="pop", enter_s=0.9, fine_print=True),
+        ]
+        film = {"duration_s": 6, "size": [1080, 1920], "background": "#000000", "font": FONT, "scenes": scenes}
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+            Path("reel/data").mkdir(parents=True)
+            touch(Path(FONT))
+            Path("reel/data/film.json").write_text(json.dumps(film), encoding="utf-8")
+            notes = [note for note in config.warnings(Path("reel")) if " s, " in note]
+        self.assertEqual(len(notes), 2, notes)
+        self.assertIn("scene 1: 39 characters in 0.5 s, needs about 1.9 s", notes[0] + notes[1])
+        self.assertIn("scene 2: the whole text is on screen for 0.2 s", notes[0] + notes[1])
 
     def test_typed_text_counts_once_and_fine_print_is_left_out(self) -> None:
         def page(time: float) -> list[tuple[str, str, bool]]:

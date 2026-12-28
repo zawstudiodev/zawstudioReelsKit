@@ -11,6 +11,7 @@ from reelskit.delivery.picture_check import Part
 from reelskit.delivery.platform_limits import codec_conflicts, film_conflicts
 from reelskit.delivery.post_text import post_notes
 from reelskit.delivery.profiles import AUTO, CODECS, Platform, Ratio
+from reelskit.film import animation
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
@@ -22,6 +23,7 @@ from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
 from reelskit.project import captions, cut_list, params, readability, sound_captions, speakers, theme
 from reelskit.project.assets import has_license
+from reelskit.project.captions import speed_for
 from reelskit.project.margins import Element, covered, violations
 from reelskit.project.page_lint import page_findings
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
@@ -29,6 +31,7 @@ from reelskit.standards import (
     FRAME_RATES,
     MAX_DURATION_S,
     MIN_DURATION_S,
+    MIN_READING_S,
     TARGET_LENGTH_TOLERANCE_S,
     TARGET_LUFS,
 )
@@ -262,21 +265,32 @@ def _source_notes(project_dir: Path, spec: film.FilmSpec) -> list[str]:
 
 
 def _readability_notes(spec: film.FilmSpec) -> list[str]:
-    """Check the size and reading time of the scene texts, and the size of the captions, which have their own times."""
-    texts = [
-        readability.ShownText(name, block.text, block.size, block.end - block.start - block.fade_s)
-        for name, block in spec.blocks.items()
-        if not block.fine_print
-    ]
+    """Check the size and reading time of the scene texts, and the size of the captions, which have their own times.
+
+    A text counts while all of it is on screen. Each text gets one message about its time, the one that asks for more.
+    """
+    blocks = {name: block for name, block in spec.blocks.items() if not block.fine_print}
+    speed = speed_for([block.text for block in blocks.values()])
+    short = {note.partition(": ")[0]: note for note in reading_notes(spec)}
+    texts = []
+    for name, block in blocks.items():
+        whole = block.end - block.start - animation.enter_length(block) - animation.exit_length(block)
+        shown: float | None = max(whole, 0.0)
+        if name in short:
+            if len(" ".join(block.text.split())) / speed <= MIN_READING_S:
+                shown = None
+            else:
+                del short[name]
+        texts.append(readability.ShownText(name, block.text, block.size, shown))
     if spec.captions:
         texts.append(readability.ShownText("captions", "", spec.captions.size, None))
-    return readability.problems(texts, spec.size)
+    return readability.problems(texts, spec.size) + list(short.values())
 
 
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
     notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
-    notes += contrast_notes(spec, root) + reading_notes(spec)
+    notes += contrast_notes(spec, root)
     scan = "run `reels assets scan` and fill in its license"
     files = dict.fromkeys(path for file in spec.recordings for path in cut_list.sources(Path(file)))
     unlicensed = [path.as_posix() for path in files if not has_license(root, path)]

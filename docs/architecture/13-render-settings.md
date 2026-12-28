@@ -343,7 +343,7 @@ visible.
 A text on a phone needs a size and enough time. `reels check` looks at text films, and `reels check --deep` at animated films, with the same limits:
 
 - **Size:** at least 34 px in a frame 1080 px wide, and twice as much in a frame 2160 px wide. In an animated film the size counts with the scale of the element.
-- **Time:** at most 20 characters for each second, and 17 when the film has Polish letters, as for captions. A text film counts from the end of the fade in to the end of the scene. An animated film is measured every 0.2 s while the text is fully visible, a text typed letter by letter counts as one, and of a number that counts only the value where it stops is read.
+- **Time:** at most 20 characters for each second, and 17 when the film has Polish letters, as for captions. A text film counts while all of the text is on screen, from the end of its entrance to the start of its exit or fade-out. A text with an animation also needs at least 1 s, and each text gets one message about its time. An animated film is measured every 0.2 s while the text is fully visible, a text typed letter by letter counts as one, and of a number that counts only the value where it stops is read.
 
 Each finding is a `[WARN]` such as `scene 3: 62 characters in 1.8 s, needs about 3.6 s`.
 
