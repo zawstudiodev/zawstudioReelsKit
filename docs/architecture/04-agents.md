@@ -41,3 +41,28 @@ Copies are in `.gitignore`, so only the source reaches the repository. The comma
 ## Rules for agents
 
 [AGENTS.md](../../AGENTS.md) holds the full list. The most important ones: no publishing without consent, no invented facts, and the user's own language in conversation.
+
+## MCP server for agents without a terminal
+
+Coding agents use the command line and the skills. A desktop application without a terminal can use `reels mcp`, a
+server of the Model Context Protocol over standard input and output. It is part of the kit, needs no extra package,
+runs only while the client starts it and opens no network port. Add it to the settings of the client:
+
+```json
+{ "mcpServers": { "reels": { "command": "reels", "args": ["mcp", "--folder", "<folder that holds work/>"] } } }
+```
+
+| Tool | What it does | Writes |
+| --- | --- | --- |
+| `list_projects` | projects with their last render and check | no |
+| `check_project` | configuration and safe margins | no |
+| `recommend` | fps and size, with reasons | no |
+| `loudness` | loudness and peaks of a finished file | no |
+| `read_captions` | text of a captions file | no |
+| `review_frames` | review sheet, returned as a picture | `out/frames.png` |
+
+`review_frames` is marked as not read-only, so the client asks before it runs. An animated film is drawn in a browser
+for it, with the network rules of the project. There is no tool that renders the whole film or publishes anything.
+
+Every path of a tool must lead into `work/`, also after links are followed. A path outside is refused. What a tool
+returns goes to the model of the client, so do not connect a client that you would not show the project to.

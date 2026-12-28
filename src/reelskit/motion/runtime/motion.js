@@ -7,6 +7,8 @@ import { loaded } from './loading.js';
 
 export { captionStyles } from './caption-styles.js';
 export { chart } from './chart.js';
+export { code } from './code.js';
+export { route } from './route.js';
 export { countdown } from './countdown.js';
 export * from './cues.js';
 export * from './easing.js';

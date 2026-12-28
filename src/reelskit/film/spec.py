@@ -69,6 +69,14 @@ class SoundTrack(Audio):
 
 
 @dataclass(frozen=True, slots=True)
+class Remotion:
+    """The composition of a Remotion film and the values that it gets."""
+
+    id: str
+    props: Mapping[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class FilmSpec(TargetFields):
     """Text film made of scenes, or a HyperFrames film whose picture and sound come from its ``composition``."""
 
@@ -89,6 +97,7 @@ class FilmSpec(TargetFields):
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
+    remotion: Remotion | None = None
     tracks: tuple[SoundTrack, ...] = ()
     params: Mapping[str, params.Value] = field(default_factory=dict)
 

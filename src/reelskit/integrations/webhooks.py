@@ -19,7 +19,9 @@ TOLERANCE_S = 300
 MAX_BODY_BYTES = 64 * 1024
 REQUEST_LIMIT_S = 5.0
 CLOSE_LIMIT_S = 1.0
-ALLOWED_TYPES = frozenset({"project.created", "render.started", "render.finished", "asset.updated"})
+ALLOWED_TYPES = frozenset(
+    {"project.created", "render.started", "render.finished", "render.failed", "render.checked", "asset.updated"}
+)
 OUTSIDE_WINDOW = "the signature is outside the time window (possible replay)"
 
 

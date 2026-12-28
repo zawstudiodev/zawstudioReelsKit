@@ -6,7 +6,7 @@ from itertools import combinations, product
 from pathlib import Path
 
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
-from reelskit.film import animation, images, transitions
+from reelskit.film import animation, images, remotion, transitions
 from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
 from reelskit.film.clips import clip_problems
 from reelskit.film.effects import is_hex_color
@@ -49,10 +49,18 @@ def _shared_problems(spec: FilmSpec) -> list[str]:
 
 def _composition_problems(spec: FilmSpec, page: Path) -> list[str]:
     problems: list[str] = []
-    if spec.provider != HYPERFRAMES:
-        problems.append(f"composition needs the provider '{HYPERFRAMES}', not '{spec.provider}'")
-    if page.suffix.lower() != ".html" or not page.is_file():
-        problems.append(f"missing composition: {spec.composition} (give the path to its HTML file)")
+    if spec.provider == remotion.PROVIDER:
+        if page.suffix.lower() not in remotion.ENTRY_SUFFIXES or not page.is_file():
+            problems.append(f"missing composition: {spec.composition} (give the path to its entry file, such as .tsx)")
+        if spec.remotion is None:
+            problems.append("remotion is missing, give the id of the composition")
+    else:
+        if spec.provider != HYPERFRAMES:
+            problems.append(f"composition needs the provider '{HYPERFRAMES}', not '{spec.provider}'")
+        if page.suffix.lower() != ".html" or not page.is_file():
+            problems.append(f"missing composition: {spec.composition} (give the path to its HTML file)")
+        if spec.remotion is not None:
+            problems.append(f"remotion is used only with the provider '{remotion.PROVIDER}'")
     media = ("scenes", "logo", "audio", "voice", "music", "tracks", "captions", "progress", "params")
     if unused := [name for name in media if getattr(spec, name)]:
         problems.append(f"{', '.join(unused)}: not used with a composition, put them in its HTML file")
@@ -63,6 +71,8 @@ def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
     problems: list[str] = []
     if spec.provider == HYPERFRAMES:
         problems.append(f"the provider '{HYPERFRAMES}' needs a composition, the path to its HTML file")
+    elif spec.provider == remotion.PROVIDER:
+        problems.append(f"the provider '{remotion.PROVIDER}' needs a composition, the path to its entry file")
     elif not spec.scenes:
         problems.append("scenes is empty, add at least one scene")
     if isinstance(spec.background, str) and not is_hex_color(spec.background):

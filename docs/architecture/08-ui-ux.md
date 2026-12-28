@@ -816,6 +816,7 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.packages` | `packages: numpy, scipy and playwright are installed` |
 | `doctor.chromium` | `chromium: version 141.0 starts` |
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
+| `doctor.remotion` | `remotion: Node.js is not installed, optional` |
 | `lint.unsafe` | `film/film.js:12: unsafe in a film: Date.now() reads the clock of the computer, draw from the time that update(t) gets` |
 | `lint.clean` | `the film page has no unsafe code` |
 | `text.too_small` | `film.json: scene 3: text of 24 px is too small to read on a phone, use at least 34 px` |
@@ -830,6 +831,7 @@ A new command needs no code for this, because every message that it prints with 
 | `verify.differs` | `the frame at 1.20 s differs between two browsers and drawing orders, see out/verify.png` |
 | `verify.same` | `the 18 checked frames are the same in two browsers and two drawing orders` |
 | `timeline.note` | `timeline: no stems, so the sound is one track. `reels render --stems` saves them` |
+| `doctor.encoder` | `hardware encoder: nvenc can encode drafts` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.filter` | `zscale: ready, ffmpeg has the zscale filter` |

@@ -92,6 +92,18 @@ def _sound(raw: Path, spec: FilmSpec, whole: bool) -> list[str]:
     return arguments
 
 
+def encode(raw: Path, target: Path, spec: FilmSpec, size: Size, quality: Quality, part: Span, whole: bool) -> None:
+    """Encode the nearly lossless file of a composition with the settings that all engines share."""
+    progress.start("joining", len(part.frames))
+    command = ["ffmpeg", "-y", "-v", "error", "-i", str(raw), "-map", "0:v:0"]
+    picture = f"{video_filter(size.width, size.height, 'lanczos')},{progress.FRAME_FILTER}"
+    command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
+    command += [*_sound(raw, spec, whole), "-t", f"{part.duration:.6f}"]
+    command += ["-movflags", "+faststart", str(target)]
+    with progress.read_frames() as output:
+        _run(command, "ffmpeg", output)
+
+
 def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, span: Span | None = None) -> Path:
     """Draw the film with HyperFrames, then encode it with the settings that all engines share."""
     part = span or Span(0, round(spec.duration_s * spec.fps), spec.fps)
@@ -101,14 +113,7 @@ def render(spec: FilmSpec, root: Path, out: Path, size: Size, quality: Quality, 
         effort = "draft" if quality.name == "draft" else "high"
         _capture(spec, root, part, raw, size, "--quality", effort, "--crf", str(INTERMEDIATE_CRF))
         _require_length(raw, spec, part)
-        progress.start("joining", len(part.frames))
-        command = ["ffmpeg", "-y", "-v", "error", "-i", str(raw), "-map", "0:v:0"]
-        picture = f"{video_filter(size.width, size.height, 'lanczos')},{progress.FRAME_FILTER}"
-        command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
-        command += [*_sound(raw, spec, span is None), "-t", f"{part.duration:.6f}"]
-        command += ["-movflags", "+faststart", str(target)]
-        with progress.read_frames() as output:
-            _run(command, "ffmpeg", output)
+        encode(raw, target, spec, size, quality, part, whole=span is None)
     return out
 
 

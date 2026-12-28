@@ -64,3 +64,28 @@ secret = b"<secret>"
 body = b'{"type": "render.finished", "data": {"project": "demo"}}'
 headers = {SIGNATURE_HEADER: sign(secret, body, int(time.time()))}
 ```
+
+## Sending
+
+`reels render` can tell other programs how a film ended. Nothing is sent until you create `work/webhooks.json`, which git ignores:
+
+```json
+{"webhooks": [{"name": "team", "url": "https://example.com/reels", "events": ["finished", "failed", "check"]}]}
+```
+
+- `name` chooses the key: `team` reads `REELS_TEAM_TOKEN`. The file holds no key.
+- `events` is optional, the default is all three.
+- The URL must use `https://`. Plain `http://` works only for this computer. Redirects are not followed.
+- The signature is the same `X-Reels-Signature` header as for incoming requests.
+- A request that fails is tried again three times, then the command warns. A webhook never changes the exit code. While an address does not answer, the command waits for it.
+- Previews with `--from` or `--to` and renders stopped with Ctrl+C send nothing.
+
+The body holds only the name of the project, the status, the length of the film in seconds and the time of the render:
+
+```json
+{"type": "render.finished", "data": {"project": "demo", "status": "finished", "length_s": 12.0, "seconds": 41.5}}
+{"type": "render.failed", "data": {"project": "demo", "status": "failed", "length_s": 12.0, "seconds": 3.2}}
+{"type": "render.checked", "data": {"project": "demo", "status": "passed", "length_s": 12.0, "seconds": 44.0}}
+```
+
+The status of `render.checked` is `passed` or `failed`.
