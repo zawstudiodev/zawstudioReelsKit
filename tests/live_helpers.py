@@ -35,7 +35,7 @@ WIPED = """import { createFilm, el } from 'motion';
 const root = el(document.getElementById('stage'), 'section.scene');
 root.style.cssText = 'background: #c1a20c; font-size: 64px; display: grid; place-content: center; gap: 40px';
 el(root, 'div', 'Read me').style.color = '#000';
-el(root, 'div', 'Wiped away').style.cssText = 'color: #fff; clip-path: inset(0 0 0 30%)';
+el(root, 'div', 'Wiped away').style.cssText = 'color: #fff; clip-path: inset(0 97% 0 0)';
 createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: () => {} }] });
 """
 PATHS = """async () => {
