@@ -34,7 +34,7 @@
 - A review page on which your client writes notes
 - Saved versions of a film, and credits with licenses
 - Optional rendering of [HyperFrames](docs/architecture/03-providers.md#hyperframes-optional-tested) projects
-- 18 [agent skills](docs/skills.md) for Codex and Claude Code
+- 19 [agent skills](docs/skills.md) for Codex and Claude Code
 - JSON output of every command, signed webhooks and a local event log
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
