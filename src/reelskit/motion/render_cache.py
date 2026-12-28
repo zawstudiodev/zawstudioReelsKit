@@ -8,7 +8,7 @@ import json
 import os
 import shutil
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import asdict
 from importlib import metadata
 from pathlib import Path
@@ -83,6 +83,11 @@ class RenderCache:
     def __init__(self, folder: Path, state: str, limit: int = RENDER_CACHE_LIMIT_BYTES) -> None:
         self.folder, self.limit = folder, limit
         self._state = f"{state} {_encoder_version()}"
+
+    def include(self, heard: Mapping[str, object]) -> None:
+        """Keep films apart by the sound that their page can read."""
+        if heard:
+            self._state += f" {hashlib.sha256(json.dumps(heard, sort_keys=True).encode()).hexdigest()}"
 
     def path(self, frames: range) -> Path:
         key = hashlib.sha256(f"{self._state} {frames.start} {frames.stop}".encode()).hexdigest()

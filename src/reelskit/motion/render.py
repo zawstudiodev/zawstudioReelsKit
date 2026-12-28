@@ -22,6 +22,7 @@ from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
 from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.film.stabilize import SteadyReport
+from reelskit.motion import audio_data
 from reelskit.motion.animations import AnimationReport, Animations, joined
 from reelskit.motion.camera import Camera, FilmBrowser, MotionError
 from reelskit.motion.caption_places import BlockedReport
@@ -254,6 +255,7 @@ def _capture(
     clear: bool = False,
     cache: RenderCache | None = None,
     on_reuse: ReuseReport | None = None,
+    sound: Mapping[str, object] | None = None,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
@@ -290,6 +292,10 @@ def _capture(
         try:
             with sync_playwright() as playwright, stop.reaching(asyncio.get_running_loop()):
                 camera = Camera(playwright, url, spec, scale, clips.prepare)
+                if sound is None:
+                    camera.listen = lambda cues: heard(spec, root, cues)
+                elif sound:
+                    camera.hear(sound)
                 if clear:
                     camera.clear_background()
                 with contextlib.suppress(queue.Empty):
@@ -393,6 +399,13 @@ def compose_track(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue
     return Track(composed if level is None else level_score(composed, spec.duration, level, target), "anull")
 
 
+def heard(spec: MotionSpec, root: Path, cues: Sequence[Cue] = ()) -> dict[str, object]:
+    """Measure the sound of a film for its page. A film without sound gets no values, so the page reads zeros."""
+    with work_folder() as folder:
+        track = compose_track(spec, root, folder / "score.wav", cues)
+        return {} if track is None else audio_data.measure_file(track.file, spec.fps, spec.duration)
+
+
 def render(
     spec: MotionSpec,
     root: Path,
@@ -418,7 +431,12 @@ def render(
         audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
         if on_sound is not None:
             on_sound(audio)
+        sound = {} if audio is None else audio_data.measure_file(audio.file, spec.fps, spec.duration)
+        if sound:
+            audio_data.save(sound, out.parent)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
+        if cache is not None and sound:
+            cache.include(sound)
         capture = partial(
             _capture,
             spec,
@@ -432,6 +450,7 @@ def render(
             on_steady,
             inspect,
             on_animations,
+            sound=sound,
         )
         segments = capture() if cache is None else capture(cache=cache, on_reuse=on_reuse)
         if cache is not None:
@@ -474,8 +493,12 @@ def render_segments(
     """Draw the frames of one span into one video without sound, as they are before the final encode."""
     _require_tools()
     with work_folder() as folder:
+        sound = None
+        if cache is not None:
+            sound = heard(spec, root, read_cues(spec, root))
+            cache.include(sound)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(spec, span.frames, root, folder, workers, size.scale, target, cache=cache)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, target, cache=cache, sound=sound)
         if cache is not None:
             cache.trim()
         command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
@@ -577,6 +600,7 @@ def stills(
     pictures = _clip_pictures(spec, root, size.scale, list(files))
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, size.scale, clips.prepare)
+        camera.listen = lambda cues: heard(spec, root, cues)
         for second, out in files.items():
             out.write_bytes(camera.photograph(second))
         animations = camera.animations()
@@ -595,6 +619,7 @@ def drawn_in(spec: MotionSpec, root: Path, orders: Sequence[Sequence[float]], sc
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         for order in orders:
             camera = Camera(playwright, _page_url(base, spec), spec, scale, clips.prepare)
+            camera.listen = lambda cues: heard(spec, root, cues)
             drawn.append({second: camera.photograph(second) for second in order})
             camera.close()
     return drawn
@@ -608,6 +633,7 @@ def shots(spec: MotionSpec, root: Path, times: list[float]) -> list[bytes]:
     pictures = _clip_pictures(spec, root, 1.0, times)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
+        camera.listen = lambda cues: heard(spec, root, cues)
         found = [camera.shoot(time) for time in times]
         camera.close()
     return found
@@ -664,6 +690,7 @@ class Sheets:
         with _clip_pictures(spec, root, 1.0, times, check) as clips:
             camera = Camera(self._playwright, url, spec, cut_clips=clips.prepare, browser=browser)
             shots: list[bytes] = []
+            camera.listen = lambda cues: heard(spec, root, cues)
             try:
                 camera.mark_blocked_captions()
                 for time_s in times:

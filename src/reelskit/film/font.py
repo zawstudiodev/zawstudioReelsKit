@@ -24,6 +24,7 @@ _HIDDEN = re.compile(
 _VISIBLE_SPACE = "\u1680"
 _NO_BREAK_HYPHEN, _HYPHEN = "\u2011", "\u2010"
 _TAB_SPACES = 4
+_VERSION_NAME = 5
 
 type GlyphLookup = Callable[[int], int]
 type Tables = Mapping[bytes, tuple[int, int]]
@@ -194,6 +195,25 @@ def load_font(path: Path) -> Font:
         raise FontError(f"cannot be opened: {error.strerror}") from None
     except struct.error:
         raise FontError("is damaged") from None
+
+
+_UNREADABLE = (OSError, KeyError, FontError, struct.error)
+
+
+def font_version(path: Path) -> str:
+    """Return the version text of the ``name`` table, or an empty text when the font does not give one."""
+    try:
+        with path.open("rb") as file:
+            table = _read(file, *_tables(file)[b"name"])
+        count, strings = struct.unpack_from(">HH", table, 2)
+        for index in range(count):
+            platform, _, _, name, size, offset = struct.unpack_from(">6H", table, 6 + index * 12)
+            if name == _VERSION_NAME and platform in (0, 3):
+                start = strings + offset
+                return table[start : start + size].decode("utf-16-be", errors="replace").strip()
+    except _UNREADABLE:
+        return ""
+    return ""
 
 
 def readable_font(path: Path) -> Font | None:

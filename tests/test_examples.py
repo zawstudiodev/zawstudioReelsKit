@@ -13,7 +13,7 @@ from support import ROOT, touch
 
 EXAMPLES = ROOT / ci.EXAMPLES
 TEXT_FILES = frozenset({".css", ".html", ".js", ".jsx", ".json", ".md", ".py", ".srt"})
-GENERATED = frozenset({"node_modules", "out", "__pycache__"})
+GENERATED = frozenset({"node_modules", "out", "__pycache__", "vendor"})
 
 
 class ExampleTests(unittest.TestCase):

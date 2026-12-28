@@ -1,0 +1,12 @@
+{
+  "slug": "anime-film",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 4,
+  "elements": [{ "name": "title", "x": 140, "width": 800, "y": 600, "height": 200 }],
+  "lines": []
+}

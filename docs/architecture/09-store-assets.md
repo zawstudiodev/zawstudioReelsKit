@@ -17,7 +17,7 @@ work/
     .cache/            pictures of video clips, only during a render
   assets/              files shared by all reels
     manifest.json      list with licenses and sums
-    animations/ brand/ fonts/ music/ photos/ video/ copy/
+    animations/ brand/ fonts/ models/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
   analytics/           events.jsonl
   .cache/stabilize/    measured movement of shaky clips, can be deleted at any time
@@ -54,10 +54,10 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 | Field | Rule |
 |---|---|
 | `id` | unique; `scan` adds the file type or a number when two files share a name, and never changes an id you already have, also when the file moves |
-| `kind` | `animation`, `brand`, `font`, `music`, `photo`, `video` or `copy` |
+| `kind` | `animation`, `brand`, `font`, `model`, `music`, `photo`, `video` or `copy` |
 | `path` | relative, without `..` or a drive |
 | `sha256` | sum of the file, compared on every check |
-| `license` | required for `animation`, `font`, `music`, `photo` and `video` |
+| `license` | required for `animation`, `font`, `model`, `music`, `photo` and `video` |
 | `source` | where the file comes from |
 | `author` | optional, but `reels credits` needs it for a license such as CC BY |
 | `title` | optional; without it `reels credits` uses the file name |
@@ -77,7 +77,7 @@ the manifest already has the same path or content. Add `author` to the entry by 
 Or do it by hand:
 
 1. Put the file in the folder of its kind.
-2. Run `reels assets scan` to build the entries with their sums. It reads only the seven folders above. A file anywhere
+2. Run `reels assets scan` to build the entries with their sums. It reads only the eight folders above. A file anywhere
    else, such as `pictures/a.png` or `loose.png`, gets no entry, and a `[WARN]` line says where to move it.
 3. Fill in `license` and `source`, and add `author` when the license asks for a credit.
 4. Run `reels assets verify` or `reels ci`.
@@ -374,3 +374,8 @@ Content Credentials (C2PA) and other file types are not read.
 tool and model. The prompt is never in the credits or in the post text. It stays in `work/assets/manifest.json`, which
 git ignores, and nothing sends it anywhere. Your picture file itself can still carry its prompt inside.
 
+## Open fonts
+
+`reels fonts add "Inter"` downloads a family from the Google Fonts repository on GitHub into `work/assets/fonts/inter/`, with the license text in the same folder. The manifest entry of each file has the license, the address it came from and, for a font, its version. The command then says whether the font has every Polish letter and which other languages it covers. It needs the network once. After that the film works offline: name the file in `@font-face` of the page or in `font` of `film.json`. A family that is already in the folder is left as it is.
+
+`reels fonts check <project>` reads the texts of `data/*.json` (not `reel.json` and `motion.json`) and of the pages in `film/`, and lists each character that no font of the film has. It uses the `@font-face` files of the page, or the `font` of `film.json`. Use `--font FILE` to try another font. A system font or a `.woff2` file cannot be read.

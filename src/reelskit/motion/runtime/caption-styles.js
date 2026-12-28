@@ -63,6 +63,9 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
   content: attr(data-text); position: absolute; inset: 0; color: var(--caption-accent);
   clip-path: inset(-1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em) -1em -0.1em);
 }
+:where(.caption-karaoke .word:dir(rtl))::after {
+  clip-path: inset(-1em -0.1em -1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em));
+}
 :where(.caption-minimal, .caption-karaoke, .caption-typewriter) :where(.word.key) { color: var(--caption-accent) }
 :where(.caption-pop, .caption-box) :where(.word.key:not(.now)) { color: var(--caption-accent) }
 :where(.caption-pop) { font-size: 80px; line-height: 1.25 }

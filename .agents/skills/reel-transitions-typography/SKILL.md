@@ -19,6 +19,9 @@ Goal: one continuous story. The end of a scene is the beginning of the next.
 | change of topic | whip (fast turn or slide) | exit with `ease.in`, entrance with `expoOut` in the same direction |
 | revealing a result | mask (`clip-path`) | the edge of the mask leads the eye to the new element |
 | drop or finale | flash and impact | `pulse` of 0.07 s, only 2 to 4 times per film |
+| two pictures that change the mood, place or time | shader transition | `transition(box, first, second, { type })`, 0.4 to 0.8 s, see `docs/architecture/14-film-helpers.md` |
+
+A shader transition helps when the change itself says something: before and after, a jump in time, a new chapter, a photo that has no shape in common with the next one. Use a cut when the two scenes belong to one thought, when the viewer must read at once, when a match cut or a shared movement already joins them, and between shots of one video. Use at most one or two types in a film, and never only for decoration.
 
 ## Steps
 

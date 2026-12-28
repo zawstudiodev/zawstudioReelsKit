@@ -142,3 +142,182 @@ A scene of `data/storyboard.json` names what it needs:
 `reels templates` lists `product-launch`, `tutorial`, `quote`, `list`, `before-after` and `event`. `reels init <name> --template quote` creates a project with a brief, `data/storyboard.json`, scenes made of [ready blocks](#ready-blocks) and their sound effects, which renders at once. Every text starts with `Sample`: replace them all before you publish.
 
 A folder of your own works too: `reels init client --template path/to/studio-template`. It needs `film/index.html` and `data/motion.json`, and its `film/`, `data/`, `assets/` and `brief.md` are copied. The name of the new project replaces `slug`.
+
+## Right-to-left and joined scripts
+
+```js
+import { reveal, split } from 'motion';
+
+const words = split(title, { lang: 'ar' });
+const update = (t) => reveal(words, t, { at: 0.2, stagger: 0.1, rotate: 6 });
+```
+
+`split(node, { by, lang })` cuts a text into what a person sees as one character (`by: 'grapheme'`) or into words (`by: 'word'`). Without `by`, a text with
+Arabic, Hebrew, Indic, Thai or another script that joins its letters or runs from right to left is split into words, because single letters in their own boxes
+lose their joined shape and order. A text whose first letter runs from right to left gets `dir="rtl"`, so the first word starts on the right,
+`reveal()` mirrors its `rotate` and captions fill in karaoke from the right. `lang` picks the letter forms of a language.
+
+Tested against a normal web page: one line each of Arabic, Hebrew and Hindi, with system fonts. Latin and Cyrillic are split by character as before.
+`reels check` names letters that the fonts of a page do not have. Use an animated film for these scripts: the text films of `film.json` estimate the width
+of a line from the number of characters.
+
+## Movement from the sound
+
+```js
+import { film } from 'motion';
+
+const update = (t) => {
+  const { bass, level, hit } = film.audio(t);
+  bar.style.transform = `scaleY(${0.05 + bass})`;
+};
+```
+
+Before the frames are drawn, `reels render` measures the finished sound of the film once, for every frame: `level`, `bass` (20 to 250 Hz), `mid` (250 to 4000 Hz),
+`high` (above 4000 Hz) and `hit`, which is 1 where the level jumps and then fades. Every value is from 0 to 1, where 1 is the loudest moment of that range in this
+film. Values rise at once and fall over about 0.15 s, so small elements do not shake. They are saved as `audio-data.json` next to the film, two renders get the
+same values, and a film without sound gets zeros. `reels frames` and other still pictures measure the sound only when the page asks for it.
+See the [audio bars example](../../examples/audio-bars/).
+
+## Camera
+
+`camera(parent, { keys, layers, shake, seed })` moves the layers of a scene as one camera would see them. It returns a function that takes the time, so motion blur works with it.
+
+```js
+const move = camera(scene.root, { keys: pushIn({ duration: 4 }), layers: [{ node: sky, depth: 0.3 }, { node: front, depth: 1 }] });
+scene.update = (_, t) => move(t);
+```
+
+- `keys` is a list of `[seconds, { x, y, zoom, turn }, ease]`. `x` and `y` are px, `turn` is degrees, `zoom` 1 changes nothing.
+- `depth` says how much a layer moves: 0 stays still, 1 follows the camera in full, a nearer layer can take more than 1.
+- `shake` is a small hand movement in px. `seed` picks another one.
+- `pushIn`, `pullBack`, `whipPan` and `orbit` make ready keys. They take `at`, `duration` and the size of the move.
+- The first layer is enlarged by a constant amount, so its borders never show. Set `cover: true` on another layer that fills the frame, or `cover: false` on the first one.
+- Keep captions, the logo and other fixed text outside the layers, inside the safe area. The camera refuses a layer that holds `.caption`, `.logo` or `[data-fixed]`.
+
+## Kinetic type
+
+Six presets animate a line of text with a variable font. The font is a `.ttf` or `.otf` file of the project. `variableFont(file)` loads it and reads its axes, and a preset that needs a missing axis stops the film with the list of the axes the font has.
+
+```js
+const flex = variableFont('assets/RobotoFlex.ttf');
+const title = slam(node, flex, { at: 0.4, width: 800 });
+scene.update = (_, t) => title(t);
+```
+
+| Preset | What it does | Needs |
+|---|---|---|
+| `weightWave(node, font, { at, period, spread })` | the weight runs through the letters | `wght` |
+| `stretch(node, font, { at, duration, from, to })` | the line grows from narrow to wide | `wdth` |
+| `slam(node, font, { at, from, slant })` | the line lands large and heavy, then settles | `wght`, and `slnt` with `slant: true` |
+| `rollingLines(node, font, { at, hold, duration })` | lines enter, turn once and leave | nothing |
+| `maskUp(node, font, { at, stagger, duration })` | lines rise out of a mask | nothing |
+| `wordSwap(node, font, words, { at, hold, duration })` | one word replaces another in place | nothing |
+
+- Each preset returns a function that takes the time. Put each line of `rollingLines` and `maskUp` on its own row of the element text.
+- `width` sizes the text to that many px in its widest state, so it stays in the safe area during the whole animation.
+- `fit()` and `shrinkToFit()` measure the widest state of a node that a preset has prepared.
+- Text in a joined script is split by word, so `weightWave` then moves whole words.
+
+![The six presets at three moments, with Roboto Flex](../assets/kinetic.png)
+
+## GSAP and anime.js
+
+A timeline of another library runs on the clock, so a film cannot play it. `fromTimeline(timeline, { at })` pauses it and returns a function that moves it to the time of the film.
+
+```js
+const timeline = gsap.timeline({ paused: true });
+timeline.from(letters, { yPercent: 120, stagger: 0.05 });
+scene.update = fromTimeline(timeline);
+```
+
+- It takes a GSAP timeline and an anime.js timeline with the default time unit, milliseconds (checked with GSAP 3.15.1 and anime.js 5.1.0).
+- Put every tween into the timeline. A tween outside it runs on its own clock and gives wrong frames.
+- The kit does not contain either library. Copy its files to `film/vendor/` of the project. `reels lint` does not read `vendor` folders.
+- anime.js has the [MIT license](https://github.com/juliangarnier/anime/blob/master/LICENSE.md). GSAP has its own [standard license](https://gsap.com/community/standard-license/), free of charge but not open source.
+- See [gsap-film](../../examples/gsap-film/brief.md), with split text, and [anime-film](../../examples/anime-film/brief.md).
+
+## Rive
+
+`rive(parent, file, options)` draws a `.riv` file on a canvas that fills `parent`. It returns a function that takes the time, so the same time always gives the same frame.
+
+```js
+const stars = rive(box, 'assets/rating.riv', {
+  inputs: [[1.2, 'rating', 3], [2.6, 'rating', 5]],
+});
+createFilm({ duration: 4, always: [stars] });
+```
+
+| Option | Meaning |
+|---|---|
+| `artboard` | the name of the artboard, or the default one |
+| `stateMachine`, `animation` | what plays. Give one of them. Without them the first state machine plays, or the first animation |
+| `inputs` | changes of state machine inputs as `[second of the film, name, value]`. A number input takes a number. A boolean or trigger input takes `true` or `false` |
+| `at`, `speed` | when the file starts, and how fast it plays |
+
+- The player advances in fixed steps of 1/120 s from the start. A step back starts it again. So every worker of the render gets the same states.
+- Each worker plays the file from the start up to its own part, so a long film with a complex file takes longer to begin each part.
+- The kit does not contain the Rive runtime (MIT). Copy `canvas_advanced_single.mjs` from the npm package `@rive-app/canvas-advanced-single` (checked with 2.61.0) to `film/vendor/rive/` of the project.
+- Use only a `.riv` file that you have the right to use.
+
+## 3D models
+
+`scene3d(parent, options)` draws a glTF model on a canvas that fills `parent`, with three.js. It returns a function that takes the time and draws only then.
+
+```js
+const turn = scene3d(stand, { model: 'bottle.glb', move: 'orbit', at: 0.5, duration: 3 });
+createFilm({ duration: 5, always: [turn] });
+```
+
+| Option | Meaning |
+|---|---|
+| `model` | the path of a `.glb` or `.gltf` file. A `.glb` file holds everything in one file, so prefer it |
+| `move` | `turntable` turns the model at one speed, `push-in` comes closer, `orbit` goes around it and stops at the front |
+| `at`, `duration` | when the move starts and how long it takes, in seconds |
+| `turns` | the number of turns of `turntable` |
+| `angle` | the first angle in degrees. For `push-in` it is the angle that stays |
+| `camera` | `{ fov: 28, elevation: 12, margin: 1.15 }`. The distance comes from the size of the model |
+| `light` | `{ intensity: 1, azimuth: -35, elevation: 45, color: '#ffffff' }` of the main light |
+| `samples` | from 1 to 4, by default 2. The picture is drawn this many times larger in each direction, for clean edges |
+
+- The model stays in the canvas in every frame of the move. Leave the canvas inside the safe area.
+- Animations inside the file do not play. There are no shadows and no surroundings to mirror, so a mirror-like metal looks dark. Compressed models (Draco, KTX2) do not load.
+- The kit does not contain three.js (MIT). Copy `build/` and `examples/jsm/` of the npm package `three` (checked with 0.188.0) to `film/vendor/three/`, and add `"three": "./vendor/three/build/three.module.js"` to the import map of the page.
+- Two renders on one computer give the same frames. Another graphics card can give slightly other pixels.
+- Without a graphics card, the browser draws in software (SwiftShader). It works, but it is much slower: the 6 second example took about 3 minutes instead of less than one on one test computer. Set `samples: 1` for drafts.
+- Add a model to your assets with `reels assets add` and its license. Use only a model that you have the right to use.
+
+See [three-film](../../examples/three-film/brief.md).
+
+## Shader transitions
+
+`transition(parent, from, to, { type, at, duration, curve })` mixes two pictures with WebGL on a canvas that fills `parent`. It returns a function that takes the time.
+
+```js
+const change = transition(box, 'before.jpg', 'after.jpg', { type: 'liquid', at: 2, duration: 0.6 });
+createFilm({ duration: 5, always: [change] });
+```
+
+| `type` | What the viewer sees |
+|---|---|
+| `zoom-blur` | the picture rushes forward into the next one |
+| `liquid` | the next one flows in through soft drops |
+| `glitch` | rows tear apart with split colours |
+| `light-leak` | a warm light crosses the picture and covers the change |
+| `whip-up` | a fast move upwards |
+| `swirl` | the middle twists and opens as the next one |
+| `ripple` | a wave spreads from the middle |
+| `pixelate` | large blocks, then sharp again |
+| `burn` | the picture burns away along an orange edge |
+| `slices` | six columns slide up and down in turn |
+
+- A side is the path of a picture or a canvas, for example one that the page draws itself. A picture covers the whole frame. A canvas is read again at each frame, so draw it before the transition. A WebGL canvas needs `preserveDrawingBuffer`.
+- A scene made of HTML elements cannot be a side, because WebGL cannot read it. A playing video clip cannot be a side either. For these use a cut, a move or a mask.
+- Before `at` the canvas shows `from`, after the end it shows `to`. In the `update` of a scene, the time starts at 0 with the scene.
+- `curve` changes the speed, by default `ease.inOut`. `transitionTypes` lists the names.
+- A browser keeps only about 16 WebGL canvases, so use `always` with a few transitions and not a new one for each of many cuts.
+- `glitch`, `light-leak` and `burn` change brightness quickly. Run `reels flashing` on a film that uses them often.
+- The ten shaders were written for this kit by ZAWStudio and have the MIT license of the project. None is taken from another collection.
+
+The first, middle and last moments of each type, between two test pictures:
+
+![Ten transitions at five moments](../assets/transitions.jpg)

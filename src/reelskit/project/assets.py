@@ -15,14 +15,15 @@ from reelskit.delivery.output import replacing
 from reelskit.project import origin
 from reelskit.schema import SpecError, read_object
 
-KINDS = frozenset({"animation", "brand", "font", "music", "photo", "video", "copy"})
-LICENSE_REQUIRED = frozenset({"animation", "font", "music", "photo", "video"})
-FOLDERS = {"animation": "animations", "font": "fonts", "photo": "photos"}
+KINDS = frozenset({"animation", "brand", "font", "model", "music", "photo", "video", "copy"})
+LICENSE_REQUIRED = frozenset({"animation", "font", "model", "music", "photo", "video"})
+FOLDERS = {"animation": "animations", "font": "fonts", "model": "models", "photo": "photos"}
 MANIFEST_NAME = "manifest.json"
 IGNORED_FILES = frozenset({"thumbs.db", "desktop.ini", "theme.json"})
 FILE_TYPES = {
     ("animations",): frozenset({".lottie"}),
     ("fonts",): frozenset({".otf", ".ttf", ".woff", ".woff2"}),
+    ("models",): frozenset({".glb", ".gltf"}),
     ("music",): frozenset({".aac", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}),
     ("photos", "brand"): frozenset({".avif", ".gif", ".heic", ".jpeg", ".jpg", ".png", ".svg", ".webp"}),
     ("video",): frozenset({".avi", ".m4v", ".mkv", ".mov", ".mp4", ".webm"}),
@@ -159,6 +160,21 @@ def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     kept = read_object(path) if path.exists() else {}
     payload = kept | {"version": 1, "assets": [record.to_dict() for record in records]}
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def append(root: Path, entries: Sequence[AssetRecord]) -> list[AssetRecord]:
+    """Write entries of files that are already in place, each with a new id."""
+    records = load_manifest(root)
+    taken = {record.id for record in records}
+    listed = {_composed(record.path).casefold() for record in records}
+    added: list[AssetRecord] = []
+    for entry in entries:
+        if _composed(entry.path).casefold() in listed:
+            raise _refused(f"{entry.path} already has an entry")
+        added.append(replace(entry, id=_new_id(entry, taken)))
+        taken.add(added[-1].id)
+    save_manifest(root, [*records, *added])
+    return added
 
 
 def removable(root: Path, asset_id: str) -> tuple[AssetRecord, Path]:

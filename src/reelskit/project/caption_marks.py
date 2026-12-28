@@ -10,6 +10,7 @@ import re
 KEY = re.compile(r"(?<![\w*])\*(?![\s*])([^*]*?[^\s*])\*(?![\w*])")
 EMOJI = re.compile(r"(?<!\w):[a-z][a-z0-9_-]*:(?!\w)")
 _SPACES = re.compile(" {2,}")
+_PICTOGRAPH = re.compile("[\U0001f000-\U0001faff]|[\u2600-\u27bf\u2b00-\u2bff]\ufe0f")
 _TOKEN = re.compile(r"\d(?:[\d.,:]*\d)?%?|[^\W\d_](?:[\w'-]*\w)?")
 _SENTENCE_END = (".", "!", "?", "…")
 
@@ -33,6 +34,16 @@ def plain_words(text: str, words: list[str]) -> list[str]:
     """
     marked = KEY.search(text) is not None
     return [_without_pictures(word.replace("*", "") if marked else word) for word in words]
+
+
+def system_emoji(texts: list[str]) -> list[str]:
+    """Return a note for each caption with an emoji character, which every system draws with its own pictures."""
+    return [
+        f"caption {number}: the emoji {''.join(dict.fromkeys(found))} looks different on each system, "
+        "write it as :name: and put a picture in emoji/name.png"
+        for number, text in enumerate(texts, 1)
+        if (found := _PICTOGRAPH.findall(text))
+    ]
 
 
 def keywords(texts: list[str]) -> list[list[str]]:
