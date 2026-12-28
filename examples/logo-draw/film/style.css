@@ -1,0 +1,9 @@
+* { box-sizing: border-box; margin: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; background: #14120f; }
+#stage, .scene { position: absolute; inset: 0; }
+.svg-file svg { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; }
+#outline, #icon, #path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#outline { stroke: #f3ead7; stroke-width: 24; fill: #ff5a3c; }
+#icon { stroke: #ffc93c; stroke-width: 20; fill: #ffc93c; }
+#path { stroke: #5a554c; stroke-width: 10; }
+#dot { fill: #f3ead7; }

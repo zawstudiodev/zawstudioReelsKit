@@ -11,7 +11,7 @@ from reelskit.cli import json_output, quiet
 from reelskit.cli.columns import width
 from reelskit.progress import shown
 from reelskit.schema import SpecError
-from reelskit.sound.cues import CueWarning
+from reelskit.sound.cues import CueWarning, PageNote
 
 GAP = 2
 
@@ -71,6 +71,7 @@ def cue_warnings() -> Iterator[None]:
     with warnings.catch_warnings():
         warnings.simplefilter("always", CueWarning)
         others = warnings.showwarning
+        noted: set[str] = set()
 
         def show_warning(
             message: Warning | str,
@@ -81,7 +82,10 @@ def cue_warnings() -> Iterator[None]:
             line: str | None = None,
         ) -> None:
             if issubclass(category, CueWarning):
-                warning(str(message))
+                if category is not PageNote or str(message) not in noted:
+                    warning(str(message))
+                if category is PageNote:
+                    noted.add(str(message))
             else:
                 others(message, category, filename, lineno, file, line)
 

@@ -1,0 +1,121 @@
+{
+  "title": {
+    "function": "titleBlock",
+    "description": "a heading with a short line under it",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 3",
+      "sound": "built-in sound at its start, default 'whoosh', '' for none",
+      "heading": "large text",
+      "text": "smaller text under it"
+    }
+  },
+  "list": {
+    "function": "listBlock",
+    "description": "a heading and points that appear one by one",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 4",
+      "sound": "built-in sound at its start, default 'pop', '' for none",
+      "heading": "large text",
+      "items": "list of texts"
+    }
+  },
+  "quote": {
+    "function": "quoteBlock",
+    "description": "a quotation with its author",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 4",
+      "sound": "built-in sound at its start, default 'swipe', '' for none",
+      "quote": "the words",
+      "author": "who said them"
+    }
+  },
+  "before-after": {
+    "function": "beforeAfterBlock",
+    "description": "one state wiped over by another",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 4",
+      "sound": "built-in sound at its start, default 'swipe', '' for none",
+      "heading": "large text",
+      "before": "text of the first state",
+      "after": "text of the second state"
+    }
+  },
+  "price": {
+    "function": "priceBlock",
+    "description": "a price with the old one crossed out",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 3",
+      "sound": "built-in sound at its start, default 'bell', '' for none",
+      "heading": "large text",
+      "price": "the price",
+      "old": "the earlier price",
+      "text": "conditions of the offer"
+    }
+  },
+  "counter": {
+    "function": "counterBlock",
+    "description": "a number that counts up",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 3",
+      "sound": "built-in sound at its start, default 'rise', '' for none",
+      "value": "the number",
+      "suffix": "text right after it",
+      "text": "what it counts",
+      "lang": "language of the number format, default the one of the page"
+    }
+  },
+  "app-screen": {
+    "function": "appScreenBlock",
+    "description": "an app in a phone, tablet or browser that scrolls",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 4",
+      "sound": "built-in sound at its start, default 'click', '' for none",
+      "heading": "large text",
+      "screen": "path of a screenshot or a video, or an element",
+      "type": "phone, tablet, laptop or browser",
+      "url": "text of the address bar"
+    }
+  },
+  "review": {
+    "function": "reviewBlock",
+    "description": "stars and the words of a customer",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 4",
+      "sound": "built-in sound at its start, default 'sparkle', '' for none",
+      "stars": "0 to 5",
+      "text": "the review",
+      "author": "who wrote it"
+    }
+  },
+  "steps": {
+    "function": "stepsBlock",
+    "description": "numbered steps that appear in turn",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 4",
+      "sound": "built-in sound at its start, default 'tick', '' for none",
+      "heading": "large text",
+      "steps": "list of texts"
+    }
+  },
+  "ending": {
+    "function": "endingBlock",
+    "description": "a last call to action",
+    "settings": {
+      "at": "second of the film where the block starts, default 0",
+      "duration": "length in seconds, default 3",
+      "sound": "built-in sound at its start, default 'success', '' for none",
+      "heading": "large text",
+      "action": "address or words on the button",
+      "text": "smaller text"
+    }
+  }
+}

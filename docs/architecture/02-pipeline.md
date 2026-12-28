@@ -19,6 +19,7 @@ flowchart LR
 | `reels init <slug> --ask` | start | also asks [six questions](#a-brief-from-six-questions) and writes the answers to `brief.md` |
 | `reels init --from-script script.md` | start | creates a text film with one scene per heading or paragraph, see [a film from a script](#a-film-from-a-script) |
 | `reels init --from-photos FOLDER` | start | creates a slideshow of the pictures of a folder, see [a slideshow from pictures](#a-slideshow-from-pictures) |
+| `reels init <slug> --template quote` / `reels templates` | start | starts from a [template](14-film-helpers.md#templates), built in or a folder of your own, and lists the built-in ones |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
 | `reels check --all` | configuration | checks every project in `work/projects`, one line for each with its first problem, and ends with `1` when one fails |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
@@ -80,6 +81,8 @@ flowchart LR
 | `reels theme export <file>` | assets | saves the current theme to a file that `theme import` reads |
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |
 | `reels theme check` | assets | names the text and background colors of the [brand theme](09-store-assets.md#brand-theme) that are [hard to read together](09-store-assets.md#colors-that-are-hard-to-read) |
+| `reels blocks list` / `add` | assets | lists the [ready blocks](14-film-helpers.md#ready-blocks) of animated films and copies one into a project |
+| `reels shots <project>` | assets | compares the needs of a storyboard with the asset tags and writes a [shooting plan](14-film-helpers.md#shooting-plan) |
 | `reels credits <folder>` | publishing | writes the [credits](09-store-assets.md#credits-of-a-film) and licenses of the files that the film uses; stops when a license or its author is missing |
 | `reels events --last N --project NAME` | analytics | shows the latest events, with `--project` only those of the project with this folder name |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |

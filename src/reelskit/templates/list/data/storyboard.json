@@ -1,0 +1,21 @@
+{
+  "scenes": [
+    {
+      "title": "opening",
+      "duration_s": 3,
+      "needs": []
+    },
+    {
+      "title": "list",
+      "duration_s": 5,
+      "needs": []
+    },
+    {
+      "title": "ending",
+      "duration_s": 3,
+      "needs": [
+        "logo"
+      ]
+    }
+  ]
+}

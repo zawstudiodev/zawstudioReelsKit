@@ -20,6 +20,10 @@ class CueWarning(UserWarning):
     """A cue that nobody will hear. The film is made without it."""
 
 
+class PageNote(CueWarning):
+    """A warning of the film page itself. Every worker reads the page, so it is printed once."""
+
+
 def warn(message: str) -> None:
     warnings.warn(message, CueWarning, stacklevel=2)
 

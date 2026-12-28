@@ -1,0 +1,144 @@
+# Film helpers
+
+Ready parts of animated films. All of them come from `motion` (`/@reelskit/motion.js`), calculate their picture from the film time alone, so any frame can be drawn by itself, and need no extra package.
+
+## Devices
+
+```js
+import { device } from 'motion';
+
+const phone = device(root, { type: 'phone', screen: 'app.png', width: 480, scroll: [[1, 0], [3, 1]], tap: [{ at: 3.5, x: 0.5, y: 0.8 }] });
+const scene = { root, from: 0, to: 4, update: phone };
+```
+
+`type` is `phone`, `tablet`, `laptop` or `browser`, whose address bar shows `url`. The frames are drawn in SVG and CSS for this project, carry no brand marks, have the [license of the project](../../LICENSE) and stay sharp at every size. `screen` is the path of a picture or a video, relative to the page, or an element of your own. `scroll` moves a long screen at the given seconds, from `0` (top) to `1` (end), and `tap` marks a touch at a share of the width and the height. `phone.node` is the element of the frame, for its place in your layout.
+
+## Ready blocks
+
+`reels blocks list` shows ten tested scenes with their settings and preview pictures: `title`, `list`, `quote`, `before-after`, `price`, `counter`, `app-screen`, `review`, `steps` and `ending`. `reels blocks add <name> <project>` copies the source into `film/blocks/` of the project, so you can change everything and an update of the kit never changes a finished film.
+
+```js
+import { titleBlock } from './blocks/title.js';
+
+const scenes = [titleBlock(stage, { at: 0, duration: 3, heading: 'Sample heading' })];
+```
+
+A block takes its colors from the variables `--brand-background`, `--brand-accent` and `--brand-font` of the [brand theme](09-store-assets.md#brand-theme). A copy that you changed stays as it is, and `--replace` overwrites it. `base.js` is shared by the blocks of a project.
+
+## Particles
+
+```js
+import { particles } from 'motion';
+
+const confetti = particles(root, { preset: 'confetti', at: 0.5, count: 500 });
+```
+
+`preset` is `confetti`, `sparks`, `dust` or `snow`, and `count`, `at`, `seed`, `shape` (`rect`, `circle` or `line`), `gravity`, `from` (the start point as shares of the frame) and `colors` change it. Call the returned function in `update`. Every position follows from the time, and all particles are drawn on one canvas. The canvas lies behind the content of its box, so text stays readable, and `front: true` puts it on top. Without `colors`, confetti and sparks take the colors of the brand theme.
+
+At 1080 × 1920, 500 particles changed the time of a sample by less than 6 % (see [render cost](#render-cost)).
+
+## Charts from CSV
+
+```text
+# source: Sample sales report 2026
+label,value
+Q1,1200.5
+Q2,1509.8
+```
+
+```js
+import { chart } from 'motion';
+
+const sales = chart(root, 'data/sales.csv', { type: 'bar', highlight: 'Q2', at: 0.5 });
+```
+
+`type` is `bar`, `line`, `ring` or `counter`. The path is relative to the page. The first line that is not a comment is the header, values use a dot and keep their number of decimal places, and every chart ends on the exact values of the file. `# source:` is shown in small text under the chart, and a file without it gives a `[WARN]`. Numbers follow `lang` of the option or of `<html>`: `1 509,8` for `pl`, `1,509.8` for `en`.
+
+## Surfaces
+
+```js
+import { glow, meshGradient, surface } from 'motion';
+
+const background = meshGradient(root, ['#10123a', '#2a1650', '#0b2b3c'], { seed: 3 });
+surface(card, 'glass');
+glow(title, '#2fb8ff');
+```
+
+`meshGradient` returns a function for `update`. It adds a little fixed noise, which keeps dark gradients free of color bands after H.264 encoding. `surface(node, 'glass', { tint })` blurs what is behind the box, and `glow(node, color, { radius, strength })` lights a text, a box or an SVG shape. Without colors they take those of the brand theme. `cheap: true` draws `surface` without blur and `meshGradient` without noise, for drafts.
+
+## Film looks
+
+```js
+import { look } from 'motion';
+
+const finish = look(stage, { grain: 0.15, leak: 'warm', vignette: 0.2, halation: 0.1 });
+```
+
+Each of the four effects is optional. `leak` is `warm` or `cool`. The noise comes from `seed` and the frame number, so two renders are identical. Call the returned function in `update` or in `always` of `createFilm`. Captions, name plates, elements with the class `logo` and elements with `data-above-look` stay above the effects. Put them in a box that does not move or fade, or straight in the stage: otherwise the film stops with an error, and `cover: true` accepts that the effects cover them.
+
+Grain costs a lot of bitrate. A 4 second dark gradient at 1080 × 1920, 30 fps and standard quality:
+
+| Picture | File size |
+|---|---|
+| without noise (`cheap: true`) | 2.4 MB |
+| mesh gradient with its fixed noise | 3.7 MB |
+| with `grain: 0.15` | 14.4 MB |
+
+Check the size limit of the platform before a long film with grain.
+
+## SVG paths
+
+```js
+import { along, draw, morph, svgFile } from 'motion';
+
+const logo = svgFile(root, 'logo.svg');
+const update = (t) => {
+  if (!logo.node.firstChild) return;
+  draw(logo.find('outline'), t);
+  morph(logo.find('play'), logo.find('pause'), t - 1);
+  along(logo.find('line'), logo.find('dot'), t - 2);
+};
+```
+
+`draw(node, p, { start, end })` draws the stroke of a shape, or of all shapes inside a node. `morph(from, to, p)` takes path elements or the texts of their `d`, and returns the exact shapes at `0` and `1`. Both shapes need the same number of parts, so holes stay holes. `along(path, node, p, { rotate })` moves an element along a path. `svgFile` loads a file of the project without its scripts, and `find(id)` returns one of its elements. See the [logo example](../../examples/logo-draw/).
+
+## Photos in motion
+
+```js
+import { photo } from 'motion';
+
+const move = photo(root, 'portrait.jpg', { move: 'push', focus: [0.5, 0.35], depth: 'portrait-depth.png', duration: 4 });
+```
+
+`move` is `push`, `pull`, `left`, `right`, `up` or `down`, `zoom` goes from 1 to 3 (default 1.15) and `focus` is a point of the picture that stays in the frame during the whole move. The optional `depth` picture is gray, where white is near and moves more. `seed` changes the small natural drift. The picture is drawn with WebGL between its pixels, so slow moves have no steps. A `[WARN]` names a picture that is too small and would look soft.
+
+## Render cost
+
+Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A frame with motion blur takes several samples. Compare the values with each other, another computer gives other numbers.
+
+| Film | ms per sample |
+|---|---|
+| background and one text | 38 |
+| 500 confetti or 500 snow particles | 38 to 40 |
+| mesh gradient, `cheap: true` | 41 |
+| mesh gradient | 51 |
+| glass over a cheap mesh gradient, `cheap: true` or not | 38 to 40 |
+| glow | 39 |
+| grain | 68 |
+| light leak, vignette or halation | 35 to 38 |
+
+## Shooting plan
+
+A scene of `data/storyboard.json` names what it needs:
+
+```json
+{ "scenes": [{ "title": "hook", "duration_s": 3, "needs": ["product close-up", "logo"] }] }
+```
+
+`reels shots <project>` compares the needs with the `tags` in `manifest.json` of `work/assets` and of `assets/` in the project, without a network. A need is `found` when one file has all its words, a `possible` match when one file shares a word, and `missing` otherwise. The missing ones go to `out/shooting-plan.md` (`--out` names another file), one line for each shot with its length and format.
+
+## Templates
+
+`reels templates` lists `product-launch`, `tutorial`, `quote`, `list`, `before-after` and `event`. `reels init <name> --template quote` creates a project with a brief, `data/storyboard.json`, scenes made of [ready blocks](#ready-blocks) and their sound effects, which renders at once. Every text starts with `Sample`: replace them all before you publish.
+
+A folder of your own works too: `reels init client --template path/to/studio-template`. It needs `film/index.html` and `data/motion.json`, and its `film/`, `data/`, `assets/` and `brief.md` are copied. The name of the new project replaces `slug`.

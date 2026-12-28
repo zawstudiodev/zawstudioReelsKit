@@ -134,7 +134,7 @@ flowchart LR
 
 ### Shape of the page
 
-`window.film` has `width`, `height` and `ratio` from the first line of the page, and `motion.js` exports the same object, so a layout can change with the [shape](13-render-settings.md#shape):
+`window.film` has `width`, `height`, `ratio` and `fps` from the first line of the page, and `motion.js` exports the same object, so a layout can change with the [shape](13-render-settings.md#shape):
 
 ```js
 import { createFilm, film } from 'motion';

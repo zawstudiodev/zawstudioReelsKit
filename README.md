@@ -111,7 +111,7 @@ Then fill in `brief.md`, change the animation in `film/` and run `reels check wo
 
 ## Examples
 
-Two finished films show how scenes, sound and settings work together: a text film and an animated film with its own music. Both render with one command and are free to reuse. See [examples](examples/README.md).
+Finished films show how scenes, sound and settings work together: a text film, an animated film with its own music and a logo that draws itself. Each renders with one command and are free to reuse. See [examples](examples/README.md).
 
 ```sh
 reels render examples/animated-film
@@ -128,6 +128,7 @@ reels render examples/animated-film
 | `reels init <name> --ask` | also asks six short questions and writes `brief.md` from the answers |
 | `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
 | `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
+| `reels init <name> --template quote` | starts from a template: `reels templates` lists them |
 | `reels list` | lists your projects with the last render, the last check and the size |
 | `reels status NAME approved` | records that a film is a draft, in review, approved or published |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
@@ -144,6 +145,8 @@ reels render examples/animated-film
 | `reels theme show` | shows the colors, fonts and other values of your brand |
 | `reels theme export <file>` | saves the theme to a file for another folder or computer |
 | `reels theme import <file>` | saves the colors and fonts of your brand for all films |
+| `reels blocks list` | shows ready scenes of animated films, `reels blocks add <name> <project>` copies one |
+| `reels shots <project>` | finds the shots of a storyboard that your assets do not have |
 | `reels captions <project> file.srt` | imports captions from SRT, WebVTT or ASS and checks their timing |
 | `reels captions <project> --export srt` | saves the captions as SRT, WebVTT, ASS or plain text (`--export ass`, `--export txt`) |
 | `reels beats <project>` | finds the beats of the music, so that scenes change on them |

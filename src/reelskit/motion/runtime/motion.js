@@ -4,6 +4,7 @@ import { film } from './film.js';
 import { loaded } from './loading.js';
 
 export { captionStyles } from './caption-styles.js';
+export { chart } from './chart.js';
 export { countdown } from './countdown.js';
 export * from './cues.js';
 export * from './easing.js';
@@ -183,8 +184,14 @@ export function captions(parent, list, options = {}) {
 
 export { clip } from './clip.js';
 export { compare } from './compare.js';
+export { along, draw, morph, svgFile } from './draw.js';
+export { look } from './look.js';
+export { photo, photoView } from './photo.js';
+export { glow, meshGradient, surface } from './surface.js';
+export { device } from './device.js';
 export { lottie } from './lottie.js';
 export { namePlate } from './name-plate.js';
+export { particles } from './particles.js';
 export { progress } from './progress.js';
 
 export function createFilm({ duration, scenes, always, ready }) {

@@ -1,0 +1,18 @@
+{
+  "scenes": [
+    {
+      "title": "quote",
+      "duration_s": 5,
+      "needs": [
+        "portrait of the author"
+      ]
+    },
+    {
+      "title": "ending",
+      "duration_s": 3,
+      "needs": [
+        "logo"
+      ]
+    }
+  ]
+}

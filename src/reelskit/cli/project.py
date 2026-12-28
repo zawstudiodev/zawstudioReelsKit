@@ -18,7 +18,7 @@ from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
-from reelskit.project import expiry, overview, workspace
+from reelskit.project import expiry, overview, templates, workspace
 from reelskit.project.brief import QUESTIONS, answer, load_answers
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.duplicate import copy_project
@@ -152,10 +152,16 @@ def _init(args: argparse.Namespace) -> int:
     if not args.slug:
         raise ValueError("name the new project, for example `reels init my-first-film`")
     root: Path | None = args.projects_root
-    new_folder(root or workspace.PROJECTS, args.slug)
+    home = root or workspace.PROJECTS
+    new_folder(home, args.slug)
+    if args.template:
+        templates.require(args.template)
     answers = _brief_answers(args)
     platform_name = answers.get("platform") or args.platform
-    target = scaffold(root or workspace.PROJECTS, args.slug, args.content, platform_name, answers)
+    if args.template:
+        target = templates.create(home, args.slug, args.template, args.content, platform_name, answers)
+    else:
+        target = scaffold(home, args.slug, args.content, platform_name, answers)
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
@@ -267,6 +273,8 @@ def register(commands: Commands) -> None:
     source.add_argument("--from-script", type=Path, metavar="FILE", help=script_help)
     photos_help = "make a slideshow of the pictures of a folder, in the order of their names"
     source.add_argument("--from-photos", type=Path, metavar="FOLDER", help=photos_help)
+    template_help = "start from a template of `reels templates`, or from a folder of your own"
+    source.add_argument("--template", metavar="TEMPLATE", help=template_help)
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
     init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)

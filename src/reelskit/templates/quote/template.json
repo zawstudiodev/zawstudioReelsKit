@@ -1,0 +1,7 @@
+{
+  "description": "one quotation with its author",
+  "blocks": [
+    "quote",
+    "ending"
+  ]
+}

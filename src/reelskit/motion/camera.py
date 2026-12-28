@@ -4,6 +4,7 @@ import base64
 import json
 import posixpath
 import sys
+import warnings
 from collections.abc import Callable, Sequence
 from http import HTTPStatus
 from pathlib import Path
@@ -15,7 +16,7 @@ from reelskit.motion.animations import LIST_SCRIPT, Animations
 from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
 from reelskit.project import params, theme, watermark
-from reelskit.sound.cues import Cue
+from reelskit.sound.cues import Cue, PageNote
 
 CHROMIUM_FIX = {"linux": "playwright install --with-deps chromium"}
 CHROMIUM_FIX |= dict.fromkeys(("win32", "darwin"), "playwright install chromium")
@@ -64,6 +65,7 @@ _REASON = """limit => Promise.race([
   Promise.resolve(window.film?.ready).then(() => '', (error) => error?.message ?? String(error)),
   new Promise((resolve) => setTimeout(resolve, limit, '')),
 ])"""
+_NOTES = "window.filmNotes ?? []"
 _DRAW_CLIPS = _READY.replace("window.film.ready", "window.filmClips.draw()")
 _BROWSER_ARGS = ["--ignore-gpu-blocklist", "--force-color-profile=srgb"]
 _WINDOWS_GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu"]
@@ -195,7 +197,7 @@ class Camera:
             self._page.add_init_script(watermark.page_script(mark, spec.ratio))
         if spec.params:
             self._page.add_init_script(params.page_script(spec.params))
-        shape = {**viewport, "ratio": spec.ratio.name}
+        shape = {**viewport, "ratio": spec.ratio.name, "fps": spec.fps}
         self._page.add_init_script(_SHAPE % json.dumps(shape))
         self._session = self._page.context.new_cdp_session(self._page)
         self._stop_animation_clock()
@@ -211,6 +213,9 @@ class Camera:
             self._page.evaluate(f"if (!({_STARTED})) throw new Error('window.film is missing')")
             self._wait_until_ready()
             self._page.evaluate("window.filmCues?.close()")
+            notes = self._page.evaluate(_NOTES)
+            for note in notes if isinstance(notes, list) else []:
+                warnings.warn(str(note), PageNote, stacklevel=2)
             self._free_animation_clock()
         except Exception as error:
             raise MotionError(f"the film page did not start: {self._explain() or error}") from error

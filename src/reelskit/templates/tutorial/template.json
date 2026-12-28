@@ -1,0 +1,9 @@
+{
+  "description": "teach something in three steps",
+  "blocks": [
+    "title",
+    "steps",
+    "before-after",
+    "ending"
+  ]
+}
