@@ -98,6 +98,19 @@ class PackTests(Folders):
         for name in ("cookies.txt", "server.key", "notes.bak"):
             self.assertIn(f"left out {PROJECT}/{name}", text)
 
+    def test_linked_file_stays_out(self) -> None:
+        write("secret/credentials", "key")
+        write(f"{PROJECT}/data/reel.json", "{}")
+        link = Path(PROJECT, "film/notes.txt")
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(Path("secret/credentials").resolve())
+        except OSError:
+            self.skipTest("this system does not let the test make links")
+        planned = pack.plan(Path(PROJECT), Path.cwd())
+        self.assertNotIn(f"{PROJECT}/film/notes.txt", [item.path for item in planned.items])
+        self.assertIn(f"{PROJECT}/film/notes.txt", dict(planned.left_out))
+
     def test_round_trip_keeps_files_that_differ(self) -> None:
         self.assertEqual(run("pack", PROJECT, "--yes")[0], 0)
         file = str(self.first / "work/packs/demo.reelpack.zip")

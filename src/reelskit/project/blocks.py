@@ -50,6 +50,8 @@ def add(block: Block, project: Path, replace: bool = False) -> list[Path]:
     changed: list[tuple[Path, bytes]] = []
     for source in (block.source, CATALOGUE / SHARED):
         copy, content = target / source.name, source.read_bytes()
+        if copy.is_symlink():
+            raise ValueError(f"{copy} is a link, delete it first")
         if copy.is_file():
             if copy.read_bytes() == content or (source.name == SHARED and not replace):
                 continue

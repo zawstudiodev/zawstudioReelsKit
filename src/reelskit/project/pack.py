@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import stat
@@ -120,7 +121,7 @@ def _license_warning(path: str, record: AssetRecord | None) -> str:
 def _item(path: str, source: Path) -> Item:
     if source.suffix.lower() == ".png":
         content = source.read_bytes()
-        if content.startswith(origin.PNG_SIGNATURE) and origin.png_texts(source):
+        if content.startswith(origin.PNG_SIGNATURE) and (origin.png_texts(source) or b"eXIf" in content):
             content = origin.without_texts(content)
             return Item(path, source, len(content), hashlib.sha256(content).hexdigest(), content)
     return Item(path, source, source.stat().st_size, sha256_file(source))
@@ -155,7 +156,9 @@ def plan(project: Path, root: Path, output: Path | None = None) -> Plan:
         path = file.relative_to(root).as_posix()
         if file.name == MANIFEST_NAME:
             continue
-        if reason := _private(file):
+        if Path(os.path.abspath(file)) != file.resolve():
+            left_out[path] = "it is a link or lies behind one"
+        elif reason := _private(file):
             left_out[path] = reason
         elif not file.is_file():
             left_out[path] = "it cannot be read"

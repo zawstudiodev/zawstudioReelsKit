@@ -96,6 +96,11 @@ def create(
     film = read_object(source / "data" / "motion.json")
     if template is None and source.resolve() in (projects_root / slug).resolve().parents:
         raise ValueError(f"the new project cannot lie inside its template {source}")
+    if template is None:
+        if any(path.is_symlink() for path in source.rglob("*")):
+            raise ValueError(f"the template {source} has a link, put the files themselves there")
+        if (source / "brief.md").is_file():
+            (source / "brief.md").read_text(encoding="utf-8-sig")
     target = scaffold.new_project(projects_root, slug)
     if template is not None:
         shutil.copytree(scaffold.sample_folder() / "film", target / "film", dirs_exist_ok=True)

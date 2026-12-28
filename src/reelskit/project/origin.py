@@ -113,5 +113,7 @@ def read_file(path: Path) -> dict[str, str]:
 
 
 def without_texts(content: bytes) -> bytes:
-    """Return a PNG file without its text chunks, so that a copy for another person carries no prompt."""
-    return PNG_SIGNATURE + b"".join(chunk for kind, chunk in _chunks(content) if kind not in TEXT_CHUNKS)
+    """Return a PNG file without its text and EXIF chunks, so that a copy for another person carries no prompt
+    and no place where a picture was taken.
+    """
+    return PNG_SIGNATURE + b"".join(chunk for kind, chunk in _chunks(content) if kind not in (*TEXT_CHUNKS, b"eXIf"))

@@ -322,7 +322,13 @@ def save_frames(check: Check) -> list[Path]:
     folder = frames_folder(check.film)
     rate = check.parts[0].span.fps
     numbers = sorted({frame for part in check.parts for frame in part.frames})
-    chosen = "+".join(f"eq(n,{number})" for number in numbers)
+    runs: list[list[int]] = []
+    for number in numbers:
+        if runs and number == runs[-1][1] + 1:
+            runs[-1][1] = number
+        else:
+            runs.append([number, number])
+    chosen = "+".join(f"between(n,{first},{last})" for first, last in runs)
     with work_folder("reels-flashing-") as temporary:
         command = ["ffmpeg", "-nostdin", "-v", "error", *video_input(check.film), "-map", "0:v:0"]
         command += ["-vf", f"fps={rate},select='{chosen}'", "-fps_mode", "passthrough", *FORMATS[".jpg"]]
