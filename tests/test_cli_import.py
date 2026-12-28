@@ -5,11 +5,10 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import support  # noqa: F401
-
-
 from reelskit.cli.app import main
 from reelskit.integrations import figma
 from reelskit.project import design_import, theme
@@ -23,11 +22,11 @@ SVG = (
 )
 
 
-def box(x, y, width, height):
+def box(x: float, y: float, width: float, height: float) -> dict[str, float]:
     return {"x": x, "y": y, "width": width, "height": height}
 
 
-def solid(red):
+def solid(red: float) -> list[dict[str, Any]]:
     return [{"type": "SOLID", "color": {"r": red, "g": 0, "b": 0, "a": 1}}]
 
 
@@ -64,7 +63,7 @@ FILE = {
 }
 
 
-def answer(url, token=None):
+def answer(url: str, token: str | None = None) -> bytes:
     if "/images/" in url:
         ids = ("1%3A2", "1%3A3")
         found = {node.replace("%3A", ":"): f"https://cdn.example/{node}" for node in ids if node in url}
@@ -76,7 +75,7 @@ def answer(url, token=None):
 
 
 class ImportTests(unittest.TestCase):
-    def setUp(self):
+    def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
@@ -87,16 +86,16 @@ class ImportTests(unittest.TestCase):
         (fonts / "SampleSans-Bold.ttf").write_bytes(b"font")
         self.project = self.root / "work" / "projects" / "offer"
 
-    def run_import(self, *args):
+    def run_import(self, *args: str) -> tuple[int, str]:
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = main(["import", "figma", *args, "--project", str(self.project)])
         return code, out.getvalue() + err.getvalue()
 
-    def read(self, *parts):
+    def read(self, *parts: str) -> Any:
         return json.loads(self.root.joinpath(*parts).read_text(encoding="utf-8"))
 
-    def test_link_becomes_layers_theme_and_manifest_entries(self):
+    def test_link_becomes_layers_theme_and_manifest_entries(self) -> None:
         with mock.patch.object(figma, "download", answer), mock.patch.dict(os.environ, {"REELS_FIGMA_TOKEN": TOKEN}):
             code, output = self.run_import(LINK, "--frame", "Offer")
         self.assertEqual(code, 0, output)
@@ -110,17 +109,20 @@ class ImportTests(unittest.TestCase):
         records = self.read("work", "assets", "manifest.json")["assets"]
         self.assertEqual({record["source"] for record in records}, {LINK})
         self.assertEqual(len(records), 2)
-        self.assertEqual(self.read("work", "projects", "offer", "data", "motion.json")["page"], "work/projects/offer/film/figma-offer.html")
+        self.assertEqual(
+            self.read("work", "projects", "offer", "data", "motion.json")["page"],
+            "work/projects/offer/film/figma-offer.html",
+        )
         found = theme.read(self.root / "work" / "assets" / "brand" / "theme.json")
         self.assertEqual({token.name for token in found.tokens}, {"color.brand-red", "font.Head", "size.Head"})
 
-    def test_link_without_a_token_stops_before_the_network(self):
+    def test_link_without_a_token_stops_before_the_network(self) -> None:
         with mock.patch.object(figma, "download", self.fail), mock.patch.dict(os.environ, {}, clear=True):
             code, output = self.run_import(LINK, "--frame", "Offer")
         self.assertNotEqual(code, 0)
         self.assertIn("REELS_FIGMA_TOKEN", output)
 
-    def test_svg_file_needs_no_token_and_keeps_text(self):
+    def test_svg_file_needs_no_token_and_keeps_text(self) -> None:
         (self.root / "offer.svg").write_text(SVG, encoding="utf-8")
         with mock.patch.object(figma, "download", self.fail):
             code, output = self.run_import("offer.svg")
@@ -135,7 +137,7 @@ class ImportTests(unittest.TestCase):
         self.assertIn("--replace", output)
         self.assertNotEqual(code, 0)
 
-    def test_other_size_and_other_links(self):
+    def test_other_size_and_other_links(self) -> None:
         self.assertIn("not 1080", design_import.size_warnings(1000, 1000)[0])
         with self.assertRaises(ValueError):
             figma.file_key("https://example.com/design/x")

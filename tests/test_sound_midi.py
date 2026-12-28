@@ -1,6 +1,7 @@
 import importlib.util
 import tempfile
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 from reelskit.sound import midi
@@ -35,8 +36,10 @@ class MidiTests(unittest.TestCase):
         notes = track(quarter(0, 60), quarter(1, 40), quarter(9, 36))
         found = midi.read(self.write(song(TEMPO, notes)))
         self.assertEqual(found.channels, (0, 1, 9))
-        self.assertEqual([(note.time, note.length, note.pitch) for note in found.notes],
-                         [(0.0, 0.5, 60), (0.5, 1.0, 40), (1.5, 1.0, 36)])
+        self.assertEqual(
+            [(note.time, note.length, note.pitch) for note in found.notes],
+            [(0.0, 0.5, 60), (0.5, 1.0, 40), (1.5, 1.0, 36)],
+        )
         self.assertEqual(found.beats[:3], (0.0, 0.5, 1.5))
         self.assertEqual(found.bars, (0.0,))
         self.assertEqual(found.notes[0].strength, 1.0)
@@ -57,8 +60,8 @@ class MidiTests(unittest.TestCase):
 
         asked: list[int] = []
 
-        def instrument(channel: int):
-            def made(pitch: float, seconds: float) -> "np.ndarray":
+        def instrument(channel: int) -> Callable[[float, float], np.ndarray]:
+            def made(pitch: float, seconds: float) -> np.ndarray:
                 asked.append(channel)
                 return np.ones(100) * 0.1
 

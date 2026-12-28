@@ -35,8 +35,10 @@ class SpellTests(unittest.TestCase):
         self.write("data/film.json", {"scenes": [{"text": "Zażółć"}, {"texts": [{"text": "a"}, {"text": "b"}]}]})
         self.write("data/captions.en.json", {"captions": [{"start": 0, "end": 1, "text": "*Hello*"}]})
         texts = spelling.texts_of(self.project)
-        self.assertEqual({(text.place, text.language) for text in texts},
-                         {("scene 1", "pl"), ("scene 2, text 1", "pl"), ("scene 2, text 2", "pl"), ("caption 1", "en")})
+        self.assertEqual(
+            {(text.place, text.language) for text in texts},
+            {("scene 1", "pl"), ("scene 2, text 1", "pl"), ("scene 2, text 2", "pl"), ("caption 1", "en")},
+        )
         self.assertIn("Hello", [text.text for text in texts])
 
     def test_hunspell_answers_skip_known_words(self) -> None:
@@ -46,8 +48,9 @@ class SpellTests(unittest.TestCase):
             found = spelling.dictionary_findings(
                 [entry("helo ZAWStudio", "en")], frozenset({"zawstudio"}), "hunspell", "en_US"
             )
-        self.assertEqual([(finding.problem, finding.suggestion) for finding in found],
-                         [("unknown word 'helo'", "hello, halo")])
+        self.assertEqual(
+            [(finding.problem, finding.suggestion) for finding in found], [("unknown word 'helo'", "hello, halo")]
+        )
 
     def test_command_reports_and_changes_nothing(self) -> None:
         self.write("data/film.json", {"scenes": [{"text": "the the end"}]})

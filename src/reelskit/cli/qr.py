@@ -45,7 +45,10 @@ def ending_scene(start: float, sentence: str, address: str, code: str, logo: str
     """Return a scene of ``film.json`` with a sentence, the address, the code and, when given, a logo."""
     images = [{"file": logo, "x": 390, "y": 300, "w": 300}] if logo else []
     images.append({"file": code, "x": (1080 - ENDING_QR_WIDTH) // 2, "y": 980, "w": ENDING_QR_WIDTH})
-    texts = [{"text": sentence, "y": 680, "size": 72, "fit": True}, {"text": address, "y": 840, "size": 48, "fit": True}]
+    texts = [
+        {"text": sentence, "y": 680, "size": 72, "fit": True},
+        {"text": address, "y": 840, "size": 48, "fit": True},
+    ]
     return {"name": "ending", "start": start, "end": start + ENDING_S, "texts": texts, "images": images}
 
 

@@ -2448,6 +2448,7 @@ from pathlib import Path
 
 from reelskit.sound import midi
 
+
 def compose():
     tune = midi.read(Path(__file__).with_name("tune.mid"))
     return midi.play(tune)

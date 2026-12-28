@@ -17,8 +17,8 @@ from reelskit.project.results import claim_results, finished_film
 from reelskit.schema import read_object
 from reelskit.sound import pauses as speech_pauses
 from reelskit.sound.levels import STEPS_PER_S
-from reelskit.sound.loudness import SILENCE_LUFS, TARGET_LUFS, TRUE_PEAK_DB, analyse
-from reelskit.standards import DUCK_ATTACK_S, DUCK_DB, DUCK_RELEASE_S
+from reelskit.sound.loudness import SILENCE_LUFS, TRUE_PEAK_DB, analyse
+from reelskit.standards import DUCK_ATTACK_S, DUCK_DB, DUCK_RELEASE_S, TARGET_LUFS
 
 SHORTEST_GAP_S = 0.3
 
@@ -69,7 +69,8 @@ def _volume(spans: list[description.Span]) -> str:
     """Return the filter that lowers the film while a description plays, with a short way down and up."""
     low = 10 ** (-DUCK_DB / 20)
     shape = "+".join(
-        f"clip(min((t-{start - DUCK_ATTACK_S:.3f})/{DUCK_ATTACK_S},({end + DUCK_RELEASE_S:.3f}-t)/{DUCK_RELEASE_S}),0,1)"
+        f"clip(min((t-{start - DUCK_ATTACK_S:.3f})/{DUCK_ATTACK_S},"
+        f"({end + DUCK_RELEASE_S:.3f}-t)/{DUCK_RELEASE_S}),0,1)"
         for start, end in spans
     )
     return f"volume='1-{1 - low:.4f}*min({shape},1)':eval=frame"

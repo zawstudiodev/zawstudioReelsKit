@@ -73,7 +73,7 @@ def typing_findings(entry: Text) -> Iterator[Finding]:
         yield found(f"double space in '{match[0]}'", f"'{' '.join(match[0].split())}'")
     for match in _REPEATED.finditer(entry.text):
         yield found(f"repeated word in '{' '.join(match[0].split())}'", f"'{match[1]}'")
-    opening, closing = quote_pair(entry.language)
+    opening, closing = tuple(quote_pair(entry.language))
     for match in _STRAIGHT.finditer(entry.text):
         yield found(f"straight quotation marks in {match[0]}", f"{opening}{match[1]}{closing}")
     rest = _STRAIGHT.sub("", entry.text)

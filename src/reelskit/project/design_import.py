@@ -8,7 +8,8 @@ import shutil
 import xml.etree.ElementTree as ET
 from base64 import b64encode
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import asdict, dataclass, field, replace as changed
+from dataclasses import asdict, dataclass, field
+from dataclasses import replace as changed
 from pathlib import Path
 from typing import Any
 
@@ -87,7 +88,7 @@ def fit(width: float, height: float) -> tuple[float, float, float]:
 def size_warnings(width: float, height: float) -> list[str]:
     if (round(width), round(height)) == LAYOUT_SIZE:
         return []
-    return [f"the frame is {width:g} × {height:g} and not 1080 × 1920, so it is scaled to fit"]
+    return [f"the frame is {width:g} x {height:g} and not 1080 x 1920, so it is scaled to fit"]
 
 
 def unsafe(frame: Frame, name: str, box: tuple[float, float, float, float]) -> str | None:
@@ -251,9 +252,9 @@ def from_figma(node: Mapping[str, Any], root: Path, renders: Any) -> Imported:
         layers.append(Layer(name, kind, *_box(child, origin), file=file))
     frame = Frame(str(node["name"]), origin["width"], origin["height"], background, tuple(layers))
     for child in _walk(node):
-        if child.get("type") == "TEXT" and child.get("visible", True) and child.get("absoluteBoundingBox"):
-            if warning := unsafe(frame, str(child.get("name")), _box(child, origin)):
-                warnings.append(warning)
+        shown = child.get("type") == "TEXT" and child.get("visible", True) and child.get("absoluteBoundingBox")
+        if shown and (warning := unsafe(frame, str(child.get("name")), _box(child, origin))):
+            warnings.append(warning)
     return Imported(frame, files, fonts, tuple(warnings))
 
 
@@ -270,7 +271,8 @@ def _font_rule(family: str, font: Path, weight: int) -> ET.Element:
     style = ET.Element(f"{{{SVG}}}style")
     data = b64encode(font.read_bytes()).decode()
     name = family.replace("\\", "").replace('"', "")
-    style.text = f'@font-face {{ font-family: "{name}"; font-weight: {weight}; src: url(data:font/{font.suffix[1:]};base64,{data}) }}'
+    source = f"url(data:font/{font.suffix[1:]};base64,{data})"
+    style.text = f'@font-face {{ font-family: "{name}"; font-weight: {weight}; src: {source} }}'
     return style
 
 
@@ -380,7 +382,8 @@ const nodes = scene.layers.map((layer) => {
   if (layer.kind === 'text') {
     node.textContent = layer.text;
     Object.assign(node.style, layer.style, { fontFamily: `"${layer.style.fontFamily}"` });
-    const face = new FontFace(layer.style.fontFamily, `url("NAME/fonts/${encodeURIComponent(layer.style.fontFamily)}")`);
+    const family = layer.style.fontFamily;
+    const face = new FontFace(family, `url("NAME/fonts/${encodeURIComponent(family)}")`);
     document.fonts.add(face);
     fonts.push(face.load());
   } else {
@@ -444,7 +447,10 @@ def save(imported: Imported, root: Path, project: Path, source: str, replace: bo
     page.write_text(_PAGE.replace("NAME", name), encoding="utf-8")
     script.write_text(_SCRIPT.replace("NAME", name).replace("DURATION;", f"{duration:g};"), encoding="utf-8")
     if not motion.exists():
-        write_json(motion, {"page": page.resolve().relative_to(root.resolve()).as_posix(), "duration": duration, "shutter": 0.5})
+        write_json(
+            motion,
+            {"page": page.resolve().relative_to(root.resolve()).as_posix(), "duration": duration, "shutter": 0.5},
+        )
     _note(root / ASSETS, saved, source)
     return [scene, page, script]
 
