@@ -3,11 +3,12 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
 from reelskit.project.backup import replace_file
+from reelskit.project.caption_snap import snap
 from reelskit.project.caption_wrap import starts_turn, wrap
 from reelskit.project.captions import (
     FILE_NAME,
@@ -21,7 +22,7 @@ from reelskit.project.captions import (
     timing_problems,
 )
 from reelskit.schema import SCHEMA_FIELD, SpecError, build, read_object
-from reelskit.standards import CAPTION_LINE_LENGTH, MAX_CAPTION_LINES
+from reelskit.standards import CAPTION_LINE_LENGTH, CAPTION_SNAP_LIMIT_S, MAX_CAPTION_LINES
 
 TIME_DIGITS = 3
 PREVIEW_LENGTH = 40
@@ -32,13 +33,15 @@ type Values = dict[str, Any]
 
 @dataclass(frozen=True, slots=True)
 class Edit:
-    """What to do with the captions: scale from ``origin`` on, add ``shift``, join short ones and wrap long ones."""
+    """What to do with the captions: scale from ``origin`` on, add ``shift``, join, wrap and snap to pauses."""
 
     shift: float = 0.0
     scale: float = 1.0
     origin: float | None = None
     shortest: float | None = None
     width: int | None = None
+    pauses: tuple[tuple[float, float], ...] | None = None
+    limit: float = CAPTION_SNAP_LIMIT_S
 
     @property
     def moves(self) -> bool:
@@ -78,6 +81,7 @@ class Result:
     captions: list[Caption]
     problems: list[str]
     notes: list[str]
+    breaks: tuple[int, int, int] | None = None
 
 
 def _known(kind: type, values: Values) -> Values:
@@ -264,12 +268,25 @@ def _wrapped(parts: list[Part], width: int) -> tuple[list[Part], list[str]]:
     return result, notes
 
 
+def _snapped(parts: list[Part], edit: Edit) -> tuple[list[Part], list[str], tuple[int, int, int]]:
+    """Return the parts after the move to pauses, the breaks that stay, and how many moved, stayed and exist."""
+    assert edit.pauses is not None
+    result = snap([part.values for part in parts], edit.pauses, edit.limit, STREAM_GAP_S)
+    notes = []
+    for place, reason in result.blocked:
+        before, after = parts[place - 1], parts[place]
+        moment = clock(after.values["start"])
+        notes.append(f"captions {before.first} and {after.first}: the break at {moment} stays, {reason}")
+    changed = [Part(part.first, part.last, values) for part, values in zip(parts, result.captions, strict=True)]
+    return changed, notes, (result.moved, result.kept, max(len(parts) - 1, 0))
+
+
 def apply(document: Values, edit: Edit, duration: float | None) -> Result:
     """Edit the captions and check them. Broken times are reported first, with the numbers of the file."""
     items = document["captions"]
     parts = [Part(n, n, _retimed(item, edit) if edit.moves else item) for n, item in enumerate(items, start=1)]
     result = _checked(parts, [], duration)
-    if result.problems or (edit.shortest is None and edit.width is None):
+    if result.problems or (edit.shortest is None and edit.width is None and edit.pauses is None):
         return result
     notes: list[str] = []
     if edit.shortest is not None:
@@ -277,7 +294,11 @@ def apply(document: Values, edit: Edit, duration: float | None) -> Result:
     if edit.width is not None:
         parts, wrapping = _wrapped(parts, edit.width)
         notes += wrapping
-    return _checked(parts, notes, duration)
+    breaks = None
+    if edit.pauses is not None:
+        parts, staying, breaks = _snapped(parts, edit)
+        notes += staying
+    return replace(_checked(parts, notes, duration), breaks=breaks)
 
 
 def _preview(part: Part, lines: bool) -> str:

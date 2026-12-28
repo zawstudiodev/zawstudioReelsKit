@@ -1,10 +1,12 @@
 import contextlib
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 import unittest.mock as mock
 from pathlib import Path
+from shutil import which
 from typing import Any
 
 from reelskit.cli.app import main
@@ -364,7 +366,7 @@ class CommandTests(unittest.TestCase):
         Path("text.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nHi\n", encoding="utf-8")
         for options, message in (
             (("--from", "3", "--merge", "1"), "--from needs --shift or --scale"),
-            (("--dry-run",), "--dry-run needs --shift, --scale, --merge or --wrap"),
+            (("--dry-run",), "--dry-run needs --shift, --scale, --merge, --wrap or --snap-to-pauses"),
             (("text.srt", "--shift", "1"), "import text.srt first without them"),
             (("--replace", "--merge", "1"), "--replace belongs to an import"),
         ):
@@ -454,3 +456,62 @@ class WrapTests(unittest.TestCase):
     def test_a_word_longer_than_the_width_is_named(self) -> None:
         result = edited([{"start": 0, "end": 9, "text": "a konstantynopolitańczykowianeczka"}], width=20)
         self.assertIn("longer than 20 characters", result.notes[0])
+
+
+class SnapTests(unittest.TestCase):
+    def snapped(self, items: list[Values], found: tuple[tuple[float, float], ...], limit: float = 0.3) -> Result:
+        return edited(items, pauses=found, limit=limit)
+
+    def test_touching_captions_change_in_the_pause(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 4)], ((2.2, 2.6),))
+        self.assertEqual(times(result), [(0, 2.2), (2.2, 4)])
+        self.assertEqual(result.breaks, (1, 0, 1))
+
+    def test_a_break_on_a_pause_stays(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 4)], ((1.9, 2.1),))
+        self.assertEqual(times(result), [(0, 2), (2, 4)])
+        self.assertEqual(result.breaks, (0, 1, 1))
+
+    def test_a_pause_that_is_too_far_is_named(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 4)], ((2.5, 3),))
+        self.assertEqual(times(result), [(0, 2), (2, 4)])
+        self.assertIn("no pause within 0.3 s", result.notes[0])
+
+    def test_no_caption_gets_shorter_than_the_minimum(self) -> None:
+        result = self.snapped([caption(0, 2), caption(2, 2.4)], ((2.2, 2.3),))
+        self.assertEqual(times(result), [(0, 2), (2, 2.4)])
+        self.assertIn("shorter than 0.3 s", result.notes[0])
+
+    def test_a_word_is_not_cut(self) -> None:
+        first = caption(0, 2, words=[{"text": "Hi", "start": 0, "end": 2}])
+        result = self.snapped([first, caption(2, 4)], ((1.8, 1.9),))
+        self.assertIn("cut a word", result.notes[0])
+
+    def test_captions_with_a_gap_keep_their_end(self) -> None:
+        result = self.snapped([caption(0, 1), caption(2, 4)], ((2.2, 2.5),))
+        self.assertEqual(times(result), [(0, 1), (2.2, 4)])
+
+
+@unittest.skipUnless(which("ffmpeg"), "ffmpeg is not installed")
+class SnapCommandTests(unittest.TestCase):
+    def test_breaks_fall_on_the_pauses_of_a_recording_and_dry_run_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder) / "film"
+            (project / "data").mkdir(parents=True)
+            voice = Path(folder) / "voice.wav"
+            tone = "aevalsrc='0.5*sin(2*PI*220*t)*(lt(t,2.15)+gt(t,2.65))':s=48000:d=5"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", tone, str(voice)], check=True)
+            target = project / "data" / "captions.json"
+            target.write_text(json.dumps({"captions": [caption(0, 2), caption(2, 4)]}), encoding="utf-8")
+            before = target.read_bytes()
+            arguments = ["captions", str(project), "--snap-to-pauses", "--voice", str(voice)]
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main([*arguments, "--dry-run"]), 0)
+            self.assertEqual(target.read_bytes(), before)
+            self.assertIn("moved to a pause: 1 of 1", output.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(main(arguments), 0)
+            saved = json.loads(target.read_text(encoding="utf-8"))["captions"]
+            self.assertAlmostEqual(saved[1]["start"], 2.15, delta=0.02)
+            self.assertEqual(saved[0]["end"], saved[1]["start"])

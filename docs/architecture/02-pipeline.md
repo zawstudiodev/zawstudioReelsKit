@@ -36,7 +36,7 @@ flowchart LR
 | `reels cut <folder> --remove-silence` | footage | takes [long pauses](#long-pauses) out of the cut list, or makes the list from a recording; you read it before the next `reels cut` |
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
-| `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--wrap` breaks long ones, `--dry-run` only shows the result |
+| `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--wrap` breaks long ones, `--snap-to-pauses` starts them at a pause, `--dry-run` only shows the result |
 | `reels captions <folder> --export srt` | captions | saves the checked captions as a separate SRT, WebVTT, ASS or text file in `out/` |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
@@ -1838,6 +1838,24 @@ reels captions work/projects/launch --wrap 32
 
 The table shows the new lines with ` / ` between them. The reading speed is checked again for the new captions, and the old file is kept as with the options above.
 `--wrap` works after `--scale`, `--shift` and `--merge` in one command.
+
+### Start a caption at a pause
+
+```sh
+reels captions work/projects/launch --snap-to-pauses --dry-run
+reels captions work/projects/launch --snap-to-pauses 0.5 --voice audio/voice.wav
+```
+
+A caption that changes in the middle of a phrase is harder to read. `--snap-to-pauses` moves the moment at which one caption replaces another to the
+nearest pause of the voice, at most 0.3 s away, or the number of seconds that you give. A pause is a quiet place of at least 0.2 s.
+
+The voice is `--voice FILE`, or else the file of `voice` or `audio` in `film.json` or `motion.json`, from its `start_s` on. Music under the voice hides
+the pauses, so give the recording of the voice alone.
+
+- The command says how many breaks moved, how many were on a pause already and, for every other one, why it stays: no pause within the limit, a caption
+  would be shorter than 0.3 s, or the move would cut a word of `words`.
+- Captions that touch, or are at most 0.2 s apart, still follow each other. After a longer gap only the start of the later caption moves.
+- With other options the order is scale, shift, merge, wrap, snap. `--dry-run` saves nothing, and a change keeps a copy of the old file.
 
 ## Progress in an animated film
 

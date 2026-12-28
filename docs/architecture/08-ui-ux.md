@@ -506,6 +506,10 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.overlap` | `caption 2 (0:01.000 to 0:04.000): overlaps caption 1, 0:02.000 is its end` |
 | `captions.too_fast` | `captions.json: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
 | `captions.not_wrapped` | `caption 4: not wrapped, a new speaker starts inside it: split it yourself` |
+| `captions.snapped` | `page breaks moved to a pause: 4 of 6, already on one: 1` |
+| `captions.not_moved` | `captions 2 and 3: the break at 0:05.100 stays, no pause within 0.3 s` |
+| `captions.no_voice` | `no voice recording: name it with --voice FILE, or set voice or audio of the film` |
+| `captions.silent` | `voice.wav holds only silence, so it has no pauses between words` |
 | `captions.still_short` | `caption 2: still 0.4 s long, not joined with caption 1 (a new speaker starts there)` |
 | `captions.result` | `result: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
 | `captions.more` | `and 12 more` |
