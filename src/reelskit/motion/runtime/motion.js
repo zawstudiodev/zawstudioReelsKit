@@ -6,6 +6,7 @@ import { film } from './film.js';
 import { loaded } from './loading.js';
 import { splitsByWord, textDirection } from './scripts.js';
 
+export { camera, cameraView, coverScale, orbit, pullBack, pushIn, whipPan } from './camera.js';
 export { captionStyles } from './caption-styles.js';
 export { chart } from './chart.js';
 export { countdown } from './countdown.js';

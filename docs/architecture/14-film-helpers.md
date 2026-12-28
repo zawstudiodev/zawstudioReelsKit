@@ -177,3 +177,19 @@ Before the frames are drawn, `reels render` measures the finished sound of the f
 film. Values rise at once and fall over about 0.15 s, so small elements do not shake. They are saved as `audio-data.json` next to the film, two renders get the
 same values, and a film without sound gets zeros. `reels frames` and other still pictures measure the sound only when the page asks for it.
 See the [audio bars example](../../examples/audio-bars/).
+
+## Camera
+
+`camera(parent, { keys, layers, shake, seed })` moves the layers of a scene as one camera would see them. It returns a function that takes the time, so motion blur works with it.
+
+```js
+const move = camera(scene.root, { keys: pushIn({ duration: 4 }), layers: [{ node: sky, depth: 0.3 }, { node: front, depth: 1 }] });
+scene.update = (_, t) => move(t);
+```
+
+- `keys` is a list of `[seconds, { x, y, zoom, turn }, ease]`. `x` and `y` are px, `turn` is degrees, `zoom` 1 changes nothing.
+- `depth` says how much a layer moves: 0 stays still, 1 follows the camera in full, a nearer layer can take more than 1.
+- `shake` is a small hand movement in px. `seed` picks another one.
+- `pushIn`, `pullBack`, `whipPan` and `orbit` make ready keys. They take `at`, `duration` and the size of the move.
+- The first layer is enlarged by a constant amount, so its borders never show. Set `cover: true` on another layer that fills the frame, or `cover: false` on the first one.
+- Keep captions, the logo and other fixed text outside the layers, inside the safe area. The camera refuses a layer that holds `.caption`, `.logo` or `[data-fixed]`.

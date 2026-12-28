@@ -36,6 +36,39 @@ DRAW = """async ([text, parted]) => {
 }"""
 
 
+MOVE = """async (name) => {
+  const kit = await import('/src/reelskit/motion/runtime/motion.js');
+  document.body.style.margin = '0';
+  document.body.innerHTML = '<div id=stage style="position:relative;width:1080px;height:1920px;overflow:hidden">'
+    + '<div id=sky style="position:absolute;inset:0;background:#123"></div>'
+    + '<div id=title class=caption style="position:absolute;left:200px;top:900px">Title</div></div>';
+  const [stage, sky, title] = ['stage', 'sky', 'title'].map((id) => document.getElementById(id));
+  const move = kit.camera(stage, { keys: kit[name]({ duration: 2 }), layers: [{ node: sky, depth: 0.6 }], shake: 12 });
+  const before = title.getBoundingClientRect().toJSON();
+  const bare = [];
+  for (let i = 0; i <= 120; i += 1) {
+    move(i / 40);
+    for (const [x, y] of [[1, 1], [1078, 1], [1, 1918], [1078, 1918]]) {
+      const hit = document.elementFromPoint(x, y);
+      if (hit !== sky) bare.push([i / 40, x, y]);
+    }
+  }
+  return { bare, moved: sky.style.transform, still: before.x === title.getBoundingClientRect().x };
+}"""
+
+
+class CameraTests(unittest.TestCase):
+    def test_no_move_shows_a_border_and_the_fixed_text_stays(self) -> None:
+        with easing_curves.library_page() as page:
+            page.set_viewport_size({"width": 1080, "height": 1920})
+            for name in ("pushIn", "pullBack", "whipPan", "orbit"):
+                with self.subTest(name):
+                    found: Any = page.evaluate(MOVE, name)
+                    self.assertEqual(found["bare"], [])
+                    self.assertIn("scale(", found["moved"])
+                    self.assertTrue(found["still"])
+
+
 class ScriptTests(unittest.TestCase):
     def test_split_lines_look_like_the_same_lines_of_a_web_page(self) -> None:
         with easing_curves.library_page() as page:
