@@ -543,6 +543,13 @@ CATALOGUE = (
         r"^(name two films, or a project that has a reference film|--save-reference takes one project)$",
     ),
     ("compare.no_picture", r" has no picture to compare$"),
+    (
+        "contrast.low",
+        r": contrast [\d.]+:1 at [\d.]+ s on #[0-9A-F]{6}, it needs [\d.]+:1 \(APCA Lc -?[\d.]+\), ",
+    ),
+    ("contrast.ok", r"^\d+ texts have enough contrast on the picture behind them$"),
+    ("contrast.no_text", r"^no text was found to measure\.$"),
+    ("contrast.composition", r"^the texts of a composition cannot be measured, check them on reels frames$"),
     ("cover.grid_cut", r"^at [\d.]+ s, .+ falls outside the 3:4 profile grid$"),
     ("cover.small_text", r"^at [\d.]+ s the text of .+ is about \d+ px high in a profile tile, hard to read$"),
     ("cover.low_contrast", r"^at [\d.]+ s the picture has little contrast$"),

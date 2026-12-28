@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from operator import attrgetter
 from pathlib import Path
+from typing import Any
 
 from reelskit.delivery.profiles import Platform, Ratio, Zones
 from reelskit.motion.camera import Camera
@@ -34,6 +35,7 @@ class TextBox:
     top: float
     right: float
     bottom: float
+    parts: Sequence[dict[str, Any]] = ()
 
 
 @dataclass(frozen=True, slots=True)

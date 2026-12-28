@@ -439,6 +439,10 @@ A new command needs no code for this, because every message that it prints with 
 | `compare.no_reference` | `there is no work/projects/my-film/reference.mp4, save one with --save-reference` |
 | `compare.arguments` | `name two films, or a project that has a reference film` |
 | `compare.no_picture` | `voice.wav has no picture to compare` |
+| `contrast.low` | `scene 1 "Winter sale": contrast 1.3:1 at 0.4 s on #E8E4D8, it needs 3:1 (APCA Lc -15.5), change its color or put a #000000 plate behind it` |
+| `contrast.ok` | `4 texts have enough contrast on the picture behind them` |
+| `contrast.no_text` | `no text was found to measure.` |
+| `contrast.composition` | `the texts of a composition cannot be measured, check them on reels frames` |
 | `cover.grid_cut` | `at 4.5 s, scene 2 falls outside the 3:4 profile grid` |
 | `cover.small_text` | `at 4.5 s the text of scene 2 is about 5 px high in a profile tile, hard to read` |
 | `cover.low_contrast` | `at 4.5 s the picture has little contrast` |

@@ -115,6 +115,25 @@ visible => {
   const place = (element) =>
     element === document.body ? '' : `${place(element.parentElement)}/${[...element.parentElement.children].indexOf(element)}`;
 
+  const swatch = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+  const hex = (color) => {
+    swatch.clearRect(0, 0, 1, 1);
+    swatch.fillStyle = color;
+    swatch.fillRect(0, 0, 1, 1);
+    return `#${Array.from(swatch.getImageData(0, 0, 1, 1).data, (value) => value.toString(16).padStart(2, '0')).join('')}`;
+  };
+  const paint = (element, style, opacity, box) => {
+    const stroked = parseFloat(style.webkitTextStrokeWidth) > 0;
+    return {
+      ...box,
+      color: hex(element.ownerSVGElement ? style.fill : style.webkitTextFillColor),
+      outline: stroked ? hex(style.webkitTextStrokeColor) : '',
+      size: parseFloat(style.fontSize),
+      opacity,
+    };
+  };
+  const paints = new Map();
+
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
     const node = texts.currentNode;
@@ -133,11 +152,14 @@ visible => {
       if (!isSeen(meet(box, frame))) continue;
       const block = blockOf(element);
       blocks.set(block, blocks.has(block) ? join(blocks.get(block), box) : box);
+      if (!paints.has(block)) paints.set(block, []);
+      paints.get(block).push(paint(element, style, opacity, meet(box, frame)));
     }
   }
   const boxes = Array.from(blocks, ([block, box]) => ({
     ...box,
     element: place(block),
+    parts: paints.get(block),
     text: (block.innerText ?? block.textContent).replace(/\s+/g, ' ').trim(),
   }));
   const isUnread = (element) => (element.localName === 'iframe' || element.shadowRoot) && !element.closest('[data-decor]');

@@ -65,6 +65,7 @@ flowchart LR
 | `reels sfx play <name>` | sound | plays an effect on this computer; `--seed 1 2 3` plays three variants of it |
 | `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/kit/` of the project |
 | `reels compare <a> <b>` | review | finds [where two films differ](#compare-two-films), the exit code is 1 when they do |
+| `reels contrast <folder>` | review | measures [the contrast of each text](#contrast-on-the-real-picture) on the picture behind it, the exit code is 1 when a text is hard to read |
 | `reels info <file>` | review | shows the format, [tags and chapters](#title-language-and-chapters-in-the-film-file) and the source project of a film file |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
 | `reels skills list` | agents | shows the skills and header problems |
@@ -454,6 +455,24 @@ One number decides how loud the finished film is. The first place that holds it 
 - `reels loudness` finds the project of a film in its `out/` folder. Any other file is compared with the default, and `--target` replaces both.
 - `reels loudness` and `reels review` look at a finished film, so other mistakes in `reel.json` do not stop them. When `loudness` cannot use the film file, for example because of an unknown field
   or two names of the target, it prints `[WARN]` with the reason and takes the next place of the list.
+
+## Contrast on the real picture
+
+`reels check` compares a text color of `film.json` only with the background color and the boxes. `reels contrast <folder>` draws the film without its letters and measures what really lies behind them: photos, clips, plates, caption boxes and, in an animated film, the whole page.
+
+```
+reels contrast work/projects/my-film
+[FAIL] scene 1 "Winter sale": contrast 1.3:1 at 0.4 s on #E8E4D8, it needs 3:1 (APCA Lc -15.5), change its color or put a #000000 plate behind it
+```
+
+- It looks at every text each half second, in a long film at up to 120 moments, and reports the worst moment of each text.
+- The ratio is the one of [WCAG 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html): at least 4.5:1, and 3:1 for letters from 72 px. A tenth of the area of a line may be worse than the reported value.
+- The APCA value Lc is extra information and decides nothing.
+- An outline of the letters counts, a shadow does not. A text that is still fading is measured at a later moment.
+- `film.json` names the scene and the text, an animated film the text. A film with a `composition` cannot be measured.
+- Text that is part of a picture, a canvas or a video is not measured, and neither is SVG or HTML text with a gradient as its fill.
+
+The exit code is 0 when every text is readable, 1 when one is not, and 2 on an error. `--ratio` measures another shape, and `--json` gives all values.
 
 ## Compare two films
 

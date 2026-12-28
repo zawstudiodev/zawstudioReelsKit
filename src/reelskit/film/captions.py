@@ -51,7 +51,7 @@ def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
     return replace(spec, scenes=spec.scenes + shown, captions=None)
 
 
-def caption_layers(caption: CaptionScene, font: str, files: list[str], enable: str) -> list[str]:
+def caption_layers(caption: CaptionScene, font: str, files: list[str], enable: str, drawn: bool = True) -> list[str]:
     """Draw every box before the first text, because the box of a line reaches into the letters of its neighbours.
 
     Lines stand on a baseline. Without it ffmpeg moves each line up or down with the height of its letters.
@@ -67,6 +67,8 @@ def caption_layers(caption: CaptionScene, font: str, files: list[str], enable: s
         box = f"fontcolor={color}:box=1:boxcolor={color}:boxborderw={padding}:boxh={round(size * DEFAULT_LINE_HEIGHT)}"
         boxes = [f"{text}:y={top}:y_align=font:{box}:enable={enable}" for text, top in texts]
     letters = f"y_align=baseline:fontcolor={caption.color}:enable={enable}"
+    if not drawn:
+        return boxes
     return boxes + [f"{text}:y={top + round(size * BASELINE)}:{letters}" for text, top in texts]
 
 

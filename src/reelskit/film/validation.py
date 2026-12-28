@@ -123,7 +123,7 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec, picture: tuple[int
     return problems
 
 
-def _load_fonts(spec: FilmSpec, root: Path) -> dict[str, Font | None]:
+def load_fonts(spec: FilmSpec, root: Path) -> dict[str, Font | None]:
     """Read each font of the film once. A font that cannot be read is None, and ``font_notes`` names it."""
     return {name: readable_font(root / name) for name in spec.fonts}
 
@@ -186,7 +186,7 @@ def _progress_problems(spec: FilmSpec, root: Path, platform: Platform | None) ->
     element = Element(name="progress", x=x, width=progress.width, y=progress.y, height=progress.height)
     problems = violations([element], ratio=spec.ratio, platform=platform)
     problems += covered([element], platform, spec.ratio) if platform else []
-    fonts = _load_fonts(spec, root)
+    fonts = load_fonts(spec, root)
     taken = Area(x, progress.y, progress.width, progress.height)
     start, end = steps[0].start, max(step.end for step in steps)
     for name, block in (spec.blocks | caption_blocks(spec, root)).items():
@@ -207,7 +207,7 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
     problems = _shared_problems(spec)
     if spec.composition is not None:
         return problems + _composition_problems(spec, root / spec.composition)
-    fonts = _load_fonts(spec, root)
+    fonts = load_fonts(spec, root)
     problems += _text_problems(spec, root) + clip_problems(spec, root) + _character_problems(spec, fonts)
     picture = picture_size(root / spec.logo) if spec.logo is not None else None
     elements: list[Element] = []
@@ -226,7 +226,7 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
 
 def shown_texts(spec: FilmSpec, root: Path, second: float) -> list[tuple[Element, float]]:
     """Return the box and the letter height of each text of the scenes that shows at ``second``."""
-    fonts = _load_fonts(spec, root)
+    fonts = load_fonts(spec, root)
     texts: list[tuple[Element, float]] = []
     for name, block in spec.blocks.items():
         if block.start <= second < block.end and _has_valid_size(block):
@@ -314,7 +314,7 @@ def contrast_notes(spec: FilmSpec, root: Path) -> list[str]:
     """Name each text that is hard to read on the colors behind it. Over a clip the colors are not known."""
     if not is_hex_color(spec.background):
         return []
-    fonts = _load_fonts(spec, root)
+    fonts = load_fonts(spec, root)
     notes: list[str] = []
     for name, block in spec.blocks.items():
         over_clip = any(
@@ -335,7 +335,7 @@ def overlapping_texts(spec: FilmSpec, root: Path) -> list[str]:
 
     One message for each text covers all captions, because they stand in the same place.
     """
-    fonts = _load_fonts(spec, root)
+    fonts = load_fonts(spec, root)
 
     def shown(blocks: Mapping[str, Scene]) -> list[_Shown]:
         return [

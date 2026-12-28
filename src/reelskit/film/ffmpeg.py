@@ -66,14 +66,14 @@ def _fade_in(scene: Scene, fps: int) -> str:
     return f":alpha=clip((t-{scene.start:g})/{scene.fade_s:g}\\,0\\,1)"
 
 
-def _scene_layers(spec: FilmSpec) -> list[str]:
+def _scene_layers(spec: FilmSpec, letters: bool = True) -> list[str]:
     """Return the drawing filters in paint order, without their input and output labels."""
     layers: list[str] = []
     for index, scene in enumerate(spec.scenes):
         enable = _visible(scene, spec.fps)
         if isinstance(scene, CaptionScene):
             files = [_line_file(index, line_index) for line_index in range(len(scene.lines))]
-            layers += caption_layers(scene, spec.fonts[scene.font or spec.font], files, enable)
+            layers += caption_layers(scene, spec.fonts[scene.font or spec.font], files, enable, letters)
             continue
         for box in scene.boxes:
             layers.append(
@@ -81,11 +81,11 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
             )
         if scene.logo is not None:
             layers.append(f"[lg{index}]overlay=x={scene.logo.x}:y={scene.logo.y}:enable={enable}:format=rgb")
-        layers += _text_layers(spec, index, scene)
+        layers += _text_layers(spec, index, scene, letters)
     return layers
 
 
-def _text_layers(spec: FilmSpec, index: int, scene: Scene) -> list[str]:
+def _text_layers(spec: FilmSpec, index: int, scene: Scene, drawn: bool = True) -> list[str]:
     """Draw the plates of all texts of a scene before their letters, so no plate covers the letters of another line."""
     plates: list[str] = []
     letters: list[str] = []
@@ -108,7 +108,7 @@ def _text_layers(spec: FilmSpec, index: int, scene: Scene) -> list[str]:
                     plates.append(f"{text}:fontcolor={color}{box}{shown}")
             letters.append(f"{text}:fontcolor={_color(block.color)}{_effects(block)}{place}{shown}")
             line_index += 1
-    return plates + letters
+    return plates + letters if drawn else plates
 
 
 def _effects(block: Scene) -> str:
@@ -146,7 +146,9 @@ def _mark_chains(spec: FilmSpec, mark: Watermark, source: str) -> tuple[str, str
     return f"[{source}]{shade}[mark]", f"[mark]overlay=x={left}:y={top}:format=rgb"
 
 
-def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part], mark: Watermark | None) -> list[str]:
+def _picture(
+    spec: FilmSpec, finish: str, parts: Sequence[Part], mark: Watermark | None, letters: bool = True
+) -> list[str]:
     """Draw in RGB, because the drawing filters of ffmpeg convert hex colors to YUV with BT.601, not BT.709.
 
     The clips come first, so the texts of every scene stay on top.
@@ -154,7 +156,7 @@ def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part], mark: Watermark
     width, height = spec.size
     canvas = f"color=c={_color(spec.background)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g},format=rgb24[v0]"
     parts = clips.scaled(parts, spec) if parts else ()
-    layers = [*clips.layers(parts), *_scene_layers(spec)]
+    layers = [*clips.layers(parts), *_scene_layers(spec, letters)]
     videos = clips.chains(parts, _picture_inputs(spec, mark), spec.size, spec.fps)
     sources = _logo_sources(spec)
     if spec.progress is not None:
@@ -229,11 +231,16 @@ def build_still_command(
 
 
 def build_stills_command(
-    spec: FilmSpec, frames: list[int], folder: Path, parts: Sequence[Part] = (), mark: Watermark | None = None
+    spec: FilmSpec,
+    frames: list[int],
+    folder: Path,
+    parts: Sequence[Part] = (),
+    mark: Watermark | None = None,
+    letters: bool = True,
 ) -> list[str]:
     """Build one command for all frames, because each start of ffmpeg draws the film from its beginning."""
     chosen = "+".join(f"eq(n\\,{frame})" for frame in frames)
-    graph = ";".join(_picture(spec, f"select={chosen},format=rgb24", parts, mark))
+    graph = ";".join(_picture(spec, f"select={chosen},format=rgb24", parts, mark, letters))
     command = [
         *_start_command(spec, parts, mark),
         "-filter_complex",
@@ -341,11 +348,14 @@ def _with_graph_file(command: list[str], folder: Path) -> list[str]:
     return [*before, "-/filter_complex", GRAPH_FILE, *after]
 
 
-def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
-    """Save chosen frames, sorted and without duplicates, as PNG files of the layout size."""
+def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path, letters: bool = True) -> list[Path]:
+    """Save chosen frames, sorted and without duplicates, as PNG files of the layout size.
+
+    Without ``letters`` the frames show only what lies behind the texts, with their plates and caption boxes.
+    """
     spec, folder = with_captions(spec, root), folder.resolve()
     parts = _read_parts(spec, root)
-    command = build_stills_command(spec, frames, folder, parts, theme.load(root).watermark)
+    command = build_stills_command(spec, frames, folder, parts, theme.load(root).watermark, letters)
     _run(spec, root, command, folder, parts)
     return sorted(folder.glob("*.png"))
 
