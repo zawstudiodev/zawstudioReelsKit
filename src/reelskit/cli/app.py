@@ -22,6 +22,7 @@ from reelskit.cli import (
     cover,
     cut,
     delivery,
+    describe,
     design_import,
     export,
     flashing,
@@ -110,6 +111,7 @@ COMMAND_GROUPS = (
     integrations,
     spell,
     design_import,
+    describe,
     quality,
 )
 

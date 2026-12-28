@@ -33,6 +33,7 @@ flowchart LR
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
+| `reels describe <project>` | deliver | adds audio description to a finished film, see [below](#audio-description) |
 | `reels import figma <link>` | create | imports a frame as an animated film, see [below](#design-from-figma) |
 | `reels spell <project>` | review | finds spelling and typing mistakes and changes nothing, see [below](#checking-spelling) |
 | `reels qr <text>` | delivery | makes a QR code as SVG or PNG, or an ending scene with it, see [below](#qr-code-and-ending-card) |
@@ -2744,6 +2745,18 @@ Vector layers become SVG files and pictures become PNG files. A text layer stays
 Color and text styles of the file go to `work/assets/brand/theme.json`. A theme that is already there stays, and the styles go to `figma-theme.json` beside it. The command warns when the frame is not 1080 × 1920 and when text leaves the safe area. Blend modes, masks between layers and backgrounds that are not one color are not carried over.
 
 Without a token, export the frame from Figma as SVG, with "Include id attribute" on and "Outline text" off, and give the file: `reels import figma offer.svg --project work/projects/offer`. Each top layer of the frame becomes a layer. Pictures stay inside their SVG files, no theme is written, and only the start of each text is checked against the safe area.
+
+## Audio description
+
+A blind viewer does not know what the screen shows. `reels describe work/projects/my-film --propose` lists the pauses in speech of at least 1.2 seconds and about how many words fit each. Write short sentences into `data/description.json`:
+
+```json
+{"descriptions": [{"at": 0.5, "text": "A baker takes bread out of the oven.", "file": "data/description-1.wav"}]}
+```
+
+`at` is a second of the film and `file` is your recording of the sentence, from the folder of the project. The kit has no local voice-over, so it cannot read the text for you. `reels describe work/projects/my-film` then writes `out/<name>.described.mp4` beside the film, with the film lowered by 12 dB under each description, and `out/<name>.described.txt` with all sentences and their times for the post. The normal film stays as it is.
+
+Speech is taken from the `voice` of `film.json`, from the speech captions in `data/captions.json` and from `--speech <file>`, a recording of the voice that starts with the film. When there is none of these, add `--no-speech` if nobody speaks, or the command stops. A description that would cover speech, lasts longer than its pause or overlaps the one before is left out with a warning, and the command returns 1.
 
 ## Watching on a phone
 
