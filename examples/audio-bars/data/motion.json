@@ -1,0 +1,6 @@
+{
+  "page": "examples/audio-bars/film/index.html",
+  "score": "examples/audio-bars/film/bars_sound.py",
+  "duration": 5,
+  "target_lufs": -14
+}

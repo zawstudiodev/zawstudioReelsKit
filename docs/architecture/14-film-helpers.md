@@ -160,3 +160,20 @@ lose their joined shape and order. A text whose first letter runs from right to 
 Tested against a normal web page: one line each of Arabic, Hebrew and Hindi, with system fonts. Latin and Cyrillic are split by character as before.
 `reels check` names letters that the fonts of a page do not have. Use an animated film for these scripts: the text films of `film.json` estimate the width
 of a line from the number of characters.
+
+## Movement from the sound
+
+```js
+import { film } from 'motion';
+
+const update = (t) => {
+  const { bass, level, hit } = film.audio(t);
+  bar.style.transform = `scaleY(${0.05 + bass})`;
+};
+```
+
+Before the frames are drawn, `reels render` measures the finished sound of the film once, for every frame: `level`, `bass` (20 to 250 Hz), `mid` (250 to 4000 Hz),
+`high` (above 4000 Hz) and `hit`, which is 1 where the level jumps and then fades. Every value is from 0 to 1, where 1 is the loudest moment of that range in this
+film. Values rise at once and fall over about 0.15 s, so small elements do not shake. They are saved as `audio-data.json` next to the film, two renders get the
+same values, and a film without sound gets zeros. `reels frames` and other still pictures measure the sound only when the page asks for it.
+See the [audio bars example](../../examples/audio-bars/).

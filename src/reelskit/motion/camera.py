@@ -5,7 +5,7 @@ import json
 import posixpath
 import sys
 import warnings
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from http import HTTPStatus
 from pathlib import Path
 from time import monotonic
@@ -132,6 +132,8 @@ class Camera:
 
     _plays_clips = False
     _clear = False
+    listen: Callable[[Sequence[Cue]], Mapping[str, object]] | None = None
+    """Measures the sound, for a page that asks for it while its pictures are taken."""
 
     def __init__(
         self,
@@ -329,6 +331,10 @@ class Camera:
         Chrome sometimes refuses a single screenshot, so a refused one is taken again after a short pause.
         """
         self._seek(time)
+        if self.listen is not None and self._page.evaluate("Boolean(window.filmAudioAsked)"):
+            self.hear(self.listen(self.cues()))
+            self.listen = None
+            self._seek(time)
         if self._plays_clips:
             self._draw_clips(time)
         for attempt in range(1, CAPTURE_ATTEMPTS + 1):
@@ -348,6 +354,10 @@ class Camera:
         clear = {"r": 0, "g": 0, "b": 0, "a": 0}
         self._session.send("Emulation.setDefaultBackgroundColorOverride", {"color": clear})
         self._clear = True
+
+    def hear(self, data: Mapping[str, object]) -> None:
+        """Give the page the values of the sound that ``film.audio(t)`` returns."""
+        self._page.evaluate("data => { window.filmAudio = data }", dict(data))
 
     def shoot(self, time: float) -> bytes:
         picture: dict[str, Any] = {"format": "png"} if self._clear else {"format": "jpeg", "quality": JPEG_QUALITY}
