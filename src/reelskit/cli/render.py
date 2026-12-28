@@ -497,6 +497,10 @@ def run(args: argparse.Namespace) -> int:
 
 def _render_command(args: argparse.Namespace) -> int:
     """Run ``reels render``. Other commands call ``run``, because they only make MP4 files."""
+    if args.part:
+        from reelskit.cli import split
+
+        return split.render_part(args)
     return _run_clear(args) if args.transparent else run(args)
 
 
@@ -708,6 +712,7 @@ def register(commands: Commands) -> None:
         "--no-metadata", action="store_true", help="write no title, tags or chapters into the film file"
     )
     render.add_argument("--stems", action="store_true", help=stems.HELP)
+    render.add_argument("--part", metavar="NUMBER/COUNT", help="draw only one part of motion.json, such as 2/5")
     render.add_argument("--no-cache", action="store_true", help="draw every frame of motion.json again")
     render.add_argument(
         "--cache-limit", type=_size_limit, metavar="SIZE", help="size limit of work/.cache/render (default: 2GB)"

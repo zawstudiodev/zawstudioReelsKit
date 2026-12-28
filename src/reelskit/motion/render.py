@@ -462,6 +462,53 @@ def _finish(
     _run(command)
 
 
+def render_segments(
+    spec: MotionSpec,
+    root: Path,
+    span: Span,
+    target: Path,
+    size: Size,
+    workers: int,
+    cache: RenderCache | None = None,
+) -> None:
+    """Draw the frames of one span into one video without sound, as they are before the final encode."""
+    _require_tools()
+    with work_folder() as folder:
+        progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, target, cache=cache)
+        if cache is not None:
+            cache.trim()
+        command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
+        _run([*command, "-c", "copy", str(target)])
+
+
+def join_segments(
+    spec: MotionSpec, root: Path, segments: Sequence[Path], out: Path, size: Size, quality: Quality
+) -> Path:
+    """Join videos from ``render_segments`` that cover the whole film, with its soundtrack."""
+    _require_tools()
+    span = Span(0, spec.frames, spec.fps)
+    with replacing(out) as target, work_folder() as folder:
+        progress.start("sound")
+        audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
+        copies = [folder / f"{number:06d}.mp4" for number in range(len(segments))]
+        for source, copy in zip(segments, copies, strict=True):
+            shutil.copyfile(source, copy)
+        _finish(spec, span, folder, copies, audio, size, quality, target)
+    return out
+
+
+def browser_version() -> str:
+    _require_tools()
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        version: str = browser.version
+        browser.close()
+    return version
+
+
 def _join_clear(spec: MotionSpec, span: Span, folder: Path, audio: Track | None, size: Size, target: Path) -> None:
     """Join the PNG frames into a video that keeps their alpha, with the sound of the film."""
     pixels, video, sound = CLEAR_CODECS[target.suffix.lower()]

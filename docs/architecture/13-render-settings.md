@@ -406,3 +406,39 @@ The key of a part holds the settings, the time range, the versions of the kit, P
 - A page that draws random numbers or the clock without a seed can differ between a kept and a new part.
 
 `work/` is ignored by git, so the cache is too.
+
+## Rendering on several computers
+
+A `motion.json` film can be drawn in parts. The kit only reads and writes local files, so you move the parts yourself.
+
+```bash
+reels render work/projects/demo --part 1/2    # on the first computer
+reels render work/projects/demo --part 2/2    # on the second one
+reels join work/projects/demo/out/parts       # where every part was copied
+```
+
+Each part is a video without sound and a JSON description. `reels join` adds the sound, encodes the film with the settings of the parts and runs the checks of `reels render`. It refuses parts of another project version, other settings or `--set` values, another kit or Playwright version and a damaged file, and it names the missing parts. Parts from different browser versions need `--allow-browser-mix`.
+
+Every computer needs the same files in the project, in `work/assets/` and in `allow_folders`, byte for byte, so set git to keep line endings, and the same fonts of the system. The joined film is the film of one computer when the page draws the same picture every time. A browser can make tiny differences at edges between two runs, also on one computer, which `reels verify` allows too.
+
+In a CI matrix each job draws one part and one more job joins them:
+
+```yaml
+jobs:
+  part:
+    strategy:
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - run: reels render work/projects/demo --part ${{ matrix.part }}/3 --out parts
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.part }}", path: parts }
+  join:
+    needs: part
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*", merge-multiple: true, path: parts }
+      - run: reels join parts --project work/projects/demo
+```
+
+The project lives in `work/`, which git ignores, so a CI job has to fetch it from your own private storage. Uploading it anywhere is your decision.

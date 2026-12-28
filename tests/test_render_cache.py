@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from reelskit.motion import render, render_cache
+from reelskit.motion.camera import MotionError
 from reelskit.motion.spec import MotionSpec
 
 PYTHON = getattr(sys, "_base_executable", sys.executable)
@@ -63,7 +64,7 @@ class RenderCacheTests(unittest.TestCase):
         return reused
 
     def test_stopped_render_continues_from_the_last_finished_part(self) -> None:
-        with self.assertRaises(render.MotionError):
+        with self.assertRaises(MotionError):
             self.capture(stop_after=30)
         self.assertEqual(self.capture(), [(1, 2)])
         self.assertEqual(self.capture(), [(2, 2)])
