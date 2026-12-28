@@ -82,7 +82,7 @@ class RenderCache:
 
     def __init__(self, folder: Path, state: str, limit: int = RENDER_CACHE_LIMIT_BYTES) -> None:
         self.folder, self.limit = folder, limit
-        self._state = f"{state} {_encoder_version()} {os.environ.get('REELS_CAPTURE', '')}"
+        self._state = f"{state} {_encoder_version()}"
 
     def path(self, frames: range) -> Path:
         key = hashlib.sha256(f"{self._state} {frames.start} {frames.stop}".encode()).hexdigest()

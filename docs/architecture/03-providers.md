@@ -320,6 +320,32 @@ The browser clock stands still, so a frame is the same in every render, and moti
 - **Ready.** The clock also stands still while the page loads. So a `ready` that waits for `animation.finished` stops the command, and one that waits for `animation.ready` works.
 - **Speed.** A page without such animations is drawn as fast as before. With 400 letters that move at the same time, one picture took 63 ms instead of 52 ms in a test.
 
+### How frames are captured
+
+A frame of a `motion` film is a screenshot of the page (`Page.captureScreenshot`). `scripts/capture_bench.py`
+compares it with two other ways in Chromium. Numbers from a Windows PC, Chromium 161, 60 frames of a simple page,
+lowest to highest of four runs:
+
+| Way | 1080p | 4K | Pixels compared with the screenshot |
+| --- | --- | --- | --- |
+| Screenshot | 20–30 fps | 6.1–7.0 fps | reference |
+| `HeadlessExperimental.beginFrame` | 25–26 fps | 7.8–8.0 fps | 1080p identical, 4K at most 1 of 255 |
+| HTML-in-Canvas (`drawElementImage`) | 29–30 fps | 9.9–10.1 fps | 7.9% differ, by up to 80 of 255 |
+
+The speed depends on the computer and the page; run the script to get yours. The script measures capture only,
+not the encoding.
+
+Decision: the screenshot stays, and neither of the other ways is added to the renderer.
+
+- HTML-in-Canvas is the fastest, but it draws other pixels, it is behind an experimental browser flag, and the
+  whole page has to be written as a child of a canvas.
+- `beginFrame` gives the same pixels. It was 1.1 to 1.3 times as fast at 4K and no steady gain at 1080p. It needs its own browser flags and a target
+  created outside Playwright's page API, on which the camera, the video clips and the network guard are built,
+  and Chrome does not offer it on macOS. The gain does not pay for a second capture path.
+
+Measure again when Playwright can create such a page, or when HTML-in-Canvas is on by default and draws the same
+pixels.
+
 ## `hyperframes` (optional, tested)
 
 Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes) (HTML and GSAP). `data/film.json` only points to the page:
