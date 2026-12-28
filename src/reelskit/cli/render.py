@@ -434,7 +434,7 @@ def _motion_sheet(args: argparse.Namespace, path: Path, out: Path, draw: SheetDr
     platform = resolve(args.project_dir, Choice(spec.fps, "1080p")).platform
     zones = platform.zones_for(shape) if args.zones else None
     draw = draw or motion_render.contact_sheet
-    draw(spec, Path.cwd(), times, out, zones, on_animations=animations.report)
+    draw(spec, Path.cwd(), times, out, zones, on_animations=animations.report, on_blocked=safe_area.report_blocked)
     return times
 
 

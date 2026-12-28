@@ -601,7 +601,7 @@ WRONG_CAPTION_OPTIONS = {
     "{ style: 'toString' }": "captions(): there is no style 'toString', use minimal, karaoke, pop, box, typewriter",
     "{ style: 'pop', accent: 'FF3B30' }": "captions(): accent must be a color of CSS such as '#FF3B30', not FF3B30",
     "{ accent: 16 }": "captions(): accent must be a color of CSS such as '#FF3B30', not 16",
-    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent, emoji, speakers",
+    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent, emoji, speakers, positions",
     "'pop'": "captions(): the options must be an object such as { style: 'pop' }, not pop",
     "null": "captions(): the options must be an object such as { style: 'pop' }, not null",
 }
@@ -611,6 +611,24 @@ MARKED_CAPTION = """(() => {
   captions(stage, [{ start: 0, end: 2, text: '*Twoją swoją* :fire: moją', words }]);
   captions(stage, [{ start: 0, end: 2, text: 'Now *free*, :star: here' }], { style: 'pop', emoji: 'icons' });
   return [...stage.querySelectorAll('p')].map((node) => node.innerHTML);
+})()"""
+PLACED_CAPTIONS = """(async () => {
+  document.body.innerHTML = '';
+  const stage = el(document.body, 'div');
+  stage.style.cssText = 'position: absolute; width: 1080px; height: 1920px';
+  const roots = [el(stage, 'div'), el(stage, 'div')];
+  const sign = el(roots[0], 'div', 'PRICE');
+  sign.dataset.keepClear = '';
+  sign.style.cssText = 'position: absolute; left: 0; right: 0; bottom: 30%; height: 300px';
+  const subtitles = el(stage, 'div');
+  subtitles.style.cssText = 'position: absolute; inset: 0';
+  const list = [{ start: 0, end: 4, text: 'Still here' }];
+  const show = captions(subtitles, list, { style: 'box', positions: ['bottom', 'top'] });
+  const scenes = roots.map((root, i) => ({ root, from: i * 2, to: i * 2 + 2, update() {} }));
+  createFilm({ duration: 4, scenes, always: show });
+  await window.film.ready;
+  const top = () => stage.querySelector('p').style.top;
+  return [1, 1.9, 3].map((t) => (window.film.seek(t), top())).concat(window.filmCaptionsBlocked.length);
 })()"""
 TYPED_CAPTIONS = ((54, "TERAZ TAŃSZA DOSTAWA DO TWOJEGO DOMU"), (64, "teraz żółw Łódź Twojego Wóz film Każdy WAWA"))
 TYPED_WORDS = """(() => {
@@ -2761,6 +2779,10 @@ class MotionFilmTests(LiveTestCase):
         for html in (timed, spread):
             self.assertNotIn("*", html)
             self.assertNotIn(":fire:", html)
+
+    def test_captions_take_a_free_position_for_each_scene(self) -> None:
+        with easing_curves.library_page() as page:
+            self.assertEqual(easing_curves.evaluate(page, PLACED_CAPTIONS), ["16%", "16%", "", 0])
 
     def test_captions_without_a_style_look_as_before(self) -> None:
         with easing_curves.library_page() as page:

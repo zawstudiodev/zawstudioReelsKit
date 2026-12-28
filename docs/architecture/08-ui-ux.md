@@ -528,7 +528,8 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.overlap` | `caption 2 (0:01.000 to 0:04.000): overlaps caption 1, 0:02.000 is its end` |
 | `captions.too_fast` | `captions.json: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
 | `captions.not_wrapped` | `caption 4: not wrapped, a new speaker starts inside it: split it yourself` |
-| `captions.silent_film` | `the film has sound but no captions, add them with `reels captions`, --suggest-sounds lists the sounds` |
+| `captions.silent_film` | `` the film has sound but no captions, add them with `reels captions`, --suggest-sounds lists the sounds `` |
+| `captions.no_place` | `` captions have no free place from 2 s to 4 s, add a position to `positions` or move an element with data-keep-clear `` |
 | `render.fits` | `the film is 4.0 MB, under --max-size 25.0 MB, so it was not encoded again` |
 | `render.fitted` | `fitted into 25.0 MB: 23.9 MB, picture 6.1 Mbps, sound 320 kbps` |
 | `render.fit_quality` | `the picture gets clearly worse at this limit, 1.2 Mbps where it needs about 2.5 Mbps: use --max-size 18MB, or make the film at most 34 s long` |

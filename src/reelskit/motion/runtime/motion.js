@@ -1,4 +1,5 @@
 import { followTime } from './animations.js';
+import { filmTime, placeCaptions, placedCaptions } from './caption-places.js';
 import { readMarks, spoken, unstarred, write } from './caption-marks.js';
 import { checkOptions, styleCaptions } from './caption-styles.js';
 import { film } from './film.js';
@@ -208,6 +209,7 @@ export function captions(parent, list, options = {}) {
     return { ...caption, node, words: read(node, { ...caption, text }, keys, folder) };
   });
   const draw = styleCaptions(blocks, options);
+  const place = options.positions && placedCaptions(blocks, options.positions);
   return (t) => {
     for (const block of blocks) {
       const shown = t >= block.start && t < block.end;
@@ -216,6 +218,7 @@ export function captions(parent, list, options = {}) {
       for (const { word, from } of block.words) word.classList.toggle('spoken', t >= from);
       draw(block, t);
     }
+    place?.();
   };
 }
 
@@ -230,8 +233,9 @@ export function createFilm({ duration, scenes, always, ready }) {
   window.film = {
     ...film,
     duration,
-    ready: loaded(ready),
+    ready: loaded(ready).then(() => placeCaptions((t) => window.film.seek(t), scenes, duration)),
     seek(t) {
+      filmTime(t);
       const active = scenes.filter((scene) => t >= scene.from && t < scene.to);
       for (const scene of scenes) scene.root.style.display = active.includes(scene) ? 'block' : 'none';
       moveAnimations(t);

@@ -164,3 +164,8 @@ def load_script(name: str) -> ModuleType:
     sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
+
+
+def quiet_camera() -> mock.Mock:
+    """Return a camera of an animated film without blocked captions."""
+    return mock.Mock(**{"blocked_captions.return_value": []})

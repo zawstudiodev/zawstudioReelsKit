@@ -1,3 +1,4 @@
+import { positionNames } from './caption-places.js';
 import { el, lerp, spring } from './motion.js';
 
 const LETTER_S = 0.05;
@@ -43,7 +44,7 @@ export const captionStyles = {
   typewriter: { prepare: cutIntoLetters, draw: type },
 };
 
-const optionNames = ['style', 'accent', 'emoji', 'speakers'];
+const optionNames = ['style', 'accent', 'emoji', 'speakers', 'positions'];
 const names = Object.keys(captionStyles);
 const every = `:where(${names.map((name) => `.caption-${name}`).join(', ')})`;
 const LOOK = `<style class="caption-look">
@@ -78,13 +79,18 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
 }
 </style>`;
 
+const isPosition = (name) => positionNames.includes(name);
+
 function mistake(options) {
   if (options === null || typeof options !== 'object') {
     return `the options must be an object such as { style: 'pop' }, not ${options}`;
   }
   const unknown = Object.keys(options).find((name) => !optionNames.includes(name));
   if (unknown !== undefined) return `there is no option '${unknown}', use ${optionNames.join(', ')}`;
-  const { style, accent, emoji } = options;
+  const { style, accent, emoji, positions } = options;
+  if (positions !== undefined && !(Array.isArray(positions) && positions.length && positions.every(isPosition))) {
+    return `positions must be a list from ${positionNames.join(', ')}, not ${JSON.stringify(positions)}`;
+  }
   if (emoji !== undefined && typeof emoji !== 'string') return `emoji must be a folder with pictures, not ${emoji}`;
   if (style !== undefined && !names.includes(style)) return `there is no style '${style}', use ${names.join(', ')}`;
   if (accent === undefined || (typeof accent === 'string' && CSS.supports('color', accent))) return '';

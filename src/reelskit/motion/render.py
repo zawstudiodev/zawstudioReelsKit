@@ -23,6 +23,7 @@ from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.film.stabilize import SteadyReport
 from reelskit.motion.animations import AnimationReport, Animations, joined
 from reelskit.motion.camera import Camera, FilmBrowser, MotionError
+from reelskit.motion.caption_places import BlockedReport
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.cue_labels import strip_filter
 from reelskit.motion.cue_sound import save_cue_sound
@@ -463,22 +464,24 @@ class Sheets:
 
     def _shoot(
         self, spec: MotionSpec, root: Path, times: Sequence[float], check: Callable[[], None]
-    ) -> tuple[list[bytes], tuple[Cue, ...], Animations]:
+    ) -> tuple[list[bytes], tuple[Cue, ...], Animations, list[tuple[float, float]]]:
         url, browser = self._open(spec, root)
         with _clip_pictures(spec, root, 1.0, times, check) as clips:
             camera = Camera(self._playwright, url, spec, cut_clips=clips.prepare, browser=browser)
             shots: list[bytes] = []
             try:
+                camera.mark_blocked_captions()
                 for time_s in times:
                     check()
                     shots.append(camera.shoot(time_s))
                 cues, animations = camera.cues(), camera.animations()
+                blocked = camera.blocked_captions()
             except BaseException:
                 with shielded(), contextlib.suppress(Exception):
                     camera.leave()
                 raise
             camera.close()
-        return shots, cues, animations
+        return shots, cues, animations, blocked
 
     def draw(
         self,
@@ -491,13 +494,16 @@ class Sheets:
         columns: int = 6,
         on_animations: AnimationReport | None = None,
         check: Callable[[], None] = lambda: None,
+        on_blocked: BlockedReport | None = None,
     ) -> Path:
         """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded.
 
         The names and times of the cues stand under the pictures. ``check`` runs before each picture and can raise.
         """
         out.parent.mkdir(parents=True, exist_ok=True)
-        shots, cues, animations = self._shoot(spec, root, times, check)
+        shots, cues, animations, blocked = self._shoot(spec, root, times, check)
+        if on_blocked is not None:
+            on_blocked(blocked)
         if on_animations is not None:
             on_animations(animations)
         with work_folder() as folder:
@@ -537,7 +543,10 @@ def contact_sheet(
     zones: Zones | None = None,
     columns: int = 6,
     on_animations: AnimationReport | None = None,
+    on_blocked: BlockedReport | None = None,
 ) -> Path:
     """Draw one review sheet, see ``Sheets.draw``."""
     with open_sheets() as sheets:
-        return sheets.draw(spec, root, times, out, zones, columns=columns, on_animations=on_animations)
+        return sheets.draw(
+            spec, root, times, out, zones, columns=columns, on_animations=on_animations, on_blocked=on_blocked
+        )

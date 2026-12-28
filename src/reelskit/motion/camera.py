@@ -329,6 +329,15 @@ class Camera:
         cues = [Cue(**cue) for cue in self._page.evaluate("window.filmCues?.list() ?? []")]
         return tuple(sorted(cues, key=lambda cue: cue.at))
 
+    def blocked_captions(self) -> list[tuple[float, float]]:
+        """Return the parts of the film in which captions with ``positions`` found no free place."""
+        parts = self._page.evaluate("window.filmCaptionsBlocked ?? []")
+        return [(part["from"], part["to"]) for part in parts]
+
+    def mark_blocked_captions(self) -> None:
+        """Draw a red frame around captions without a free place, for a review picture."""
+        self._page.evaluate("window.filmMarkBlocked = true")
+
     def ask(self, time: float, script: str, argument: Any = None) -> Any:
         """Show one moment and return what a script reads from the page, without taking a picture."""
         self._seek(time)

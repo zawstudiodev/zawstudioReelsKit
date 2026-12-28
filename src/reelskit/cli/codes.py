@@ -675,6 +675,7 @@ CATALOGUE = (
     ("captions.too_fast", rf"^{_CAPTION}\d+ characters in \S+ s, readers need \S+ s$"),
     ("captions.not_wrapped", r"^captions? \d+( to \d+)?: (not wrapped, |not split, |the word '.*' is longer than )"),
     ("captions.silent_film", r"^the film has sound but no captions, "),
+    ("captions.no_place", r"^captions have no free place from \S+ s to \S+ s, "),
     ("render.fits", r"^the film is \S+ MB, under --max-size \S+ MB, so it was not encoded again$"),
     ("render.fitted", r"^fitted into \S+ MB: \S+ MB, picture \S+ Mbps, sound \d+ kbps$"),
     ("render.fit_quality", r"^the picture gets clearly worse at this limit, "),

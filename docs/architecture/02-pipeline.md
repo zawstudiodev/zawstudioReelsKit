@@ -1969,6 +1969,28 @@ The kit does not hear who speaks. `Anna:` does not stop it either, because a sen
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
 
+### Keep captions off other text
+
+An animated film can move its captions away from a headline, a price or a logo. Give `captions()` the positions that it may use and
+mark what the captions must not cover:
+
+```js
+const show = captions(stage, file.captions, { style: 'pop', positions: ['bottom', 'middle', 'top'] });
+```
+
+```html
+<div class="price" data-keep-clear>49 zł</div>
+```
+
+- `bottom` is the place from your CSS or from the style. `middle` puts the captions in the middle of `stage`, `top` 16% below its top,
+  so give them a `stage` that covers the frame.
+- Before the first picture the page looks at every scene of `createFilm` in steps of 0.2 s and takes the first position in which the text
+  of the captions covers no visible element with `data-keep-clear`. The position is the same for the whole scene and changes only at
+  the start or the end of a scene.
+- When no position is free, the captions take the one that covers the least. `reels render`, `reels frames` and `reels check --deep`
+  warn with the time, and `reels frames` draws a red dashed frame around these captions. A render never has the frame.
+- Without `createFilm` the captions stay in the first position. Without `positions` nothing moves.
+
 ### Wrap long captions
 
 ```sh

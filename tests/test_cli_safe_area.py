@@ -15,7 +15,7 @@ from reelskit.motion.render import Inspection
 from reelskit.motion.safe_area import Moment, TextBox
 from reelskit.motion.spec import load_spec
 from reelskit.project import workspace
-from support import touch
+from support import quiet_camera, touch
 
 PROJECT = workspace.PROJECTS / "reel"
 OUTSIDE = [Moment(index / 10, (TextBox("/0", "Order today", 106, 270, 800, 600),)) for index in range(30)]
@@ -30,7 +30,10 @@ class SafeAreaCommandTests(unittest.TestCase):
         self.errors = self.enterContext(contextlib.redirect_stderr(io.StringIO()))
         main(["init", "reel"])
         self.look = self.enterContext(mock.patch("reelskit.cli.safe_area.look", return_value=INSIDE))
-        survey = mock.patch("reelskit.cli.safe_area.survey", side_effect=lambda _, __, inspect: inspect(None))
+        survey = mock.patch(
+            "reelskit.cli.safe_area.survey",
+            side_effect=lambda _, __, inspect: inspect(quiet_camera()),
+        )
         self.survey = self.enterContext(survey)
 
     def set_platform(self, name: str) -> None:
@@ -41,7 +44,7 @@ class SafeAreaCommandTests(unittest.TestCase):
     def render(self, *options: str) -> int:
         def draw(*_: Any, inspect: Inspection[None] | None, **settings: Any) -> Path:
             if inspect is not None:
-                inspect(mock.Mock())
+                inspect(quiet_camera())
             return touch(PROJECT / "out" / "reel.mp4")
 
         with (
@@ -127,7 +130,7 @@ class SafeAreaCommandTests(unittest.TestCase):
     def test_one_look_names_the_platforms_whose_edges_a_text_crosses(self) -> None:
         self.look.return_value = [Moment(index / 10, (TextBox("/0", "A", 130, 250, 9, 400),)) for index in range(30)]
         platforms = [PLATFORMS[name] for name in ("tiktok", "instagram", "youtube")]
-        safe_area.warn(load_spec(PROJECT / "data" / "motion.json"), platforms, mock.Mock())
+        safe_area.warn(load_spec(PROJECT / "data" / "motion.json"), platforms, quiet_camera())
         self.look.assert_called_once()
         zones = self.look.call_args.args[2]
         for platform in platforms:

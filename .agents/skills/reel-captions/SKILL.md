@@ -64,6 +64,9 @@ what a listener would understand, and ask before you add them.
 
 `karaoke`, `pop` and `box` follow single words, so they need word times or short captions. Take the accent from the brand.
 
+When a headline, a price or a logo shares the frame, mark it `data-keep-clear` and pass `positions: ['bottom', 'middle', 'top']`
+to `captions()`. Fix every `no free place` warning.
+
 ## Report
 
 - Words with low timing confidence.
