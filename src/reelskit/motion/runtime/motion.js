@@ -15,6 +15,7 @@ export * from './easing.js';
 export * from './film.js';
 export { fromTimeline } from './from-timeline.js';
 export { fontAxes, maskUp, rollingLines, slam, stretch, variableFont, weightWave, wordSwap } from './kinetic.js';
+export { scene3d } from './scene3d.js';
 export { textDirection } from './scripts.js';
 export * from './timeline.js';
 

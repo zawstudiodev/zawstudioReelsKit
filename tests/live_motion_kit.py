@@ -59,6 +59,16 @@ MOVE = """async (name) => {
 }"""
 
 
+VIEWS = """async () => {
+  const { viewAt } = await import('/src/reelskit/motion/runtime/scene3d.js');
+  return [
+    viewAt(2, { move: 'turntable', duration: 4, angle: 0 }),
+    viewAt(0, { move: 'push-in' }),
+    viewAt(9, { move: 'push-in' }),
+    viewAt(9, { move: 'orbit' }),
+  ];
+}"""
+
 RIVE_MISTAKES = """async () => {
   const { rive } = await import('/src/reelskit/motion/runtime/motion.js');
   const tries = [
@@ -169,6 +179,16 @@ class TimelineTests(unittest.TestCase):
         with easing_curves.library_page() as page:
             found = page.evaluate(TIMELINES)
             self.assertEqual(found, ["pause", [0, False], "pause", [1.5, False], "pause", 2500])
+
+
+class Scene3dTests(unittest.TestCase):
+    def test_the_moves_are_functions_of_time_and_end_at_the_front(self) -> None:
+        with easing_curves.library_page() as page:
+            turn, far, near, stopped = page.evaluate(VIEWS)
+            self.assertEqual(turn["spin"], 180)
+            self.assertGreater(far["away"], near["away"])
+            self.assertEqual(near["away"], 1)
+            self.assertEqual(stopped["around"], 0)
 
 
 class RiveTests(unittest.TestCase):

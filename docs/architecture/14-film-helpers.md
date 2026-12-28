@@ -258,3 +258,32 @@ createFilm({ duration: 4, always: [stars] });
 - Each worker plays the file from the start up to its own part, so a long film with a complex file takes longer to begin each part.
 - The kit does not contain the Rive runtime (MIT). Copy `canvas_advanced_single.mjs` from the npm package `@rive-app/canvas-advanced-single` (checked with 2.61.0) to `film/vendor/rive/` of the project.
 - Use only a `.riv` file that you have the right to use.
+
+## 3D models
+
+`scene3d(parent, options)` draws a glTF model on a canvas that fills `parent`, with three.js. It returns a function that takes the time and draws only then.
+
+```js
+const turn = scene3d(stand, { model: 'bottle.glb', move: 'orbit', at: 0.5, duration: 3 });
+createFilm({ duration: 5, always: [turn] });
+```
+
+| Option | Meaning |
+|---|---|
+| `model` | the path of a `.glb` or `.gltf` file. A `.glb` file holds everything in one file, so prefer it |
+| `move` | `turntable` turns the model at one speed, `push-in` comes closer, `orbit` goes around it and stops at the front |
+| `at`, `duration` | when the move starts and how long it takes, in seconds |
+| `turns` | the number of turns of `turntable` |
+| `angle` | the first angle in degrees. For `push-in` it is the angle that stays |
+| `camera` | `{ fov: 28, elevation: 12, margin: 1.15 }`. The distance comes from the size of the model |
+| `light` | `{ intensity: 1, azimuth: -35, elevation: 45, color: '#ffffff' }` of the main light |
+| `samples` | from 1 to 4, by default 2. The picture is drawn this many times larger in each direction, for clean edges |
+
+- The model stays in the canvas in every frame of the move. Leave the canvas inside the safe area.
+- Animations inside the file do not play. There are no shadows and no surroundings to mirror, so a mirror-like metal looks dark. Compressed models (Draco, KTX2) do not load.
+- The kit does not contain three.js (MIT). Copy `build/` and `examples/jsm/` of the npm package `three` (checked with 0.188.0) to `film/vendor/three/`, and add `"three": "./vendor/three/build/three.module.js"` to the import map of the page.
+- Two renders on one computer give the same frames. Another graphics card can give slightly other pixels.
+- Without a graphics card, the browser draws in software (SwiftShader). It works, but it is much slower: the 6 second example took about 3 minutes instead of less than one on one test computer. Set `samples: 1` for drafts.
+- Add a model to your assets with `reels assets add` and its license. Use only a model that you have the right to use.
+
+See [three-film](../../examples/three-film/brief.md).

@@ -33,6 +33,15 @@
       "tags": [
         "logo"
       ]
+    },
+    {
+      "id": "model-bottle",
+      "kind": "model",
+      "path": "models/bottle.glb",
+      "sha256": "98599f0e5f639e5a3d18b724a599ecbcdaa9b73d9c2c1e003cb4819904e9a1a8",
+      "license": "MIT (ZAWStudio Reels Kit)",
+      "source": "written by examples/three-film/make_model.py",
+      "tags": []
     }
   ]
 }
