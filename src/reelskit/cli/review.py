@@ -5,7 +5,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from reelskit.cli import checks, console, params, ratio
+from reelskit.cli import checks, console, history, params, ratio
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import review_page
 from reelskit.delivery.file_type import require_type
@@ -75,6 +75,7 @@ def _review(args: argparse.Namespace) -> int:
     if megabytes > REVIEW_PAGE_MEGABYTES:
         console.warning(f"the page is larger than {REVIEW_PAGE_MEGABYTES} MB, some mailboxes will refuse it")
     console.provide(film=film, file_size_mb=megabytes, width=width, height=height)
+    history.record("sheet_saved", project, type="page")
     console.success(f"saved the review page, {megabytes:.1f} MB, film {width} x {height}: {out}")
     console.show(f"Send the file yourself. Notes that come back are read with `reels notes {quoted(project)} FILE`.")
     return 0

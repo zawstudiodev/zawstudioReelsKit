@@ -13,7 +13,7 @@ flowchart LR
 
 | Command | Stage | Purpose |
 |---|---|---|
-| `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
+| `reels doctor` | start | checks Python, ffmpeg and its optional filters, the motion packages, Chromium and write access, and names the ready engines; [`--fix`](12-python-environment.md#installing-missing-parts) offers to install what is missing |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
 | `reels init <slug> --ask` | start | also asks [six questions](#a-brief-from-six-questions) and writes the answers to `brief.md` |
@@ -29,6 +29,10 @@ flowchart LR
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
 | `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
+| `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
+| `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
+| `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
+| `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -71,8 +75,8 @@ flowchart LR
 | `reels contrast <folder>` | review | measures [the contrast of each text](#contrast-on-the-real-picture) on the picture behind it, the exit code is 1 when a text is hard to read |
 | `reels info <file>` | review | shows the format, [tags and chapters](#title-language-and-chapters-in-the-film-file) and the source project of a film file |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
-| `reels skills list` | agents | shows the skills and header problems |
-| `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
+| `reels skills list` | agents | shows the skills, the folders that hold them and header problems |
+| `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/`; `--detect` does it for every [agent](04-agents.md) found |
 | `reels assets add <file> --license <name>` | assets | copies one file into `work/assets/` and writes its [entry](09-store-assets.md#adding-a-file) |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
@@ -84,6 +88,7 @@ flowchart LR
 | `reels blocks list` / `add` | assets | lists the [ready blocks](14-film-helpers.md#ready-blocks) of animated films and copies one into a project |
 | `reels shots <project>` | assets | compares the needs of a storyboard with the asset tags and writes a [shooting plan](14-film-helpers.md#shooting-plan) |
 | `reels credits <folder>` | publishing | writes the [credits](09-store-assets.md#credits-of-a-film) and licenses of the files that the film uses; stops when a license or its author is missing |
+| `reels approve <project> --note TEXT` | analytics | records in the local log that you approved the film, or with `--reject` that you did not |
 | `reels events --last N --project NAME` | analytics | shows the latest events, with `--project` only those of the project with this folder name |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
@@ -2447,3 +2452,47 @@ It answers from this list and from the names of the folders, so it starts neithe
 ## Events
 
 `render` writes `render_started` and `render_finished` or `render_failed`, and `check` writes `check_passed` or `check_failed`, to `work/analytics/events.jsonl`. See [06-analytics-events.md](06-analytics-events.md).
+
+## Moving a project
+
+`reels pack work/projects/my-film` writes `work/packs/my-film.reelpack.zip`. Before it writes, it lists every file with its size and asks; `--yes` answers. `--output` chooses another name.
+
+- **What goes in.** The files of the project without its results, its status and hidden files, the shared files that the film uses with their entries in the manifest, and the brand theme when the film uses it.
+- **What stays.** Files such as `.env`, cookies, keys, tokens, the event log, temporary files and backups. A file outside the project and `work/assets/` is named and left out.
+- **What changes in the copy.** The prompt of an AI-made asset is not sent: it is removed from the manifest entry and from the text of a PNG file. Other data inside a file, such as the place in a photo, stays.
+- **Licenses.** A file with no license, or with one that the kit does not know, is named before the question. This helps you decide and is not legal advice.
+
+`reels unpack my-film.reelpack.zip` on the other computer checks the whole pack first. It writes only below the project and `work/assets/`, and refuses paths that lead elsewhere, links, doubles and content that does not match its SHA-256. A file of yours that differs stays unless you answer yes or add `--overwrite`.
+
+A pack can hold code, such as `score.py` or the script of a page. It runs on your computer when you render, so unpack only a pack from a person you trust.
+
+## Cleaning a voice recording
+
+`reels voice-clean interview.wav` writes `interview-clean.wav` and keeps the original. A video (MP4, MOV, M4V, MKV) keeps its picture as it is and gets the cleaned sound. It works with the first sound track.
+
+The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction (`afftdn`), softer "s" sounds (`deesser`), a light compressor (`acompressor`) and a level that gives the voice the loudness it had. The command prints the noise in the pauses and the voice before and after. A recording with very quiet pauses gets no noise reduction.
+
+- `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
+- `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
+- Echo of a room is not reduced.
+
+## Watching on a phone
+
+`reels share-local work/projects/my-film --lan` serves the newest film of the project and shows a QR code. Scan it with a phone in the same network.
+
+- **Only on request.** Without `--lan` nothing is opened. The port is closed after 15 minutes (`--minutes`, at most 120) or with Ctrl+C.
+- **Only one file.** The server answers for one random address and for nothing else. It never takes a file name from a request.
+- **Only the home network.** It listens on one address such as `192.168.x.x`, not on all of them. With several networks, for example a VPN, choose with `--address`.
+- **The risk.** The connection is not encrypted, so anyone who can see the traffic of the network can see the address and the film. Do not use it in a public Wi-Fi.
+
+A firewall may ask whether Python may accept connections. Allow it for private networks only.
+
+## Results of published films
+
+`reels results import stats.csv` reads a CSV file that a platform exported. The columns can be separated by commas, semicolons or tabs. It needs the views and the title or the link of each video, and reads the average watch time and the shares when the file has them. It knows common English headers. `--column views=Seen` names another header; the names are `title`, `link`, `views`, `watch` and `shares`. The platform comes from the link, or from `--platform`.
+
+A video belongs to a project when its title is the name of the project folder in `work/projects`. When only a similar name exists, the command asks. `--match "Title or link=project"` answers without a question. A later import keeps the answer and replaces the numbers of the same video.
+
+`reels results` shows the views, the average watch time and the shares next to the length of the film, the time of its first text, the number of scenes and the tempo from `data/beats.json`. These facts come from the files of the project as they are now, so they can differ from the published film. A part that the files do not say shows as `-`; an animated film has no scene count or text time. The report never names a cause, and it says when fewer than 10 films have results.
+
+The numbers stay in `work/analytics/results.json`, which git ignores. Nothing is sent anywhere.

@@ -121,7 +121,7 @@ reels render examples/animated-film
 
 | Command | What it does |
 |---|---|
-| `reels doctor` | checks what your computer needs to render films |
+| `reels doctor` | checks what your computer needs to render films, `--fix` offers to install it after a yes |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
 | `reels search <text>` | finds a text in the captions of all your projects |
@@ -168,13 +168,19 @@ reels render examples/animated-film
 | `reels review <project>` | saves a page with the film for the notes of your client |
 | `reels notes <project>` | shows the notes that came back |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
-| `reels skills list` | lists the agent skills |
-| `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |
+| `reels skills list` | lists the agent skills and where each is installed |
+| `reels skills sync --agent claude-code` | copies the skills for Claude Code (other [agents](docs/architecture/04-agents.md) read them directly); `--detect` finds the installed ones |
 | `reels assets add <file> --license <name>` | adds one shared file with its license |
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
+| `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
+| `reels share-local PROJECT --lan` | shows the newest film on a phone in the same network |
+| `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
+| `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |
+| `reels unpack FILE` | restores a pack and checks every path and checksum first |
+| `reels approve <project>` | records your approval or rejection of a film in the local log |
 | `reels events` | shows the latest local events, of one project with `--project` |
 | `reels webhook serve` | starts the local webhook receiver |
 | `reels ci` | runs all project checks |

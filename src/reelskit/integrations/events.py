@@ -20,7 +20,13 @@ KNOWN_EVENTS = frozenset(
         "render_failed",
         "loudness_measured",
         "webhook_received",
-        "publish_requested",
+        "assets_added",
+        "captions_saved",
+        "cover_saved",
+        "sheet_saved",
+        "export_finished",
+        "project_approved",
+        "project_rejected",
     }
 )
 SENSITIVE_PARTS = ("mail", "phone", "token", "password", "secret", "address")

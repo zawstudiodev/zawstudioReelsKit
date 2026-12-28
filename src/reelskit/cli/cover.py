@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from reelskit.cli import checks, console, json_data, params, ratio, safe_area
+from reelskit.cli import checks, console, history, json_data, params, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import cover_compare, cover_suggestions, stills
 from reelskit.delivery.file_type import refuse_folder, require_type
@@ -263,6 +263,7 @@ def _cover(args: argparse.Namespace) -> int:
             texts = _checked(path, [second], settings, params.given(args))[0]
             if cut := cover_compare.cut_by_grid(texts or [], settings.ratio):
                 console.warning(f"at {second:g} s, {', '.join(cut)} falls outside the 3:4 profile grid")
+    history.record("cover_saved", project)
     if args.platform:
         _warn_about_covered(path, second, settings, params.given(args))
     return 0

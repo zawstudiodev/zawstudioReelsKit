@@ -34,3 +34,18 @@ A build with the `whisper` filter can also find the words of a recording, see [C
 
 - Do not lower the Python version in `pyproject.toml` or the workflows.
 - Justify every new core dependency in the pull request. Prefer the standard library.
+
+## Installing missing parts
+
+`reels doctor` marks every optional part as `ready` or `missing` and says what a missing part would allow.
+`reels doctor --fix` offers to install what the kit knows how to install:
+
+| Part | Command |
+|---|---|
+| ffmpeg | `winget install --exact --id Gyan.FFmpeg`, `brew install ffmpeg-full` with `brew link`, or `sudo apt-get install ffmpeg` |
+| Chromium | `python -m playwright install chromium`, when the `playwright` package is installed |
+
+Every command is printed first and runs only after you answer `y`. There is no option that answers for you, so with
+`--json`, `--quiet` or without a terminal nothing is installed. A failed command stops the steps of that part and is
+reported; the kit runs nothing else to repair or undo it. Python and Python packages are only named, never installed.
+On Linux a build of ffmpeg cannot gain filters, so for a missing optional filter the kit offers nothing.

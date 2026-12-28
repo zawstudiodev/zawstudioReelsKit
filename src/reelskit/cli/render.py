@@ -11,8 +11,10 @@ from pathlib import Path
 from reelskit import progress
 from reelskit.cli import (
     animations,
+    auto_quality,
     checks,
     console,
+    history,
     interface,
     json_data,
     notify,
@@ -405,7 +407,11 @@ def run(args: argparse.Namespace) -> int:
     if args.max_size is not None and _is_preview(args):
         raise ValueError("--max-size fits only the whole film, remove --from and --to")
     require_type(out, ".mp4")
-    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform, args.codec))
+    auto = args.quality == auto_quality.AUTO
+    if auto and _is_preview(args):
+        raise ValueError("--quality auto chooses for the whole film, remove --from and --to")
+    quality = "standard" if auto else args.quality
+    settings = resolve(project, Choice(args.fps, args.size, quality, args.ratio, args.platform, args.codec))
     off_target = [] if _is_preview(args) else target_notes(project)
     for problem in (*settings.footage_warnings, *cut_freshness.notes(project), *off_target):
         console.warning(problem)
@@ -416,7 +422,12 @@ def run(args: argparse.Namespace) -> int:
     conflicts += codec_conflicts(settings.platform, settings.quality.codec)
     for conflict in settings.platform.conflicts(settings.size) + conflicts:
         print(f"Note: {conflict}.")
+    spent = 0.0
+    if auto:
+        settings, spent = auto_quality.choose(args, path, settings)
+    started = time.monotonic()
     loudness = make_film(args, path, out, settings)
+    auto_quality.report_time(spent, time.monotonic() - started)
     if _is_preview(args):
         print("Note: file size, picture and loudness are checked only for the whole film.")
         code = 0
@@ -555,6 +566,7 @@ def _frames(args: argparse.Namespace) -> int:
         return _save_series(args, path, _sheet_name(args, path))
     explain_zones(args, path)
     save_sheet(args, path)
+    history.record("sheet_saved", args.project_dir, type="frames")
     return 0
 
 
@@ -569,7 +581,7 @@ def _size_limit(text: str) -> int:
         raise argparse.ArgumentTypeError(str(error)) from error
 
 
-def add_settings(parser: argparse.ArgumentParser) -> None:
+def add_settings(parser: argparse.ArgumentParser, extra_qualities: tuple[str, ...] = ()) -> None:
     """Add the options that decide how a whole film is rendered."""
     parser.add_argument(
         "--provider", choices=tuple(PROVIDERS), help="engine for film.json only (default: the one set in the file)"
@@ -577,7 +589,8 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--fps", type=int, choices=FRAME_RATES, help="frame rate (default: project or recommendation)")
     parser.add_argument("--size", choices=tuple(SIZES), help="output size (default: project or recommendation)")
     ratio.add_option(parser)
-    parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
+    qualities = (*QUALITIES, *extra_qualities)
+    parser.add_argument("--quality", choices=qualities, help="encoder effort and motion blur density")
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
@@ -605,7 +618,7 @@ def add_sheet_options(parser: argparse.ArgumentParser, series: bool = False) -> 
 def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
-    add_settings(render)
+    add_settings(render, (auto_quality.AUTO,))
     render.add_argument("--codec", choices=CODECS, help="video format (default: codec in reel.json, or h264)")
     render.add_argument("--out", type=Path, help="output MP4 file")
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")

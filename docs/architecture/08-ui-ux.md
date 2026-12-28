@@ -313,6 +313,47 @@ A new command needs no code for this, because every message that it prints with 
 | `clean.deleted` | `deleted 2 folders, 260.4 MB` |
 | `clean.failed` | `cannot delete work/projects/my-film/out/.reels-1a2b3c4d: Permission denied` |
 | `clean.folder_missing` | `no such folder: Videos` |
+| `pack.saved` | `saved the pack: work/packs/my-film.reelpack.zip` |
+| `pack.nothing` | `nothing was packed` |
+| `pack.left_out` | `left out work/projects/my-film/cookies.txt: it can hold a password or a key` |
+| `pack.license` | `work/assets/music/a.mp3: no license is noted, check that you may give this file to another person.` |
+| `pack.only_projects` | `my-film cannot be packed, only a project in work/projects can` |
+| `pack.exists` | `work/packs/my-film.reelpack.zip already exists, choose another name with --output` |
+| `pack.code` | `a pack can hold code, such as score.py or the script of a page, that runs on your computer when the film is rendered. Unpack only a pack from a person you trust` |
+| `pack.code_files` | `this pack holds code in work/projects/my-film/film/film.js` |
+| `pack.differs` | `work/projects/my-film/brief.md is already here with other content` |
+| `pack.kept` | `kept your 1 files that differ, add --overwrite to replace them` |
+| `pack.unpacked` | `unpacked 8 files of work/projects/my-film` |
+| `pack.next` | `next, run reels check work/projects/my-film` |
+| `pack.unsafe` | `the pack is not safe or is damaged, so nothing was unpacked. there is no pack.json` |
+| `voice.saved` | `the cleaned recording is in interview-clean.wav` |
+| `voice.clean` | `The recording is already clean, so no noise was reduced.` |
+| `voice.noise` | `noise in pauses: -45.2 dB before, -58.6 dB after` |
+| `voice.level` | `voice: -21.9 dB before, -22.0 dB after` |
+| `voice.exists` | `interview-clean.wav already exists, choose another name with --out` |
+| `voice.model_name` | `rename the model my model.rnnn, only letters, digits, dots and - can be in its name` |
+| `voice.short` | `the recording is too short to measure` |
+| `share.warning` | `until the server stops, everybody in your network who has the address can watch the film, and the connection is not encrypted. Use it only in a network that you trust` |
+| `share.flag` | `this opens your computer to the network, so add --lan to say that you want it` |
+| `share.json` | `share-local shows a code to scan, so it cannot run with --json or --quiet` |
+| `share.address` | `found no address in a home network, connect to one or give its address with --address` |
+| `share.no_film` | `there is no film in work/projects/my-film/out, render one first` |
+| `share.stopped` | `the server stopped` |
+| `results.no_work` | `there is no work folder here, run reels in the folder of your workspace` |
+| `results.column_form` | `--column takes NAME=HEADER, where NAME is one of: title, link, views, watch, shares` |
+| `results.column_unknown` | `--column shares=Nope names a column that stats.csv does not have` |
+| `results.no_views` | `found no column with the views in stats.csv, name it with --column views=HEADER` |
+| `results.no_name` | `found no column with the title or the link in stats.csv, name one with --column title=HEADER` |
+| `results.number` | `row 3 of stats.csv: 'many' is not a number of views` |
+| `results.empty` | `there is no video in stats.csv` |
+| `results.match_form` | `--match a=nothing must be TITLE=PROJECT or LINK=PROJECT with a project in work/projects` |
+| `results.match_video` | `--match b=my-film names a video that is not in the file` |
+| `results.imported` | `imported 4 videos, 3 with a project` |
+| `quality.preview` | `--quality auto chooses for the whole film, remove --from and --to` |
+| `quality.unmeasured` | `this ffmpeg has no xpsnr filter, so the film is rendered with standard quality` |
+| `quality.chosen` | `quality auto: CRF 22, XPSNR 41.2 dB, weakest frame 37.0 dB at 6.4 s` |
+| `quality.below_target` | `quality auto: CRF 12, XPSNR 38.0 dB, weakest frame 36.0 dB at 6.3 s, below the target of 40 dB even at the highest quality` |
+| `quality.no_frames` | `ffmpeg measured no frame with xpsnr` |
 | `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |
@@ -716,6 +757,8 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.usage_unclear` | `cannot read work/projects/my-film/film/score.py (Permission denied), so the assets that it uses can look unused` |
 | `assets.projects_folder` | `cannot find the folder films, give the folder that holds the projects` |
 | `assets.nothing_deleted` | `Nothing was deleted. Look at a file before you delete it: a film that is packed, in another folder (--projects-root) or on another computer can still use it.` |
+| `assets.noted` | `noted tool, prompt of photo-sea` |
+| `assets.nothing_noted` | `0 entries have the id 'sea' in manifest.json, so nothing was noted` |
 | `credits.listed` | `media and font files in the film: 4. This is help and not legal advice` |
 | `credits.no_files` | `no file that this film names was found. Run the command in the folder where these paths start, or write the credits by hand` |
 | `credits.file_not_found` | `film/index.html: cannot find 'shop.mp4'. If the film uses such a file, add its credit by hand` |
@@ -726,6 +769,7 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |
+| `skills.none_found` | `found no agent on this computer, name one with --agent` |
 | `skills.no_repository` | `reels skills list needs a clone of the repository, and there is no .agents/skills with src/reelskit in this folder or a folder above it` |
 | `skills.no_folder` | `missing folder .agents/skills` |
 | `skills.header` | `reel-brief: the file must start with a --- header` |
@@ -733,6 +777,9 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.no_description` | `reel-brief: missing description` |
 | `skills.damaged_record` | `.reels-sync.json is damaged, delete it and sync again: Expecting value: line 1 column 1 (char 0)` |
 | `skills.own_folder` | `reel-brief was not created by a sync, rename or remove it first` |
+| `events.approval` | `recorded: my-film is approved. Nothing was published` |
+| `events.note_long` | `the note is too long, it can have 200 characters` |
+| `events.not_written` | `the step is not in the log: cannot write work/analytics/events.jsonl: Permission denied` |
 | `events.damaged` | `work/analytics/events.jsonl, line 3: not a complete event, skipped` |
 | `webhook.listening` | `listening on http://127.0.0.1:8787 (Ctrl+C to stop)` |
 | `webhook.not_local` | `the receiver only binds to 127.0.0.1, ::1; use a proxy for external access` |
@@ -765,6 +812,9 @@ A new command needs no code for this, because every message that it prints with 
 | `timeline.note` | `timeline: no stems, so the sound is one track. `reels render --stems` saves them` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
+| `doctor.filter` | `zscale: ready, ffmpeg has the zscale filter` |
+| `doctor.installed` | `chromium: installed` |
+| `doctor.install_failed` | `ffmpeg: cannot install it, because winget is not on this computer` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |

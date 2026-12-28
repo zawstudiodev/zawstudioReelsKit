@@ -96,7 +96,7 @@ class CheckTests(RatioCase):
             main(["check", "reel", "--ratio", "1:1"])
             record.assert_not_called()
             main(["check", "reel", "--ratio", "all"])
-            record.assert_called_once_with(self.project, [])
+            record.assert_called_once_with(self.project, [], 0)
 
     def test_json_has_the_free_area_of_every_shape(self) -> None:
         self.write_film()

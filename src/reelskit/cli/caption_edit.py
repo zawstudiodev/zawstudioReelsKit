@@ -5,7 +5,7 @@ import math
 from dataclasses import replace
 from pathlib import Path
 
-from reelskit.cli import console
+from reelskit.cli import console, history
 from reelskit.project import caption_edit, caption_snap
 from reelskit.project.captions import load
 from reelskit.project.config import caption_notes, film_length
@@ -131,6 +131,7 @@ def run(args: argparse.Namespace, target: Path) -> int:
         return console.report([], f"{change}, only shown and not saved")
     backup = caption_edit.save(target, document, result.parts)
     console.wrote(backup)
+    history.record("captions_saved", args.project_dir, count=after)
     return console.report([], f"{change} in {target}, the old version is in {backup.name}")
 
 

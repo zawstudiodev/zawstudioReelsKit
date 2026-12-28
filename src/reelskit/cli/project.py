@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import doctor
-from reelskit.cli import console, json_data, json_output, params, platforms, quiet, ratio, safe_area
+from reelskit.cli import console, history, json_data, json_output, params, platforms, quiet, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
@@ -87,6 +87,7 @@ def _from_script(args: argparse.Namespace) -> int:
         workspace.prepare(Path.cwd())
     target = from_script(args.from_script, Path.cwd(), root or workspace.PROJECTS, slug, args.content, platform)
     console.success(f"project created: {target}")
+    history.record("project_created", target)
     platforms.explain(target_platform(read_json(target / "data" / "reel.json")))
     scenes = read_json(target / "data" / "film.json")
     size = f"{len(scenes['scenes'])} scenes, {scenes['duration_s']:g} s"
@@ -102,6 +103,7 @@ def _from_photos(args: argparse.Namespace) -> int:
         workspace.prepare(Path.cwd())
     made = from_photos(args.from_photos, root or workspace.PROJECTS, slug, args.content, platform)
     console.success(f"project created: {made.project}")
+    history.record("project_created", made.project)
     platforms.explain(target_platform(read_json(made.project / "data" / "reel.json")))
     if made.left_out:
         console.warning(f"left out, the film cannot show these files: {', '.join(made.left_out)}")
@@ -165,6 +167,7 @@ def _init(args: argparse.Namespace) -> int:
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
+    history.record("project_created", target)
     platform = target_platform(read_json(target / "data" / "reel.json"))
     platforms.explain(platform)
     for conflict in film_conflicts(platform, VERTICAL, film_length(target)):
@@ -211,6 +214,7 @@ def _copy(args: argparse.Namespace) -> int:
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
+    history.record("project_created", target)
     return 0
 
 
@@ -241,6 +245,7 @@ def examine(args: argparse.Namespace) -> ratio.Found:
     elif not problems:
         safe_area.name_unchecked(project, ratios)
     console.provide(**json_data.checked_project(project, ratios, problems, notes, target))
+    args.warning_count = len(notes)
     return found
 
 
@@ -248,7 +253,7 @@ def save_result(args: argparse.Namespace, found: ratio.Found) -> None:
     """Remember the check for ``reels list``, but only when it was about the usual film."""
     own, project = next(iter(found)), args.project_dir
     if not params.given(args) and not ratio.is_other(project, own):
-        record_check(project, found[own])
+        record_check(project, found[own], getattr(args, "warning_count", 0))
 
 
 def conclude(args: argparse.Namespace, found: ratio.Found) -> int:

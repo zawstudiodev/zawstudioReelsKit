@@ -444,7 +444,7 @@ class OrderTests(OverviewTestCase):
 
 class RecordTests(OverviewTestCase):
     def events(self) -> list[dict[str, Any]]:
-        return EventLog(workspace.EVENTS).read()
+        return [event for event in EventLog(workspace.EVENTS).read() if event["event"] != "project_created"]
 
     def test_a_check_is_recorded_for_the_list(self) -> None:
         self.run_list("check", "work/projects/reel")

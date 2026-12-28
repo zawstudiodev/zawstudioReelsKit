@@ -103,13 +103,15 @@ def _key(name: str) -> str:
     return os.path.normcase(unicodedata.normalize("NFC", name))
 
 
-def record_check(project: Path, problems: Sequence[str]) -> None:
+def record_check(project: Path, problems: Sequence[str], warnings: int | None = None) -> None:
     """Write the result of a check to the event log. A folder that does not exist is no project."""
     if not project.is_dir():
         return
     properties: dict[str, str | int | float | bool] = {"folder": path_from_run_folder(project)}
     if problems:
         properties["problems"] = len(problems)
+    if warnings:
+        properties["warnings"] = warnings
     name = "check_failed" if problems else "check_passed"
     event = Event(name, Path(os.path.abspath(project)).name, properties)
     EventLog(Path.cwd() / workspace.EVENTS).append(event)

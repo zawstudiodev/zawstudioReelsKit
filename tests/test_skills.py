@@ -5,9 +5,10 @@ import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from reelskit.agents.skills import SKILLS_DIR, discover, parse_frontmatter
-from reelskit.agents.sync import RECORD_NAME, sync
+from reelskit.agents.sync import RECORD_NAME, copy_state, detect, sync
 from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
 from support import ROOT, touch
 
@@ -151,6 +152,25 @@ class SyncTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "damaged"):
             sync("claude-code", self.root)
         self.assertTrue(outside.is_file())
+
+    def test_agents_that_read_the_source_need_no_copy(self) -> None:
+        for agent in ("gemini-cli", "github-copilot", "opencode", "windsurf"):
+            self.assertEqual(sync(agent, self.root), ([], []))
+        self.assertFalse(self.target.exists())
+
+    def test_agents_are_found_by_their_command_or_settings_folder(self) -> None:
+        home = self.root / "home"
+        (home / ".config" / "opencode").mkdir(parents=True)
+        with mock.patch("shutil.which", side_effect=lambda name: name if name == "claude" else None):
+            self.assertEqual(detect(home), ["claude-code", "opencode"])
+
+    def test_the_folders_of_a_skill_show_an_old_copy(self) -> None:
+        skill = discover(self.root)[0][0]
+        self.assertEqual(copy_state(skill, self.root), [".agents/skills"])
+        sync("claude-code", self.root)
+        self.assertEqual(copy_state(skill, self.root), [".agents/skills", ".claude/skills"])
+        touch(self.target / "demo" / "SKILL.md", b"other")
+        self.assertEqual(copy_state(skill, self.root), [".agents/skills", ".claude/skills (old)"])
 
     def test_unknown_agent_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
