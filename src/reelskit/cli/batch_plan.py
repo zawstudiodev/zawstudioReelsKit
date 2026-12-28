@@ -87,7 +87,8 @@ class Source:
         chosen, spec = self.settings, self.spec(NOTHING)
         samples = spec.samples if isinstance(spec, motion.MotionSpec) else None
         size, provider = asdict(chosen.size), self.args.provider
-        return [chosen.fps, size, chosen.quality.name, samples, chosen.platform.name, provider]
+        clean = ["no metadata"] if self.args.no_metadata else []
+        return [chosen.fps, size, chosen.quality.name, samples, chosen.platform.name, provider, *clean]
 
 
 def load(args: argparse.Namespace, platform: str | None = None) -> Source:

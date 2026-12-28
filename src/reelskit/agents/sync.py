@@ -13,6 +13,7 @@ RECORD_NAME = ".reels-sync.json"
 TARGETS: dict[str, Path | None] = {
     "codex": None,
     "claude-code": Path(".claude") / "skills",
+    "cursor": None,
     "gemini-cli": None,
     "github-copilot": None,
     "opencode": None,
@@ -21,6 +22,7 @@ TARGETS: dict[str, Path | None] = {
 SIGNS: dict[str, tuple[str, str]] = {
     "codex": ("codex", ".codex"),
     "claude-code": ("claude", ".claude"),
+    "cursor": ("cursor", ".cursor"),
     "gemini-cli": ("gemini", ".gemini"),
     "github-copilot": ("copilot", ".copilot"),
     "opencode": ("opencode", ".config/opencode"),

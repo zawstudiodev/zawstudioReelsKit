@@ -18,7 +18,7 @@ from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
-from reelskit.project import expiry, overview, templates, workspace
+from reelskit.project import expiry, language, overview, templates, workspace
 from reelskit.project.brief import QUESTIONS, answer, load_answers
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.duplicate import copy_project
@@ -185,7 +185,7 @@ def _problems_of(project: Path) -> list[str]:
 
 def _check_all(args: argparse.Namespace) -> int:
     """Check every project of ``work/projects``. One broken project does not stop the others."""
-    if args.deep or args.beats or args.ratio or params.given(args):
+    if args.deep or args.beats or args.ratio or args.language or params.given(args):
         raise ValueError("--all cannot be used with other options of `reels check`, check that project alone")
     home = workspace.PROJECTS
     found = home.iterdir() if home.is_dir() else []
@@ -265,9 +265,25 @@ def conclude(args: argparse.Namespace, found: ratio.Found) -> int:
 def _check(args: argparse.Namespace) -> int:
     if args.all:
         return _check_all(args)
+    if args.language:
+        return _check_languages(args)
     found = examine(args)
     save_result(args, found)
     return conclude(args, found)
+
+
+def _check_languages(args: argparse.Namespace) -> int:
+    """Check the film once for each language, so that a longer text of one of them is found."""
+    data = args.project_dir / "data"
+    codes = language.available(data) if args.language == ratio.ALL else [args.language]
+    if not codes:
+        raise ValueError(f"there is no texts.<language>.json or captions.<language>.json in {data}")
+    problems: list[str] = []
+    for code in codes:
+        with language.chosen(code):
+            found = language.missing(data, code) or ratio.messages(examine(args))
+        problems += [f"{code}: {problem}" for problem in found]
+    return console.report(problems, f"configuration and margins are valid for {', '.join(codes)}")
 
 
 def register(commands: Commands) -> None:
@@ -303,6 +319,7 @@ def register(commands: Commands) -> None:
     check.add_argument("--deep", action="store_true", help="also look for text outside the safe area of motion.json")
     choices = (*RATIOS, ratio.ALL)
     check.add_argument("--ratio", choices=choices, help="shape to check, or all of them (default: format in reel.json)")
+    check.add_argument("--language", metavar="CODE", help="check the texts of one language, or of all of them")
     check.add_argument("--beats", action="store_true", help="show how far the scene changes are from the beats")
     params.add_options(check)
     check.set_defaults(handler=_check)

@@ -34,7 +34,7 @@
 - A review page on which your client writes notes
 - Saved versions of a film, and credits with licenses
 - Optional rendering of [HyperFrames](docs/architecture/03-providers.md#hyperframes-optional-tested) projects
-- 19 [agent skills](docs/skills.md) for Codex and Claude Code
+- 20 [agent skills](docs/skills.md) for Codex and Claude Code
 - JSON output of every command, signed webhooks and a local event log
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
@@ -178,6 +178,11 @@ reels render examples/animated-film
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
 | `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
 | `reels share-local PROJECT --lan` | shows the newest film on a phone in the same network |
+| `reels render <project> --language en` | makes one film in several languages |
+| `reels describe <project>` | makes a second version of a film with audio description |
+| `reels import figma <link>` | turns a Figma frame, or a frame saved as SVG, into an animated film with layers |
+| `reels spell <project>` | finds spelling and typing mistakes in texts, captions and the post text |
+| `reels qr TEXT --out FILE` | makes a QR code without an online service, or an ending scene with it |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
 | `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |
 | `reels unpack FILE` | restores a pack and checks every path and checksum first |

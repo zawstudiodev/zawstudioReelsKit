@@ -1,0 +1,1 @@
+`reels render --language` and `reels check --language` make and check one film in several languages from `data/texts.<language>.json` and `data/captions.<language>.json`, and `--second-language` shows the texts of two languages at once.

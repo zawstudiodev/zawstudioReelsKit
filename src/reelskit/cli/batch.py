@@ -286,6 +286,7 @@ def register(commands: Commands) -> None:
     batch.add_argument("--name", metavar="COLUMN", help=f"column with the names of the films (default: {NAME_COLUMN})")
     batch.add_argument("--rows", type=_row_list, metavar="LIST", help="only these rows of the table, such as 2,5-8")
     render.add_settings(batch)
+    render.add_metadata_option(batch)
     names = ", ".join(name for name, platform in PLATFORMS.items() if not platform.covers)
     batch.add_argument(
         "--platform",

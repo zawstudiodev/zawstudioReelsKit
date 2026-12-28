@@ -115,7 +115,9 @@
       "sound": "built-in sound at its start, default 'success', '' for none",
       "heading": "large text",
       "action": "address or words on the button",
-      "text": "smaller text"
+      "text": "smaller text",
+      "logo": "address of a logo picture, default none",
+      "qr": "address of a QR code picture from reels qr, default none"
     }
   }
 }
