@@ -186,6 +186,7 @@ export { clip } from './clip.js';
 export { compare } from './compare.js';
 export { along, draw, morph, svgFile } from './draw.js';
 export { look } from './look.js';
+export { photo, photoView } from './photo.js';
 export { glow, meshGradient, surface } from './surface.js';
 export { device } from './device.js';
 export { lottie } from './lottie.js';

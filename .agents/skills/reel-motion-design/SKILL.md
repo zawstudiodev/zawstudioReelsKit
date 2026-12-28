@@ -54,6 +54,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `surface(node, 'glass')`, `meshGradient(parent, colors)`, `glow(node, color)` | modern backgrounds and light |
    | `look(stage, { grain, leak, vignette, halation })` | a film finish under the captions and the logo. Grain makes large files |
    | `draw`, `morph`, `along`, `svgFile` | a logo that draws itself, icons that change, movement along a line |
+   | `photo(parent, file, { move, focus })` | a slow zoom or pan of a photo |
 
    `docs/architecture/14-film-helpers.md` shows the options of each.
 

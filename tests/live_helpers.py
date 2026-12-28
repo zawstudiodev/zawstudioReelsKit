@@ -31,7 +31,7 @@ const steps = ['en', 'pl'].flatMap((lang) =>
 createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: (t) => steps.forEach((step) => step(t)) }] });
 """
 PATHS = """async () => {
-  const { draw, morph } = await import('/@reelskit/motion.js');
+  const { draw, morph, photoView } = await import('/@reelskit/motion.js');
   document.body.innerHTML = '<svg><path id="a" d="M0 0H90V90H0Z M30 30H60V60H30Z"/>'
     + '<path id="b" d="M45 0L90 90H0Z M45 40L60 70H30Z"/></svg>';
   const [a, b] = ['a', 'b'].map((id) => document.getElementById(id));
@@ -42,9 +42,19 @@ PATHS = """async () => {
   draw(a, 0);
   const hidden = a.style.strokeOpacity;
   draw(a, 1);
-
-
-  return { ends, parts, hidden, shown: a.style.strokeOpacity };
+  const outside = [];
+  for (const move of ['push', 'pull', 'left', 'right', 'up', 'down']) {
+    for (let step = 0; step <= 20; step += 1) {
+      for (const focus of [[0, 0], [1, 1], [0.5, 0.35]]) {
+        const view = photoView(step / 20, { move, zoom: 1.6, focus, image: 1.5, box: 0.5625 });
+        const inside = (value, start, size) => value >= start - 1e-9 && value <= start + size + 1e-9;
+        if (!inside(focus[0], view.x, view.width) || !inside(focus[1], view.y, view.height)) {
+          outside.push([move, step, focus]);
+        }
+      }
+    }
+  }
+  return { ends, parts, hidden, shown: a.style.strokeOpacity, outside };
 }"""
 
 
@@ -96,9 +106,9 @@ class HelperTests(LiveTestCase):
         self.assertIn("source", output)
         self.assertIn("[WARN]", output)
 
-    def test_paths_draw_and_morph(self) -> None:
+    def test_paths_and_photo_moves(self) -> None:
         result = self.open_film(EFFECTS).evaluate(PATHS)
-        self.assertEqual(result, {"ends": [True, True], "parts": 2, "hidden": "0", "shown": ""})
+        self.assertEqual(result, {"ends": [True, True], "parts": 2, "hidden": "0", "shown": "", "outside": []})
 
 
 class CatalogueTests(LiveTestCase):

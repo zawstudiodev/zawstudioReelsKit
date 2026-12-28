@@ -102,6 +102,16 @@ const update = (t) => {
 
 `draw(node, p, { start, end })` draws the stroke of a shape, or of all shapes inside a node. `morph(from, to, p)` takes path elements or the texts of their `d`, and returns the exact shapes at `0` and `1`. Both shapes need the same number of parts, so holes stay holes. `along(path, node, p, { rotate })` moves an element along a path. `svgFile` loads a file of the project without its scripts, and `find(id)` returns one of its elements. See the [logo example](../../examples/logo-draw/).
 
+## Photos in motion
+
+```js
+import { photo } from 'motion';
+
+const move = photo(root, 'portrait.jpg', { move: 'push', focus: [0.5, 0.35], depth: 'portrait-depth.png', duration: 4 });
+```
+
+`move` is `push`, `pull`, `left`, `right`, `up` or `down`, `zoom` goes from 1 to 3 (default 1.15) and `focus` is a point of the picture that stays in the frame during the whole move. The optional `depth` picture is gray, where white is near and moves more. `seed` changes the small natural drift. The picture is drawn with WebGL between its pixels, so slow moves have no steps. A `[WARN]` names a picture that is too small and would look soft.
+
 ## Render cost
 
 Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A frame with motion blur takes several samples. Compare the values with each other, another computer gives other numbers.
