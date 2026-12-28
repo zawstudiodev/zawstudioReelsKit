@@ -678,6 +678,8 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.usage_unclear` | `cannot read work/projects/my-film/film/score.py (Permission denied), so the assets that it uses can look unused` |
 | `assets.projects_folder` | `cannot find the folder films, give the folder that holds the projects` |
 | `assets.nothing_deleted` | `Nothing was deleted. Look at a file before you delete it: a film that is packed, in another folder (--projects-root) or on another computer can still use it.` |
+| `assets.noted` | `noted tool, prompt of photo-sea` |
+| `assets.nothing_noted` | `0 entries have the id 'sea' in manifest.json, so nothing was noted` |
 | `credits.listed` | `media and font files in the film: 4. This is help and not legal advice` |
 | `credits.no_files` | `no file that this film names was found. Run the command in the folder where these paths start, or write the credits by hand` |
 | `credits.file_not_found` | `film/index.html: cannot find 'shop.mp4'. If the film uses such a file, add its credit by hand` |

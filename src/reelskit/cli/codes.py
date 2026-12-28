@@ -1024,6 +1024,8 @@ CATALOGUE = (
         ),
     ),
     ("assets.nothing_deleted", r"^Nothing was deleted\. Look at a file before you delete it: "),
+    ("assets.noted", r"^noted (tool|model|prompt|seed|created|terms)(, \w+)* of .+$"),
+    ("assets.nothing_noted", r"(^nothing to note, add at least one of --tool.*|, so nothing was noted)$"),
     ("credits.listed", r"^media and font files in the film: \d+\. This is help and not legal advice$"),
     ("credits.no_files", r"^no file that this film names was found\. "),
     ("credits.file_not_found", r": cannot find '.*'\. If the film uses such a file, add its credit by hand$"),

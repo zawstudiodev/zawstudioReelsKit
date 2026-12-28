@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
+from reelskit.project import origin
 from reelskit.project.assets import MANIFEST_NAME, AssetRecord, find_record, sha256_file
 from reelskit.project.licenses import LICENSES, OWN_WORK, License, read_license
 from reelskit.project.workspace import ASSETS
@@ -25,6 +26,7 @@ class Credit:
     kind: str = ""
     author: str = ""
     source: str = ""
+    ai: str = ""
 
 
 class Review(NamedTuple):
@@ -52,6 +54,7 @@ def _credit(file: Path, record: AssetRecord) -> Credit:
         kind=record.kind,
         author=_one_line(record.extra.get("author")),
         source=_one_line(record.source),
+        ai=origin.made_by_ai(record.extra),
     )
 
 
@@ -172,6 +175,7 @@ def _item(number: int, credit: Credit) -> str:
         f"Author: {credit.author}" if credit.author else "",
         f"Source: {credit.source}" if credit.source else "",
         ", ".join(filter(None, (f"License: {credit.license.name}", credit.license.link))),
+        f"Made with AI: {credit.ai}" if credit.ai else "",
     ]
     return "\n   ".join(filter(None, lines))
 
