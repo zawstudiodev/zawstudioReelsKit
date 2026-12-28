@@ -3,9 +3,9 @@ import io
 import sys
 import tempfile
 import unittest
+import unittest.mock as mock
 from datetime import date
 from pathlib import Path
-from unittest import mock
 
 from support import ROOT, load_script, touch
 

@@ -1,8 +1,8 @@
 import subprocess
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.resize import build_command, resize

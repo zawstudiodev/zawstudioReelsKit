@@ -8,6 +8,7 @@ from reelskit import __version__, defaults
 from reelskit.cli import (
     agents,
     assets,
+    audio,
     batch,
     beats,
     captions,
@@ -27,10 +28,13 @@ from reelskit.cli import (
     preview_image,
     project,
     quality,
+    quiet,
     render,
     review,
     schema,
+    search,
     sfx,
+    status,
     theme,
     versions,
     watch,
@@ -43,6 +47,8 @@ COMMAND_GROUPS = (
     project,
     schema,
     overview,
+    search,
+    status,
     clean,
     config,
     delivery,
@@ -58,6 +64,7 @@ COMMAND_GROUPS = (
     loop,
     flashing,
     wave,
+    audio,
     sfx,
     cover,
     preview_image,
@@ -110,5 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     as_json, arguments = take_option(sys.argv[1:] if argv is None else argv)
+    only_problems, arguments = take_option(arguments, quiet.OPTION, quiet.SHORTEST)
     command = partial(_run, arguments)
-    return print_json(command) if as_json else command()
+    if as_json:
+        return print_json(command)
+    return quiet.run(command) if only_problems else command()

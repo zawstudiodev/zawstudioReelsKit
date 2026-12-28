@@ -1,8 +1,8 @@
 import unittest
+import unittest.mock as mock
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
-from unittest import mock
 
 from reelskit.delivery import scene_measures
 from reelskit.delivery.camera_shake import PICTURE

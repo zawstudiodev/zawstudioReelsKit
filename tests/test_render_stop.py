@@ -9,10 +9,10 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock as mock
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.motion import render
 from reelskit.motion.camera import MotionError

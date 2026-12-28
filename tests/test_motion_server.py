@@ -12,7 +12,7 @@ from reelskit.motion.spec import MotionSpec
 from support import link, touch
 
 PROJECT = "work/projects/demo"
-SECRET = b"client list"
+PRIVATE = b"client list"
 
 
 def film(root: Path) -> MotionSpec:
@@ -66,7 +66,7 @@ class ClosedFileTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         root = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
         for name in ("work/projects/other film/private.txt", ".env", f"{PROJECT}/.env", "notes.txt"):
-            touch(root / name, SECRET)
+            touch(root / name, PRIVATE)
         link(root / PROJECT / "away", root / "work/projects/other film")
         host, port = cls.enterClassContext(serve(root, film(root))).removeprefix("http://").split(":")
         cls.address = (host, int(port))
@@ -81,7 +81,7 @@ class ClosedFileTests(unittest.TestCase):
             with self.subTest(target):
                 answer = self.ask(target)
                 self.assertIn(int(answer.split()[1]), statuses)
-                self.assertNotIn(SECRET, answer)
+                self.assertNotIn(PRIVATE, answer)
 
     def test_files_outside_the_project_are_refused(self) -> None:
         self.assert_closed(

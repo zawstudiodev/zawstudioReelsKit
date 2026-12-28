@@ -45,6 +45,16 @@ class Source:
     settings: Settings
     rules: Mapping[str, Param]
 
+    @property
+    def platform(self) -> str | None:
+        """Return the platform of ``--platform`` that these films are for, or None without the option."""
+        name: str | None = self.args.platform
+        return name
+
+    @property
+    def folder(self) -> Path:
+        return folder(self.args) / (self.platform or "")
+
     def spec(self, given: Given) -> motion.MotionSpec | film.FilmSpec:
         """Load the film as the render does."""
         if self.path.name == "motion.json":
@@ -81,11 +91,13 @@ class Source:
         return [chosen.fps, size, chosen.quality.name, samples, chosen.platform.name, provider]
 
 
-def load(args: argparse.Namespace) -> Source:
+def load(args: argparse.Namespace, platform: str | None = None) -> Source:
+    """Read the project for one platform of ``--platform``, or for the one that the project is made for."""
+    args = argparse.Namespace(**vars(args) | {"platform": platform})
     path = checks.require_engine_file(args.project_dir)
     render.refuse_options_without_effect(args, path)
     _require_folder(args)
-    settings = resolve(args.project_dir, Choice(args.fps, args.size, args.quality, args.ratio))
+    settings = resolve(args.project_dir, Choice(args.fps, args.size, args.quality, args.ratio, platform))
     return Source(args, path, settings, film_params.describe(read_object(path), path.name))
 
 
@@ -133,7 +145,7 @@ class _Plan:
         chosen = self._reported(row, lambda: self._chosen(row, given))
         name = self._reported(row, lambda: self._name(row, chosen))
         if chosen is not None and name is not None:
-            out = folder(self.source.args) / f"{name}{FILM_TYPE}"
+            out = self.source.folder / f"{name}{FILM_TYPE}"
             self.films.append(PlannedFilm(row.number, out, given, chosen.values))
 
     def _reported[T](self, row: Row, check: Callable[[], T]) -> T | None:

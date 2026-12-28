@@ -1,25 +1,23 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, replace
 from math import log10
 from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL, Platform, Ratio, ratio_of
 from reelskit.delivery.settings import default_for, own_ratio, read_json
-from reelskit.delivery.timing import first_frame
-from reelskit.film.clip_fill import Fill
-from reelskit.film.layout import Position, TextBlock, grown, place_problem, placed, require_known
+from reelskit.film.fit import fitting_size
+from reelskit.film.font import readable_font
+from reelskit.film.layout import TextBlock, place_problem
 from reelskit.film.ratios import Change
-from reelskit.film.stabilize import strength
+from reelskit.film.scene import Box, Captions, Logo, Scene
 from reelskit.project import params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
-from reelskit.standards import LAYOUT_SIZE
+from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE
 
-CLIP_FITS = ("cover", "contain")
 VOICE, MUSIC, EFFECT = TRACK_ROLES = ("voice", "music", "effect")
 COMPOSITION_DEFAULTS = {
     "provider": "hyperframes",
@@ -28,136 +26,6 @@ COMPOSITION_DEFAULTS = {
     "font": "",
     "scenes": [],
 }
-_HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
-
-
-def is_hex_color(value: str) -> bool:
-    return _HEX_COLOR.match(value) is not None
-
-
-@dataclass(frozen=True, slots=True)
-class Box:
-    x: int
-    y: int
-    w: int
-    h: int
-    color: str
-
-    def __post_init__(self) -> None:
-        if not is_hex_color(self.color):
-            raise ValueError(f"invalid box color: {self.color}")
-        if self.w <= 0 or self.h <= 0:
-            raise ValueError("a box needs a positive width and height")
-
-
-@dataclass(frozen=True, slots=True)
-class Logo:
-    x: int
-    y: int
-    w: int
-
-
-@dataclass(frozen=True, slots=True)
-class Clip(Fill):
-    """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
-
-    ``stabilize`` is true, false or a strength.
-    """
-
-    file: str
-    from_s: float = 0
-    fit: str = "cover"
-    volume: float = 0
-    stabilize: object = False
-
-    def __post_init__(self) -> None:
-        if self.from_s < 0:
-            raise ValueError("from_s cannot be negative")
-        if self.fit not in CLIP_FITS:
-            raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
-        if not 0 <= self.volume <= 1:
-            raise ValueError("volume must be from 0 (no sound) to 1 (full)")
-        for name, value in (("fill_color", self.fill_color), ("fill_end_color", self.fill_end_color)):
-            if value is not None and not is_hex_color(value):
-                raise ValueError(f"invalid {name}: {value}")
-        self.check_fill(self.fit)
-        strength(self.stabilize)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ScenePosition(Position):
-    """Values that a scene has only in one ratio. Its ``boxes`` replace all boxes of the scene."""
-
-    boxes: tuple[Box, ...] | None = None
-    logo: Logo | None = None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Scene(TextBlock):
-    """Part of a film with one text of its own, or with several ``texts``. Only a scene with a clip needs no text.
-
-    ``name`` is never shown. A sound uses it to follow the scene.
-    """
-
-    start: float
-    end: float
-    name: str = ""
-    text: str = ""
-    texts: tuple[TextBlock, ...] = ()
-    boxes: tuple[Box, ...] = ()
-    logo: Logo | None = None
-    clip: Clip | None = None
-    ratios: Mapping[str, ScenePosition] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        if not self.text.strip() and not self.texts and self.clip is None:
-            raise ValueError("text cannot be empty, only a scene with a clip can go without it")
-        if not 0 <= self.start < self.end:
-            text = self.text or next((block.text for block in self.texts), "")
-            name = text[:20] or (self.clip.file if self.clip else "")
-            raise ValueError(f"scene '{name}': start must be lower than end")
-        if self.texts:
-            self._check_texts()
-        else:
-            self.check_layout()
-        if not is_hex_color(self.color):
-            raise ValueError(f"invalid color: {self.color}")
-        self.check_ratios()
-
-    def _check_texts(self) -> None:
-        own = {item.name for item in fields(TextBlock)} - {"start", "ratios"}
-        if unused := [
-            item.name for item in fields(self) if item.name in own and getattr(self, item.name) != item.default
-        ]:
-            raise ValueError(f"{', '.join(unused)}: not used with texts, each of the texts has its own")
-        for number, block in enumerate(self.texts, start=1):
-            if not is_hex_color(block.color):
-                raise ValueError(f"text {number}: invalid color: {block.color}")
-            if block.start is not None and not self.start <= block.start < self.end:
-                limits = f"from {self.start:g} s and before {self.end:g} s, the time of the scene"
-                raise ValueError(f"text {number}: start is {block.start:g}, it must be {limits}")
-
-    @property
-    def blocks(self) -> tuple[Scene, ...]:
-        """Return each text as a scene of its own. A scene with one text is its only block, a clip alone has none."""
-        times: dict[str, Any] = {"start": self.start, "end": self.end}
-        own = ({item.name: getattr(block, item.name) for item in fields(block)} for block in self.texts)
-        given = ({name: value for name, value in values.items() if value is not None} for values in own)
-        return tuple(Scene(**times | values) for values in given) or ((self,) if self.text.strip() else ())
-
-    def placed(self, platform: Platform, ratio: Ratio = VERTICAL) -> Scene:
-        if self.texts:
-            return replace(self, texts=tuple(placed(block, platform, ratio) for block in self.texts))
-        return placed(self, platform, ratio)
-
-    def grown(self, factor: float) -> Scene:
-        if self.texts:
-            return replace(self, texts=tuple(grown(block, factor) for block in self.texts))
-        return grown(self, factor)
-
-    def frames(self, fps: int) -> range:
-        """Return the film frames from ``start`` up to, not including, ``end``, unmoved by rounded seconds."""
-        return range(first_frame(self.start, fps), first_frame(self.end, fps))
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,33 +64,6 @@ class SoundTrack(Audio):
             raise ValueError(
                 f"at is {self.at:g}, it must be 0 or more. Only a sound tied to a scene can start before it"
             )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CaptionPosition:
-    """Values that the captions have only in one ratio."""
-
-    size: int | None = None
-    y: int | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class Captions:
-    """Captions of a text film from a ``captions.json`` file. ``y`` is the top of the first line, as for a scene."""
-
-    file: str
-    size: int = 56
-    color: str = "#FFFFFF"
-    y: int = 1100
-    font: str | None = None
-    box_color: str | None = None
-    ratios: Mapping[str, CaptionPosition] = field(default_factory=dict)
-
-    def __post_init__(self) -> None:
-        require_known(self.ratios)
-        for name, value in (("color", self.color), ("box_color", self.box_color)):
-            if value is not None and not is_hex_color(value):
-                raise ValueError(f"invalid {name}: {value}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -302,10 +143,41 @@ class FilmSpec(TargetFields):
         spec = build(cls, COMPOSITION_DEFAULTS | data if data.get("composition") else data, "film.json")
         if spec.size == spec.ratio.layout:
             spec = spec.reshaped(Change(spec.ratio, ratio or spec.ratio, platform))
+        spec = spec.fitted(platform)
         problems = {name: place_problem(block, platform, spec.ratio) for name, block in spec.blocks.items()}
         if found := [f"film.json: {name}: {problem}" for name, problem in problems.items() if problem]:
             raise SpecError(found)
         return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio) for scene in spec.scenes))
+
+    def fitted(self, platform: Platform) -> FilmSpec:
+        """Make each text with ``fit`` smaller until its widest line fits the width of the frame."""
+        problems: list[str] = []
+
+        def fit[Block: TextBlock](block: Block, name: str) -> Block:
+            if not block.fit or block.size < MIN_TEXT_SIZE:
+                return block
+            font = readable_font(Path(block.font or self.font))
+            size = fitting_size(block, font, platform, self.ratio)
+            if size < min(block.size, MIN_FIT_TEXT_SIZE):
+                advice = "shorten it or break it into lines"
+                problems.append(
+                    f"film.json: {name}: the text is too wide, it fits only at {size} px, below the smallest readable "
+                    f"{MIN_FIT_TEXT_SIZE} px, {advice}"
+                )
+            return replace(block, size=max(size, 1))
+
+        scenes: list[Scene] = []
+        for index, scene in enumerate(self.scenes, start=1):
+            if scene.texts:
+                texts = tuple(
+                    fit(block, f"scene {index}, text {number}") for number, block in enumerate(scene.texts, 1)
+                )
+                scenes.append(replace(scene, texts=texts))
+            else:
+                scenes.append(fit(scene, f"scene {index}"))
+        if problems:
+            raise SpecError(problems)
+        return replace(self, scenes=tuple(scenes))
 
     def reshaped(self, change: Change) -> FilmSpec:
         if self.composition is not None and change.base != change.target:

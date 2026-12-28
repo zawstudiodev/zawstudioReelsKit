@@ -9,12 +9,13 @@ from pathlib import Path
 from reelskit.ci import EXAMPLES
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
-from reelskit.cli.columns import printable, shorten, width
+from reelskit.cli.columns import printable, shorten, size_text, width
 from reelskit.project import overview, workspace
 from reelskit.project.overview import Outcome, Project
+from reelskit.project.status import OWNER_STATUSES
 from reelskit.shell import quoted
 
-HEADERS = ("Name", "Engine", "Length", "Last render", "Last check", "Platform")
+HEADERS = ("Name", "Engine", "Length", "Last render", "Last check", "Platform", "Size")
 UNKNOWN = "-"
 NEVER = "never"
 OLD = ", old"
@@ -50,16 +51,31 @@ def _cells(project: Project) -> list[str]:
         _result(project.render),
         _result(project.check) if project.problem is None else project.status,
         project.platform or UNKNOWN,
+        size_text(project.size_bytes),
     ]
 
 
-def _table(projects: Sequence[Project]) -> str:
-    """Give the names the space that the other columns leave in the window, or in 80 columns outside of a terminal."""
-    cells = [_cells(project) for project in projects]
-    used = sum(max(map(width, column)) + console.GAP for column in zip(HEADERS[1:], *cells, strict=True))
-    limit = max(MIN_NAME, shutil.get_terminal_size(WINDOW).columns - 1 - used)
+def _name_space(cells: Sequence[Sequence[str]], headers: Sequence[str]) -> int:
+    used = sum(max(map(width, column)) + console.GAP for column in zip(headers[1:], *cells, strict=True))
+    return shutil.get_terminal_size(WINDOW).columns - 1 - used
+
+
+def _table(projects: Sequence[Project], keep_size: bool) -> str:
+    """Give the names the space that the other columns leave in the window, or in 80 columns outside of a terminal.
+
+    The size is left out of a window that is too narrow for it, unless the rows are sorted by it.
+    """
+    headers: list[str] = list(HEADERS)
+    cells: list[list[str]] = [_cells(project) for project in projects]
+    if any(project.owner_status for project in projects):
+        headers.insert(-1, "Status")
+        for project, line in zip(projects, cells, strict=True):
+            line.insert(-1, project.owner_status or UNKNOWN)
+    if not keep_size and _name_space(cells, headers) < MIN_NAME:
+        headers, cells = headers[:-1], [line[:-1] for line in cells]
+    limit = max(MIN_NAME, _name_space(cells, headers))
     rows = [[shorten(_name(project), limit), *line] for project, line in zip(projects, cells, strict=True)]
-    return console.table(HEADERS, rows)
+    return console.table(headers, rows)
 
 
 def _notes(project: Project) -> Iterator[str]:
@@ -74,18 +90,21 @@ def _notes(project: Project) -> Iterator[str]:
         yield f"{name}: the last render failed: {render.detail}"
 
 
-def _text(projects: Sequence[Project]) -> str:
+def _text(projects: Sequence[Project], keep_size: bool) -> str:
     outcomes = [outcome for project in projects for outcome in (project.render, project.check) if outcome]
     old = "\n\nold: the project changed after this render or check, so do it again."
-    return _table(projects) + (old if any(outcome.outdated for outcome in outcomes) else "")
+    return _table(projects, keep_size) + (old if any(outcome.outdated for outcome in outcomes) else "")
 
 
-def _explain_empty_list(home: Path, found: Sequence[Project]) -> None:
+def _explain_empty_list(home: Path, found: Sequence[Project], status: str | None) -> None:
     if not found:
         tip = "`reels init my-first-film`, or open a terminal in the folder that holds work/"
         if home != workspace.PROJECTS:
             tip = f"`reels init my-first-film --projects-root {quoted(home.as_posix())}`"
         console.show(f"No projects in {home.as_posix()}. Create one with {tip}.")
+        return
+    if status:
+        console.show(f"No projects with the status {status} in {len(found)}.")
         return
     console.show(f"No failed projects in {len(found)}.")
     if unchecked := sum(project.status != "passed" for project in found):
@@ -96,13 +115,18 @@ def _list(args: argparse.Namespace) -> int:
     """Show the list. It ends with 0 also when a project has a problem, because `reels check` is the judge."""
     homes = dict.fromkeys([args.projects_root, *([EXAMPLES] if args.examples else [])])
     found = overview.ordered(overview.read_projects(homes), args.sort)
-    projects = [project for project in found if not args.failed or project.status in ("damaged", "failed")]
+    projects = [
+        project
+        for project in found
+        if (not args.failed or project.status in ("damaged", "failed"))
+        and (args.status is None or project.owner_status == args.status)
+    ]
     if projects:
         values = [asdict(project) | {"status": project.status} for project in projects]
-        console.show(_text(projects), projects=values)
+        console.show(_text(projects, args.sort == "size"), projects=values)
     else:
         console.provide(projects=[])
-        _explain_empty_list(args.projects_root, found)
+        _explain_empty_list(args.projects_root, found, args.status)
     for note in [note for project in projects for note in _notes(project)]:
         console.warning(printable(note))
     if args.examples and not EXAMPLES.is_dir():
@@ -118,4 +142,5 @@ def register(commands: Commands) -> None:
     command.add_argument("--examples", action="store_true", help="also show the shared samples in examples/")
     command.add_argument("--sort", choices=tuple(overview.ORDERS), default="name", help="order of the rows")
     command.add_argument("--failed", action="store_true", help="show only damaged and failed projects")
+    command.add_argument("--status", choices=OWNER_STATUSES, help="show only projects with this status")
     command.set_defaults(handler=_list)

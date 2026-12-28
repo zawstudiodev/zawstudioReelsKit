@@ -7,6 +7,8 @@ command needs it.
 
 from __future__ import annotations
 
+import codecs
+import json
 import re
 import tomllib
 from collections.abc import Callable, Iterator, Mapping
@@ -15,6 +17,7 @@ from difflib import get_close_matches
 from pathlib import Path
 from typing import Any
 
+from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import PLATFORMS, QUALITIES, pick
 from reelskit.integrations.tokens import env_var_for
 from reelskit.schema import SpecError
@@ -176,6 +179,52 @@ def load() -> Defaults:
     if problems:
         raise SpecError(problems)
     return Defaults(values, tuple(folder / FILE_NAME for folder in found.values()), tuple(warnings))
+
+
+def _with_line(text: str, name: str, written: str) -> str:
+    """Put ``name = written`` before the first table, in place of the old line and with its comment."""
+    lines = text.splitlines(keepends=True)
+    newline = "\r\n" if "\r\n" in text else "\n"
+    end = next((place for place, line in enumerate(lines) if line.lstrip().startswith("[")), len(lines))
+    old = re.compile(rf"""\s*{name}\s*=\s*(?:"(?:\\.|[^"\\])*"|'[^']*'|[^#\s]+)([ \t]*#.*)?\s*""")
+    for place in range(end):
+        if found := old.fullmatch(lines[place]):
+            lines[place] = f"{name} = {written}{(found[1] or '').rstrip()}{newline}"
+            return "".join(lines)
+    if end and not lines[end - 1].endswith("\n"):
+        lines[end - 1] += newline
+    lines.insert(end, f"{name} = {written}{newline}")
+    return "".join(lines)
+
+
+def save(name: str, text: str) -> Any:
+    """Write one setting to the ``reels.toml`` of this folder and keep the other lines of the file.
+
+    The new file must read as the old one with only this value changed, so an unusual layout is never damaged.
+    """
+    if name not in SETTINGS:
+        raise ValueError(f"{FILE_NAME}: {_unknown(name)}")
+    value = int(text) if name == "workers" and re.fullmatch(r"[0-9]+", text) else text
+    path = Path(FILE_NAME)
+    try:
+        SETTINGS[name].read(value, Path())
+        if path.is_symlink():
+            raise ValueError("is a link, change the file that it points to by hand")
+        content = path.read_bytes() if path.is_file() else b""
+        old = _parse(path) if content else {}
+        changed = _with_line(content.decode("utf-8-sig"), name, json.dumps(value, ensure_ascii=False))
+        try:
+            written = tomllib.loads(changed)
+        except tomllib.TOMLDecodeError:
+            written = None
+        if written != old | {name: value}:
+            raise ValueError(f"{name} cannot be changed without damage to the file, change it by hand")
+    except ValueError as error:
+        raise ValueError(f"{FILE_NAME}: {error}") from None
+    bom = codecs.BOM_UTF8 if content.startswith(codecs.BOM_UTF8) else b""
+    with replacing(path) as temporary:
+        temporary.write_bytes(bom + changed.encode("utf-8"))
+    return value
 
 
 def choose(name: str, *given: tuple[Any, str]) -> Value:

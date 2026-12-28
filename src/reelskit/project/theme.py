@@ -10,12 +10,13 @@ from contextlib import suppress
 from dataclasses import dataclass
 from difflib import get_close_matches
 from functools import cache
-from math import cbrt, dist
+from math import cbrt, dist, floor
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from reelskit.film.clip_fill import with_project_colors
+from reelskit.project import watermark as watermarks
 from reelskit.project.design_tokens import (
     COLOR,
     DIMENSION,
@@ -30,7 +31,12 @@ from reelskit.project.design_tokens import (
 )
 from reelskit.project.workspace import THEME
 from reelskit.schema import SpecError, read_object
-from reelskit.standards import NEAR_COLOR_DISTANCE, NEAR_COLOR_STEPS
+from reelskit.standards import (
+    MIN_LARGE_TEXT_CONTRAST,
+    MIN_TEXT_CONTRAST,
+    NEAR_COLOR_DISTANCE,
+    NEAR_COLOR_STEPS,
+)
 
 PREFIX = "brand."
 FIELDS = {
@@ -47,6 +53,9 @@ SOURCES = frozenset({".css", ".html", ".js", ".mjs"})
 GENERIC_FONTS = frozenset({"serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"})
 _VARIABLE = "--brand-"
 _SOLID = len("#RRGGBB")
+BACKGROUND_WORDS = frozenset({"background", "bg", "paper", "surface", "box"})
+_TEXT_WORDS = frozenset({"text", "ink", "foreground", "on"})
+ANY_TEXT, LARGE_TEXT, NO_TEXT = "any text", "large text", "no text"
 _ADD_THEME = f"{THEME.as_posix()}, add it or run `reels theme import <file>`"
 _COLOR = re.compile(r"(?<![\w&/#-])#(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{3,4})(?![\w-])")
 _USED = re.compile(r"""(?:var|getPropertyValue)\(\s*["'`]?--brand-([\w-]+)["'`]?\s*\)""")
@@ -106,6 +115,7 @@ class Theme:
 
     tokens: tuple[Token, ...] = ()
     skipped: tuple[str, ...] = ()
+    watermark: watermarks.Watermark | None = None
 
     def _missing(self, name: str, fitting: list[Token], label: str) -> str:
         if not self.tokens:
@@ -171,27 +181,42 @@ class Theme:
         return [color for color in colors if len(color) == _SOLID]
 
     def missing_files(self, root: Path) -> list[str]:
-        """Name the font and logo files that are not in place."""
+        """Name the font, logo and watermark files that are not in place."""
         found = [token for token in self.tokens if token.file and not (root / token.file).is_file()]
-        return [f"{THEME.name}: missing file {token.file} of {self.film_name(token)}" for token in found]
+        problems = [f"{THEME.name}: missing file {token.file} of {self.film_name(token)}" for token in found]
+        return problems + self.missing_watermark(root)
+
+    def missing_watermark(self, root: Path) -> list[str]:
+        if self.watermark is None or (root / self.watermark.file).is_file():
+            return []
+        return [f"{THEME.name}: missing file {self.watermark.file} of {watermarks.KEY}"]
 
     def page_files(self, code: str) -> list[str]:
         """Return the theme file and its fonts and logos that a film page uses, or nothing for a page without them.
 
         A script can build a name, so ``--brand-font-`` stands for every font, and the path of the theme for every file.
         """
+        mark = [] if self.watermark is None else [THEME.as_posix(), self.watermark.file]
         names = set(_WRITTEN.findall(code))
         starts = tuple(name for name in names if name.endswith("-"))
         if f"{THEME.parent.name}/{THEME.name}" in code:
             starts = ("",)
         if not names and not starts:
-            return []
+            return mark
         files = {_variable(token.name): token.file for token in self.tokens if token.file}
-        return [THEME.as_posix(), *(files[name] for name in files if name in names or name.startswith(starts))]
+        used = [files[name] for name in files if name in names or name.startswith(starts)]
+        return list(dict.fromkeys([THEME.as_posix(), *used, *mark]))
 
 
 def read(path: Path) -> Theme:
-    return Theme(*read_tokens(read_object(path), path.name))
+    """Read the tokens and the watermark. The watermark is no token, and a theme can hold nothing else."""
+    data = read_object(path)
+    if watermarks.KEY not in data:
+        return Theme(*read_tokens(data, path.name))
+    mark = watermarks.read(data.pop(watermarks.KEY), path.name)
+    if all(key.startswith("$") for key in data):
+        return Theme(watermark=mark)
+    return Theme(*read_tokens(data, path.name), mark)
 
 
 def load(root: Path) -> Theme:
@@ -212,6 +237,14 @@ def problems(root: Path) -> list[str]:
     except SpecError as error:
         return error.problems
     return []
+
+
+def missing_watermark(root: Path) -> list[str]:
+    """Name a watermark file that is not in place. ``problems`` reports a wrong theme file on its own."""
+    try:
+        return load(root).missing_watermark(root)
+    except SpecError:
+        return []
 
 
 def _kinds(field: str) -> tuple[str, ...]:
@@ -286,11 +319,17 @@ def page_script(root: Path) -> str:
     return _SET_STYLE % json.dumps(f"{faces}:where(:root) {{ {values} }}") if values else ""
 
 
+def _linear(color: str) -> tuple[float, float, float]:
+    """Return the red, green and blue of ``#RRGGBB`` as amounts of light."""
+    levels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
+    r, g, b = (level / 12.92 if level <= 0.04045 else ((level + 0.055) / 1.055) ** 2.4 for level in levels)
+    return r, g, b
+
+
 @cache
 def _oklab(color: str) -> tuple[float, float, float]:
     """Convert ``#RRGGBB`` to OKLab with the numbers from https://bottosson.github.io/posts/oklab/."""
-    levels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
-    r, g, b = (level / 12.92 if level <= 0.04045 else ((level + 0.055) / 1.055) ** 2.4 for level in levels)
+    r, g, b = _linear(color)
     long = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
     medium = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
     short = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
@@ -312,6 +351,51 @@ def is_near(first: str, second: str) -> bool:
     return color_distance(first, second) <= NEAR_COLOR_DISTANCE or all(
         abs(one - other) <= NEAR_COLOR_STEPS for one, other in levels
     )
+
+
+def contrast(first: str, second: str) -> float:
+    """Return the contrast ratio of two solid colors, from 1 to 21, as WCAG 2.2 counts it."""
+    low, high = sorted(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in map(_linear, (first, second)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def _is_background(name: str) -> bool:
+    words = set(re.findall("[a-z]+", re.sub("([a-z])([A-Z])", r"\1 \2", name).lower()))
+    return bool(words & BACKGROUND_WORDS) and not words & _TEXT_WORDS
+
+
+@dataclass(frozen=True, slots=True)
+class Pair:
+    """A text color on a background color of the theme."""
+
+    text: str
+    background: str
+    contrast: float
+
+    @property
+    def readable(self) -> str:
+        if self.contrast >= MIN_TEXT_CONTRAST:
+            return ANY_TEXT
+        return LARGE_TEXT if self.contrast >= MIN_LARGE_TEXT_CONTRAST else NO_TEXT
+
+
+def text_pairs(theme: Theme) -> list[Pair]:
+    """Put every solid text color on every solid background color. The name of a color tells which of the two it is.
+
+    The ratio is cut after two digits, so a pair just below a limit is never shown as the limit.
+    """
+    solid = [token for token in theme.tokens if token.kind == COLOR and len(str(token.value)) == _SOLID]
+    backgrounds = [token for token in solid if _is_background(token.name)]
+    return [
+        Pair(
+            theme.film_name(text),
+            theme.film_name(background),
+            floor(contrast(str(text.value), str(background.value)) * 100) / 100,
+        )
+        for text in solid
+        if text not in backgrounds
+        for background in backgrounds
+    ]
 
 
 def _near_colors(text: str, theme: Theme) -> list[str]:

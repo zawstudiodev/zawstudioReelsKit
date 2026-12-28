@@ -5,9 +5,9 @@ import os
 import subprocess
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.cli.asset_report import SHORT_LIST
@@ -228,7 +228,7 @@ class CommandTests(ReportTestCase):
                 "1.5 kB  work/assets/music/copy.mp3",
                 "",
                 "Nothing was deleted. Look at a file before you delete it: a film that is packed, "
-                "in another folder (--projects-root) or on another computer can still use it.",
+                + "in another folder (--projects-root) or on another computer can still use it.",
                 "[OK] compared 3 assets (3.0 kB), searched 2 projects",
             ],
         )

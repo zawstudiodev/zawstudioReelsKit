@@ -54,6 +54,19 @@ class CharacterTests(FontTestCase):
         hidden = "\u00ad\u034f\u200b\u200d\u200e\u2060\ufe0f\ufeff\U000e0061"
         self.assertEqual(self.missing(tiny_font("A"), f"A{hidden}A\r\nA\u2028A"), [])
 
+    def test_hidden_ranges_end_exactly_at_their_limits(self) -> None:
+        font = Font(lambda code: 0)
+        limits = (
+            (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x17B4, 0x17B5), (0x180B, 0x180E),
+            (0x200B, 0x200F), (0x202A, 0x202E), (0x2060, 0x206F), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF),
+            (0xFFF0, 0xFFF8), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+        )  # fmt: skip
+        for first, last in limits:
+            with self.subTest(f"U+{first:04X}"):
+                self.assertEqual(font.missing(chr(first) + chr(last)), [])
+                around = [chr(code) for code in (first - 1, last + 1) if code != 0x2029]
+                self.assertTrue(all(font.missing(char) for char in around))
+
     def test_tab_and_other_spaces_need_the_space_of_the_font(self) -> None:
         text = "A A\tA\u00a0A\u2009A"
         self.assertEqual(self.missing(tiny_font("A "), text), [])

@@ -4,10 +4,10 @@ import json
 import shutil
 import tempfile
 import unittest
+import unittest.mock as mock
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli import versions
 from reelskit.cli.app import main
@@ -169,6 +169,14 @@ class CutCommandTests(unittest.TestCase):
         touch(PROJECT / "video" / "wide.mp4")
         self.write(self.part(0, 1), self.part(0, 1, "video/wide.mp4"))
         self.assertEqual([code for code, _ in self.messages()], ["cuts.shapes", "cuts.saved"])
+
+    def test_cross_fade_can_be_longer_or_off(self) -> None:
+        with mock.patch("reelskit.cli.cut.save") as save:
+            for options, seconds in ((), 0.03), (("--cross-fade", "0.2"), 0.2), (("--cross-fade", "0"), 0):
+                self.run_cut(*options)
+                self.assertEqual(save.call_args.args[0].cross_fade, seconds)
+        self.assertEqual(self.messages("--cross-fade", "1", code=2)[0][0], "argument.invalid")
+        self.assertEqual(self.messages("--remove-silence", "--cross-fade", "0", code=2)[0][0], "cuts.options")
 
     def test_missing_parts_of_the_command(self) -> None:
         self.assertEqual(self.messages("--out", "clip.mov", code=2)[0][1], "--out must end with .mp4, not 'clip.mov'")

@@ -2,11 +2,11 @@ import json
 import math
 import tempfile
 import unittest
+import unittest.mock as mock
 from dataclasses import replace
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.video_input import video_input
 from reelskit.film import clips
@@ -22,7 +22,8 @@ from reelskit.film.clips import (
     scaled,
     sound_tracks,
 )
-from reelskit.film.spec import Clip, FilmSpec
+from reelskit.film.scene import Clip
+from reelskit.film.spec import FilmSpec
 from reelskit.film.stabilize import Plan
 from reelskit.film.validation import validate_film
 from reelskit.sound.loudness import Loudness
@@ -262,12 +263,32 @@ class ProblemTests(ToolTestCase):
             touch(self.root / CLIP)
         return validate_film(spec, self.root)
 
+    def test_picture_and_sound_stop_where_the_hold_starts(self) -> None:
+        held = part(range(30, 90), hold=0.5)
+        self.assertEqual(held.moving(30), 45)
+        graph = chains([held], 1, (1080, 1920), 30)[0]
+        self.assertIn("format=rgb24,trim=end_frame=45,tpad=stop=-1:stop_mode=clone,trim=end_frame=60,", graph)
+        self.assertEqual(part(range(2), hold=9).moving(30), 1)
+        self.assertEqual(part(range(0), hold=1).moving(30), 0)
+        self.assertNotIn("trim=end_frame=60,tpad", chains([part()], 1, (1080, 1920), 30)[0])
+
+    def test_hold_covers_a_clip_that_is_too_short(self) -> None:
+        self.assertEqual(self.problems(clip_film(from_s=7.65, hold=1.65)), [])
+        self.answers = [answer(PICTURE | {"duration": "10"})]
+        self.assertIn("is shorter than its scene", self.problems(clip_film(from_s=7.65, hold=1))[0])
+
+    def test_hold_must_leave_a_moving_picture(self) -> None:
+        with self.assertRaisesRegex(ValueError, "hold cannot be negative"):
+            clip_film(hold=-1)
+        with self.assertRaisesRegex(ValueError, "must be shorter than its scene"):
+            clip_film(hold=4)
+
     def test_clip_shorter_than_its_scene_is_reported_with_both_lengths(self) -> None:
         self.assertEqual(
             self.problems(clip_film(from_s=7.65)),
             [
                 f"scene 1: the clip {CLIP} is shorter than its scene: 2.35 s are left after from_s 7.65, the scene "
-                "lasts 4 s. Shorten the scene, lower from_s or use a longer clip"
+                "lasts 4 s. Shorten the scene, lower from_s, set a longer hold or use a longer clip"
             ],
         )
         self.answers = [answer(PICTURE | {"duration": "10"})]

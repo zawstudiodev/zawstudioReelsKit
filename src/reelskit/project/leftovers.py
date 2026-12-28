@@ -8,7 +8,6 @@ import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 from reelskit.delivery.freshness import RESULTS
@@ -16,6 +15,7 @@ from reelskit.delivery.loop_preview import is_loop_preview
 from reelskit.delivery.preview_image import FORMATS
 from reelskit.motion.access import CACHE
 from reelskit.project import workspace
+from reelskit.project.disk import Item, Scale, tree
 from reelskit.project.overview import is_project
 from reelskit.project.results import project_name, results_folder
 from reelskit.work_folder import MARKER, PREFIX, State, is_link, remove, state
@@ -23,15 +23,6 @@ from reelskit.work_folder import MARKER, PREFIX, State, is_link, remove, state
 FLASHING = "-flashing"
 PREVIEWS = tuple(f".preview{ending}" for ending in (".mp4", *(kind.endings[0] for kind in FORMATS.values())))
 _SHEET = re.compile(r"frames(\.\d+x\d+)?(\.\w+[-.].+)?\.png|wave\.png")
-
-
-@dataclass(frozen=True, slots=True)
-class Item:
-    """A file or a whole folder. ``changed_at`` is the last change of anything in it."""
-
-    path: Path
-    bytes: int
-    changed_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,39 +48,6 @@ class Found:
     leftovers: tuple[Leftover, ...]
     projects: tuple[Kept, ...]
     assets: Item | None
-
-
-def _tree(top: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
-    """Walk through a folder without its links. ``os.walk`` follows junctions of Windows, and one can be a circle."""
-    for name, folders, files in os.walk(top):
-        here = Path(name)
-        folders[:] = [folder for folder in folders if not is_link(here / folder)]
-        yield here, folders, files
-
-
-class _Scale:
-    """Adds up sizes. A saved version is often a second name of the film, and both together take the space of one."""
-
-    def __init__(self) -> None:
-        self._counted: set[tuple[int, int]] = set()
-
-    def _size(self, info: os.stat_result) -> int:
-        name = info.st_dev, info.st_ino
-        if info.st_nlink > 1 and name in self._counted:
-            return 0
-        self._counted.add(name)
-        return info.st_size
-
-    def weigh(self, path: Path) -> Item:
-        """Measure a file or a folder. What a running command deletes meanwhile, or nobody may read, is left out."""
-        size, newest = 0, 0.0
-        inside = (folder / name for folder, _, names in _tree(path) for name in names)
-        for file in (path, *inside):
-            with suppress(OSError):
-                info = file.lstat()
-                newest = max(newest, info.st_mtime)
-                size += 0 if file.is_dir() else self._size(info)
-        return Item(path, size, datetime.fromtimestamp(newest, UTC))
 
 
 def _is_work_folder(folder: Path) -> bool:
@@ -118,7 +76,7 @@ def _is_flashing(folder: Path) -> bool:
 
 def _walk(top: Path, work_folders: list[Path]) -> Iterator[Path]:
     """Yield the files of a project and each folder with pictures of flashing. Temporary folders go to the list."""
-    for here, folders, files in _tree(top):
+    for here, folders, files in tree(top):
         found = [folder for folder in folders if _is_work_folder(here / folder)]
         pictures = [folder for folder in folders if _is_flashing(here / folder)]
         work_folders += [here / folder for folder in found]
@@ -140,7 +98,7 @@ def _own_results(project: Path) -> Path:
         return project / RESULTS
 
 
-def _read_project(project: Path, scale: _Scale, work_folders: list[Path]) -> Kept:
+def _read_project(project: Path, scale: Scale, work_folders: list[Path]) -> Kept:
     results = _own_results(project)
     tops = [project] if results.is_relative_to(project) else [project, results]
     sizes = {"sources": 0, "results": 0}
@@ -156,7 +114,7 @@ def _read_project(project: Path, scale: _Scale, work_folders: list[Path]) -> Kep
 
 def find(home: Path, others: Iterable[Path] = ()) -> Found:
     """Look in the temp folder of the system, in the projects of ``home`` and in ``others``. Nothing is changed."""
-    scale = _Scale()
+    scale = Scale()
     folders = [*_in_temp(), *(folder for other in others for folder in _in_folder(other))]
     places = sorted(home.iterdir()) if home.is_dir() else []
     projects = tuple(_read_project(place, scale, folders) for place in places if is_project(place))

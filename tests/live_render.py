@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import unittest
+import unittest.mock as mock
 import zipfile
 from base64 import b64decode
 from bisect import bisect_right
@@ -23,7 +24,6 @@ from math import log10
 from pathlib import Path
 from statistics import fmean
 from typing import Any, override
-from unittest import mock
 
 from live_support import (
     DASH_LIST,
@@ -666,6 +666,59 @@ def compose(cues):
     play(track, [replace(cue, at=cue.at + 0.4) for cue in cues if cue.sound == "bell"])
     return mix.master(track.data)
 """
+COUNTDOWN_FILM = """
+import { countdown, createFilm } from 'motion';
+
+const count = countdown(document.getElementById('stage'), 3, { at: 1, tick: 'tick' });
+createFilm({ duration: 5, scenes: [], always: count });
+"""
+READ_COUNTDOWN = """(times) => times.map((t) => {
+  window.film.seek(t);
+  const node = document.querySelector('.countdown');
+  return node.style.display === 'none' ? '' : node.textContent;
+})"""
+
+COMPARE_FILM = """
+import { compare, createFilm } from 'motion';
+
+const wipe = compare(document.getElementById('stage'), '../assets/before.svg', '../assets/after.svg', { at: 1 });
+createFilm({ duration: 4, scenes: [], always: wipe });
+"""
+PLAIN_PICTURE = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="16"><rect width="9" height="16" fill="COLOR"/></svg>'
+)
+READ_COMPARE = """async (times) => {
+  await window.film.ready;
+  return times.map((t) => {
+    window.film.seek(t);
+    const [after, divider] = ['.compare-side.after', '.compare-divider'].map((name) => document.querySelector(name));
+    return [after.style.clipPath, divider.style.display];
+  });
+}"""
+
+NAME_PLATE_FILM = """
+import { createFilm, namePlate } from 'motion';
+
+const plate = namePlate(document.getElementById('stage'), '<b>Name</b>', 'Role', { at: 1, duration: 2 });
+createFilm({ duration: 4, scenes: [], always: plate });
+"""
+READ_NAME_PLATE = """(times) => times.map((t) => {
+  window.film.seek(t);
+  const node = document.querySelector('.name-plate');
+  const { left, right } = node.getBoundingClientRect();
+  return node.style.display === 'none' ? '' : [node.innerText, node.style.opacity, left >= 150, right <= 930];
+})"""
+
+SHRINK_TO_FIT = """async () => {
+  const { el, shrinkToFit } = await import('/@reelskit/motion.js');
+  return ['Short', 'A longer title', 'W'.repeat(200)].map((text) => {
+    const node = el(document.body, 'div');
+    node.style.cssText = 'width: 400px; font: 100px sans-serif; white-space: nowrap';
+    node.textContent = text;
+    try { shrinkToFit(node); } catch (error) { return error.message.includes('does not fit at 40 px'); }
+    return [parseFloat(node.style.fontSize || '100'), node.scrollWidth <= 400];
+  });
+}"""
 CALL_HELPER = """async ([name, values]) => {
   const film = await import('/@reelskit/motion.js');
   try { return JSON.stringify(film[name](...values)); } catch (error) { return JSON.stringify(error.message); }
@@ -1770,6 +1823,11 @@ class ClipTests(LiveTestCase):
         pictures = [picture[-8:] for picture in raw_pictures(file, (8, 4))]
         return [sum((value > 128) << bit for bit, value in enumerate(bars)) for bars in pictures]
 
+    def test_held_clip_keeps_one_picture_until_the_end_of_its_scene(self) -> None:
+        clip = self.video("held.mp4", self.NUMBERS, source="color=black:s=144x256:r=30:d=4")
+        self.film({"start": 0, "end": 3, "clip": {"file": clip, "hold": 0.5}})
+        self.assertEqual(self.numbers(self.render()[1]), [*range(75), *[74] * 15])
+
     def test_each_film_frame_shows_the_right_frame_of_its_clip(self) -> None:
         fast = self.video("fast clip.mkv", self.NUMBERS, source="color=black:s=144x256:r=60:d=2")
         open_gop = ("-x264-params", "keyint=30:min-keyint=30:scenecut=0:open-gop=1")
@@ -2078,18 +2136,19 @@ class CutTests(LiveTestCase):
         self.assertEqual(made.returncode, 0, made.stderr)
         return self.recording.read_bytes()
 
-    def cut(self, *parts: tuple[float, float, float]) -> str:
+    def cut(self, *parts: tuple[float, float, float], options: tuple[str, ...] = ()) -> str:
         names = ("from", "to", "speed")
         cuts = [{"file": f"video/{self.recording.name}"} | dict(zip(names, part, strict=True)) for part in parts]
         self.write(f"work/projects/{self.project.name}/data/cuts.json", {"cuts": cuts})
-        return self.reels("cut", self.project, "--quality", "draft")
+        return self.reels("cut", self.project, "--quality", "draft", *options)
 
     def test_picture_sound_and_captions_stay_together_after_every_cut(self) -> None:
         recorded = self.record("aevalsrc='0.5*sin(2*PI*3000*t)*lt(mod(t,1),0.05)':s=48000")
         texts = [{"start": second, "end": second + 0.9, "text": f"Beep {second}"} for second in range(5)]
         self.write(f"work/projects/{self.project.name}/video/talk ż.captions.json", {"captions": texts})
         parts = ((0.5, 1.5, 1), (2.9667, 4, 1), (0.5, 2.7, 2), (3.8, 4.5, 0.5), (0.8, 1.4, 1))
-        self.cut(*parts)
+        alone = ("--cross-fade", "0")
+        self.cut(*parts, options=alone)
         frames = [stripe_number(picture) for picture in raw_pictures(self.clip, (8, 1))]
         slow = [frame for frame in range(114, 135) for _ in range(2)]
         self.assertEqual(frames, [*range(15, 45), *range(89, 120), *range(15, 81, 2), *slow, *range(24, 42)])
@@ -2101,7 +2160,7 @@ class CutTests(LiveTestCase):
         for caption, beep in zip(starts[1:], beeps, strict=True):
             self.assertAlmostEqual(caption, beep, delta=0.03)
         first = self.clip.read_bytes()
-        self.cut(*parts)
+        self.cut(*parts, options=alone)
         self.assertTrue(first == self.clip.read_bytes(), "the same list gives another clip")
         self.assertEqual(file_tags(self.clip), {"comment": MARK, "description": list_mark(load_cuts(self.project))})
         self.assertTrue(recorded == self.recording.read_bytes(), "the recording was changed")
@@ -2136,7 +2195,8 @@ class CutTests(LiveTestCase):
         result = run(sys.executable, "-c", STOPPED_COMMAND, self.clip.parent, "cut", self.project, cwd=self.root)
         self.assertEqual(result.returncode, 130, result.stdout + result.stderr)
         self.assertEqual({file.name for file in self.clip.parent.iterdir()}, files)
-        self.assertTrue(before == self.clip.read_bytes())
+        unchanged = before == self.clip.read_bytes()
+        self.assertTrue(unchanged, "the clip changed")
 
 
 class SceneTests(LiveTestCase):
@@ -2205,7 +2265,8 @@ class SceneTests(LiveTestCase):
         for scene, (grade, reason) in zip(scenes, expected.values(), strict=True):
             self.assertEqual(scene["grade"], grade)
             self.assertRegex("; ".join(scene["reasons"]), reason)
-        self.assertTrue(recorded == {file.name: file.read_bytes() for file in (project / "video").iterdir()})
+        unchanged = recorded == {file.name: file.read_bytes() for file in (project / "video").iterdir()}
+        self.assertTrue(unchanged, "the recordings changed")
 
 
 class PictureCheckTests(LiveTestCase):
@@ -2942,6 +3003,40 @@ class MotionFilmTests(LiveTestCase):
         self.assertLess(min(right), 100)
         self.assertIn("Sound: made from the project", self.reels("wave", self.project))
 
+    def test_countdown_follows_the_film_time_and_names_its_ticks(self) -> None:
+        self.write("work/projects/motion/film/film.js", COUNTDOWN_FILM)
+        page = self.film_page()
+        page.wait_for_function("!!window.film?.seek")
+        times = [0.5, 1, 1.9, 2, 3.5, 4, 1.5]
+        self.assertEqual(page.evaluate(READ_COUNTDOWN, times), ["", "3", "3", "2", "1", "", "3"])
+        cues = page.evaluate("window.filmCues.list().map((cue) => [cue.at, cue.sound])")
+        self.assertEqual(cues, [[1, "tick"], [2, "tick"], [3, "tick"]])
+
+    def test_compare_wipes_from_one_picture_to_the_other(self) -> None:
+        for name, color in (("before", "#f00"), ("after", "#00f")):
+            self.write(f"work/projects/motion/assets/{name}.svg", PLAIN_PICTURE.replace("COLOR", color))
+        self.write("work/projects/motion/film/film.js", COMPARE_FILM)
+        page = self.film_page()
+        page.wait_for_function("!!window.film?.seek")
+        start, middle, end = page.evaluate(READ_COMPARE, [1, 2, 3])
+        self.assertEqual(start, ["inset(0px 100% 0px 0px)", "none"])
+        self.assertEqual(middle, ["inset(0px 50% 0px 0px)", ""])
+        self.assertEqual(end, ["inset(0px 0% 0px 0px)", "none"])
+
+    def test_name_plate_shows_the_text_as_written_for_its_time(self) -> None:
+        self.write("work/projects/motion/film/film.js", NAME_PLATE_FILM)
+        page = self.film_page()
+        page.set_viewport_size({"width": 1080, "height": 1920})
+        page.wait_for_function("!!window.film?.seek")
+        before, shown, after = page.evaluate(READ_NAME_PLATE, [0.9, 2, 3])
+        self.assertEqual((before, after), ("", ""))
+        self.assertEqual(shown, ["<b>Name</b>\nRole", "1", True, True])
+
+    def test_long_text_shrinks_to_its_box_down_to_the_smallest_size(self) -> None:
+        short, longer, endless = self.film_page().evaluate(SHRINK_TO_FIT)
+        self.assertEqual((short, endless), ([100, True], True))
+        self.assertTrue(40 <= longer[0] < 100 and longer[1], longer)
+
     def test_wrong_cues_are_explained(self) -> None:
         page = self.film_page()
         for values, message in (
@@ -2983,11 +3078,11 @@ class MotionFilmTests(LiveTestCase):
         self.assertIn("the film page failed at 1.5 s: cannot load late.png (status 404)", output)
 
     def test_page_cannot_draw_a_file_of_another_project(self) -> None:
-        secret = "work/projects/client/notes.svg"
-        self.write(secret, "<svg/>")
-        self.write(self.page, MISSING_FILES.replace("missing.png", f"/{secret}"))
+        private_file = "work/projects/client/notes.svg"
+        self.write(private_file, "<svg/>")
+        self.write(self.page, MISSING_FILES.replace("missing.png", f"/{private_file}"))
         output = self.reels("cover", self.project, "--at", "1", code=2)
-        self.assertIn(f"cannot load {secret} (status 403): it is outside the project and work/assets/", output)
+        self.assertIn(f"cannot load {private_file} (status 403): it is outside the project and work/assets/", output)
         self.assertIn("name its folder in allow_folders of motion.json", output)
         self.assertEqual(list((self.project / "out").glob("*.*")), [])
 

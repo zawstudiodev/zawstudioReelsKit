@@ -1,10 +1,10 @@
 import unittest
+import unittest.mock as mock
 from collections.abc import Mapping
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit import standards
 from reelskit.delivery import scene_grades

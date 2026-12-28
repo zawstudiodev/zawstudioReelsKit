@@ -7,7 +7,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import TextIO
 
-from reelskit.cli import json_output
+from reelskit.cli import json_output, quiet
 from reelskit.cli.columns import width
 from reelskit.progress import shown
 from reelskit.schema import SpecError
@@ -42,6 +42,8 @@ def row(ok: bool, name: str, message: str) -> None:
     text = f"{name}: {message}"
     if report := json_output.active():
         report.add("ok" if ok else "fail", text.strip(), None if ok else name)
+    elif quiet.active() and not ok:
+        print(status(ok, text), file=sys.stderr)
     else:
         print(status(ok, text))
 
@@ -128,8 +130,8 @@ def part() -> Iterator[Mapping[str, object]]:
 
 @contextlib.contextmanager
 def progress() -> Iterator[None]:
-    """Show the progress of a render in this block, but not with ``--json``, where the object is the only output."""
-    with contextlib.nullcontext() if json_output.active() else shown():
+    """Show the progress of a render in this block, but not with ``--json`` or ``--quiet``."""
+    with contextlib.nullcontext() if json_output.active() or quiet.active() else shown():
         yield
 
 
@@ -142,7 +144,7 @@ def wrote(path: Path) -> None:
 def confirmed(question: str, nothing: str) -> bool:
     """Ask a question that needs a yes. ``nothing`` tells what did not happen when nobody can answer."""
     answer = None
-    if json_output.active() is None:
+    if json_output.active() is None and not quiet.active():
         try:
             answer = input(f"{question} [y/N] ")
         except EOFError:

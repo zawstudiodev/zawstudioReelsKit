@@ -1,10 +1,10 @@
 import json
 import subprocess
 import unittest
+import unittest.mock as mock
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.recording import file_comment, file_tags, read_recording, same_shape, usual_rate
 from reelskit.film.clips import Source

@@ -3,18 +3,19 @@ import json
 import re
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Sequence
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.profiles import QUALITIES, SIZES, Size
 from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg
 from reelskit.film.captions import with_captions
 from reelskit.film.clips import Part, Source
-from reelskit.film.spec import Clip, FilmSpec
+from reelskit.film.scene import Clip
+from reelskit.film.spec import FilmSpec
 from reelskit.film.validation import overlapping_texts
 from reelskit.project.captions import Caption, Word, save
 from reelskit.project.config import check_project, warnings

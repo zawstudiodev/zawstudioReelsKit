@@ -17,8 +17,8 @@ _COLLECTION = b"ttcf"
 _SIGNATURES = (b"\0\1\0\0", b"OTTO", b"true")
 _UNICODE_TABLES = ((3, 10), (0, 4), (3, 1), (0, 6), (0, 3), (0, 2), (0, 1), (0, 0))
 _HIDDEN = re.compile(
-    "[\u00ad\u034f\u061c\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f"
-    "\ufe00-\ufe0f\ufeff\ufff0-\ufff8\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
+    r"[\u00ad\u034f\u061c\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f"
+    r"\ufe00-\ufe0f\ufeff\ufff0-\ufff8\U0001d173-\U0001d17a\U000e0000-\U000e0fff]"
 )
 _VISIBLE_SPACE = "\u1680"
 _NO_BREAK_HYPHEN, _HYPHEN = "\u2011", "\u2010"

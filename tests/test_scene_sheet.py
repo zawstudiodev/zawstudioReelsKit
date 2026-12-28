@@ -1,9 +1,9 @@
 import tempfile
 import unittest
+import unittest.mock as mock
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.recording import Recording
 from reelskit.delivery.scene_grades import Flaw, GradedScene

@@ -6,16 +6,18 @@ from itertools import combinations, product
 from pathlib import Path
 
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
-from reelskit.film.captions import caption_blocks, caption_problems
+from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
 from reelskit.film.clips import clip_problems
 from reelskit.film.font import Font, FontError, describe, load_font, readable_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
-from reelskit.film.spec import MUSIC, VOICE, FilmSpec, Logo, Scene, is_hex_color
+from reelskit.film.scene import Logo, Scene, is_hex_color
+from reelskit.film.spec import MUSIC, VOICE, FilmSpec
 from reelskit.film.track_checks import track_problems
 from reelskit.film.tracks import all_tracks
-from reelskit.project.margins import Element, violations
+from reelskit.project import theme
+from reelskit.project.margins import Element, covered, violations
 from reelskit.standards import (
     DEFAULT_FADE_S,
     FRAME_RATES,
@@ -65,6 +67,7 @@ def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
             problems.append(f"missing font file: {font} (put it in work/assets/fonts)")
     if spec.logo is not None and not (root / spec.logo).is_file():
         problems.append(f"missing logo file: {spec.logo} (put it in work/assets/brand)")
+    problems += theme.missing_watermark(root)
     return problems + _sound_problems(spec, root)
 
 
@@ -186,6 +189,19 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
             elements.append(Element(name=name, x=block.left(width, spec.ratio.width), width=width))
     problems += violations(elements, ratio=spec.ratio, platform=platform)
     return problems + caption_problems(spec, root, platform)
+
+
+def covered_at(spec: FilmSpec, root: Path, platform: Platform, second: float) -> list[str]:
+    """Name the texts and captions of one moment that the interface of the platform covers, or the margins cut."""
+    fonts = _load_fonts(spec, root)
+    elements: list[Element] = []
+    for name, block in spec.blocks.items():
+        if block.start <= second < block.end and _has_valid_size(block):
+            width = max(line_widths(block, fonts[block.font or spec.font]))
+            x = block.left(width, spec.ratio.width)
+            elements.append(Element(name=name, x=x, width=width, y=block.top, height=block.height))
+    found = violations(elements, ratio=spec.ratio, platform=platform) + covered(elements, platform, spec.ratio)
+    return found + covered_captions(spec, root, platform, second)
 
 
 @dataclass(frozen=True, slots=True)

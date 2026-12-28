@@ -1,8 +1,8 @@
 import struct
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.film.layout import CHAR_WIDTH_RATIO
 from reelskit.film.spec import FilmSpec

@@ -3,9 +3,9 @@ import io
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit import defaults
 from reelskit.cli.app import main
@@ -29,6 +29,46 @@ class ConfigCase(unittest.TestCase):
         self.assertEqual(code, 0, output)
         data: dict[str, Any] = json.loads(output)["data"]
         return data
+
+
+class ConfigSetTests(ConfigCase):
+    def test_creates_the_file_and_the_value_is_used(self) -> None:
+        self.assertEqual(self.run_reels("config", "set", "workers", "4")[0], 0)
+        self.assertEqual(self.run_reels("config", "set", "output", "D:\\films")[0], 0)
+        self.assertEqual(Path("reels.toml").read_text(encoding="utf-8"), 'workers = 4\noutput = "D:\\\\films"\n')
+        self.assertEqual(self.data("config")["settings"]["workers"], {"value": 4, "source": "set in reels.toml"})
+
+    def test_keeps_other_lines_comments_and_line_ends(self) -> None:
+        touch(Path("reels.toml"), b"# mine\r\nworkers = 2  # laptop\r\nquality = 'draft'\r\n")
+        self.assertEqual(self.run_reels("config", "set", "workers", "8")[0], 0)
+        self.assertEqual(self.run_reels("config", "set", "language", "pl")[0], 0)
+        expected = b"# mine\r\nworkers = 8  # laptop\r\nquality = 'draft'\r\nlanguage = \"pl\"\r\n"
+        self.assertEqual(Path("reels.toml").read_bytes(), expected)
+
+    def test_adds_a_value_before_a_table(self) -> None:
+        touch(Path("reels.toml"), b"[extra]\nworkers = 1\n")
+        self.assertEqual(self.run_reels("config", "set", "workers", "3")[0], 0)
+        self.assertEqual(Path("reels.toml").read_bytes(), b"workers = 3\n[extra]\nworkers = 1\n")
+
+    def test_refuses_a_wrong_key_value_or_file_and_writes_nothing(self) -> None:
+        for name, value, part in (
+            ("worker", "4", "did you mean workers?"),
+            ("workers", "0", "workers must be a whole number"),
+            ("quality", "best", "quality"),
+        ):
+            with self.subTest(name=name, value=value):
+                code, _, errors = self.run_reels("config", "set", name, value)
+                self.assertEqual(code, 2)
+                self.assertIn(part, errors)
+                self.assertFalse(Path("reels.toml").exists())
+        touch(Path("reels.toml"), b"workers = ")
+        self.assertEqual(self.run_reels("config", "set", "workers", "4")[0], 2)
+        self.assertEqual(Path("reels.toml").read_bytes(), b"workers = ")
+
+    def test_needs_a_key_and_a_value(self) -> None:
+        for arguments in (("set",), ("set", "workers"), ("reel", "other")):
+            with self.subTest(arguments=arguments):
+                self.assertEqual(self.run_reels("config", *arguments)[0], 2)
 
 
 class ConfigCommandTests(ConfigCase):

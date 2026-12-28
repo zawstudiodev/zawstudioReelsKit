@@ -1,11 +1,11 @@
 import re
 import tempfile
 import unittest
+import unittest.mock as mock
 from contextlib import nullcontext
 from itertools import pairwise
 from pathlib import Path
 from subprocess import CompletedProcess
-from unittest import mock
 
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.timing import Span
@@ -13,8 +13,8 @@ from reelskit.film import ffmpeg
 from reelskit.film.clips import Part, Source
 from reelskit.film.ffmpeg import build_command, build_filter_graph, build_still_command, build_stills_command
 from reelskit.film.providers import get_provider
+from reelskit.film.scene import Clip
 from reelskit.film.soundtrack import Track
-from reelskit.film.spec import Clip
 from reelskit.standards import DEFAULT_LINE_HEIGHT, FRAME_RATES
 from support import film_spec, scene, touch
 

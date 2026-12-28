@@ -1,9 +1,9 @@
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit import doctor
 from reelskit.delivery.profiles import QUALITIES, SIZES

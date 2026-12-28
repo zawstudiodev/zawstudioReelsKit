@@ -10,8 +10,9 @@ from reelskit.delivery.profiles import VERTICAL, Ratio
 from reelskit.delivery.review_page import SCENE_TEXT_LENGTH, Check, Part, Review
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.film import spec as film
+from reelskit.film.scene import Scene
 from reelskit.motion import spec as motion
-from reelskit.project import captions
+from reelskit.project import captions, params
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.loudness_target import finished_target
 from reelskit.sound.loudness import NoSoundTrackError, analyse
@@ -37,7 +38,7 @@ def _part(number: int, start: float, end: float, text: str, appears: float) -> P
     return Part(number, round(start, 3), round(end, 3), " ".join(text.split())[:SCENE_TEXT_LENGTH], round(shown, 2))
 
 
-def _scenes(scenes: Iterable[film.Scene], duration: float) -> tuple[Part, ...]:
+def _scenes(scenes: Iterable[Scene], duration: float) -> tuple[Part, ...]:
     return tuple(
         _part(number, scene.start, min(scene.end, duration), scene.text, max(scene.fade_s, APPEARANCE_S))
         for number, scene in enumerate(scenes, start=1)
@@ -67,11 +68,13 @@ def steps(duration: float) -> tuple[Part, ...]:
     return tuple(_part(n + 1, n * step, min((n + 1) * step, duration), "", 0) for n in range(count))
 
 
-def parts(project: Path, duration: float, ratio: Ratio) -> tuple[str, tuple[Part, ...]]:
+def parts(
+    project: Path, duration: float, ratio: Ratio, given: params.Given = params.NOTHING
+) -> tuple[str, tuple[Part, ...]]:
     """Return the scenes of a text film, else the captions, else equal steps, with the name of one such part."""
     texts = project / "data" / captions.FILE_NAME
     path = engine_file(project)
-    if path and path.name == "film.json" and (found := _scenes(film.load_spec(path, ratio).scenes, duration)):
+    if path and path.name == "film.json" and (found := _scenes(film.load_spec(path, ratio, given).scenes, duration)):
         return "scene", found
     if texts.is_file() and (found := _captions(captions.load(texts), duration)):
         return "caption", found
@@ -100,19 +103,19 @@ def _length(project: Path, clip: Clip) -> Check:
     return Check("Length", note or f"{clip.duration:.1f} s", note is None)
 
 
-def _has_planned_sound(project: Path, ratio: Ratio) -> bool:
+def _has_planned_sound(project: Path, ratio: Ratio, given: params.Given) -> bool:
     """Say whether the project names a sound for the film."""
     path = engine_file(project)
     if path is None:
         return False
     if path.name == "motion.json":
-        return motion.load_spec(path).score is not None
-    text = film.load_spec(path, ratio)
+        return motion.load_spec(path, given=given).score is not None
+    text = film.load_spec(path, ratio, given)
     return bool(text.sounds or text.tracks)
 
 
-def _sound(project: Path, path: Path, ratio: Ratio) -> Check:
-    target, planned = finished_target(project), _has_planned_sound(project, ratio)
+def _sound(project: Path, path: Path, ratio: Ratio, given: params.Given) -> Check:
+    target, planned = finished_target(project), _has_planned_sound(project, ratio, given)
     try:
         measured = analyse(path).integrated
     except NoSoundTrackError:
@@ -139,16 +142,18 @@ def _files(problems: list[str], remarks: list[str]) -> Check:
     return Check("Project files", f"no problems{hints}", True)
 
 
-def collect(project: Path, name: str, path: Path, clip: Clip, ratio: Ratio) -> tuple[Review, list[str]]:
+def collect(
+    project: Path, name: str, path: Path, clip: Clip, ratio: Ratio, given: params.Given = params.NOTHING
+) -> tuple[Review, list[str]]:
     """Return the contents of the page and everything the maker of the film should know before sending it."""
-    problems = check_project(project, ratio)
-    remarks = [] if problems else warnings(project, ratio)
+    problems = check_project(project, ratio, given)
+    remarks = [] if problems else warnings(project, ratio, given)
     note = length_note(project, clip)
-    kind, items = ("part", steps(clip.duration)) if note else parts(project, clip.duration, ratio)
+    kind, items = ("part", steps(clip.duration)) if note else parts(project, clip.duration, ratio, given)
     checks = (
         _picture(clip, ratio),
         _length(project, clip),
-        _sound(project, path, ratio),
+        _sound(project, path, ratio, given),
         _file_size(project, path),
         _files(problems, remarks),
     )

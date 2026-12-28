@@ -6,10 +6,10 @@ import math
 import re
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, get_type_hints
-from unittest import mock
 
 from reelskit.delivery.profiles import RATIOS
 from reelskit.film.providers import get_provider

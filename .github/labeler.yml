@@ -1,7 +1,3 @@
-enhancement:
-  - head-branch: ["^feat/"]
-bug:
-  - head-branch: ["^fix/"]
 documentation:
   - changed-files:
       - any-glob-to-any-file: ["docs/**", "*.md", "site/**", "templates/**/*.md"]

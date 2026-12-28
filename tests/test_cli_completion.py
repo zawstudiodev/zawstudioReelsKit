@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from collections.abc import Iterator
 from pathlib import Path
+from unittest import mock
 
 from reelskit.cli.app import build_parser, main
 from reelskit.cli.completion import SHELLS, build_script
@@ -20,7 +21,7 @@ PROJECTS = {"work/projects/summer-sale", "work/projects/two words", "work/projec
 ODD_WORDS = ["it's", "$HOME", "back\\slash", "[x]"]
 CASES: dict[tuple[str, ...], set[str]] = {
     ("ren",): {"render"},
-    ("render", "--q"): {"--quality"},
+    ("render", "--q"): {"--quality", "--quiet"},
     ("render", "work/projects/summer-sale", "--quality", ""): {"draft", "standard", "master"},
     ("render", ""): PROJECTS,
     ("render", "tw"): {"work/projects/two words"},
@@ -31,8 +32,8 @@ CASES: dict[tuple[str, ...], set[str]] = {
     ("check", "--deep", ""): PROJECTS,
     ("frames", "--at", "1", "2.5", "--out", "a.png", ""): PROJECTS,
     ("frames", "--at", "1", "2.5", "--o"): {"--out"},
-    ("theme", ""): {"import"},
-    ("version", ""): {"-h", "--help", "--json"},
+    ("theme", ""): {"check", "import", "show", "export"},
+    ("version", ""): {"-h", "--help", "--json", "--quiet"},
     ("odd", ""): set(ODD_WORDS),
     ("odd", "b"): {"back\\slash"},
     ("odd", "["): {"[x]"},
@@ -192,3 +193,59 @@ class CompletionCommandTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(main(["completion", "fish", "--json"]), 0)
         self.assertEqual(json.loads(output.getvalue())["data"]["script"], build_script(build_parser(), "fish"))
+
+
+class InstallTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory())) / "ż home"
+        self.home.mkdir()
+        self.enterContext(mock.patch.object(Path, "home", return_value=self.home))
+        self.enterContext(mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": "", "ZDOTDIR": ""}))
+
+    def install(self, *options: str, answer: str = "y", code: int = 0) -> str:
+        output = io.StringIO()
+        with (
+            contextlib.redirect_stdout(output),
+            contextlib.redirect_stderr(output),
+            mock.patch("builtins.input", return_value=answer),
+        ):
+            self.assertEqual(main(["completion", *options]), code, output.getvalue())
+        return output.getvalue()
+
+    def test_script_and_line_are_added_once(self) -> None:
+        start = self.home / ".bashrc"
+        start.write_bytes(b"alias l=ls")
+        shown = self.install("--install", "bash")
+        self.assertIn(str(start), shown)
+        self.install("--install", "bash", "--yes")
+        self.assertEqual(start.read_bytes(), b"alias l=ls\nsource ~/.reels-completion.bash\n")
+        script = (self.home / ".reels-completion.bash").read_bytes()
+        self.assertEqual(script, build_script(build_parser(), "bash").encode())
+
+    def test_no_changes_nothing(self) -> None:
+        self.assertIn("Nothing was changed.", self.install("--install", "zsh", answer="", code=1))
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_fish_needs_no_line(self) -> None:
+        self.install("--install", "fish")
+        self.assertTrue((self.home / ".config" / "fish" / "completions" / "reels.fish").is_file())
+
+    def test_profile_keeps_its_encoding(self) -> None:
+        profile = self.home / "Documents" / "profile.ps1"
+        profile.parent.mkdir()
+        profile.write_bytes("\ufeff$a = 1\r\n".encode("utf-16-le"))
+        with mock.patch("reelskit.cli.completion._profiles", return_value=[profile]):
+            self.install("--install", "powershell")
+        text = profile.read_bytes().decode("utf-16")
+        self.assertEqual(text, '$a = 1\r\n. "$HOME/reels-completion.ps1"\n')
+
+    def test_missing_powershell_changes_nothing(self) -> None:
+        with mock.patch.object(shutil, "which", return_value=None):
+            self.assertIn("nothing was changed", self.install("--install", "powershell", code=2))
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_shell_and_install_do_not_go_together(self) -> None:
+        for options in ((), ("bash", "--install", "bash")):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["completion", *options])
+        self.assertIn("--yes works only with --install", self.install("bash", "--yes", code=2))

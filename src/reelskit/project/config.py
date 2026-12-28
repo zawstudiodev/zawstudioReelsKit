@@ -8,10 +8,12 @@ from typing import Any
 from reelskit.delivery import cut_freshness, cut_sources, settings
 from reelskit.delivery.picture_check import Part
 from reelskit.delivery.platform_limits import film_conflicts
+from reelskit.delivery.post_text import post_notes
 from reelskit.delivery.profiles import AUTO, Platform, Ratio
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
+from reelskit.film.enlargement import enlargement_notes
 from reelskit.film.providers import get_provider
 from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
@@ -21,7 +23,13 @@ from reelskit.project import captions, cut_list, params, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
-from reelskit.standards import FRAME_RATES, MAX_DURATION_S, MIN_DURATION_S, TARGET_LUFS
+from reelskit.standards import (
+    FRAME_RATES,
+    MAX_DURATION_S,
+    MIN_DURATION_S,
+    TARGET_LENGTH_TOLERANCE_S,
+    TARGET_LUFS,
+)
 
 LENGTH_FIELDS = {"reel.json": "duration_s", "motion.json": "duration", "film.json": "duration_s"}
 PAGE_LENGTH = "the film page (duration in createFilm)"
@@ -47,6 +55,7 @@ class ReelConfig:
     keep_versions: bool = False
     loop: object = False
     target_lufs: object = None
+    target_seconds: object = None
     lines: tuple[str, ...] = ()
     allowed_parts: tuple[Part, ...] = ()
     loudness_lufs: float = field(default=TARGET_LUFS, metadata={OBSOLETE: True})
@@ -72,6 +81,9 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     duration = config.get("duration_s", MIN_DURATION_S)
     if not isinstance(duration, (int, float)) or not MIN_DURATION_S <= duration <= MAX_DURATION_S:
         errors.append(f"duration_s must be a number from {MIN_DURATION_S} to {MAX_DURATION_S}")
+    target = config.get("target_seconds")
+    if target is not None and not (isinstance(target, (int, float)) and MIN_DURATION_S <= target <= MAX_DURATION_S):
+        errors.append(f"target_seconds must be a number from {MIN_DURATION_S} to {MAX_DURATION_S}")
     errors = [f"reel.json: {error}" for error in errors]
     try:
         build(ReelConfig, config, "reel.json")
@@ -139,6 +151,21 @@ def length_notes(project_dir: Path, fps: int, page: float | None = None) -> list
     return [f"different film lengths: {places}. The render uses {engine.name}, set the same length everywhere"]
 
 
+def target_notes(project_dir: Path) -> list[str]:
+    """Name a film length that is too far from ``target_seconds`` in ``reel.json``, shorter or longer."""
+    target = settings.read_json(project_dir / "data" / "reel.json").get("target_seconds")
+    length = film_length(project_dir)
+    if not isinstance(target, (int, float)) or length is None:
+        return []
+    if round(abs(length - target), 6) <= TARGET_LENGTH_TOLERANCE_S:
+        return []
+    side = "longer" if length > target else "shorter"
+    return [
+        f"the film lasts {length:g} s, {side} than target_seconds in reel.json ({target:g} s) "
+        f"by more than {TARGET_LENGTH_TOLERANCE_S:g} s"
+    ]
+
+
 def _written_fps(project_dir: Path) -> int:
     """Return the frame rate set in the files. ``auto`` counts as the lowest rate, whose frame is the longest."""
     paths = (settings.engine_file(project_dir), project_dir / "data" / "reel.json")
@@ -200,6 +227,11 @@ def _film_file_notes(project_dir: Path) -> list[str]:
     return []
 
 
+def _source_notes(project_dir: Path, spec: film.FilmSpec) -> list[str]:
+    size = settings.planned_size(settings.read_json(project_dir / "data" / "reel.json"), spec.ratio)
+    return enlargement_notes(spec, Path.cwd(), size)
+
+
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
     notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
@@ -224,7 +256,8 @@ def _platform_notes(project_dir: Path, ratio: Ratio | None) -> list[str]:
     if platform is None:
         return []
     shape = ratio or settings.own_ratio(settings.read_json(project_dir / "data" / "reel.json"))
-    return film_conflicts(platform, shape, film_length(project_dir))
+    texts = post_notes(project_dir, platform.covers or (platform.name,))
+    return film_conflicts(platform, shape, film_length(project_dir)) + texts
 
 
 def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given = params.NOTHING) -> list[str]:
@@ -238,8 +271,13 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:
-        notes += [f"film.json: {note}" for note in _film_notes(spec)]
-    return notes + length_notes(project_dir, _written_fps(project_dir)) + _platform_notes(project_dir, ratio)
+        notes += [f"film.json: {note}" for note in _film_notes(spec) + _source_notes(project_dir, spec)]
+    return (
+        notes
+        + length_notes(project_dir, _written_fps(project_dir))
+        + target_notes(project_dir)
+        + _platform_notes(project_dir, ratio)
+    )
 
 
 def check_project(

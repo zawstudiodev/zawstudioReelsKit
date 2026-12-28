@@ -1,8 +1,8 @@
 import subprocess
 import unittest
+import unittest.mock as mock
 from itertools import accumulate
 from pathlib import Path
-from unittest import mock
 
 from reelskit.delivery.frame_rate import changing_rate, usual_rate
 

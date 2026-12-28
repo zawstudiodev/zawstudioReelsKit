@@ -2,12 +2,12 @@ import json
 import re
 import tempfile
 import unittest
+import unittest.mock as mock
 from base64 import b64decode, b64encode
 from hashlib import sha256
 from html.parser import HTMLParser
 from pathlib import Path
 from subprocess import CompletedProcess
-from unittest import mock
 
 from reelskit.delivery import review_page
 from reelskit.delivery.footage import Clip

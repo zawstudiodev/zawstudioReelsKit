@@ -1,14 +1,14 @@
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
-from unittest import mock
 
 from reelskit.film.soundtrack import Track
 from reelskit.film.stems import saving, stem_files
-from support import touch
+from support import raise_error, touch
 
 VOICE = Track(Path("voice.wav"), "volume=1.00dB", "voice")
 MUSIC = Track(Path("song.wav"), "anull", "music")
@@ -90,7 +90,7 @@ class StemTests(StemCase):
             saving(self.film, stem_files(self.film), 2) as stems,
         ):
             stems.save(VOICE)
-            raise RuntimeError("the browser stopped")
+            raise_error(RuntimeError("the browser stopped"))
         self.assertEqual(([*self.folder.iterdir()], old.read_bytes()), ([old], b"old"))
 
     def test_failure_of_ffmpeg_leaves_no_file(self) -> None:

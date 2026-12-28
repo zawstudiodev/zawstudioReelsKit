@@ -1,7 +1,7 @@
 import subprocess
 import unittest
+import unittest.mock as mock
 from subprocess import CompletedProcess
-from unittest import mock
 
 from reelskit.film import libplacebo
 

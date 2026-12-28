@@ -382,16 +382,39 @@ def render(
 
 def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) -> Path:
     """Save one moment of the film as PNG at the output size, without motion blur."""
+    stills(spec, root, {second: out}, size)
+    return out
+
+
+def stills(
+    spec: MotionSpec, root: Path, files: Mapping[float, Path], size: Size, on_animations: AnimationReport | None = None
+) -> None:
+    """Save each moment to its file as PNG at the output size, without motion blur. The browser starts once."""
     _require_tools()
     from playwright.sync_api import sync_playwright
 
-    pictures = _clip_pictures(spec, root, size.scale, [second])
+    pictures = _clip_pictures(spec, root, size.scale, list(files))
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, size.scale, clips.prepare)
-        picture = camera.photograph(second)
+        for second, out in files.items():
+            out.write_bytes(camera.photograph(second))
+        animations = camera.animations()
         camera.close()
-    out.write_bytes(picture)
-    return out
+    if on_animations is not None:
+        on_animations(animations)
+
+
+def shots(spec: MotionSpec, root: Path, times: list[float]) -> list[bytes]:
+    """Capture chosen moments as JPEG pictures at the layout size, without motion blur."""
+    _require_tools()
+    from playwright.sync_api import sync_playwright
+
+    pictures = _clip_pictures(spec, root, 1.0, times)
+    with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
+        camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
+        found = [camera.shoot(time) for time in times]
+        camera.close()
+    return found
 
 
 def survey[T](spec: MotionSpec, root: Path, inspect: Inspection[T]) -> T:

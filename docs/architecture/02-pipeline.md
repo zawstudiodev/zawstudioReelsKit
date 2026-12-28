@@ -15,12 +15,19 @@ flowchart LR
 |---|---|---|
 | `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
-| `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used |
+| `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
+| `reels init --from-script script.md` | start | creates a text film with one scene per heading or paragraph, see [a film from a script](#a-film-from-a-script) |
+| `reels init --from-photos FOLDER` | start | creates a slideshow of the pictures of a folder, see [a slideshow from pictures](#a-slideshow-from-pictures) |
+| `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
+| `reels check --all` | configuration | checks every project in `work/projects`, one line for each with its first problem, and ends with `1` when one fails |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
+| `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
+| `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
+| `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
 | `reels profiles` | settings | lists the content, size, quality and platform choices |
 | `reels recommend <folder>` | settings | recommends fps and size with reasons |
@@ -30,7 +37,7 @@ flowchart LR
 | `reels captions <folder> <file>` | captions | imports an SRT, WebVTT or ASS file to `data/captions.json` and checks its timing; without a file it checks the saved captions |
 | `reels captions <folder> --from-audio voice.wav` | captions | finds the words of a recording with a [speech model on your computer](#captions-from-a-recording) and saves them as captions with word times |
 | `reels captions <folder> --shift -0.4 --from 12` | captions | moves the saved captions after a new cut; `--scale` stretches their times, `--merge` joins short ones, `--dry-run` only shows the result |
-| `reels captions <folder> --export srt` | captions | saves the checked captions as a separate SRT or WebVTT file in `out/` |
+| `reels captions <folder> --export srt` | captions | saves the checked captions as a separate SRT, WebVTT, ASS or text file in `out/` |
 | `reels beats <folder>` | rhythm | finds the tempo and the beats of the music and saves them to `data/beats.json`; `--snap` moves the scene changes of `film.json` to beats |
 | `reels frames <folder> --at 1 2 3` | review | saves a [review sheet](#review-sheet) of frames to `out/frames.png` without a render; `--zones` shades what the platform covers |
 | `reels watch <folder>` | review | checks the project and saves the sheet again [after each saved change](#sheet-that-follows-your-changes), until Ctrl+C |
@@ -38,32 +45,40 @@ flowchart LR
 | `reels render <folder> --from 4 --to 8` | review | renders one range with its sound to `out/<name>.preview.mp4` and never replaces the full render |
 | `reels render <folder> --ratio 4:5` | render | renders the same film in another [shape](13-render-settings.md#shape) to `out/<name>.4x5.mp4`; also `1:1` and `16:9` |
 | `reels render <folder> --keep` | render | also saves the film as `out/<name>-v01.mp4`, `-v02` and so on, see [Earlier versions of a film](#earlier-versions-of-a-film) |
+| `reels render <folder> --notify` | render | shows a [desktop notification](#desktop-notification) when the command ends |
 | `reels render <folder> --stems` | sound | also saves the voice, the music and the effects as WAV files, and the film without its music, see [Sound stems](#sound-stems) |
 | `reels export <folder> --platform instagram,tiktok,youtube` | publishing | makes a folder with the film, cover, captions and post text [for every platform](#files-for-several-platforms); it uploads nothing |
 | `reels render <folder> --set price=49` | render | renders the film with [other values](#parameters) to a file of its own, `out/<name>.price-49.mp4`; `--params offer.json` reads the values from a file |
 | `reels batch <folder> offers.csv` | render | renders [one film for each row](#many-films-from-a-table) of a table to `out/offers/`; a second run renders only what changed |
-| `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, and removes old versions after a question |
-| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows |
+| `reels versions <folder>` | review | lists the saved versions and which files changed since, adds notes with `--note`, restores one with `--restore`, and removes old versions after a question |
+| `reels cover <folder> --at 2.5 --grid` | publishing | saves a PNG or JPEG cover at the output size, and the part that a 3:4 profile grid shows; `--platform tiktok` makes the [cover of one platform](#cover-of-one-platform) |
+| `reels cover <folder> --suggest` | publishing | saves `out/cover_suggestions.png` with up to 6 sharp, bright moments and their times, best first. It compares 24 moments spread over the film, so look at them and pass one to `--at` |
 | `reels loop <file or folder>` | review | checks if a film [loops smoothly](#a-film-that-loops) and saves a preview of the join to `<film>.loop.mp4` |
 | `reels preview-image <folder> --from 2 --to 5` | publishing | saves a short looped [GIF, WebP or APNG](#short-preview-as-gif-webp-or-apng) that stays below a size limit |
 | `reels review <folder>` | review | saves one HTML page with the finished film, its scenes and a field for notes, which you can send to a client |
 | `reels notes <folder> notes.json` | review | checks and prints the notes that a client saved on that page |
 | `reels loudness <file>` | sound | measures loudness, true peak and loudness range, and names the loudest and quietest moments, see [Loudness report](#loudness-report) |
 | `reels wave <folder>` | sound | saves the sound with scene changes, captions, beats and places to check as `out/wave.png` |
+| `reels audio <folder>` | sound | saves [only the sound](#sound-without-the-picture) of the finished film as `out/<name>.wav` or `.m4a` |
 | `reels sfx list` | sound | lists the [built-in sound effects](#built-in-sound-effects) and the moments that they fit |
 | `reels sfx play <name>` | sound | plays an effect on this computer; `--seed 1 2 3` plays three variants of it |
 | `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/kit/` of the project |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
+| `reels assets add <file> --license <name>` | assets | copies one file into `work/assets/` and writes its [entry](09-store-assets.md#adding-a-file) |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
+| `reels assets remove <id>` | assets | [deletes a file that no film uses](09-store-assets.md#removing-an-asset) and its manifest entry, after a question |
+| `reels theme show` | assets | shows the values of the current brand theme |
+| `reels theme export <file>` | assets | saves the current theme to a file that `theme import` reads |
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |
+| `reels theme check` | assets | names the text and background colors of the [brand theme](09-store-assets.md#brand-theme) that are [hard to read together](09-store-assets.md#colors-that-are-hard-to-read) |
 | `reels credits <folder>` | publishing | writes the [credits](09-store-assets.md#credits-of-a-film) and licenses of the files that the film uses; stops when a license or its author is missing |
-| `reels events --last N` | analytics | shows the latest events |
+| `reels events --last N --project NAME` | analytics | shows the latest events, with `--project` only those of the project with this folder name |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
-| `reels completion <shell>` | info | prints a script that [completes commands with Tab](#completion-with-tab) in bash, zsh, fish or PowerShell |
+| `reels completion <shell>` / `--install <shell>` | info | prints or installs a script that [completes commands with Tab](#completion-with-tab) in bash, zsh, fish or PowerShell |
 | `reels version` | info | shows the version |
 | `reels <any command> --json` | all | prints one JSON object with the messages, their codes, the written files and the values, see [JSON output](08-ui-ux.md#json-output) |
 
@@ -88,11 +103,11 @@ A write-protected film is refused before the render starts. The same happens on 
 It starts no check and no render, so it is quick and changes nothing.
 
 ```text
-Name              Engine    Length  Last render      Last check   Platform
-----------------  --------  ------  ---------------  -----------  --------
-autumn-sale       text      12 s    2026-12-20, old  passed, old  tiktok
-opening-hours     animated  -       never            damaged      all
-summer-in-gdansk  animated  4 s     2026-12-22       passed       all
+Name              Engine    Length  Last render      Last check   Platform  Size
+----------------  --------  ------  ---------------  -----------  --------  --------
+autumn-sale       text      12 s    2026-12-20, old  passed, old  tiktok    48.2 MB
+opening-hours     animated  -       never            damaged      all       12.4 kB
+summer-in-gdansk  animated  4 s     2026-12-22       passed       all       6.3 MB
 
 old: the project changed after this render or check, so do it again.
 [WARN] opening-hours: motion.json: duration must be a number
@@ -105,6 +120,7 @@ old: the project changed after this render or check, so do it again.
 | Last render | the day of the last full render, `failed` when the last one failed, `never` when none is known |
 | Last check | `passed`, `failed` or `never`: the result of the last `reels check` |
 | Platform | `platform` in `reel.json` |
+| Size | what the project folder takes on the disk, with renders and versions; a film with two names counts once and links are not followed. A window too narrow for it leaves the column out, except with `--sort size` |
 
 - **`, old`** means that a file of the film is newer than the start of the render or the check. These are the files that [count for a short preview](#short-preview-as-gif-webp-or-apng) too,
   so a shared font, clip or song counts, and `brief.md` does not. A deleted file and an older file copied over a newer one are not noticed.
@@ -116,14 +132,37 @@ old: the project changed after this render or check, so do it again.
 
 | Option | Result |
 |---|---|
-| `--sort` | `name` from A to Z (default), `date` with the newest render first, `length` with the shortest film first, `status` with damaged and failed projects first, then old, unchecked and passed ones |
+| `--sort` | `name` from A to Z (default), `date` with the newest render first, `length` with the shortest film first, `size` with the biggest project folder first, `status` with damaged and failed projects first, then old, unchecked and passed ones |
+| `--status` | only projects with this [status](#status-of-a-project) |
 | `--failed` | only damaged projects and those whose last check or render failed and is not old |
 | `--examples` | also the shared samples in `examples/` |
 | `--projects-root <folder>` | projects in another folder, as in `reels init` |
 
-The command ends with `0` also when a project is damaged or failed, with `--failed` too. Use `reels check <folder>` when a script needs an exit code.
+The command ends with `0` also when a project is damaged or failed, with `--failed` too. Use `reels check <folder>` or `reels check --all` when a script needs an exit code.
 For a program, `reels list --json` gives the same facts with full names and times, see [JSON output](08-ui-ux.md#json-output).
 A name that does not fit in the window loses its middle: `a-very-long-...k-version-2`. Outside of a terminal the table has at most 80 columns.
+
+## Search in captions
+
+`reels search "follow us"` shows in which film a sentence was used:
+
+```text
+Project      Time      Line
+-----------  --------  -------------------------
+summer-sale  0:12.400  Follow us for the next one
+```
+
+It reads `data/captions.json` of every project in `work/projects/`, or the file that `captions` in its `film.json` names.
+Upper and lower case count as the same, and so do line breaks and spaces. The text must stand in one caption, and texts
+that are written in `film.json` or in a film page are not searched. `--projects-root <folder>` searches another folder.
+A project with a damaged caption file is named with a `[WARN]` and the others are searched.
+
+## Status of a project
+
+`reels status <name> draft|review|approved|published` records whether the owner accepted the film. It publishes nothing and renders nothing.
+`<name>` is a folder in `work/projects/` (or in `--projects-root`), or the path of a project. Without a status the command shows the current one.
+The status is saved in `status.json` of the project. It stays until you change it, also after the film changes.
+`reels list` has a **Status** column when a listed project has one, and `--status` filters by it. `--sort status` sorts by the technical state, not by this status.
 
 ## Cleaning up
 
@@ -211,7 +250,7 @@ A file that another program holds open, or a linked folder whose disk is not con
 Reading 1 GB takes between one and two seconds on a fast disk, so a large linked folder makes `--keep` and `reels versions` slower.
 
 `reels versions work/projects/<slug>` compares these sums with the files as they are now. Run it in the same folder as the render. `--version 1` shows everything about one version.
-`not certain` in the table means that no change was found, but some files had no SHA-256 then or have none now. The line below the table says `cannot compare` with their names.
+`not certain` in the table means that no change was found, but some files had no SHA-256 then or have none now. The line below the table says `cannot compare` with their names. `not known` stands for a film that `--restore` saved: nobody knows which files it was made from.
 
 ```text
 Version  Date              Length  Size    Sources        Note
@@ -222,11 +261,37 @@ Since version 1: changed data/film.json, added film/logo.svg
 ```
 
 - `--note "client liked the ending"` saves a note with the newest version, or with the one in `--version 1`. An empty note deletes it.
+- `--restore 1` puts version 1 back as the film in `out/`. A film there that is not saved yet first becomes a new version, with a note; its settings and sources are not known. Other files in `out/`, such as covers and subtitles, stay as they are. A version whose film is missing or changed is refused.
 - `--remove 1` removes one version, and `--keep-last 3` removes all but the newest three. The command lists them and asks first. `--yes` skips the question.
 - Only films saved by `--keep` or `keep_versions` are removed. A film without its JSON file, or one that another program changed, stays.
 
 The usual file and the newest version are one file on the disk with two names when the file system allows it, and two copies otherwise.
 `reels render` never writes into an old file, so it cannot change a version. Another program that edits `out/my-film.mp4` in place changes the newest version too, and `reels versions` then prints `[WARN]`. Edit a copy instead.
+
+## Sound without the picture
+
+`reels audio <folder>` saves the sound of the finished film, for example for a podcast teaser or a check of the voice.
+Render the film first, because the command reads `out/<name>.mp4` and renders nothing. It needs ffmpeg.
+
+```text
+reels audio work/projects/my-film                 out/my-film.wav
+reels audio work/projects/my-film --format m4a    out/my-film.m4a
+```
+
+WAV is 16-bit and large. M4A holds the AAC sound of the film as it is, so it is small and loses nothing more. With
+`--out` the file goes where you choose, and its ending chooses the format. For the voice, the music and the effects in
+separate files, use [sound stems](#sound-stems).
+
+## Desktop notification
+
+`--notify` on `reels render`, `reels batch` and `reels export` shows a desktop notification when the command ends, so
+you do not have to watch the terminal. It says `finished`, `finished with problems` or `failed`, with the command and
+the name of the project folder. It is off by default, and a command that you stop with Ctrl+C shows none.
+A `reels export --dry-run` shows none either.
+
+The kit uses what the system already has: Windows PowerShell on Windows, `osascript` on macOS and `notify-send` on Linux,
+which is in the `libnotify` package of most distributions. A computer that cannot show it gets `[WARN]`, and the result
+of the command stays the same. Do Not Disturb and similar settings of the system can hide the notification.
 
 ## Sound stems
 
@@ -320,6 +385,18 @@ What the schema marks as wrong, the kit refuses too. A test compares both.
 The schema is built from the Python classes of the files. A new field appears in it at once, and its description and limits belong in `src/reelskit/project/field_rules.py`.
 The workflow `pages.yml` can publish the schemas on the project page. The number in their address changes only when a file that was correct before would become wrong.
 
+## A slideshow from pictures
+
+`reels init --from-photos FOLDER` creates an animated film that shows every picture of a folder for 3 s, in the order of the file names,
+where `2.jpg` comes before `10.jpg`. The name of the project is the name of the folder, or write it after `init`.
+
+- JPG, PNG, WebP, AVIF and SVG files are used. GIF and HEIC files are left out with a `[WARN]`, and folders inside are not read.
+- The pictures are copied to `work/assets/photos/<name>/` and noted in the [manifest](09-store-assets.md#manifest) without a license.
+  Fill in `license` and `source` before you publish the film.
+- The whole picture stays in view, over a blurred copy of itself that fills the frame.
+- `film/scenes.js` holds the pictures and their times. When you change the last time, change `duration` in `data/motion.json` too.
+- A film takes at most 180 s, so at most 60 pictures.
+
 ## `data/reel.json`
 
 | Field | Required | Rule |
@@ -333,6 +410,7 @@ The workflow `pages.yml` can publish the schemas on the project page. The number
 | `keep_versions` | no | `true` saves every whole film in `standard` or `master` quality as a [version](#earlier-versions-of-a-film), default `false` |
 | `loop` | no | `true` checks after each full render if the film [loops smoothly](#a-film-that-loops), default `false` |
 | `duration_s` | yes | from 3 to 180 s |
+| `target_seconds` | no | wanted length, from 3 to 180 s; `reels check` and `reels render` warn when the film is more than 1 s longer or shorter |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
 | `lines` | no | list of texts, a note for you and your agent; no command reads it |
 | `allowed_parts` | no | black, frozen or silent parts that belong in the film, see [below](#checks-after-a-render) |
@@ -427,12 +505,18 @@ x          4.0 s   720 x 1280   0.7 MB  -14.0 LUFS  passed, 1 warning
 [OK] 3 of 3 platforms are ready in work/projects/my-film/out
 ```
 
+To see the plan before a long export, add `--dry-run`: it lists for every platform the size, the frame rate, the upload limits, the names of the files and the warnings, and writes nothing.
+
+With `--out FOLDER` the folders of the platforms go into that folder, for example a shared or synced one. When a file that the export would write is there already, it asks before it replaces it; `--yes` replaces without the question, and is needed with `--json`.
+
 It uploads and publishes nothing, and needs no account. Without `--platform` it makes the folders for `platform` in `reel.json`, and `all` stands for `instagram`, `tiktok` and `youtube`.
 
 - **One render for equal pictures:** the film is rendered once, in the largest size that one of the platforms needs. A platform with the same size gets a copy,
   and one with a smaller size gets the film encoded again, with the same sound. That takes seconds, also when the render took minutes.
 - **More than one render:** the [named places](#position-of-the-texts) of a text film move with the zones that a platform covers. Platforms where a text stands somewhere else get their own render, and a note says how many there are.
+- **Stems:** with `--stems` every folder also gets the [sound stems](#sound-stems) of its film, named after it. The film without music has the size of the film of that platform.
 - **Settings:** `--fps`, `--size`, `--ratio`, `--quality`, `--provider`, `--workers` and `--keep` work as in `reels render`. A value that is still open is [recommended](13-render-settings.md#who-decides) for each platform.
+- **Values:** `--set` and `--params` give [parameters](#parameters) their values as in `reels render`. The film and the cover have the values in their names, for example `out/tiktok/my-film.price-49.mp4`, and `out/cover.price-49.png` counts as your own cover. `captions.srt` and `publish.md` keep their names.
 - **Checks:** before the first render the project is checked for every platform, and a problem on one of them stops the command. The [checks after a render](#checks-after-a-render) run once for each picture, and the file size is checked for each platform.
   When one render fails, the platforms that do not need it still get their files.
 
@@ -485,6 +569,27 @@ Do not use `master()` on the single sounds, because it would bring each of them 
 
 [`reels render --stems`](#sound-stems) needs such a dictionary, and [`reels beats`](#databeatsjson) then listens only to the music. A score that returns one array works as before.
 
+## Long texts
+
+A longer title from a [table](#many-films-from-a-table) or a translation can leave the frame.
+
+- In a text film set `"fit": true` on a scene, or on one of its `texts`. The `size` then gets smaller until the widest line, measured
+  with the font, fits between the margins and beside the buttons of the platform. A text that fits keeps its size.
+  When it would need less than 40 px of the layout, which is hard to read on a phone, the film stops and names the text.
+  Lines are not wrapped, `\n` in the text starts a new one.
+- In an animated film call `shrinkToFit(node, { min })` on an element with its own width, and a `height` or `max-height` when the text
+  has several lines. It makes the font size smaller until the text fits and throws an error when it does not fit at `min`, 40 px without it.
+  Call it after the fonts are loaded and the element is shown:
+
+```js
+import { createFilm, el, film, shrinkToFit } from 'motion';
+
+const title = el(document.getElementById('stage'), 'h1');
+title.textContent = film.params.title;
+await document.fonts.ready;
+shrinkToFit(title);
+```
+
 ## Parameters
 
 One film can exist in many versions: another product, price, date or language. Describe what changes in `params` of `data/motion.json` or `data/film.json`, and give the values to the command.
@@ -522,7 +627,7 @@ reels render work/projects/offer --params offer.json --set price=45
 `offer.json` holds only names and values: `{ "price": 49, "name": "Summer sale" }`. A value in `--set` wins over the file, and a missing one is the default. The same name in two `--set` options is an error.
 In the file a number and a boolean stand without quotes.
 
-`render`, `check`, `frames`, `cover` and `preview-image` take both options, and so does a render with `--from` and `--to`. They print the values that they use.
+`render`, `check`, `frames`, `cover`, `preview-image` and `review` take both options, and so does a render with `--from` and `--to`. They print the values that they use.
 A wrong type, a number outside its limits, a text that is too long and an unknown name stop the command before the browser or ffmpeg starts, and the message names all of them. `reels check` with the same options:
 
 ```text
@@ -540,15 +645,23 @@ The rules know nothing about the size of the letters. Look at the longest value 
 | `reels render <folder>` | `out/offer.mp4` |
 | `reels render <folder> --set price=49` | `out/offer.price-49.mp4` |
 | `reels frames <folder> --set price=49` | `out/frames.price-49.png` |
+| `reels review <folder> --set price=49` | `out/offer.price-49.review.html`, a page with `out/offer.price-49.mp4` |
 | `reels render <folder> --set name="Summer sale"` | `out/offer.name-summer-sale.0538fc45.mp4` |
 
 The code at the end keeps films apart whose values look the same in a file name, such as "Sale" and "SALE!". A text with a dot, such as "49.99", always gets it. `--out` still sets the name by hand.
 
-- `reels list` shows the last render and check of the usual film only, and so do `reels review` and the other commands that take no values.
+- `reels list` shows the last render and check of the usual film only, and so do the commands that take no values.
+- `reels review` renders nothing, so render the film with the same values first.
 - `score.py` gets no values, so the sound is the same in every version.
 - [`--keep`](#earlier-versions-of-a-film) saves the values with the version. The [event log](06-analytics-events.md) knows only that a film had other values, not which ones.
 - When a project has both film files, the values are for `motion.json`, which is the one that is rendered.
 - A file that only a value of the command names is not a part of the project for `reels credits` and `reels versions`. Keep it in the project folder or use it as the default.
+
+## Cover of one platform
+
+`reels cover <folder> --at 2.5 --platform tiktok` draws the cover in the size for this platform and saves it as `out/cover.tiktok.png`. The shape is the one of `--ratio`, else the one of the project when the platform takes it, else the first shape that the platform asks for. The named places of a text film move with the [covered zones](13-render-settings.md#covered-zones) of the platform.
+
+After the picture is saved, the command names every text of this moment that the platform covers or that leaves the side margins. An animated film is checked in the browser. The text of a composition is not checked. `reels export` does not use this file, it still looks for `out/cover.png`.
 
 ## Many films from a table
 
@@ -597,6 +710,11 @@ A batch makes no [versions](#earlier-versions-of-a-film), also with `keep_versio
 `(the file is an older film)` after a result warns about a file that still shows the values of an earlier run.
 The exit code is 0 when every film is ready, 1 when one is not, and 2 when nothing was rendered because of a mistake. A warning, for example about a frozen picture, stands only in the messages above the list.
 
+**Only some rows.** `--rows 2,5-8` renders only these rows, with the numbers that the messages show. The whole table is still checked first, and a number or range without a film is an error.
+The list, the exit code and `--json` cover only the chosen rows. `results.csv` still has every row, and a row outside the list that would need a render is `not rendered`.
+
+**Several platforms.** `reels batch <folder> offers.csv --platform instagram,tiktok` renders every row once for each platform, with the names of [`reels export`](#files-for-several-platforms). The films of one platform are in their own folder, for example `out/offers/instagram/`, with their own `results.csv`. Every row is checked for every platform first, and the question before many films counts them all. A batch makes only the films, without covers, captions or post texts, and renders each platform on its own. With `--rows`, the same rows are rendered for every platform.
+
 **A second run renders only what changed.** Fix the table and run the same command again. A film is rendered again when one of these is different:
 
 - its values, the settings or the version of the kit
@@ -642,6 +760,30 @@ It takes the options of `reels frames` and saves the same file. It never renders
 - For `motion.json` the browser stays open, and every sheet gets a new page. It starts again only when `allow_network` changes.
 - `reels list` shows the result of the last check, which is saved when the watch ends.
 
+### One file for every few seconds
+
+`reels frames <folder> --every 1s` saves separate PNG files instead of a sheet: the frame at 0 s and after every full interval, with its time in the name, such as `frame-002.000s.png`.
+The files go to `out/frames/`, or to the folder given with `--out`. A film from `motion.json` is drawn at 1080p without motion blur, a text film in the size of its layout.
+One run saves at most 600 frames. `--every` does not work together with `--at` or `--zones`. Pictures of an earlier run are never removed, and a `[WARN]` counts them.
+
+## A film from a script
+
+`reels init --from-script script.md` creates a project with a text film made from a Markdown or plain text file, instead of the sample animation.
+It cannot be used together with `--from-photos`.
+The name of the project is the name of the file, or write it after `init`.
+
+| In the script | In the film |
+|---|---|
+| a heading | a scene of its own with larger text |
+| a paragraph or a list item | a scene of its own |
+| the signs of Markdown, such as `**` and links | left out, the words stay |
+| front matter, comments, code blocks, pictures and rules | left out |
+
+A scene lasts as long as its text takes to read at the [reading speed of captions](#datacaptionsjson), at least 1.5 s.
+The text stands in the middle and is broken into lines. The font is the first font of the [brand theme](09-store-assets.md#brand-theme),
+or else the first font file in `work/assets/fonts`. Without any, add one and name it as `font` in `data/film.json`.
+A very long paragraph can be too tall for the frame, then `reels check` says so and you split it with an empty line.
+
 ## `data/film.json`
 
 | Field | Required | Rule |
@@ -682,6 +824,7 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `line_height` | 1.2 | distance from line to line as a multiple of `size`, from 0.8 to 3 |
 | `fade_s` | 0.4 | from 0 to the time of the text on screen; the default also works in a shorter scene |
 | `font` | `font` of the film | relative path to an existing file |
+| `fit` | false | `true` makes `size` smaller until the widest line fits, see [long texts](#long-texts) |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
 | `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
@@ -738,7 +881,7 @@ With `align`, every line starts at 130 px (`left`), ends at 950 px (`right`) or 
 [`reels export`](#files-for-several-platforms) places the text for each of its platforms.
 A text with its own `y` is not compared with the covered zones.
 
-Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s` and `font`, with the defaults from the table above. The scene itself then has none of these fields.
+Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s`, `font` and `fit`, with the defaults from the table above. The scene itself then has none of these fields.
 `start` is a second of the film within the scene, by default the start of the scene. Every text stays until the scene ends, and a later one is drawn over an earlier one.
 The checks look at each text and name it, for example `scene 1, text 2`.
 
@@ -938,6 +1081,7 @@ A scene can show a video that you recorded, behind its text, boxes and logo:
 |---|---|
 | `file` | MP4, MOV, WebM, MKV, AVI, MPEG-TS, MPEG-PS, FLV, WMV, OGV, MXF, DV or GIF, path from the repository root. Playlists such as `.m3u8` and `.mpd` are refused, because they make ffmpeg open other files |
 | `from_s` | the second of the video at which the scene starts, default 0 |
+| `hold` | seconds at the end of the scene that keep one picture without the sound of the video, for example for a call to action, default 0. A clip that is up to this much shorter than its scene then fills it |
 | `fit` | `cover` (default) fills the frame and cuts off what does not fit; `contain` shows the whole picture on the background of the film |
 | `volume` | from 0, no sound and the default, to 1, full; 0.5 makes the clip 6 dB quieter |
 | `y` | only with `contain`: the top of the video in the frame, from 0 to 1720; without it the video stands in the middle |
@@ -970,7 +1114,7 @@ A quiet recording is raised together with its noise. The render stops when the u
 | no `ffmpeg` or `ffprobe` on the computer | `[WARN]`, because only the presence of the files was checked |
 
 ```text
-[FAIL] film.json: scene 2: the clip work/assets/video/oven.mov is shorter than its scene: 2.40 s are left after from_s 0, the scene lasts 3 s. Shorten the scene, lower from_s or use a longer clip
+[FAIL] film.json: scene 2: the clip work/assets/video/oven.mov is shorter than its scene: 2.40 s are left after from_s 0, the scene lasts 3 s. Shorten the scene, lower from_s, set a longer hold or use a longer clip
 ```
 
 When the text and the picture have similar colors, put a box behind the text. `reels check` does not compare the text with the video.
@@ -1266,6 +1410,8 @@ The grades rate the picture and the sound, not the content. Look at the contact 
 Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one clip.
 ```
 
+The files go to `out/footage/` in the project. `--out <folder>` saves them in another folder, which is made when it is missing. A relative path starts at the folder where you run the command.
+
 | File in `out/footage/` | Content |
 |---|---|
 | `sheet-01.png`, `sheet-02.png` ... | the picture from the middle of each scene, with its number, its time in the recording and its grade, from the best to the worst. A sheet is at most 2100 pixels wide, and one with many scenes continues on the next |
@@ -1273,7 +1419,7 @@ Copy the scenes that you want to data/cuts.json, `reels cut` joins them to one c
 
 The scenes of a recording follow each other without a gap. So copy the lines you like to `data/cuts.json`, change their times where needed, and run `reels cut <folder>`.
 
-- **Your recordings are only read.** The next run replaces the files in `out/footage/`, so change a copy of the list and not the list itself.
+- **Your recordings are only read.** The next run replaces the sheets (`sheet-01.png` and so on) and `scenes.json` in `out/footage/` or in the folder of `--out`, so change a copy of the list and not the list itself.
 - **What is shown:** all videos in `video/` and its subfolders, but no hidden files and folders, no clips from `reels cut` and no previews from `reels loop`. A file that cannot be read is left out with a `[WARN]`.
 - **What is a cut:** a sudden change of the whole picture. A soft transition, a fast pan or a recording without a cut stays one scene. A flash of light can start a new one.
 - **Short scenes:** a scene lasts at least 0.5 s. A shorter one belongs to the scene before it, and at the start of a recording to the one after it.
@@ -1326,6 +1472,9 @@ A cut list names the parts of your recordings that stay, in the order of the cli
 | `file` | the recording, path from the project folder, or from the folder where `reels` runs, for example `work/assets/video/oven.mov`. When both exist, the file in the project is used. The types are those of a [clip in a film](#your-own-video-clips) |
 | `from`, `to` | seconds of the recording, `from` from 0 and `to` after it |
 | `speed` | from 0.25 to 4, default 1. At 2 the part takes half of its time; voices keep their pitch |
+| `volume` | change of loudness in dB, from -30 to 30, default 0. `6` is about twice as loud in the wave and `-6` half. A large boost can distort loud moments |
+| `rotate` | turns the picture clockwise by 90, 180 or 270 degrees, for a phone clip saved sideways |
+| `flip` | mirrors the picture, `horizontal` (left and right) or `vertical` (top and bottom), after `rotate` |
 | `note` | any text for the person who reads the list, for example why a part stays |
 
 `reels cut <folder>` saves the clip and shows where each part lies in it:
@@ -1346,7 +1495,7 @@ in a film with `other.mp4`, `reels check` and `reels credits` ask for a license 
 
 - **Your recordings are only read.** The command replaces its own clips and refuses to replace any other video.
 - **Sound and picture stay together.** Every part gets whole frames and exactly as much sound as its frames last. A part is therefore up to half a frame longer or shorter than in the list, and no difference grows from cut to cut.
-- **No click at the borders.** The sound of each part fades in and out in 0.01 s.
+- **No click at the borders.** The sounds of two parts cross-fade for 0.03 s at each join, so room noise goes on without a gap. Half of it comes from the recording just after the first part and half from just before the second one. `--cross-fade 0.1` makes it longer, up to 0.5 s, and `--cross-fade 0` turns it off: then each part fades out and in for 0.01 s. The start and the end of the clip fade in 0.01 s. Give the option to every `reels cut` of the project.
 - **The same list gives the same file** on the same computer with the same ffmpeg.
 - **Size and frame rate** come from the largest and the fastest recording. The rate is one of the usual ones up to 60 fps, because phones save a changing rate. Recordings with different shapes all fill 1080 x 1920, with a `[WARN]`.
 - **HDR recordings** are converted to BT.709, like the clips of a film.
@@ -1363,7 +1512,7 @@ video/talk.mp4  -44.7 dB     -56.7 dB        6     8.8 s
 Read the list and change what you like. `reels cut` without --remove-silence makes the clip.
 ```
 
-- **Which recordings.** Without a list it takes the only video in `video/`. With a list it looks at all its recordings and keeps the order, the speeds and the notes. `--file video/talk.mp4` starts again with a whole recording. The old list stays as `data/cuts.backup-1.json`.
+- **Which recordings.** Without a list it takes the only video in `video/`. With a list it looks at all its recordings and keeps the order, the speeds, the volumes, the turns, the flips and the notes. `--file video/talk.mp4` starts again with a whole recording. The old list stays as `data/cuts.backup-1.json`.
 - **Add B-roll after this step**, because its silent parts are removed too.
 - **What is quiet.** The limit is 35 dB below the loud parts of the voice. In a room with steady noise it is 6 dB above the noise. When the noise is less than 18 dB below the loud parts of the voice, no pause is found, because quiet ends of words would go too. `--threshold -30` sets your own limit in dB of full scale.
 - **What stays.** Only pauses of 0.6 s or more are cut, and 0.2 s of each one stays before and after the words. Change this with `--min-pause` and `--margin`. A smaller margin can cut the end of a quiet word.
@@ -1392,6 +1541,25 @@ The licenses of the recordings count for the clip. `reels check` and `reels cred
 
 The clip keeps a check sum of its list in its metadata, without the names of your files. A changed `note` does not count, because the clip stays the same.
 A text film takes over no metadata of its clips and sounds, so nothing of this is in the finished film.
+
+## Name plates
+
+`namePlate(parent, name, role, options)` shows who speaks, at the bottom left:
+
+```js
+import { createFilm, namePlate } from 'motion';
+
+const plate = namePlate(document.getElementById('stage'), '[name]', '[role]', { at: 1, duration: 4 });
+createFilm({ duration: 8, scenes: [], always: plate });
+```
+
+It returns a function of the film time. `at` is the second when the plate slides in, 0 without it. `duration` is how long it stays,
+to the end of the film without it. The role can be `''`.
+
+The plate takes `--brand-background` and `--brand-accent` of the [brand theme](09-store-assets.md#brand-theme), and its text is black or
+white, whichever is easier to read. It starts 150 px from the left and ends 36 % above the bottom, so it stays out of the covered zones
+of a vertical film. [Captions](#caption-styles) end at the same height, so move one of them when both show at once.
+Your own CSS for `.name-plate`, `.name` and `.role` is stronger.
 
 ## `data/captions.json`
 
@@ -1427,14 +1595,20 @@ To offer captions that viewers can turn on and off, export a separate UTF-8 file
 ```sh
 reels captions work/projects/launch --export srt --language pl
 reels captions work/projects/launch --export vtt
+reels captions work/projects/launch --export ass
+reels captions work/projects/launch --export txt
 ```
 
-These commands write `out/launch.pl.srt` and `out/launch.vtt` inside the project. The optional language code
+These commands write `out/launch.pl.srt`, `out/launch.vtt`, `out/launch.ass` and `out/launch.txt` inside the project. The optional language code
 changes only the file name. Times are rounded to milliseconds, but no end moves after the film. Export stops if a
 check fails, a caption becomes too short to display or a blank line would split it. Use `--replace` to overwrite a file
-with different captions. Both exports can be imported again with `reels captions <folder> <file>`. WebVTT keeps the word
+with different captions. SRT, WebVTT and ASS exports can be imported again with `reels captions <folder> <file>`. WebVTT keeps the word
 times, SRT cannot hold them. Use WebVTT also for literal tags or arrows that would be read as SRT formatting. To move or
 join captions, do that first and export afterwards.
+
+ASS is for editors with styled subtitles. The file has one default style, times rounded to centiseconds and no word
+times. A caption with braces or with `\N`, `\n` or `\h` cannot be exported to ASS. The text file holds only the words,
+one caption on each line, for example for a post description. It cannot be imported again.
 
 | Problem | Result |
 |---|---|
@@ -1601,6 +1775,24 @@ The kit does not hear who speaks. `Anna:` does not stop it either, because a sen
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
 
+## Before and after
+
+`compare(parent, before, after, options)` shows two pictures in one box. A divider moves from left to right and uncovers the second one:
+
+```js
+import { compare, createFilm } from 'motion';
+
+const wipe = compare(document.getElementById('stage'), '../assets/before.jpg', '../assets/after.jpg', { at: 1 });
+createFilm({ duration: 5, scenes: [], always: wipe });
+```
+
+It returns a function of the film time.
+
+- `at` is the second when the divider starts to move, and `duration` how long it moves, 2 s without it.
+- `labels` are the two texts on the pictures, `['Before', 'After']` without it. An empty text is not shown.
+- The box is 150 px from the left and right edges, from 20 % to 64 % of the height, so it stays out of the covered zones of a vertical film.
+  The pictures fill it and can be cut at the edges. Your own CSS for `.compare`, `.compare-label` and `.compare-divider` is stronger.
+
 ## `data/timeline.json`
 
 Start times written by hand all have to change when one part gets longer. `sequence()` places named parts one after another and returns their times,
@@ -1718,6 +1910,22 @@ A cue after the end of the film gives a warning too.
 
 `reels frames` writes the cues [under its pictures](#review-sheet), and `reels wave` shows them in a row under the sound.
 
+## Countdown
+
+`countdown(parent, seconds, options)` shows the numbers from `seconds` down to 1, one for each second of the film:
+
+```js
+import { countdown, createFilm } from 'motion';
+
+const count = countdown(document.getElementById('stage'), 3, { at: 1, tick: 'tick' });
+createFilm({ duration: 6, scenes: [], always: count });
+```
+
+It returns a function of the film time. `at` is the second of the film where the count starts, 0 without it.
+`tick` is the name of a [sound cue](#sound-cues) for each number. Without it the countdown is silent.
+Call `countdown()` while the page loads. The number is in the middle of the frame, in `--brand-accent` or white.
+Your own CSS for `.countdown` is stronger.
+
 ## Picture of the sound
 
 `reels wave <folder>` saves `out/wave.png`, or another PNG file with `--out`. It shows the peaks and the average level of the sound with a time axis,
@@ -1820,7 +2028,15 @@ removes control and invisible characters, and starts every line that the person 
 
 ## Completion with Tab
 
-With a script from `reels completion`, the Tab key completes commands, options, their values and the projects in `work/projects/` of the current folder. Run two lines once, in a window where `reels` works, and then open a new window.
+With a script from `reels completion`, the Tab key completes commands, options, their values and the projects in `work/projects/` of the current folder. Run one command once, in a window where `reels` works, and then open a new window:
+
+```sh
+reels completion --install bash
+```
+
+The shell is `bash`, `zsh`, `fish` or `powershell`. The command shows the files that it will change and asks first; `--yes` skips the question. It saves the script and adds one line to `~/.bashrc`, `~/.zshrc` or the PowerShell `$PROFILE`, once. fish needs no line. On Windows it changes the profile of Windows PowerShell and of PowerShell 7, when both are installed.
+
+You can also do the same by hand with two lines.
 
 bash:
 
@@ -1850,7 +2066,7 @@ reels completion powershell > "$HOME/reels-completion.ps1"
 New-Item (Split-Path $PROFILE) -ItemType Directory -Force; Add-Content $PROFILE '. "$HOME/reels-completion.ps1"'
 ```
 
-Repeat the line with `reels completion` after an update of the kit, because the script holds the commands of the version that wrote it.
+Repeat `reels completion --install` or the line with `reels completion` after an update of the kit, because the script holds the commands of the version that wrote it.
 It answers from this list and from the names of the folders, so it starts neither Python nor `reels`.
 
 - Tab after `reels render` and a space shows the projects. The name alone is enough: `reels render summer` and Tab give `work/projects/summer-sale`.

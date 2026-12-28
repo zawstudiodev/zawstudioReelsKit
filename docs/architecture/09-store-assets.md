@@ -64,6 +64,18 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 
 ## Adding a file
 
+One command copies a file into the folder of its kind and writes its entry:
+
+```sh
+reels assets add song.mp3 --license "CC BY 4.0" --source https://example.com/song
+```
+
+The file type says the kind. A picture goes to `photos/`, so add `--kind brand` for a logo, and add `--kind` for a file
+of an unknown type such as a text. `--source` is optional. The command never replaces a file, and it adds nothing when
+the manifest already has the same path or content. Add `author` to the entry by hand when the license asks for a credit.
+
+Or do it by hand:
+
 1. Put the file in the folder of its kind.
 2. Run `reels assets scan` to build the entries with their sums. It reads only the seven folders above. A file anywhere
    else, such as `pictures/a.png` or `loose.png`, gets no entry, and a `[WARN]` line says where to move it.
@@ -120,6 +132,10 @@ Every project in the folder where `reels` runs reads it, so one change there cha
 The file has the [Design Tokens format, version 2025.10](https://www.designtokens.org/tr/2025.10/) (read on 2026-12-25), so a design tool can export it.
 `reels theme import <file>` checks an export, shows every value with its names and saves the file as the theme. It replaces another theme only with `--replace`.
 
+`reels theme show` prints the same table for the current theme. `reels theme export <file>` copies the theme to a file that
+`theme import` reads, for example in another folder. It overwrites a file with other content only with `--replace`. Font and
+logo files are not part of it: copy them to the same paths.
+
 The format has no type for files. The path of a font or a logo is therefore in `$extensions`, relative to the folder where `reels` runs.
 A path in `$value` with the type `file` is refused, and the message shows the right form.
 A design tool does not know this path, so the import names each font without a file, and you add the path by hand. Keep it when you import a new export.
@@ -166,6 +182,45 @@ Other types, such as `shadow` or `typography`, and `$extends` or `$ref` are left
 When nothing else is in the file, the import stops and names them. Resolver files are not supported.
 A mistake in the theme stops `reels check` and every render with `[FAIL] theme.json: ...`.
 `reels assets scan` leaves out `theme.json`, so you can edit it at any time.
+
+### Watermark
+
+A `watermark` entry puts one picture in a corner of every film, over every scene and page. Without the entry there is no watermark.
+
+```json
+{
+  "watermark": { "file": "work/assets/brand/mark.png", "corner": "top-right", "size": 0.12, "opacity": 0.8 }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `file` | The picture, relative to the folder where `reels` runs. Use PNG for a text film, which cannot read SVG. |
+| `corner` | `top-left`, `top-right`, `bottom-left` or `bottom-right`, which is the default |
+| `size` | The width as a share of the shorter side of the film, from 0.04 to 0.4. The default 0.12 is 130 px at 1080p. |
+| `opacity` | From 0.05 to 1, which is the default |
+
+The mark stays inside the edges that no platform covers, in every shape and at every output size.
+A text film and a film of the motion engine draw it. A HyperFrames composition does not, and the motion engine shows it in the renders of `reels` only.
+It is not a token, so an export of a design tool does not have it. `reels theme import` prints a `[WARN]` when the new theme would drop it.
+
+
+### Colors that are hard to read
+
+`reels theme check` computes the contrast of each text color on each background color of the theme, shows a table and prints a `[WARN]` for each weak pair.
+The name of a color tells which one it is. A background has the word `background`, `bg`, `paper`, `surface` or `box` in its name, such as `color.paper`,
+`color.box` or `color.page-background`. Every other color is a text color, also one with `text`, `ink`, `foreground` or `on` next to such a word,
+such as `color.on-surface`. Transparent colors are left out.
+
+| Contrast | Readable as |
+|---|---|
+| 4.5:1 or more | any text |
+| 3:1 or more | large text only, which is at least 24 CSS px, or 18.66 px and bold |
+| below 3:1 | no text |
+
+The ratio and both limits are those of WCAG 2.2, [success criterion 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+(read on 2026-12-27). The command does not know which pairs your films use, so a warning can be about two colors that you never put together.
+It is a warning and the exit code stays 0. Text on a picture or a video is not checked.
 
 ### Colors that are almost right
 
@@ -284,3 +339,17 @@ A cropped picture and a picture that is almost empty are not found, and two shad
 - Animations: a free Lottie file has terms too, so save its license and its page before you use it.
 - Music and photos: you need the right to publish on the platforms. "Free to download" is not enough.
 - Client material: only with the client's consent and without personal data in the manifest.
+
+## Removing an asset
+
+`reels assets remove <id>` deletes one file in `work/assets/` and its entry in the manifest, with the id from there.
+It searches for uses like the report above. It stops with exit code 1 when a film or the brand theme names the file.
+When only a part of the path is written somewhere, it warns and asks like always. It asks before it deletes, and `--yes` skips the question, which `--json` needs.
+When the file is already gone, it removes only the entry. `--projects-root <folder>` also searches projects in another folder.
+
+## Licenses with an end
+
+A license can be limited in time. Add `"expires": "2027-01-31"` to the entry in the manifest, with the last day of the license.
+`reels check` warns about the files that the film uses, and `reels assets report` about every entry.
+The warning comes 30 days before that day and stays after it. It is only a `[WARN]`, so no command stops.
+

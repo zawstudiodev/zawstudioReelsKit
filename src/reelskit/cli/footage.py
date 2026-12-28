@@ -135,8 +135,10 @@ def _footage(args: argparse.Namespace) -> int:
     if not (project / "data").is_dir():
         raise FileNotFoundError(f"no such project: {project}")
     threshold = _threshold(args)
+    folder: Path = args.out if args.out is not None else project / "out" / "footage"
+    if folder.exists() and not folder.is_dir():
+        raise ValueError(f"--out must be a folder, not the file '{folder}'")
     recordings = _recordings(project)
-    folder = project / "out" / "footage"
     with console.progress():
         scenes = _find_scenes(recordings, args.detector, threshold)
         if not scenes:
@@ -161,5 +163,8 @@ def register(commands: Commands) -> None:
     )
     footage.add_argument(
         "--detector", choices=(FFMPEG, SCENEDETECT), default=FFMPEG, help="scenedetect needs the package PySceneDetect"
+    )
+    footage.add_argument(
+        "--out", type=Path, metavar="FOLDER", help="folder for the sheets and the cut list (default: out/footage)"
     )
     footage.set_defaults(handler=_footage)

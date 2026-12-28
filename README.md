@@ -123,35 +123,49 @@ reels render examples/animated-film
 |---|---|
 | `reels doctor` | checks what your computer needs to render films |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
-| `reels list` | lists your projects with the last render and the last check |
+| `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
+| `reels search <text>` | finds a text in the captions of all your projects |
+| `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
+| `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
+| `reels list` | lists your projects with the last render, the last check and the size |
+| `reels status NAME approved` | records that a film is a draft, in review, approved or published |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
+| `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
+| `reels config set <key> <value>` | checks and saves a default in `reels.toml`, such as `quality draft` |
+| `reels theme show` | shows the colors, fonts and other values of your brand |
+| `reels theme export <file>` | saves the theme to a file for another folder or computer |
 | `reels theme import <file>` | saves the colors and fonts of your brand for all films |
 | `reels captions <project> file.srt` | imports captions from SRT, WebVTT or ASS and checks their timing |
-| `reels captions <project> --export srt` | saves the captions as an SRT or WebVTT file, for apps where viewers switch them on |
+| `reels captions <project> --export srt` | saves the captions as SRT, WebVTT, ASS or plain text (`--export ass`, `--export txt`) |
 | `reels beats <project>` | finds the beats of the music, so that scenes change on them |
 | `reels frames <project>` | saves a sheet of frames to review before the render |
 | `reels watch <project>` | checks the project and refreshes that sheet after each saved change |
+| `reels frames <project> --every 1s` | saves one frame for every second, with its time in the name |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
+| `reels render <project> --open` | renders the film and opens it with the default video player |
 | `reels cover <project> --at 2.5` | saves one sharp frame as a cover image |
+| `reels cover <project> --suggest` | shows sharp, bright moments for the cover with their times |
 | `reels preview-image <project>` | saves a short GIF, WebP or APNG of the film |
 | `reels wave <project>` | saves a picture of the sound with the scene changes |
 | `reels loudness <file>` | measures the loudness and the peaks of a finished film |
 | `reels flashing <file>` | searches a finished film for dangerous flashing |
 | `reels loop <file>` | checks if a film loops smoothly |
-| `reels versions <project>` | lists the saved versions of a film |
+| `reels versions <project>` | lists the saved versions of a film and restores one with `--restore` |
 | `reels review <project>` | saves a page with the film for the notes of your client |
 | `reels notes <project>` | shows the notes that came back |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
 | `reels skills list` | lists the agent skills |
 | `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |
+| `reels assets add <file> --license <name>` | adds one shared file with its license |
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
-| `reels events` | shows the latest local events |
+| `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
+| `reels events` | shows the latest local events, of one project with `--project` |
 | `reels webhook serve` | starts the local webhook receiver |
 | `reels ci` | runs all project checks |
 | `reels version` | shows the version |
@@ -162,7 +176,105 @@ reels render examples/animated-film
 reels render work/projects/summer-in-gdansk --fps 60 --size 4k --quality master
 ```
 
-Add `--help` to any command to see its options, or `--json` to get one JSON object for scripts and agents. For everything else, see the [documentation](docs/architecture/README.md).
+Add `--help` to any command to see its options, `--json` to get one JSON object for scripts and agents, or `--quiet` to see only warnings and errors. For everything else, see the [documentation](docs/architecture/README.md).
+
+### Export for platforms
+
+`reels export` makes a folder with the film, cover, captions and post text for every platform. It uploads nothing.
+
+```sh
+reels export examples/text-film --platform instagram,tiktok,x
+```
+
+More in [files for several platforms](docs/architecture/02-pipeline.md#files-for-several-platforms).
+
+### Many films from a table
+
+`reels batch` renders one film for each row of a CSV file. The film needs [parameters](docs/architecture/02-pipeline.md#parameters): run `reels init offers`, and add this line after `"page"` in `work/projects/offers/data/motion.json`:
+
+```json
+  "params": {"name": {"type": "text", "default": "Offer"}},
+```
+
+Save this table as `offers.csv`:
+
+```text
+file,name
+jacket,Winter jacket
+scarf,Wool scarf
+```
+
+```sh
+reels batch work/projects/offers offers.csv
+```
+
+The page of the film reads the value as `film.params.name`. The sample page does not show it, so both films look the same until your page uses it.
+
+### Scenes of your recordings
+
+`reels footage` finds the scenes in the videos of `video/` and grades them. These commands make a project with a sample recording:
+
+```sh
+reels init trip
+reels render examples/text-film --out work/projects/trip/video/recording.mp4
+reels footage work/projects/trip
+```
+
+### Cut your recordings
+
+`reels cut` joins the parts that `data/cuts.json` names to one clip, `video/cut-01.mp4`. In the project from the section above, save this as `work/projects/trip/data/cuts.json`:
+
+```json
+{"cuts": [{"file": "video/recording.mp4", "from": 0, "to": 2}, {"file": "video/recording.mp4", "from": 6, "to": 10}]}
+```
+
+```sh
+reels cut work/projects/trip
+```
+
+### Sound effects
+
+`reels sfx` lists, plays and saves the built-in effects. Saving one needs the `motion` extra.
+
+```sh
+reels sfx list
+reels sfx add whoosh work/projects/trip
+```
+
+### Help in your editor
+
+`reels schema` prints the JSON Schema of a data file, so your editor can complete and check its fields.
+
+```sh
+reels schema film.json
+```
+
+### Your own defaults
+
+`reels config` shows your defaults from [`reels.toml`](docs/architecture/13-render-settings.md#your-own-defaults) and where each value comes from.
+
+```sh
+reels config
+```
+
+### Leftover folders
+
+`reels clean` lists the temporary folders that stopped commands left behind. It deletes them only with `--yes`.
+
+```sh
+reels clean
+```
+
+### Completion with Tab
+
+`reels completion` prints a script for bash, zsh, fish or PowerShell. For bash:
+
+```sh
+reels completion bash > ~/.reels-completion.bash
+source ~/.reels-completion.bash
+```
+
+The other shells are in [completion with Tab](docs/architecture/02-pipeline.md#completion-with-tab).
 
 ## Contributing
 

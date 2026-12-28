@@ -2,9 +2,9 @@ import contextlib
 import os
 import tempfile
 import unittest
+import unittest.mock as mock
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest import mock
 
 from reelskit.delivery.loop_preview import MARK
 from reelskit.project import leftovers

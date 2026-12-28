@@ -9,10 +9,10 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock as mock
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit import progress
 from reelskit.cli import console
@@ -24,7 +24,7 @@ from reelskit.film.spec import FilmSpec
 from reelskit.motion import render as motion
 from reelskit.motion.spec import MotionSpec
 from reelskit.progress import FILTERED_FRAME, LineReporter, LogReporter, Reporter, Stage
-from support import film_spec, touch
+from support import film_spec, raise_error, touch
 
 CONTROL = re.compile(r"[^\n\x20-\x7e]")
 TALKING_PROGRAM = """
@@ -392,7 +392,7 @@ class ProgramTests(unittest.TestCase):
         threads = threading.active_count()
         with contextlib.suppress(KeyboardInterrupt), progress.read_frames() as output:
             os.write(output, b"frame:7    pts:7\n")
-            raise KeyboardInterrupt
+            raise_error(KeyboardInterrupt)
         self.assertEqual((self.stage.done, threading.active_count()), (8, threads))
         with self.assertRaises(OSError):
             os.fstat(output)

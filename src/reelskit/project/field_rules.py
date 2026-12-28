@@ -14,20 +14,8 @@ from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATI
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
-from reelskit.film.spec import (
-    CLIP_FITS,
-    TRACK_ROLES,
-    Audio,
-    Box,
-    CaptionPosition,
-    Captions,
-    Clip,
-    FilmSpec,
-    Logo,
-    Scene,
-    ScenePosition,
-    SoundTrack,
-)
+from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip, Logo, Scene, ScenePosition
+from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
 from reelskit.project.captions import Caption, CaptionFile, Word
@@ -105,6 +93,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "resolution": _about("Output size: a name, or its width and height in px.", enum=_SIZES),
         "fps": _about("Frames per second. auto takes the recommendation.", _fps((AUTO, *FRAME_RATES))),
         "duration_s": _about("Planned length of the film in seconds.", _LENGTH),
+        "target_seconds": _about(
+            "Wanted length in seconds. reels check and reels render warn when the film differs by over 1 s.",
+            _LENGTH,
+            type=["number", "null"],
+        ),
         "elements": _about("Important parts of the picture, checked against the safe margins."),
         "content": _about("Kind of film. It decides the recommended frame rate.", _choice(_CONTENT)),
         "platform": _about("Where the film goes. It decides the covered zones.", enum=list(PLATFORMS), default=None),
@@ -192,6 +185,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             anyOf=[{"type": "number", "minimum": 0, "maximum": MAX_DURATION_S}, _BRAND],
         ),
         "font": _about(f"Font file of this text, {_RUN_FOLDER}, or a brand font. Without it the font of the film."),
+        "fit": _about("Makes the size smaller until the widest line fits between the sides of the frame."),
         "ratios": _about("Size and place of this text in another shape, such as 1:1."),
     },
     Scene: {
@@ -220,6 +214,9 @@ FIELDS: dict[type, dict[str, Schema]] = {
     Clip: {
         "file": _about(f"Video file, {_RUN_FOLDER}."),
         "from_s": _about("Second of the video that the scene starts with.", minimum=0),
+        "hold": _about(
+            "Seconds at the end of the scene that keep one picture, without the sound of the video.", minimum=0
+        ),
         "fit": _about(
             "How the video fills the frame.",
             _choice(

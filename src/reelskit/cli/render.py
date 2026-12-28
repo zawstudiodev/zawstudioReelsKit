@@ -9,8 +9,20 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import animations, checks, console, json_data, params, platforms, ratio, safe_area, stems, versions
-from reelskit.cli.arguments import Commands, positive
+from reelskit.cli import (
+    animations,
+    checks,
+    console,
+    json_data,
+    notify,
+    params,
+    platforms,
+    ratio,
+    safe_area,
+    stems,
+    versions,
+)
+from reelskit.cli.arguments import Commands, interval, positive
 from reelskit.cli.loop import check_after_render
 from reelskit.cli.loudness import (
     explain_quiet,
@@ -28,7 +40,7 @@ from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
 from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve, target_platform
-from reelskit.delivery.timing import Span, choose_span, frame_at, require_moment
+from reelskit.delivery.timing import Span, choose_span, frame_at, frame_name, require_moment, series_frames
 from reelskit.film import sheet
 from reelskit.film import spec as film
 from reelskit.film.clip_voice import loud_clips
@@ -41,11 +53,12 @@ from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
-from reelskit.project.config import film_length, length_notes
+from reelskit.project.config import film_length, length_notes, target_notes
 from reelskit.project.loudness_target import after_volume, loudness_target, with_target
 from reelskit.project.params import Chosen, Given
 from reelskit.project.results import claim_results, project_name, results_place
 from reelskit.project.scaffold import path_from_run_folder
+from reelskit.shell import open_file
 from reelskit.sound.target import LoudnessTarget
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
@@ -196,7 +209,7 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     render = partial(motion_render.render, spec, root, out, size=size, quality=quality, workers=workers, span=span)
 
     def job() -> Path:
-        with stems.saving(args, out, _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
+        with stems.saving(args, out, args.stems_name or _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
             return render(
                 on_length=warn,
                 on_steady=_report_steady,
@@ -260,7 +273,7 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
         _report_steady_scenes(spec, root)
         _warn_about_loud_clips(spec, root)
         length = round(spec.duration_s * spec.fps) / spec.fps
-        with stems.saving(args, out, _output(args, args.chosen), length, recordings) as on_sound:
+        with stems.saving(args, out, args.stems_name or _output(args, args.chosen), length, recordings) as on_sound:
             return provider.render(spec, root, out, settings.size, settings.quality, span, on_sound)
 
     _logged(args, provider.name, settings, span, job)
@@ -314,6 +327,15 @@ def check_film(
     return (0, None) if target is None else _report_loudness(film, target)
 
 
+def _open_film(film: Path) -> None:
+    try:
+        open_file(film)
+    except OSError as error:
+        console.warning(f"the film was not opened: {error}")
+        return
+    console.success(f"opened the film with its default program: {film}")
+
+
 @console.progress()
 def run(args: argparse.Namespace) -> int:
     """Render the film of a project and check it. The exit code is 1 when a check fails."""
@@ -321,8 +343,9 @@ def run(args: argparse.Namespace) -> int:
     path = film_file(args)
     out = _output(args, params.choose(args, path))
     require_type(out, ".mp4")
-    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio))
-    for problem in (*settings.footage_warnings, *cut_freshness.notes(project)):
+    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform))
+    off_target = [] if _is_preview(args) else target_notes(project)
+    for problem in (*settings.footage_warnings, *cut_freshness.notes(project), *off_target):
         console.warning(problem)
     console.provide(project=project, film_file=path)
     console.show(f"Settings: {settings}", settings=json_data.render_settings(settings))
@@ -333,10 +356,14 @@ def run(args: argparse.Namespace) -> int:
     loudness = make_film(args, path, out, settings)
     if _is_preview(args):
         print("Note: file size, picture and loudness are checked only for the whole film.")
-        return 0
-    progress.start("checks")
-    code = report_file_size(out, settings.platform)
-    return max(code, check_film(args, path, out, settings, loudness)[0])
+        code = 0
+    else:
+        progress.start("checks")
+        size_code = report_file_size(out, settings.platform)
+        code = max(size_code, check_film(args, path, out, settings, loudness)[0])
+    if args.open:
+        _open_film(out)
+    return code
 
 
 def _motion_sheet(args: argparse.Namespace, path: Path, out: Path, draw: SheetDrawer | None = None) -> list[float]:
@@ -354,12 +381,57 @@ def _motion_sheet(args: argparse.Namespace, path: Path, out: Path, draw: SheetDr
     return times
 
 
-def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
-    """Draw the sheet at the frame rate of the render, because a text film changes only on whole frames."""
+def _series_files(out: Path, frames: list[int], fps: int) -> dict[int, Path]:
+    out.mkdir(parents=True, exist_ok=True)
+    return {frame: out / frame_name(frame, fps) for frame in frames}
+
+
+def _motion_series(args: argparse.Namespace, path: Path, out: Path) -> dict[float, Path]:
+    spec = motion.load_spec(path, ratio.chosen(args), params.given(args))
+    frames = series_frames(args.every, spec.duration, spec.fps)
+    checks.require_renderable(spec)
+    files = {frame / spec.fps: file for frame, file in _series_files(out, frames, spec.fps).items()}
+    motion_render.stills(spec, Path.cwd(), files, SIZES["1080p"], on_animations=animations.report)
+    return files
+
+
+def _film_at_render_rate(args: argparse.Namespace, path: Path) -> tuple[film.FilmSpec, Settings]:
+    """Load a text film at the frame rate of its render, because it changes only on whole frames."""
     settings = resolve(args.project_dir, Choice(None, "1080p", ratio=args.ratio))
     for problem in settings.footage_warnings:
         console.warning(problem)
-    spec = replace(film.load_spec(path, settings.ratio, params.given(args)), fps=settings.fps)
+    return replace(film.load_spec(path, settings.ratio, params.given(args)), fps=settings.fps), settings
+
+
+def _film_series(args: argparse.Namespace, path: Path, out: Path) -> dict[float, Path]:
+    spec, settings = _film_at_render_rate(args, path)
+    frames = series_frames(args.every, spec.duration_s, spec.fps)
+    checks.require_renderable(spec)
+    checks.warn_about_platform(spec, settings.platform)
+    files = _series_files(out, frames, spec.fps)
+    sheet.save_frames(spec, Path.cwd(), files)
+    return {frame / spec.fps: file for frame, file in files.items()}
+
+
+def _save_series(args: argparse.Namespace, path: Path, name: str) -> int:
+    """Save one picture for every interval into a folder. Pictures of an earlier run are named, never removed."""
+    if args.zones:
+        raise ValueError("--zones works only with the sheet, remove --every")
+    out: Path = args.out or claim_results(args.project_dir) / name
+    if out.suffix.lower() == ".png" or (out.exists() and not out.is_dir()):
+        raise ValueError(f"--out must be a folder with --every, not '{out.name}'")
+    draw = _motion_series if path.name == "motion.json" else _film_series
+    files = draw(args, path, out)
+    console.provide(times_s=list(files), frame_files=list(files.values()))
+    console.success(f"saved {len(files)} frames into the folder: {out}")
+    if old := set(out.glob("frame-*s.png")) - set(files.values()):
+        console.warning(f"frames of an earlier run are still in {out}: {len(old)}, delete them if you do not need them")
+    return 0
+
+
+def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
+    """Draw the sheet of a text film."""
+    spec, settings = _film_at_render_rate(args, path)
     chosen = [frame_at(second, spec.duration_s, spec.fps).first for second in args.at or ()]
     checks.require_renderable(spec)
     checks.warn_about_platform(spec, settings.platform)
@@ -369,10 +441,13 @@ def _film_sheet(args: argparse.Namespace, path: Path, out: Path) -> list[float]:
     return [frame / spec.fps for frame in frames]
 
 
+def _sheet_name(args: argparse.Namespace, path: Path) -> str:
+    return params.named(ratio.named(args.project_dir, "frames", ratio.chosen(args)), params.choose(args, path))
+
+
 def save_sheet(args: argparse.Namespace, path: Path, draw: SheetDrawer | None = None) -> None:
     """Save the review sheet of the film that a render would make. ``draw`` can keep a browser open for motion.json."""
-    name = params.named(ratio.named(args.project_dir, "frames", ratio.chosen(args)), params.choose(args, path))
-    out: Path = args.out or claim_results(args.project_dir) / f"{name}.png"
+    out: Path = args.out or claim_results(args.project_dir) / f"{_sheet_name(args, path)}.png"
     require_type(out, ".png")
     times = _motion_sheet(args, path, out, draw) if path.name == "motion.json" else _film_sheet(args, path, out)
     console.provide(times_s=times)
@@ -385,7 +460,10 @@ def explain_zones(args: argparse.Namespace, path: Path) -> None:
 
 
 def _frames(args: argparse.Namespace) -> int:
+    """Save the review sheet of the film that a render would make, or a series of its frames with ``--every``."""
     path = checks.require_engine_file(args.project_dir)
+    if args.every:
+        return _save_series(args, path, _sheet_name(args, path))
     explain_zones(args, path)
     save_sheet(args, path)
     return 0
@@ -406,16 +484,24 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--quality", choices=tuple(QUALITIES), help="encoder effort and motion blur density")
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
-    parser.set_defaults(stems=False, given=None, values=None, params=None, chosen=Chosen())
+    notify.add_option(parser)
+    parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None)
+    parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
-def add_sheet_options(parser: argparse.ArgumentParser) -> None:
-    """Add the options that decide what a review sheet shows."""
+def add_sheet_options(parser: argparse.ArgumentParser, series: bool = False) -> None:
+    """Add the options that decide what a review sheet shows, with ``series`` also ``--every``."""
     parser.add_argument("project_dir", type=Path)
-    parser.add_argument("--at", type=float, nargs="+", metavar="SECOND", help="exact moments of the film")
+    moments = parser.add_mutually_exclusive_group()
+    moments.add_argument("--at", type=float, nargs="+", metavar="SECOND", help="exact moments of the film")
+    if series:
+        moments.add_argument(
+            "--every", type=interval, metavar="SECONDS", help="save one PNG file every so many seconds, such as 1s"
+        )
     ratio.add_option(parser)
     parser.add_argument("--zones", action="store_true", help="shade what the platform covers and the side margins")
-    parser.add_argument("--out", type=Path, help="PNG file (default: out/frames.png)")
+    out_help = "PNG file, or a folder with --every (default: out/frames.png or out/frames/)"
+    parser.add_argument("--out", type=Path, help=out_help if series else "PNG file (default: out/frames.png)")
     params.add_options(parser)
 
 
@@ -434,11 +520,12 @@ def register(commands: Commands) -> None:
         "--keep", action="store_true", default=None, help="also save the film as a version, see reels versions"
     )
     render.add_argument("--stems", action="store_true", help=stems.HELP)
+    render.add_argument("--open", action="store_true", help="open the finished film with the default video player")
     params.add_options(render)
-    render.set_defaults(handler=run)
+    render.set_defaults(handler=notify.notified(run))
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
-    add_sheet_options(frames)
+    add_sheet_options(frames, series=True)
     frames.set_defaults(handler=_frames)
 
     loudness = commands.add_parser("loudness", help="measure the loudness and peaks of a finished file (needs ffmpeg)")

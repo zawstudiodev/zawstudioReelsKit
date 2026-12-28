@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 from reelskit.motion.animations import LIST_SCRIPT, Animations
 from reelskit.motion.network import NetworkGuard
 from reelskit.motion.spec import MotionSpec
-from reelskit.project import params, theme
+from reelskit.project import params, theme, watermark
 from reelskit.sound.cues import Cue
 
 CHROMIUM_FIX = {"linux": "playwright install --with-deps chromium"}
@@ -169,6 +169,8 @@ class Camera:
         self._page.add_init_script(_WATCH_ERRORS)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
+        if mark := theme.load(Path.cwd()).watermark:
+            self._page.add_init_script(watermark.page_script(mark, spec.ratio))
         if spec.params:
             self._page.add_init_script(params.page_script(spec.params))
         shape = {**viewport, "ratio": spec.ratio.name}

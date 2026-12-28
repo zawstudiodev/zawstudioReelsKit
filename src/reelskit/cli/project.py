@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date
 from functools import partial
 from pathlib import Path
 
@@ -9,15 +10,20 @@ from reelskit.cli import console, json_data, params, platforms, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
 from reelskit.cli.checks import name_access
+from reelskit.cli.columns import printable
 from reelskit.cli.overview import record_check
+from reelskit.defaults import choose
 from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
-from reelskit.project import workspace
+from reelskit.project import expiry, overview, workspace
 from reelskit.project.config import check_project, film_length, warnings
+from reelskit.project.duplicate import copy_project
+from reelskit.project.from_photos import from_photos
+from reelskit.project.from_script import NO_FONT, from_script
 from reelskit.project.loudness_target import planned_target
-from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold
+from reelskit.project.scaffold import path_from_run_folder, run_folder, scaffold, slug_from
 from reelskit.shell import quoted
 
 
@@ -37,7 +43,77 @@ def _next_steps(project: Path) -> str:
     return "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
 
 
+def _script_steps(project: Path) -> str:
+    """Tell how to get from a text film of a script to the finished file."""
+    folder, argument = run_folder(project), quoted(path_from_run_folder(project))
+    steps = [
+        f"run `reels check {argument}`",
+        f"run `reels frames {argument}` and look at every scene",
+        f"run `reels render {argument}` when the frames are right",
+    ]
+    if read_json(project / "data" / "film.json").get("font") == NO_FONT:
+        film = f"{path_from_run_folder(project)}/data/film.json"
+        steps.insert(0, f"put a TTF or OTF font in work/assets/fonts and name it as font in {film}")
+    if folder != Path.cwd():
+        steps.insert(0, f"open a terminal in {folder}, because reels finds this film only from there")
+    return "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
+
+
+def _slideshow_steps(project: Path) -> str:
+    """Tell how to get from a new slideshow to the finished file."""
+    folder, argument = run_folder(project), quoted(path_from_run_folder(project))
+    steps = [
+        "write license and source of each picture in work/assets/manifest.json",
+        f"run `reels check {argument}`",
+        f"run `reels frames {argument}` and look at the pictures",
+        f"run `reels render {argument}` when the frames are right",
+    ]
+    if not doctor.check_packages().ok:
+        steps.insert(0, "run `reels doctor` and install what it names, because the slideshow needs it")
+    if folder != Path.cwd():
+        steps.insert(0, f"open a terminal in {folder}, because reels finds this film only from there")
+    return "\n".join(f"  {number}. {step}" for number, step in enumerate(steps, 1))
+
+
+def _from_script(args: argparse.Namespace) -> int:
+    root: Path | None = args.projects_root
+    slug = args.slug or slug_from(args.from_script.stem)
+    platform = args.platform or choose("platform").value
+    if root is None:
+        workspace.prepare(Path.cwd())
+    target = from_script(args.from_script, Path.cwd(), root or workspace.PROJECTS, slug, args.content, platform)
+    console.success(f"project created: {target}")
+    platforms.explain(target_platform(read_json(target / "data" / "reel.json")))
+    scenes = read_json(target / "data" / "film.json")
+    size = f"{len(scenes['scenes'])} scenes, {scenes['duration_s']:g} s"
+    print(f"It has a text film of {size}. Next steps:\n{_script_steps(target)}")
+    return 0
+
+
+def _from_photos(args: argparse.Namespace) -> int:
+    root: Path | None = args.projects_root
+    slug = args.slug or slug_from(args.from_photos.resolve().name)
+    platform = args.platform or choose("platform").value
+    if root is None:
+        workspace.prepare(Path.cwd())
+    made = from_photos(args.from_photos, root or workspace.PROJECTS, slug, args.content, platform)
+    console.success(f"project created: {made.project}")
+    platforms.explain(target_platform(read_json(made.project / "data" / "reel.json")))
+    if made.left_out:
+        console.warning(f"left out, the film cannot show these files: {', '.join(made.left_out)}")
+    console.warning(f"{len(made.pictures)} pictures have no license yet, do not publish the film before you know it")
+    size = f"{len(made.pictures)} pictures, {made.duration:g} s"
+    print(f"It has a slideshow of {size}. Next steps:\n{_slideshow_steps(made.project)}")
+    return 0
+
+
 def _init(args: argparse.Namespace) -> int:
+    if args.from_script:
+        return _from_script(args)
+    if args.from_photos:
+        return _from_photos(args)
+    if not args.slug:
+        raise ValueError("name the new project, for example `reels init my-first-film`")
     root: Path | None = args.projects_root
     target = scaffold(root or workspace.PROJECTS, args.slug, args.content, args.platform)
     if root is None:
@@ -48,6 +124,47 @@ def _init(args: argparse.Namespace) -> int:
     for conflict in film_conflicts(platform, VERTICAL, film_length(target)):
         print(f"Note: {conflict}, so make the sample film longer.")
     print(f"It already has a short sample film. Next steps:\n{_next_steps(target)}")
+    return 0
+
+
+def _problems_of(project: Path) -> list[str]:
+    try:
+        return check_project(project)
+    except (OSError, ValueError) as error:
+        return [str(error)]
+
+
+def _check_all(args: argparse.Namespace) -> int:
+    """Check every project of ``work/projects``. One broken project does not stop the others."""
+    if args.deep or args.beats or args.ratio or params.given(args):
+        raise ValueError("--all cannot be used with other options of `reels check`, check that project alone")
+    home = workspace.PROJECTS
+    found = home.iterdir() if home.is_dir() else []
+    projects = sorted(filter(overview.is_project, found), key=lambda folder: folder.name.casefold())
+    if not projects:
+        console.show(f"No projects in {home.as_posix()}. Create one with `reels init my-first-film`.")
+    results = []
+    for project in projects:
+        problems = _problems_of(project)
+        record_check(project, problems)
+        results.append({"project": project, "passed": not problems, "problems": problems})
+        more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
+        line = f"{' '.join(problems[0].split())}{more}" if problems else "passed the check"
+        console.row(not problems, f"project {printable(project.name)}", line)
+    console.provide(projects=results)
+    return 0 if all(result["passed"] for result in results) else 1
+
+
+def _copy(args: argparse.Namespace) -> int:
+    """Take the source as a folder, or as the name of a project next to the place of the new one."""
+    root: Path | None = args.projects_root
+    home, source = root or workspace.PROJECTS, args.project_dir
+    if not source.is_dir() and len(source.parts) == 1:
+        source = home / source
+    target = copy_project(source, home, args.slug)
+    if root is None:
+        workspace.prepare(Path.cwd())
+    console.success(f"project created: {target}")
     return 0
 
 
@@ -63,6 +180,10 @@ def examine(args: argparse.Namespace) -> ratio.Found:
     if not problems and (path := engine_file(project)):
         params.choose(args, path)
     notes = [] if problems else ratio.messages(ratio.find_in(ratios, partial(warnings, project, given=given)))
+    if not problems and (path := engine_file(project)):
+        notes += expiry.film_notes(path, Path.cwd(), date.today())
+    if not problems and (path := engine_file(project)):
+        notes += expiry.film_notes(path, Path.cwd(), date.today())
     for note in notes:
         console.warning(note)
     target = None if problems else planned_target(project)
@@ -93,21 +214,36 @@ def conclude(args: argparse.Namespace, found: ratio.Found) -> int:
 
 
 def _check(args: argparse.Namespace) -> int:
+    if args.all:
+        return _check_all(args)
     found = examine(args)
     save_result(args, found)
     return conclude(args, found)
 
 
 def register(commands: Commands) -> None:
-    init = commands.add_parser("init", help="create a new reel project with a sample film")
-    init.add_argument("slug", help="folder name, e.g. summer-in-gdansk")
+    init = commands.add_parser("init", help="create a new reel project with a sample film, from a script or pictures")
+    init.add_argument("slug", nargs="?", help="folder name, e.g. summer-in-gdansk")
+    source = init.add_mutually_exclusive_group()
+    script_help = "make a text film with one scene per heading or paragraph of a Markdown file"
+    source.add_argument("--from-script", type=Path, metavar="FILE", help=script_help)
+    photos_help = "make a slideshow of the pictures of a folder, in the order of their names"
+    source.add_argument("--from-photos", type=Path, metavar="FOLDER", help=photos_help)
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
     init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)
     init.set_defaults(handler=_init)
 
+    copy = commands.add_parser("copy", help="copy a project without its renders, versions and results")
+    copy.add_argument("project_dir", type=Path, help="project to copy, as a folder or a name")
+    copy.add_argument("slug", help="folder name of the new project")
+    copy.add_argument("--projects-root", type=Path, help="folder for the new project (default: work/projects)")
+    copy.set_defaults(handler=_copy)
+
     check = commands.add_parser("check", help="check the configuration and margins of a project")
-    check.add_argument("project_dir", type=Path)
+    what = check.add_mutually_exclusive_group(required=True)
+    what.add_argument("project_dir", type=Path, nargs="?")
+    what.add_argument("--all", action="store_true", help="check every project in work/projects, one line for each")
     check.add_argument("--deep", action="store_true", help="also look for text outside the safe area of motion.json")
     choices = (*RATIOS, ratio.ALL)
     check.add_argument("--ratio", choices=choices, help="shape to check, or all of them (default: format in reel.json)")

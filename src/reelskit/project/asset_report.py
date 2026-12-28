@@ -184,6 +184,23 @@ def _measured(files: Iterable[Path], root: Path, problems: list[str]) -> Iterato
             problems.append(f"cannot read {_from_root(file, root)}: {error.strerror}")
 
 
+class AssetUse(NamedTuple):
+    """Who names one file, how many projects were searched and what could not be read."""
+
+    usage: Usage
+    projects: int
+    problems: list[str]
+
+
+def find_use(root: Path, asset: str, more_projects: Path | None = None) -> AssetUse:
+    """Search for one file of any type, as a path from the root, without comparing it with other files."""
+    more = [] if more_projects is None else [_project_folder(root, more_projects)]
+    problems: list[str] = []
+    found = _collect(root, [workspace.PROJECTS, EXAMPLES, *more], problems)
+    usage = find_usage(root, found.sources, [asset], problems)[asset]
+    return AssetUse(usage, len(found.projects), problems)
+
+
 def search(root: Path, more_projects: Path | None = None) -> AssetReport:
     """Report on the assets of ``work``, used by the projects there, in ``examples`` and in one more folder."""
     more = [] if more_projects is None else [_project_folder(root, more_projects)]

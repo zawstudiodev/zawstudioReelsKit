@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
-from reelskit.cli import ratio
+from reelskit.cli import params, ratio
 from reelskit.cli.platform_label import labelled
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.footage import scan
@@ -18,7 +18,8 @@ from reelskit.delivery.settings import Choice, Settings, read_json, resolve, tar
 from reelskit.film import spec as film
 from reelskit.project.config import check_project
 from reelskit.project.loudness_target import loudness_target
-from reelskit.project.results import claim_results, project_name
+from reelskit.project.params import NOTHING, Given
+from reelskit.project.results import claim_results, project_name, results_folder
 from reelskit.schema import SpecError
 
 
@@ -70,23 +71,27 @@ def platforms(args: argparse.Namespace) -> tuple[str, ...]:
     return chosen or _each([target_platform(read_json(args.project_dir / "data" / "reel.json"))])
 
 
-def targets(args: argparse.Namespace) -> list[Target]:
+def targets(args: argparse.Namespace, out: Path | None = None, *, claim: bool = True) -> list[Target]:
     """Pick the settings for every platform. The footage is analysed only once."""
     project: Path = args.project_dir
     look = cache(scan)
-    folder = claim_results(project)
+    folder = claim_results(project) if claim else results_folder(project)
+    if out is not None:
+        _require_folder(out)
+        folder = out
     found = []
     for name in platforms(args):
         settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, name), look=look)
-        file = ratio.named(project, project_name(project), settings.ratio)
+        file = params.named(ratio.named(project, project_name(project), settings.ratio), args.chosen)
         found.append(Target(settings, folder / name / f"{file}.mp4"))
     return found
 
 
-def require_valid(project: Path, found: Sequence[Target]) -> None:
+def require_valid(project: Path, found: Sequence[Target], given: Given = NOTHING) -> None:
     """Refuse a project with a problem on any of the platforms, before the first long render."""
     shape = found[0].settings.ratio
-    problems = labelled({target.name: check_project(project, shape, platform=target.name) for target in found})
+    checked = {target.name: check_project(project, shape, platform=target.name, given=given) for target in found}
+    problems = labelled(checked)
     if problems:
         raise SpecError(problems)
 
@@ -96,9 +101,9 @@ def _require_folder(folder: Path) -> None:
         raise ValueError(f"the export needs the folder {folder}, but a file has this name. Rename the file")
 
 
-def require_writable(path: Path, found: Sequence[Target]) -> None:
+def require_writable(path: Path, found: Sequence[Target], given: Given = NOTHING) -> None:
     """Refuse a film that nobody can replace, and one that the text film itself uses."""
-    recordings = [] if path.name == "motion.json" else film.load_spec(path, found[0].settings.ratio).recordings
+    recordings = [] if path.name == "motion.json" else film.load_spec(path, found[0].settings.ratio, given).recordings
     for target in found:
         _require_folder(target.folder)
         require_type(target.film, ".mp4")
@@ -107,12 +112,13 @@ def require_writable(path: Path, found: Sequence[Target]) -> None:
             require_replaceable(target.film)
 
 
-def _content(path: Path, settings: Settings) -> tuple[object, ...]:
+def _content(path: Path, settings: Settings, given: Given) -> tuple[object, ...]:
     """Return what decides about the frames and the sound of a film.
 
     Only a text film has places that depend on the platform, and a platform can ask for its own loudness.
     """
-    spec = None if path.name == "motion.json" else film.load_spec(path, settings.ratio, platform=settings.platform)
+    animated = path.name == "motion.json"
+    spec = None if animated else film.load_spec(path, settings.ratio, given, platform=settings.platform)
     loudness = loudness_target(path.parents[1], settings.platform)
     return settings.fps, spec, loudness.lufs, loudness.tolerance_lu
 
@@ -122,11 +128,11 @@ def _picture(found: Sequence[Target]) -> Picture:
     return Picture(tuple(sorted(found, key=lambda target: target.settings.size.width, reverse=True)))
 
 
-def pictures(path: Path, found: Sequence[Target]) -> list[Picture]:
+def pictures(path: Path, found: Sequence[Target], given: Given = NOTHING) -> list[Picture]:
     """Put the platforms together that can share one render."""
     groups: list[tuple[object, list[Target]]] = []
     for target in found:
-        content = _content(path, target.settings)
+        content = _content(path, target.settings, given)
         same = next((group for known, group in groups if known == content), None)
         if same is None:
             groups.append((content, [target]))

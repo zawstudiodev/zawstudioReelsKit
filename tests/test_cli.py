@@ -5,10 +5,10 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock as mock
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit import doctor
 from reelskit.cli import console
@@ -87,6 +87,25 @@ class CommandTests(unittest.TestCase):
     def test_check_fails_for_a_missing_project(self) -> None:
         self.assertEqual(main(["check", "missing"]), 1)
         self.assertIn("[FAIL] missing file", self.errors.getvalue())
+
+    def test_check_all_names_every_project_and_fails_with_one(self) -> None:
+        for name in ("good", "bad"):
+            self.assertEqual(main(["init", name]), 0)
+        self.assertEqual(main(["check", "--all"]), 0)
+        (workspace.PROJECTS / "bad" / "data" / "reel.json").write_text("{", encoding="utf-8")
+        self.assertEqual(main(["check", "--all"]), 1)
+        self.assertIn("[OK] project good: passed the check", self.output.getvalue())
+        self.assertIn("[FAIL] project bad: ", self.output.getvalue())
+
+    def test_check_all_without_projects_passes(self) -> None:
+        self.assertEqual(main(["check", "--all"]), 0)
+        self.assertIn("No projects in work/projects", self.output.getvalue())
+
+    def test_check_all_takes_no_project_and_no_other_option(self) -> None:
+        self.assertEqual(main(["check", "--all", "--deep"]), 2)
+        for command in (["check"], ["check", "reel", "--all"]):
+            with self.subTest(command=command), self.assertRaises(SystemExit):
+                main(command)
 
     def test_render_explains_a_missing_spec(self) -> None:
         self.assertEqual(main(["render", "missing"]), 2)
@@ -263,6 +282,41 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(main(["frames", "reel", "--out", "SHEET.PNG"]), 0)
             self.assertEqual(sheet.call_args.args[3], Path("SHEET.PNG"))
 
+    def test_frames_every_saves_a_series_and_keeps_older_pictures(self) -> None:
+        def draw(spec: Any, root: Path, files: dict[float, Path], size: Any, **_: Any) -> None:
+            for file in files.values():
+                touch(file)
+
+        project = self.motion_project()
+        out = Path(project, "out", "frames")
+        old = touch(out / "frame-099.000s.png")
+        with (
+            mock.patch("reelskit.motion.render.stills", side_effect=draw),
+            contextlib.redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.assertEqual(main(["frames", project, "--every", "2s"]), 0)
+        self.assertEqual(
+            sorted(file.name for file in out.iterdir()),
+            ["frame-000.000s.png", "frame-002.000s.png", old.name],
+        )
+        self.assertIn(": 1, delete them", errors.getvalue())
+
+    def test_frames_every_refuses_wrong_options(self) -> None:
+        project = self.motion_project()
+        for options, message in (
+            (["--every", "0"], "must be a number of seconds above 0"),
+            (["--every", "1s", "--at", "1"], "not allowed with argument"),
+            (["--every", "1s", "--zones"], "--zones works only with the sheet"),
+            (["--every", "1s", "--out", "sheet.png"], "--out must be a folder with --every"),
+        ):
+            with self.subTest(options=options), contextlib.redirect_stderr(io.StringIO()) as errors:
+                try:
+                    code = main(["frames", project, *options])
+                except SystemExit as end:
+                    code = int(end.code or 0)
+                self.assertEqual(code, 2)
+                self.assertIn(message, errors.getvalue())
+
     def test_render_needs_at_least_one_worker(self) -> None:
         for value in ("0", "-2", "two"):
             with self.subTest(value=value), self.assertRaises(SystemExit) as stopped:
@@ -400,6 +454,18 @@ class CommandTests(unittest.TestCase):
         self.assertNotIn("one", self.output.getvalue())
         with self.assertRaises(SystemExit):
             main(["events", "--last", "0"])
+
+    def test_events_of_one_project_are_picked_before_the_number(self) -> None:
+        log = EventLog(workspace.EVENTS)
+        for name, project in (("render_started", "one"), ("render_finished", "one"), ("render_started", "two")):
+            log.append(Event(name, project))
+        self.assertEqual(main(["events", "--project", "one", "--last", "1"]), 0)
+        self.assertEqual(json.loads(self.output.getvalue())["event"], "render_finished")
+
+    def test_events_of_an_unknown_project_are_none(self) -> None:
+        EventLog(workspace.EVENTS).append(Event("render_started", "one"))
+        self.assertEqual(main(["events", "--project", "on"]), 0)
+        self.assertEqual(self.output.getvalue(), "No events.\n")
 
     def test_events_show_the_good_lines_and_warn_about_a_damaged_one(self) -> None:
         log = EventLog(workspace.EVENTS)
@@ -548,6 +614,22 @@ class RenderEventTests(unittest.TestCase):
         self.assertEqual(self.job.call_args.args[5], Span(30, 90, 30))
         details = events[-1]["properties"]
         self.assertEqual((details["preview"], details["from"], details["to"]), (True, 1, 3))
+
+    def test_film_is_opened_only_on_request(self) -> None:
+        with mock.patch("reelskit.cli.render.open_file") as opened:
+            self.render(lambda *arguments: touch(arguments[2]))
+            opened.assert_not_called()
+            self.render(lambda *arguments: touch(arguments[2]), "--open")
+        opened.assert_called_once_with(self.job.call_args.args[2])
+
+    def test_film_that_cannot_be_opened_keeps_the_render_successful(self) -> None:
+        with (
+            mock.patch("reelskit.cli.render.open_file", side_effect=OSError("no program")),
+            contextlib.redirect_stderr(io.StringIO()) as errors,
+        ):
+            self.render(lambda *arguments: touch(arguments[2]), "--open")
+        self.assertEqual(self.code, 0)
+        self.assertIn("[WARN] the film was not opened: no program", errors.getvalue())
 
     def test_checks_are_the_last_stage_of_a_whole_film(self) -> None:
         for options, expected in (((), 1), (("--from", "1", "--to", "3"), 0)):

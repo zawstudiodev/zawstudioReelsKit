@@ -8,21 +8,22 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from reelskit.cli import console, cover, ratio
+from reelskit.cli import console, cover, params, ratio
 from reelskit.cli.export_plan import Target
 from reelskit.delivery.freshness import changed_input
 from reelskit.delivery.output import replacing
 from reelskit.delivery.platform_limits import listed
+from reelskit.delivery.post_text import POST_TEXT, post_file
 from reelskit.delivery.timing import require_moment
-from reelskit.film import sheet
+from reelskit.film import sheet, stems
 from reelskit.film import spec as film
 from reelskit.project import captions
 from reelskit.project.config import film_length
+from reelskit.project.params import Given
 from reelskit.project.results import results_place
 from reelskit.project.subtitles import subrip
 
 CAPTIONS = "captions.srt"
-POST_TEXT = "publish.md"
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,18 +35,14 @@ class Sources:
     cover: Path | None
     cover_at: float
     captions: Path | None
+    given: Given
+    stems: bool = False
 
 
 def _captions_file(path: Path, spec: film.FilmSpec | None) -> Path | None:
     """Return the captions that a text film shows, or the ones next to the file of the film."""
     file = Path(spec.captions.file) if spec and spec.captions else path.with_name(captions.FILE_NAME)
     return file if file.is_file() else None
-
-
-def _post_text(project: Path, platform: str) -> Path | None:
-    """Return the text that belongs to one platform, or the one for all of them."""
-    files = (project / f"publish.{platform}.md", project / POST_TEXT)
-    return next((file for file in files if file.is_file()), None)
 
 
 def _finished_cover(project: Path, name: str) -> Path | None:
@@ -79,23 +76,41 @@ def find(args: argparse.Namespace, path: Path, found: Sequence[Target]) -> Sourc
     """Look for the files before the first render, and tell which ones the project does not have."""
     project, settings = args.project_dir, found[0].settings
     text_film = path.name == "film.json"
-    spec = replace(film.load_spec(path, settings.ratio), fps=settings.fps) if text_film else None
-    name = f"{ratio.named(project, 'cover', settings.ratio)}.png"
+    spec = replace(film.load_spec(path, settings.ratio, params.given(args)), fps=settings.fps) if text_film else None
+    name = f"{params.named(ratio.named(project, 'cover', settings.ratio), args.chosen)}.png"
     finished = _finished_cover(project, name) if args.cover_at is None else None
     moment = _cover_moment(args, spec, finished)
     spoken = _captions_file(path, spec)
     if spoken is None:
         console.show(f"Note: the project has no captions, so there is no {CAPTIONS}.")
-    if without := [target.name for target in found if _post_text(project, target.name) is None]:
+    if without := [target.name for target in found if post_file(project, target.name) is None]:
         console.show(f"Note: no post text for {listed(tuple(without), 'and')}: write it to {project / POST_TEXT}.")
-    return Sources(path, name, finished, moment, spoken)
+    return Sources(path, name, finished, moment, spoken, params.given(args), args.stems)
+
+
+def planned(project: Path, target: Target, sources: Sources) -> dict[str, Path]:
+    """Return the files that an export would save next to the film of one platform."""
+    files = {"cover": target.folder / sources.cover_name}
+    if sources.captions is not None:
+        files["captions"] = target.folder / CAPTIONS
+    if post_file(project, target.name) is not None:
+        files["post text"] = target.folder / POST_TEXT
+    return files
+
+
+def replaced(project: Path, target: Target, sources: Sources) -> list[Path]:
+    """Return the files that are there already and that an export of one platform would replace."""
+    files = [target.film, *planned(project, target, sources).values()]
+    if sources.stems:
+        files += stems.stem_files(target.film).values()
+    return [file for file in files if file.exists()]
 
 
 def _draw_cover(sources: Sources, target: Target, folder: Path) -> Path:
     """Draw the moment of the film. Films with the same frames and size share the drawing in ``folder``."""
     drawn = folder / f"{target.settings.size.name}.png"
     if not drawn.exists():
-        cover.draw(sources.path, sources.cover_at, drawn, target.settings)
+        cover.draw(sources.path, sources.cover_at, drawn, target.settings, sources.given)
     return drawn
 
 
@@ -123,7 +138,7 @@ def save_captions(sources: Sources, target: Target) -> Path | None:
 
 
 def save_post_text(project: Path, target: Target) -> Path | None:
-    source, out = _post_text(project, target.name), target.folder / POST_TEXT
+    source, out = post_file(project, target.name), target.folder / POST_TEXT
     if source is None:
         _name_leftover(out)
         return None

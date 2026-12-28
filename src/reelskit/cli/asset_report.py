@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Sequence
-from pathlib import Path
+from datetime import date
+from pathlib import Path, PurePosixPath
 
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
 from reelskit.cli.columns import size_text
-from reelskit.project import asset_report, workspace
+from reelskit.project import asset_report, expiry, workspace
 from reelskit.project.asset_report import Asset, AssetReport
 
 SHORT_LIST = 20
@@ -72,6 +73,16 @@ def _values(report: AssetReport, assets: Sequence[Asset]) -> list[dict[str, obje
     ]
 
 
+def _asset_folders(assets: Sequence[Asset]) -> list[str]:
+    """Return the shared folder and the ``assets`` folder of every project that has a file in the report."""
+    folders = [workspace.ASSETS.as_posix()]
+    for asset in assets:
+        parts = PurePosixPath(asset.path).parts
+        if not asset.path.startswith(f"{folders[0]}/") and "assets" in parts:
+            folders.append("/".join(parts[: parts.index("assets") + 1]))
+    return list(dict.fromkeys(folders))
+
+
 def _report(args: argparse.Namespace) -> int:
     report = asset_report.search(Path.cwd(), args.projects_root)
     for problem in dict.fromkeys(report.problems):
@@ -79,6 +90,8 @@ def _report(args: argparse.Namespace) -> int:
     if not report.assets:
         console.warning(f"found no assets, run the command in the folder that holds {workspace.ASSETS.as_posix()}/")
         return 0
+    for note in expiry.folder_notes(Path.cwd(), _asset_folders(report.assets), date.today()):
+        console.warning(note)
     if not report.projects:
         console.warning(
             f"found no projects in {workspace.PROJECTS.as_posix()}/, so the assets look unused. "

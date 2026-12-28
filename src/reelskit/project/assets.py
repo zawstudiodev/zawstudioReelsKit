@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import unicodedata
-from collections.abc import Container, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from itertools import chain, count
 from pathlib import Path, PurePosixPath
 from typing import Any, NamedTuple
 
 from reelskit.delivery.loop_preview import is_loop_preview
+from reelskit.delivery.output import replacing
 from reelskit.schema import SpecError, read_object
 
 KINDS = frozenset({"animation", "brand", "font", "music", "photo", "video", "copy"})
@@ -158,6 +160,36 @@ def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def removable(root: Path, asset_id: str) -> tuple[AssetRecord, Path]:
+    """Return the one entry with this id and its file, which must not lead out of the assets folder."""
+    found = [record for record in load_manifest(root) if record.id == asset_id]
+    if not found:
+        raise ValueError(f"no asset has the id '{asset_id}', the ids are in {MANIFEST_NAME}")
+    if len(found) > 1:
+        raise ValueError(f"{len(found)} entries have the id '{asset_id}', give each one its own id first")
+    file = root / Path(*safe_relative_path(found[0].path).parts)
+    if not file.parent.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"{found[0].path} is behind a link that leads out of the assets folder, delete it yourself")
+    return found[0], file
+
+
+def remove(root: Path, record: AssetRecord, file: Path) -> None:
+    """Delete the file first, so that the entry stays when the file cannot be deleted."""
+    file.unlink(missing_ok=True)
+    save_manifest(root, [other for other in load_manifest(root) if other.id != record.id])
+
+
+def note_files(root: Path, kind: str, files: Iterable[Path]) -> None:
+    """Note new files in the manifest without a license. An entry that a person filled in stays."""
+    records = load_manifest(root)
+    known = {record.path for record in records}
+    for file in files:
+        path = file.relative_to(root).as_posix()
+        if path not in known:
+            records.append(AssetRecord("", kind, path, sha256_file(file)))
+    save_manifest(root, _with_unique_ids(records))
+
+
 def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -> list[str]:
     """List manifest problems. Binaries stay local, so clean clones pass ``require_files=False``."""
     problems: list[str] = []
@@ -247,6 +279,48 @@ def _pair(files: Mapping[str, str], entries: Sequence[AssetRecord]) -> dict[str,
             options.remove(pairs[path])
     used = {record.path for record in pairs.values()}
     return {path: known[path] for path in files if path in known and path not in used} | pairs
+
+
+def kind_of(file: Path) -> str | None:
+    """Guess the kind from the file type. A picture counts as a photo, not as a part of the brand."""
+    suffix = file.suffix.lower()
+    folder = next((folders[0] for folders, suffixes in FILE_TYPES.items() if suffix in suffixes), None)
+    return next((kind for kind in KINDS if FOLDERS.get(kind, kind) == folder), None)
+
+
+def _refused(reason: str) -> ValueError:
+    return ValueError(f"{reason}, so nothing was added")
+
+
+def add(root: Path, file: Path, kind: str, terms: str, source: str = "") -> tuple[AssetRecord, bool]:
+    """Copy a file into the folder of its kind and write its entry. The flag says whether the file had to be copied."""
+    if not file.is_file():
+        raise FileNotFoundError(f"no such file: {file}")
+    if kind in LICENSE_REQUIRED and not terms.strip():
+        raise _refused(f"the license is empty and {kind} needs one")
+    records = load_manifest(root)
+    folder = root / FOLDERS.get(kind, kind)
+    target = folder / file.name
+    path = target.relative_to(root).as_posix()
+    if _is_ignored_file(target, folder):
+        raise _refused(f"the scan leaves out a file named {file.name}")
+    sha = sha256_file(file)
+    for record in records:
+        if _composed(record.path).casefold() == _composed(path).casefold():
+            raise _refused(f"{record.path} already has an entry")
+        if record.sha256 == sha:
+            raise _refused(f"the manifest already lists this content as {record.path}")
+    copied = not target.exists()
+    if not copied and (not target.is_file() or sha256_file(target) != sha):
+        raise _refused(f"another file is at {target}")
+    record = AssetRecord("", kind, path, sha, terms.strip(), source.strip())
+    record = replace(record, id=_new_id(record, {item.id for item in records}))
+    if copied:
+        with replacing(target) as unfinished:
+            shutil.copyfile(file, unfinished)
+    root.mkdir(parents=True, exist_ok=True)
+    save_manifest(root, [*records, record])
+    return record, copied
 
 
 def scan(root: Path) -> ScanResult:

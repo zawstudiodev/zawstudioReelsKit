@@ -4,12 +4,12 @@ import json
 import shutil
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.delivery import scene_grades
@@ -161,6 +161,19 @@ class FootageCommandTests(unittest.TestCase):
     def test_missing_program_is_named(self) -> None:
         self.which.return_value = None
         self.assertRegex(self.message()[1], r"^ffmpeg and ffprobe not found in PATH, `reels footage` needs it$")
+
+    def test_files_can_go_to_another_folder(self) -> None:
+        folder = Path("picks") / "dzień 1"
+        answer = self.run_footage("--out", str(folder))
+        self.assertEqual(answer["files"], [str(folder / "sheet-01.png"), str(folder / "scenes.json")])
+        self.assertTrue((folder / "scenes.json").is_file())
+        self.assertFalse(self.listed.parent.exists())
+
+    def test_out_that_is_a_file_is_refused_before_the_analysis(self) -> None:
+        taken = touch(Path("taken.txt"), b"keep")
+        self.assertEqual(self.message("--out", str(taken))[1], "--out must be a folder, not the file 'taken.txt'")
+        self.cuts.assert_not_called()
+        self.assertEqual(taken.read_bytes(), b"keep")
 
     def test_threshold_has_limits(self) -> None:
         self.run_footage()

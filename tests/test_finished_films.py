@@ -3,8 +3,8 @@ import json
 import shutil
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.project import finished_films
 from reelskit.project.assets import sha256_file

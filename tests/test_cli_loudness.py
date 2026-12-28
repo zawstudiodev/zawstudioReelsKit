@@ -3,8 +3,8 @@ import io
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.sound.meter import Moment, NoLoudnessError, SoundLevels

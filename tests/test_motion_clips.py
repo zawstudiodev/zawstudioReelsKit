@@ -4,11 +4,11 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import unittest.mock as mock
 from collections import namedtuple
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
-from unittest import mock
 from urllib.parse import quote
 
 from reelskit.delivery.video_input import video_input

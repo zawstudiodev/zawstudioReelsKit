@@ -3,13 +3,13 @@ from __future__ import annotations
 import importlib.util
 import tempfile
 import unittest
+import unittest.mock as mock
 import weakref
 from collections.abc import Iterable, Iterator
 from itertools import pairwise
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import TYPE_CHECKING
-from unittest import mock
 
 from reelskit import standards
 from reelskit.delivery.footage import Clip

@@ -2,12 +2,12 @@ import re
 import subprocess
 import sys
 import unittest
+import unittest.mock as mock
 from collections.abc import Iterator
 from fractions import Fraction
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery import scenes
 from reelskit.delivery.recording import Recording

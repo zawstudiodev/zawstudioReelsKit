@@ -21,9 +21,11 @@ from reelskit.film import spec as film
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
+from reelskit.project.disk import Scale
 from reelskit.project.results import finished_film
 from reelskit.project.results_owner import OtherProjectError
 from reelskit.project.scaffold import path_from_run_folder, run_folder
+from reelskit.project.status import read_status
 from reelskit.schema import SpecError, read_object
 
 STATUSES = ("damaged", "failed", "outdated", "unchecked", "passed")
@@ -57,6 +59,8 @@ class Project:
     render: Outcome | None
     check: Outcome | None
     problem: str | None
+    size_bytes: int
+    owner_status: str | None = None
 
     @property
     def status(self) -> str:
@@ -237,6 +241,9 @@ def _read_project(project: Path, history: _History) -> Project:
     problems: list[str] = []
     platform, facts, change, render = None, _Film(), 0.0, None
     folder, film_file = _key(path_from_run_folder(project)), _film_file(project)
+    owner_status = None
+    with _noted(problems):
+        owner_status = read_status(project)
     with _noted(problems):
         platform = _platform(project)
     with _noted(problems):
@@ -256,6 +263,8 @@ def _read_project(project: Path, history: _History) -> Project:
         render=render.seen_after(change) if render else None,
         check=check.seen_after(change) if check else None,
         problem=f"{problems[0]}{more}" if problems else None,
+        size_bytes=Scale().weigh(project).bytes,
+        owner_status=owner_status,
     )
 
 
@@ -287,10 +296,12 @@ ORDERS: dict[str, Callable[[Project], Any]] = {
     "name": lambda project: (project.name.casefold(), project.folder),
     "date": _by_date,
     "length": _by_length,
+    "size": lambda project: -project.size_bytes,
     "status": lambda project: STATUSES.index(project.status),
 }
 
 
 def ordered(projects: Iterable[Project], order: str) -> list[Project]:
-    """Sort the projects: names from A to Z, the newest render, the shortest film or the worst status first."""
+    """Sort the projects: names from A to Z, the newest render, the shortest film, the biggest
+    folder or the worst status first."""
     return sorted(sorted(projects, key=ORDERS["name"]), key=ORDERS[order])
