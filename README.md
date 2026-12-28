@@ -125,6 +125,7 @@ reels render examples/animated-film
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
 | `reels search <text>` | finds a text in the captions of all your projects |
+| `reels init <name> --ask` | also asks six short questions and writes `brief.md` from the answers |
 | `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
 | `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
 | `reels list` | lists your projects with the last render, the last check and the size |

@@ -22,5 +22,6 @@ Settle six things before any storyboard. Do not guess them and do not invent num
 
 - Never invent clients, reviews, numbers or results. Mark gaps as `[to be completed]`.
 - Save the answers in `brief.md` in the project folder. `reels init <slug> --content brand --platform instagram` creates the template. `reels profiles` lists the choices.
+- `reels init <slug> --ask` asks a person six short questions. As an agent, ask them in the chat and pass the answers as `--goal`, `--viewer`, `--message`, `--length`, `--platform` and `--action`, or as a JSON file with these keys in `--answers`.
 - When the user answers only some questions, save what you know and ask about the rest.
 - Summarize the brief in three sentences and wait for confirmation before moving to `reel-storyboard`.

@@ -16,6 +16,7 @@ flowchart LR
 | `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
+| `reels init <slug> --ask` | start | also asks [six questions](#a-brief-from-six-questions) and writes the answers to `brief.md` |
 | `reels init --from-script script.md` | start | creates a text film with one scene per heading or paragraph, see [a film from a script](#a-film-from-a-script) |
 | `reels init --from-photos FOLDER` | start | creates a slideshow of the pictures of a folder, see [a slideshow from pictures](#a-slideshow-from-pictures) |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
@@ -385,6 +386,19 @@ What the schema marks as wrong, the kit refuses too. A test compares both.
 
 The schema is built from the Python classes of the files. A new field appears in it at once, and its description and limits belong in `src/reelskit/project/field_rules.py`.
 The workflow `pages.yml` can publish the schemas on the project page. The number in their address changes only when a file that was correct before would become wrong.
+
+## A brief from six questions
+
+`reels init <slug> --ask` asks for the goal, the viewer, the main message, the length, the platform and the next action, each with an example. Press Enter to leave one empty. The answers go to `brief.md`. The platform also goes to `platform` in `data/reel.json`, and the length to `target_seconds`, so `reels check` warns until the film has that length.
+
+An agent or a script passes the answers without questions, as options or as a JSON file:
+
+```
+reels init spring --goal "ten enquiries" --viewer "couples" --message "no staging" --length 30 --platform instagram --action "send your date"
+reels init spring --answers answers.json
+```
+
+The keys of the file are `goal`, `viewer`, `message`, `length`, `platform` and `action`. An option replaces the same key of the file. Without a terminal, and with `--json` or `--quiet`, `--ask` asks nothing and keeps the given answers.
 
 ## A slideshow from pictures
 
