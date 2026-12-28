@@ -50,6 +50,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `lottie(parent, file, { at, speed, loop })` | a `.lottie` or `.json` animation from a designer. The user adds the player, see `docs/architecture/03-providers.md` |
    | `device(parent, { type, screen })` | a phone, tablet, laptop or browser around a screenshot, a clip or an element |
    | `particles(parent, { preset })` | confetti, sparks, dust or snow behind the text |
+   | `chart(parent, 'data/x.csv', { type })` | bars, a line, a ring or a counter from a CSV file with its source. Never invent the numbers |
 
    `docs/architecture/14-film-helpers.md` shows the options of each.
 

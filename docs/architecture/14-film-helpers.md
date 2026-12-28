@@ -37,6 +37,23 @@ const confetti = particles(root, { preset: 'confetti', at: 0.5, count: 500 });
 
 At 1080 × 1920, 500 particles changed the time of a sample by less than 6 % (see [render cost](#render-cost)).
 
+## Charts from CSV
+
+```text
+# source: Sample sales report 2026
+label,value
+Q1,1200.5
+Q2,1509.8
+```
+
+```js
+import { chart } from 'motion';
+
+const sales = chart(root, 'data/sales.csv', { type: 'bar', highlight: 'Q2', at: 0.5 });
+```
+
+`type` is `bar`, `line`, `ring` or `counter`. The path is relative to the page. The first line that is not a comment is the header, values use a dot and keep their number of decimal places, and every chart ends on the exact values of the file. `# source:` is shown in small text under the chart, and a file without it gives a `[WARN]`. Numbers follow `lang` of the option or of `<html>`: `1 509,8` for `pl`, `1,509.8` for `en`.
+
 ## Render cost
 
 Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A frame with motion blur takes several samples. Compare the values with each other, another computer gives other numbers.

@@ -19,6 +19,13 @@ const steps = [
 ];
 createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: (t) => steps.forEach((step) => step(t)) }] });
 """
+CHARTS = """import { chart, createFilm, el } from 'motion';
+const root = el(document.getElementById('stage'), 'section.scene');
+const steps = ['en', 'pl'].flatMap((lang) =>
+  ['bar', 'line', 'ring', 'counter'].map((type) => chart(root, 'data/results.csv', { type, lang })),
+);
+createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: (t) => steps.forEach((step) => step(t)) }] });
+"""
 
 
 class HelperTests(LiveTestCase):
@@ -49,6 +56,25 @@ class HelperTests(LiveTestCase):
         first, other = picture(1.0), picture(2.2)
         self.assertNotEqual(first, other)
         self.assertEqual(picture(1.0), first)
+
+    def test_charts_end_on_the_numbers_of_the_file(self) -> None:
+        data = self.film / "data/results.csv"
+        data.parent.mkdir()
+        data.write_text("# source: Sample data\nlabel,value\nQ1,1200.5\nQ2,1509.8\n", encoding="utf-8")
+        page = self.open_film(CHARTS)
+        page.evaluate("window.film.seek(2.9)")
+        text = page.evaluate("document.getElementById('stage').textContent")
+        for expected in ("1,509.8", "1\u00a0509,8", "Sample data"):
+            self.assertIn(expected, text)
+
+    def test_chart_without_a_source_warns(self) -> None:
+        data = self.film / "data/results.csv"
+        data.parent.mkdir()
+        data.write_text("label,value\nQ1,1\n", encoding="utf-8")
+        (self.film / "film.js").write_text(CHARTS, encoding="utf-8")
+        output = self.reels("frames", "work/projects/demo", "--at", "1")
+        self.assertIn("source", output)
+        self.assertIn("[WARN]", output)
 
 
 class CatalogueTests(LiveTestCase):
