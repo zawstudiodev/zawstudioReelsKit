@@ -165,7 +165,7 @@ class Camera:
         self._page.on("response", self._note_response)
         self._page.on("requestfailed", self._unanswered.discard)
         self._page.on("pageerror", lambda error: self.errors.append(str(error)))
-        self._page.on("requestfailed", lambda request: self.errors.append(f"{request.url}: {request.failure}"))
+        self._page.on("requestfailed", self._note_failure)
         self._page.add_init_script(_WATCH_ERRORS)
         if brand := theme.page_script(Path.cwd()):
             self._page.add_init_script(brand)
@@ -194,6 +194,11 @@ class Camera:
             raise MotionError(f"the film page did not start: {self._explain() or error}") from error
         self._clip = {"x": 0, "y": 0, **viewport, "scale": scale}
         self._require_files("the film page did not start")
+
+    def _note_failure(self, request: Any) -> None:
+        """Note a failed request. The browser itself stops the download of a video when the film moves in it."""
+        if (request.resource_type, request.failure) != ("media", "net::ERR_ABORTED"):
+            self.errors.append(f"{request.url}: {request.failure}")
 
     def _stop_animation_clock(self) -> None:
         """Keep every animation of CSS at its start while the page loads, so that a short one is not over too early."""
