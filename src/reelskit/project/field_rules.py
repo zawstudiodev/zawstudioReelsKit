@@ -11,6 +11,7 @@ from typing import Any
 
 from reelskit.delivery import picture_check
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
+from reelskit.film.background import Background
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
@@ -165,13 +166,23 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "allow_network": _about("Addresses outside the film that the page may use, such as https://example.com."),
         "allow_folders": _about(f"Folders outside the project that the page may read, each a {_RUN_FOLDER}."),
     },
+    Background: {
+        "gradient": _about("Two colors, from the top of the frame down."),
+        "picture": _about(f"Picture that covers the frame, {_RUN_FOLDER}."),
+        "clip": _about(f"Video that covers the frame, without its sound, {_RUN_FOLDER}."),
+        "from_s": _about("Second of the clip from which it plays.", minimum=0),
+        "move": _about("Turn the gradient or zoom slowly into the picture."),
+        "dim": _about("How much darker the background is: 0 as it is, 1 black.", minimum=0, maximum=1),
+    },
     FilmSpec: {
         "duration_s": _about("Length of the film in seconds.", _LENGTH),
         "size": _about(
             "Layout in which the positions are written. Choose the output size with --size.",
             enum=[list(ratio.layout) for ratio in RATIOS.values()],
         ),
-        "background": _about("Background color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
+        "background": _about(
+            "Color as #RRGGBB or a brand color such as brand.paper, or a gradient, a picture or a clip.", _COLOR
+        ),
         "font": _about(f"Font file, {_RUN_FOLDER}, or a brand font such as brand.title."),
         "scenes": _about("Parts of the film with their texts."),
         "fps": _about("Frames per second. Without it reel.json or the recommendation decides.", _fps(FRAME_RATES)),
@@ -228,6 +239,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "logo": _about("Place of the logo in this scene."),
         "clip": _about("Your own video behind the texts."),
         "fade_out_s": _about("Seconds in which the texts fade out at the end of the scene.", minimum=0),
+        "background": _about("Background of this scene, in place of the one of the film.", _COLOR),
         "transition": _about('How this scene replaces the picture before it, such as {"type": "slide"}.'),
         "ratios": _about("Size and place of the text, the boxes and the logo in another shape, such as 1:1."),
     },
@@ -379,6 +391,7 @@ for _position, _whole, _names in (
 
 OBJECTS: dict[type, Schema] = {
     Scene: {"anyOf": [{"required": [name]} for name in ("text", "texts", "clip")]},
+    Background: {"anyOf": [{"required": [name]} for name in ("gradient", "picture", "clip")]},
     FilmSpec: {
         "required": ["duration_s"],
         "if": {"required": ["composition"], "properties": {"composition": {"type": "string", "minLength": 1}}},

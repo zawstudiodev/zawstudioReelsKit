@@ -65,8 +65,11 @@ def _text_problems(spec: FilmSpec, root: Path) -> list[str]:
         problems.append(f"the provider '{HYPERFRAMES}' needs a composition, the path to its HTML file")
     elif not spec.scenes:
         problems.append("scenes is empty, add at least one scene")
-    if not is_hex_color(spec.background):
+    if isinstance(spec.background, str) and not is_hex_color(spec.background):
         problems.append(f"invalid background color: {spec.background}")
+    for file in dict.fromkeys(look.file for look in spec.backgrounds.values() if look.file):
+        if not (root / file).is_file():
+            problems.append(f"missing background file: {file} (put it in work/assets/photos or videos)")
     for font in spec.fonts:
         if not (root / font).is_file():
             problems.append(f"missing font file: {font} (put it in work/assets/fonts)")
@@ -273,11 +276,29 @@ def _blend(color: str, opacity: float, under: str) -> str:
     return "#" + "".join(f"{channel:02X}" for channel in mixed)
 
 
+def _behind(spec: FilmSpec, block: Scene) -> set[str] | None:
+    """Return the colors of the backgrounds while a text is shown, or None for a picture or a clip."""
+    own = [
+        scene.background
+        for scene in spec.scenes
+        if scene.background is not None and max(scene.start, block.start) < min(scene.end, block.end)
+    ]
+    colors: set[str] = set()
+    for look in own or [spec.background]:
+        if isinstance(look, str):
+            colors.add(look)
+        elif look.gradient is not None:
+            colors |= {_blend("#000000", look.dim, color) for color in look.gradient}
+        else:
+            return None
+    return colors
+
+
 def _backgrounds(spec: FilmSpec, block: Scene, areas: Sequence[Area]) -> set[str]:
     """Return the colors behind the lines of a text: the background, or the boxes that lie on it."""
     colors: set[str] = set()
     for area in areas:
-        found = {spec.background}
+        found = _behind(spec, block) or set()
         for scene in spec.scenes:
             if max(scene.start, block.start) >= min(scene.end, block.end):
                 continue
@@ -314,7 +335,7 @@ def _contrast_note(name: str, block: Scene, behind: set[str]) -> str | None:
 
 def contrast_notes(spec: FilmSpec, root: Path) -> list[str]:
     """Name each text that is hard to read on the colors behind it. Over a clip the colors are not known."""
-    if not is_hex_color(spec.background):
+    if isinstance(spec.background, str) and not is_hex_color(spec.background):
         return []
     fonts = load_fonts(spec, root)
     notes: list[str] = []
@@ -322,7 +343,7 @@ def contrast_notes(spec: FilmSpec, root: Path) -> list[str]:
         over_clip = any(
             scene.clip and max(scene.start, block.start) < min(scene.end, block.end) for scene in spec.scenes
         )
-        if over_clip or not _has_valid_size(block):
+        if over_clip or _behind(spec, block) is None or not _has_valid_size(block):
             continue
         areas = replace(block, plate=None, outline=None).areas(
             line_widths(block, fonts[block.font or spec.font]), spec.ratio.width

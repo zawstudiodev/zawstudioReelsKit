@@ -880,7 +880,7 @@ A very long paragraph can be too tall for the frame, then `reels check` says so 
 | `duration_s` | yes | from 3 to 180 s |
 | `fps` | no | as in `motion.json` |
 | `size` | yes | layout in which the positions are written, normally `[1080, 1920]`; a film that starts in another [shape](13-render-settings.md#shape) can use `[1080, 1350]`, `[1080, 1080]` or `[1920, 1080]` |
-| `background` | yes | hex color `#RRGGBB` |
+| `background` | yes | hex color `#RRGGBB`, or a [gradient, picture or clip](#backgrounds) |
 | `font` | yes | relative path to an existing file that has every character of the text |
 | `scenes` | yes | list of at least one scene, see below |
 | `logo` | no | relative path to a picture, best a PNG; an animation shows its first frame |
@@ -941,6 +941,22 @@ The whole box of a logo must be inside the frame. `w` is its width, at least 1 p
 `reels check` prints `[WARN]` with the names of both texts and the shared time when two texts overlap, also inside one scene or when [captions](#captions-of-a-text-film) cover a text.
 That means that they are on screen together and a line of one crosses a line of the other. A line counts as `size` high and as wide as in the margin check.
 Scenes that only follow each other, texts at different heights or next to each other and empty lines give no warning. A box that hides the text of another scene is not taken into account.
+
+### Backgrounds
+
+`background` of the film, or of one scene, is a color (`"#101010"`) or an object with one of these:
+
+| Field | What fills the frame |
+|---|---|
+| `"gradient": ["#203080", "#801040"]` | two colors, from the top down |
+| `"picture": "work/assets/photos/wall.jpg"` | a picture, scaled until it covers the frame and cut at the edges, never stretched |
+| `"clip": "work/assets/videos/rain.mp4"` | a video without its sound, cut the same way; `from_s` is where it starts, and a clip that ends early keeps its last picture |
+
+`"move": true` turns a gradient or zooms slowly into a picture. `"dim"` darkens any of the three, from 0 (as it is) to 1 (black), so the text stays readable. A background of a scene replaces the one of the film for the time of the scene. Pictures and clips need a license in an asset manifest, and `reels check` names a picture that is too small for the output size. Over a picture or a clip, measure the text with `reels contrast`.
+
+```json
+{"start": 3, "end": 6, "text": "Open today", "y": 900, "background": {"picture": "work/assets/photos/wall.jpg", "move": true, "dim": 0.5}}
+```
 
 ### Transitions and fade-out
 

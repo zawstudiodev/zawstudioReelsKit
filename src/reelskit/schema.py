@@ -72,8 +72,11 @@ def _value(kind: Any, raw: object, where: str, problems: list[str]) -> Any:
     if kind is object:
         return raw
     if isinstance(kind, UnionType):
-        inner = next(option for option in get_args(kind) if option is not NoneType)
-        return None if raw is None else _value(inner, raw, where, problems)
+        options = [option for option in get_args(kind) if option is not NoneType]
+        if raw is None and NoneType in get_args(kind):
+            return None
+        inner = options[-1] if isinstance(raw, dict) else options[0]
+        return _value(inner, raw, where, problems)
     if get_origin(kind) is tuple:
         return _items(get_args(kind), raw, where, problems)
     if get_origin(kind) is Mapping:

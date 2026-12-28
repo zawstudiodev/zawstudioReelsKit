@@ -8,6 +8,7 @@ from typing import Any
 
 from reelskit.delivery.profiles import VERTICAL, Platform, Ratio
 from reelskit.delivery.timing import first_frame
+from reelskit.film.background import Background
 from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
@@ -110,6 +111,7 @@ class Scene(TextBlock):
     clip: Clip | None = None
     fade_out_s: float = 0
     transition: Transition | None = None
+    background: str | Background | None = None
     ratios: Mapping[str, ScenePosition] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -132,6 +134,8 @@ class Scene(TextBlock):
             self.check_layout()
         if not is_hex_color(self.color):
             raise ValueError(f"invalid color: {self.color}")
+        if isinstance(self.background, str) and not is_hex_color(self.background):
+            raise ValueError(f"invalid background color: {self.background}")
         self.check_ratios()
 
     def _check_texts(self) -> None:

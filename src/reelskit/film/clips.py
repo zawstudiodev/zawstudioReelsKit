@@ -10,6 +10,7 @@ from typing import Any
 
 from reelskit import progress
 from reelskit.delivery.video_input import is_turned, video_input
+from reelskit.film.background import FILM
 from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
 from reelskit.film.clip_fill import background, blur_size, on_background
 from reelskit.film.scene import Clip, Scene
@@ -49,13 +50,14 @@ class Source(VideoColors):
 class Part:
     """The part of a video that one scene shows, with the frames of the film that it fills.
 
-    ``plan`` moves the pictures against the shake.
+    ``plan`` moves the pictures against the shake. A part with ``behind`` is the background of that scene or film.
     """
 
     clip: Clip
     source: Source
     frames: range
     plan: Plan | None = None
+    behind: int | None = None
 
     def moving(self, fps: int) -> int:
         """Return how many frames pass before the picture is held. A scene always shows at least one."""
@@ -103,16 +105,23 @@ def read_source(file: Path) -> Source:
 
 def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
     """Read the video of every scene with a clip."""
-    parts = [(scene.clip, scene.frames(spec.fps)) for scene in spec.scenes if scene.clip is not None]
+    parts: list[tuple[Clip, range, int | None]] = [
+        (scene.clip, scene.frames(spec.fps), None) for scene in spec.scenes if scene.clip is not None
+    ]
+    for number, look in spec.backgrounds.items():
+        if look.clip is not None:
+            total = range(round(spec.duration_s * spec.fps))
+            frames = total if number == FILM else spec.scenes[number].frames(spec.fps)
+            parts.append((Clip(look.clip, look.from_s), frames, number))
     if parts and shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, a film with clips needs it")
-    return [Part(clip, read_source((root / clip.file).resolve()), frames) for clip, frames in parts]
+    return [Part(clip, read_source((root / clip.file).resolve()), frames, behind=of) for clip, frames, of in parts]
 
 
 def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
     """Return the parts with the clips of the scaled film, whose places fit its size."""
     clips = (scene.clip for scene in spec.scenes if scene.clip is not None)
-    return [replace(part, clip=clip) for part, clip in zip(parts, clips, strict=True)]
+    return [part if part.behind is not None else replace(part, clip=next(clips)) for part in parts]
 
 
 def _opened_at(clip: Clip) -> float:

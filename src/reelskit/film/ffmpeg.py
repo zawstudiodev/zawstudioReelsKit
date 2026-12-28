@@ -14,7 +14,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
-from reelskit.film import clips, progress_bar, transitions
+from reelskit.film import background, clips, progress_bar, transitions
 from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
@@ -155,6 +155,33 @@ def _mark_chains(spec: FilmSpec, mark: Watermark, source: str) -> tuple[str, str
     return f"[{source}]{shade}[mark]", f"[mark]overlay=x={left}:y={top}:format=rgb"
 
 
+def _backgrounds(
+    spec: FilmSpec, parts: Sequence[Part], chosen: Mapping[int, int | None] | None, canvas: int
+) -> tuple[list[str], list[str]]:
+    """Return the chains of the backgrounds of one canvas and the filters that paint them, below everything else."""
+    looks: list[tuple[int, str | background.Background, str]] = []
+    total = range(round(spec.duration_s * spec.fps))
+    if isinstance(spec.background, background.Background):
+        looks.append((background.FILM, spec.background, "gte(n\\,0)"))
+    for index, scene in enumerate(spec.scenes):
+        if scene.background is not None and (chosen is None or index in chosen):
+            hold = chosen[index] if chosen is not None else None
+            looks.append((index, scene.background, _visible(scene, spec.fps, hold)))
+    chains: list[str] = []
+    layers: list[str] = []
+    videos = {part.behind: number for number, part in enumerate(parts) if part.behind is not None}
+    for index, look, enable in looks:
+        label = f"back{canvas}_{index + 1}"
+        if isinstance(look, background.Background):
+            if look.clip is not None:
+                label = f"clip{videos[index]}" + (f"_{canvas}" if index == background.FILM and canvas else "")
+            else:
+                frames = total if index == background.FILM else spec.scenes[index].frames(spec.fps)
+                chains.append(f"{background.source(look, index, spec.size, spec.fps, frames)}[{label}]")
+        layers += background.layers(look, label, enable)
+    return chains, layers
+
+
 def _chained(source: str, layers: Sequence[str], name: str) -> tuple[list[str], str]:
     """Run the layers one after another from ``source`` and return the chains with the label of the last one."""
     labels = [source, *(f"{name}{number}" for number in range(1, len(layers) + 1))]
@@ -164,12 +191,14 @@ def _chained(source: str, layers: Sequence[str], name: str) -> tuple[list[str], 
 def _canvases(spec: FilmSpec, parts: Sequence[Part], canvas: str, letters: bool) -> tuple[list[str], str, list[str]]:
     """Return the chains that draw the scenes, the label of their picture and the drawing filters of the captions."""
     changes = transitions.cuts(spec.scenes, spec.fps)
+    painted = [layer for part, layer in zip(parts, clips.layers(parts), strict=True) if part.behind is None]
     if not changes:
-        return [f"{canvas}[v0]"], "v0", [*clips.layers(parts), *_scene_layers(spec, letters)]
+        chains, behind = _backgrounds(spec, parts, None, 0)
+        return [f"{canvas}[v0]", *chains], "v0", [*behind, *painted, *_scene_layers(spec, letters)]
     scenes = {index: scene for index, scene in enumerate(spec.scenes) if not isinstance(scene, CaptionScene)}
     on_top = {index: None for index in range(len(spec.scenes)) if index not in scenes}
     clipped = [index for index, scene in enumerate(spec.scenes) if scene.clip]
-    overlays = dict(zip(clipped, clips.layers(parts), strict=False))
+    overlays = dict(zip(clipped, painted, strict=False))
     found, ends = [], []
     for number in range(len(changes) + 1):
         chosen = {
@@ -183,9 +212,15 @@ def _canvases(spec: FilmSpec, parts: Sequence[Part], canvas: str, letters: bool)
             if index in overlays
         ]
         start = f"c{number}"
-        chains, end = _chained(start, [*videos, *_scene_layers(spec, letters, chosen)], f"s{number}v")
-        found += [f"{canvas}[{start}]", *chains]
+        sources, behind = _backgrounds(spec, parts, chosen, number)
+        chains, end = _chained(start, [*behind, *videos, *_scene_layers(spec, letters, chosen)], f"s{number}v")
+        found += [f"{canvas}[{start}]", *sources, *chains]
         ends.append(end)
+    for index, part in enumerate(parts):
+        if part.behind == background.FILM:
+            copies = "".join(f"[clip{index}_{number}]" for number in range(1, len(changes) + 1))
+            found.insert(0, f"[clip{index}]split={len(changes) + 1}[clip{index}_0]{copies}")
+            found = [chain.replace(f"][clip{index}]overlay", f"][clip{index}_0]overlay") for chain in found]
     mixes, picture = transitions.chains(changes, ends, spec.fps)
     mixed = f"[{picture}]format=rgb24[mixed]"
     return [*found, *mixes, mixed], "mixed", _scene_layers(spec, letters, on_top)
@@ -200,7 +235,8 @@ def _picture(
     the transitions, so they never move with a scene.
     """
     width, height = spec.size
-    canvas = f"color=c={_color(spec.background)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g},format=rgb24"
+    color = spec.background if isinstance(spec.background, str) else background.CLEAR
+    canvas = f"color=c={_color(color)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g},format=rgb24"
     parts = clips.scaled(parts, spec) if parts else ()
     drawn, picture, layers = _canvases(spec, parts, canvas, letters)
     videos = clips.chains(parts, _picture_inputs(spec, mark), spec.size, spec.fps)
@@ -319,6 +355,9 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
     for number, clip in enumerate(scene.clip for scene in spec.scenes if scene.clip):
         if clip.fill_image is not None:
             _save_picture(root / clip.fill_image, folder / image_file(number), "fill image")
+    for number, look in spec.backgrounds.items():
+        if look.picture is not None:
+            _save_picture(root / look.picture, folder / background.picture_name(number), "background picture")
     for scene_index, scene in enumerate(spec.scenes):
         for line_index, line in enumerate(line for block in scene.blocks for line in block.lines):
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")

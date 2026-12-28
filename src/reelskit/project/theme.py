@@ -42,6 +42,7 @@ PREFIX = "brand."
 FIELDS = {
     "color": (COLOR,),
     "background": (COLOR,),
+    "gradient": (COLOR,),
     "font": (FONT,),
     "size": (DIMENSION, NUMBER),
     "logo": (FILE,),

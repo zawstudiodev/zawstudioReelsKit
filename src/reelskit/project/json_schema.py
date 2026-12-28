@@ -89,10 +89,12 @@ def _rule(cls: type, name: str) -> Schema:
 
 def _field(cls: type, field: Field[Any], kind: Any, shared: dict[str, Schema]) -> Schema:
     rule = _rule(cls, field.name)
-    optional = isinstance(kind, UnionType)
-    if optional:
-        kind = next(option for option in get_args(kind) if option is not NoneType)
-    schema = rule if _REPLACES_THE_TYPE & rule.keys() else _type(kind, shared) | rule
+    options = [option for option in get_args(kind) if option is not NoneType] if isinstance(kind, UnionType) else []
+    optional = isinstance(kind, UnionType) and NoneType in get_args(kind)
+    if len(options) == 1:
+        kind = options[0]
+    choices = {"anyOf": [_type(option, shared) for option in options]} if len(options) > 1 else None
+    schema = rule if _REPLACES_THE_TYPE & rule.keys() else (choices or _type(kind, shared)) | rule
     if isinstance(field.default, (str, int, float)):
         schema = {"default": field.default} | schema
     schema = {key: value for key, value in schema.items() if key != "default" or value is not None}
