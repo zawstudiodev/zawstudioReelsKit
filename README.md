@@ -165,8 +165,8 @@ reels render examples/animated-film
 | `reels review <project>` | saves a page with the film for the notes of your client |
 | `reels notes <project>` | shows the notes that came back |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
-| `reels skills list` | lists the agent skills |
-| `reels skills sync --agent claude-code` | copies the skills for Claude Code (Codex reads them directly) |
+| `reels skills list` | lists the agent skills and where each is installed |
+| `reels skills sync --agent claude-code` | copies the skills for Claude Code (other [agents](docs/architecture/04-agents.md) read them directly); `--detect` finds the installed ones |
 | `reels assets add <file> --license <name>` | adds one shared file with its license |
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |

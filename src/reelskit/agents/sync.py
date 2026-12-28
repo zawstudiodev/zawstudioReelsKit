@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 from typing import NamedTuple
 
-from reelskit.agents.skills import discover
+from reelskit.agents.skills import SKILLS_DIR, Skill, discover
 from reelskit.project.assets import safe_relative_path
 from reelskit.schema import SpecError
 
@@ -13,6 +13,18 @@ RECORD_NAME = ".reels-sync.json"
 TARGETS: dict[str, Path | None] = {
     "codex": None,
     "claude-code": Path(".claude") / "skills",
+    "gemini-cli": None,
+    "github-copilot": None,
+    "opencode": None,
+    "windsurf": None,
+}
+SIGNS: dict[str, tuple[str, str]] = {
+    "codex": ("codex", ".codex"),
+    "claude-code": ("claude", ".claude"),
+    "gemini-cli": ("gemini", ".gemini"),
+    "github-copilot": ("copilot", ".copilot"),
+    "opencode": ("opencode", ".config/opencode"),
+    "windsurf": ("devin", ".config/devin"),
 }
 
 
@@ -49,6 +61,24 @@ def _remove(target: Path, name: str) -> None:
             return
         if folder.is_dir():
             folder.rmdir()
+
+
+def detect(home: Path) -> list[str]:
+    """Return the agents that have a command in PATH or a settings folder in ``home``. Nothing of them is run."""
+    return [agent for agent, (command, folder) in SIGNS.items() if shutil.which(command) or (home / folder).is_dir()]
+
+
+def copy_state(skill: Skill, root: Path) -> list[str]:
+    """Return the folders that hold a skill. A copy that differs from the source is called old."""
+    source = skill.path.parent
+    found = [SKILLS_DIR.as_posix()]
+    for folder in dict.fromkeys(folder for folder in TARGETS.values() if folder is not None):
+        copy = root / folder / skill.name
+        if not (copy / skill.path.name).is_file():
+            continue
+        same = all(_same_content(source / name, copy / name) for name in _files(source))
+        found.append(folder.as_posix() if same else f"{folder.as_posix()} (old)")
+    return found
 
 
 def sync(agent: str, root: Path) -> SyncResult:

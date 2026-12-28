@@ -731,6 +731,7 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.valid` | `15 skills` |
 | `skills.copied` | `copied: .agents/skills/reel-brief` |
 | `skills.not_needed` | `codex reads .agents/skills directly, nothing to copy` |
+| `skills.none_found` | `found no agent on this computer, name one with --agent` |
 | `skills.no_repository` | `reels skills list needs a clone of the repository, and there is no .agents/skills with src/reelskit in this folder or a folder above it` |
 | `skills.no_folder` | `missing folder .agents/skills` |
 | `skills.header` | `reel-brief: the file must start with a --- header` |

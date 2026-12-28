@@ -70,8 +70,8 @@ flowchart LR
 | `reels sfx play <name>` | sound | plays an effect on this computer; `--seed 1 2 3` plays three variants of it |
 | `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/kit/` of the project |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
-| `reels skills list` | agents | shows the skills and header problems |
-| `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
+| `reels skills list` | agents | shows the skills, the folders that hold them and header problems |
+| `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/`; `--detect` does it for every [agent](04-agents.md) found |
 | `reels assets add <file> --license <name>` | assets | copies one file into `work/assets/` and writes its [entry](09-store-assets.md#adding-a-file) |
 | `reels assets scan` / `verify` | assets | builds and checks the manifest |
 | `reels assets report` | assets | lists equal, similar and unused files and deletes nothing |
