@@ -35,6 +35,18 @@ class _Part:
         self._file.close()
 
 
+def _bounds(header: str) -> tuple[int | None, int | None] | None:
+    """The first and last byte that a ``Range`` header names, or None when the header is to be ignored."""
+    match = _RANGE.fullmatch(header.strip())
+    if match is None or match.groups() == ("", ""):
+        return None
+    try:
+        first, last = (int(number) if number else None for number in match.groups())
+    except ValueError:
+        return None
+    return first, last
+
+
 class _Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args: Any, access: Access, **options: Any) -> None:
         self._access = access
@@ -72,22 +84,23 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
     def send_head(self) -> BinaryIO | None:
         """Answer one byte range with 206, as browsers ask for parts of a video or a sound file to seek in them.
 
-        Other range forms, such as several ranges at once, get the whole file, which HTTP allows.
+        Other range forms, such as several ranges at once, get the whole file, which HTTP allows. So does a range
+        with a number too long for ``int``. A HEAD request ignores the range, as HTTP asks.
         """
         # The check of the path drops a slash at the end, but clip.mp4/ names a folder, and there is none.
         if urllib.parse.urlsplit(self.path).path.endswith("/"):
             self.send_error(HTTPStatus.NOT_FOUND)
             return None
-        match = _RANGE.fullmatch(self.headers.get("Range", "").strip())
+        bounds = _bounds(self.headers.get("Range", "")) if self.command == "GET" else None
         path = Path(self.translate_path(self.path))
-        if match is None or match.groups() == ("", "") or not path.is_file():
+        if bounds is None or not path.is_file():
             return super().send_head()
         size = path.stat().st_size
-        first, last = match.groups()
-        if first:
-            start, end = int(first), min(int(last), size - 1) if last else size - 1
+        first, last = bounds
+        if first is None:
+            start, end = max(0, size - cast("int", last)), size - 1
         else:
-            start, end = max(0, size - int(last)), size - 1
+            start, end = first, size - 1 if last is None else min(last, size - 1)
         if start >= size or end < start:
             self.send_response(416)
             self.send_header("Content-Range", f"bytes */{size}")

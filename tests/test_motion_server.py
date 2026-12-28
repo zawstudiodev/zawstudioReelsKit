@@ -66,6 +66,19 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(caught.exception.headers["Content-Range"], "bytes */1000")
             caught.exception.close()
 
+    def test_range_is_ignored_for_head_and_for_a_number_too_long_to_read(self) -> None:
+        touch(self.root / PROJECT / "clip.mp4", b"x" * 1000)
+        clip = f"{self.enterContext(serve(self.root, self.spec))}/{PROJECT}/clip.mp4"
+        long = "9" * 5000
+        cases = [("HEAD", "bytes=10-19"), ("HEAD", "bytes=1000-")]
+        cases += [("GET", f"bytes={long}-"), ("GET", f"bytes=0-{long}"), ("GET", f"bytes=-{long}")]
+        for method, header in cases:
+            request = Request(clip, headers={"Range": header}, method=method)
+            with self.subTest(method=method, range=header[:20]), urlopen(request, timeout=10) as answer:
+                self.assertEqual((answer.status, answer.headers["Content-Length"]), (200, "1000"))
+                self.assertIsNone(answer.headers["Content-Range"])
+                self.assertEqual(len(answer.read()), 0 if method == "HEAD" else 1000)
+
     def test_file_with_a_slash_at_the_end_is_missing_with_or_without_a_range(self) -> None:
         touch(self.root / PROJECT / "clip.mp4", b"x" * 1000)
         clip = f"{self.enterContext(serve(self.root, self.spec))}/{PROJECT}/clip.mp4"
