@@ -4,6 +4,59 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-28
+
+### Added
+
+- `reels assets add <file> --license <name> --source <url>` copies a file into `work/assets/` and writes its entry in the manifest.
+- `reels assets remove ID` deletes a shared file that no film uses, together with its manifest entry, after a question.
+- `reels audio <folder>` saves only the sound of a finished film to `out/` as WAV or M4A.
+- `reels batch --platform instagram,tiktok` renders the films of a table for several platforms, each in its own folder.
+- `reels batch --rows 2,5-8` renders only these rows of the table.
+- A `compare(parent, before, after, options)` helper wipes from one picture to another with a moving divider and labels.
+- `reels captions --export ass` saves styled subtitles for editors and `--export txt` saves the plain words, one caption on each line.
+- `reels check --all` checks every project in `work/projects`, prints one line for each and fails when one of them fails.
+- A clip in a film can `hold` its last picture for the given seconds at the end of its scene, for example behind a call to action.
+- `reels completion --install <shell>` sets up completion with Tab: it shows the files that it will change and asks first.
+- `reels config set KEY VALUE` checks a setting and saves it in `reels.toml` of the current folder, and keeps the other lines of the file.
+- `reels copy OLD NEW` starts a new project from the sources of another one, without its renders, versions and results.
+- A `countdown(parent, seconds, options)` helper counts down in an animated film and can play a tick sound for each number.
+- `reels cover --platform NAME` makes the cover in the shape and size for a platform and warns about text that the platform covers.
+- `reels cover --suggest` saves a sheet of sharp, bright frames with their times, to choose the moment of the cover.
+- `reels cut` cross-fades the sound for 0.03 s at each join, so room noise has no gap there. `--cross-fade` sets the length, and 0 turns it off.
+- A part in `data/cuts.json` can have its own `volume` in dB, so that recordings with different loudness fit together.
+- A part in `data/cuts.json` can be turned with `rotate` and mirrored with `flip`, so a phone clip saved sideways needs no other program.
+- `reels events --project NAME` shows the events of one project.
+- `reels export --dry-run` lists the platforms, sizes, files, upload limits and warnings, and renders nothing.
+- `reels export --out FOLDER` saves the files in the chosen folder, and asks before it replaces a file there. `--yes` skips the question.
+- `reels export --stems` saves the sound stems next to the film of every platform.
+- `reels export` takes `--set NAME=VALUE` and `--params FILE` as `reels render` does, and names the film and the cover after the values.
+- `reels footage <folder> --out <folder>` saves the contact sheet and the cut list in the folder you choose.
+- `reels frames --every 1s` saves one PNG file for every second, or another interval, with the time in its name.
+- An optional `expires` date of an asset in its manifest makes `reels check` and `reels assets report` warn 30 days before the license ends and after it.
+- `reels list` shows how much space each project takes, and `--sort size` puts the biggest one first.
+- A `namePlate(parent, name, role, options)` helper shows a name and a role at the bottom of an animated film, in the colors of the brand theme.
+- `reels render --open` opens the finished film with the default video player.
+- `reels init --from-photos FOLDER` copies the pictures of a folder and creates a slideshow in the order of their names, with the license noted as missing.
+- `reels check` and `reels export` warn when the post text in `publish.md` is too long, or has too many hashtags, for a platform.
+- `reels status NAME draft|review|approved|published` records the status of a project. `reels list` shows it and filters by it with `--status`. It publishes nothing.
+- `--quiet` works with every command and shows only warnings and errors.
+- `reels render`, `reels batch` and `reels export` can show a desktop notification when they end, with `--notify`.
+- `reels versions <project> --restore NUMBER` brings an earlier version back as the finished film, and first saves the current one as a version.
+- `reels review` takes `--set` and `--params`, so the review page can show a variant of the film that was rendered with these values.
+- `reels init --from-script script.md` creates a text film with one scene per heading or paragraph, each as long as its text takes to read.
+- `reels search <text>` finds a text in the captions of all projects and shows the project, the time and the line.
+- A text film scene with `"fit": true`, or `shrinkToFit()` in an animated film, makes a long text smaller until it fits, down to 40 px.
+- `reels check` warns when a clip, fill image or logo of a text film is smaller than the output needs, and gives the factor.
+- `target_seconds` in `reel.json` sets a wanted length, and `reels check` and `reels render` warn when the film is more than 1 second longer or shorter.
+- `reels theme check` shows the contrast of the text and background colors of the brand theme and warns about the pairs that are hard to read.
+- `reels theme show` prints the values of the current brand theme and `reels theme export <file>` saves it to a file that `theme import` reads.
+- A `watermark` entry in the brand theme puts a picture in a corner of every text film and animated film, with its corner, size and opacity.
+
+### Fixed
+
+- The README has a short section with an example for `reels export`, `batch`, `footage`, `cut`, `sfx`, `schema`, `config`, `clean` and `completion`.
+
 ## [0.3.1] - 2026-12-27
 
 ### Added
