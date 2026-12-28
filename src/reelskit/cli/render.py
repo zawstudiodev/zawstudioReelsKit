@@ -435,12 +435,13 @@ def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Setting
     """Render the film with its engine and return the loudness that it should have, or None when nobody measures it."""
     if settings.quality.codec != CODECS[0]:
         require_encoder(settings.quality.codec)
-    quality, note = hardware.choose_encoder(args.encoder, settings.quality)
+    quality, note = hardware.choose_encoder(args.encoder, settings.quality, _is_preview(args))
     if note:
         console.warning(note)
     if quality.encoder:
         console.provide(encoder=quality.encoder)
-        console.success(f"encoding with {quality.encoder} of the graphics card")
+        if args.encoder != "auto":
+            console.success(f"encoding with {quality.encoder} of the graphics card")
         settings = replace(settings, quality=quality)
     engine: versions.Engine = _render_motion if path.name == "motion.json" else _render_film
     return versions.run_engine(_finished(engine), project_name(args.project_dir), args, path, out, settings)
@@ -741,7 +742,7 @@ def register(commands: Commands) -> None:
     render.add_argument(
         "--encoder",
         choices=hardware.CHOICES,
-        help="who encodes H.264 (default: auto, the graphics card for drafts when it works, else the processor)",
+        help="who encodes H.264 (default: auto, the graphics card for whole drafts when it works, else the processor)",
     )
     render.add_argument("--part", metavar="NUMBER/COUNT", help="draw only one part of motion.json, such as 2/5")
     render.add_argument("--no-cache", action="store_true", help="draw every frame of motion.json again")

@@ -18,6 +18,12 @@ class HardwareTests(unittest.TestCase):
         self.assertEqual(self.choose("auto", "draft", ()), ("", ""))
         self.assertEqual(self.choose("cpu", "draft", ("qsv",)), ("", ""))
 
+    def test_auto_keeps_a_preview_on_the_processor(self) -> None:
+        with mock.patch.object(hardware, "works", return_value=True):
+            automatic, _ = hardware.choose_encoder("auto", QUALITIES["draft"], preview=True)
+            named, _ = hardware.choose_encoder("nvenc", QUALITIES["draft"], preview=True)
+        self.assertEqual((automatic.encoder, named.encoder), ("", "h264_nvenc"))
+
     def test_card_that_does_not_work_falls_back_with_a_note(self) -> None:
         encoder, note = self.choose("nvenc", "draft", ())
         self.assertEqual(encoder, "")

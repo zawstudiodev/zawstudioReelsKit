@@ -447,7 +447,7 @@ The project lives in `work/`, which git ignores, so a CI job has to fetch it fro
 
 `--encoder auto|cpu|nvenc|qsv|amf|videotoolbox` chooses who encodes H.264 in the final step.
 
-- `auto`, the default, uses a card for `--quality draft` only. `standard` and `master` keep `libx264`, which gives a better picture at the same size.
+- `auto`, the default, uses a card for a whole film at `--quality draft` only. `standard` and `master` keep `libx264`, which gives a better picture at the same size. A preview with `--from` or `--to` keeps it too: it is too short to gain time, and a draft of the card can look softer. `--encoder` with a name uses the card for a preview as well.
 - Every encoder is first tried with a short clip, because `ffmpeg` also lists encoders whose card or driver is missing. A named encoder that fails is replaced by `libx264` with a warning.
 - `hevc` and `av1` stay on the processor. `reels join` and the fitting of `--max-size` use `libx264`.
 - The colour filter is the same, so the BT.709 tags do not change.

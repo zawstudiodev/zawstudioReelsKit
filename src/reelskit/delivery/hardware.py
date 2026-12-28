@@ -35,12 +35,13 @@ def working() -> list[str]:
     return [kind for kind in HARDWARE if works(kind)]
 
 
-def choose_encoder(asked: str, quality: Quality) -> tuple[Quality, str]:
+def choose_encoder(asked: str, quality: Quality, preview: bool = False) -> tuple[Quality, str]:
     """Return the quality with the chosen encoder, and a note when the graphics card cannot do what was asked.
 
-    ``auto`` uses a card only for a draft, because libx264 gives a better picture at the same size.
+    ``auto`` uses a card only for a whole draft, because libx264 gives a better picture at the same size
+    and a preview is too short to gain time.
     """
-    if asked == "cpu" or (asked == "auto" and quality.name != AUTO_QUALITY):
+    if asked == "cpu" or (asked == "auto" and (preview or quality.name != AUTO_QUALITY)):
         return quality, ""
     if quality.codec != "h264":
         note = "" if asked == "auto" else f"{asked} is used only for h264, so the processor encodes {quality.codec}"
