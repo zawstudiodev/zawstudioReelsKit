@@ -1093,6 +1093,8 @@ CATALOGUE = (
     ("hook.sound", r"^hook: (the film has no sound, the start|no sound in the first|the first sound comes at)"),
     ("kit.missing", r"^kit: "),
     ("platform.codec", r"(does not list|nobody has checked whether \S+ takes) (hevc|av1)"),
+    ("verify.differs", r"^the frame at [\d.]+ s differs between two browsers"),
+    ("verify.same", r"checked frames are the same in two browsers and two drawing orders$"),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
     ("doctor.engines", r"^ready engines: "),

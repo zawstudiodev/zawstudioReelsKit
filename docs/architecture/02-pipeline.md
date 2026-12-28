@@ -853,6 +853,23 @@ label, the spelling and the dates. The command makes no network request and publ
 made the files that have no license, as in `reels credits`. A new run replaces the files and names the ones that are
 left from an earlier run.
 
+## The same film twice
+
+A render draws parts of an animated film in several browsers at the same time, each part from its own start. A page
+that depends on what it drew before jumps at the joins. `reels verify <project>` draws frames on both sides of the
+joins and some spread over the film in two new browsers, one forwards and one backwards, at half of 1080 x 1920, and
+compares them. It names the first frame that differs and saves `out/verify.png`: the two pictures and their difference,
+made brighter. The graphics card and the browser draw the soft edges of moving letters a little differently from time
+to time. So a pixel counts only when the other picture has no color like it in the same place or next to it, and a
+frame differs when more than one pixel in 10,000 counts. A frame with smaller differences passes, and the command says
+at which times it did. The limits are in `standards.py`.
+
+The command does not render a film. It reads only the chosen frames, so a page that differs in another frame only is
+not found. It also lets a move of one pixel of the half size pass. `reels lint` reads the code for the usual causes.
+
+`Math.random()` gives the same numbers in every browser of the kit, but in the order of the calls. So a page that calls
+it while it draws still differs, and `reels verify` finds it.
+
 ## `data/film.json`
 
 | Field | Required | Rule |

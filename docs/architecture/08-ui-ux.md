@@ -719,6 +719,8 @@ A new command needs no code for this, because every message that it prints with 
 | `hook.sound` | `hook: no sound in the first 3 s, start the music, voice or an effect earlier` |
 | `kit.missing` | `kit: no captions, add them when somebody speaks in the film` |
 | `platform.codec` | `instagram does not list av1 for uploads, use h264 for instagram` |
+| `verify.differs` | `the frame at 1.20 s differs between two browsers and drawing orders, see out/verify.png` |
+| `verify.same` | `the 18 checked frames are the same in two browsers and two drawing orders` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |

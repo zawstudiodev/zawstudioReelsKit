@@ -404,6 +404,21 @@ def stills(
         on_animations(animations)
 
 
+def drawn_in(spec: MotionSpec, root: Path, orders: Sequence[Sequence[float]], scale: float) -> list[dict[float, bytes]]:
+    """Draw the moments of each order as PNG pictures, each order in a new browser."""
+    _require_tools()
+    from playwright.sync_api import sync_playwright
+
+    drawn = []
+    pictures = _clip_pictures(spec, root, scale, sorted({second for order in orders for second in order}))
+    with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
+        for order in orders:
+            camera = Camera(playwright, _page_url(base, spec), spec, scale, clips.prepare)
+            drawn.append({second: camera.photograph(second) for second in order})
+            camera.close()
+    return drawn
+
+
 def shots(spec: MotionSpec, root: Path, times: list[float]) -> list[bytes]:
     """Capture chosen moments as JPEG pictures at the layout size, without motion blur."""
     _require_tools()
