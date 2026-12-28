@@ -18,7 +18,9 @@ export function beforeAfterBlock(stage, settings = {}) {
     fresh.style.color = 'oklch(from var(--block-accent) clamp(0, (0.66 / l - 1) * infinity, 1) 0 0)';
     return (t) => {
       rise(main, t);
-      fresh.style.clipPath = `inset(0 ${100 * (1 - tween(t, 1.2, 1.2, ease.inOut))}% 0 0)`;
+      const wiped = 100 * tween(t, 1.2, 1.2, ease.inOut);
+      fresh.style.clipPath = `inset(0 ${100 - wiped}% 0 0)`;
+      old.style.clipPath = `inset(0 0 0 ${wiped}%)`;
     };
   });
 }

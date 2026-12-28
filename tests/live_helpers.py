@@ -138,6 +138,7 @@ class CatalogueTests(LiveTestCase):
         output = self.reels("check", project, "--deep")
         self.assertIn("safe area", output)
         self.assertNotIn("[WARN]", output)
+        self.reels("contrast", project)
 
     def test_every_chart_is_readable(self) -> None:
         self.reels("init", "demo")
@@ -168,4 +169,5 @@ createFilm({ duration: 16, scenes, ready: document.fonts.ready });
                 self.reels("init", template.name, "--template", template.name)
                 project = Path("work/projects") / template.name
                 self.assertNotIn("[WARN]", self.reels("check", project, "--deep"))
+                self.reels("contrast", project)
                 self.reels("render", project, "--from", "0", "--to", "1", "--quality", "draft", "--size", "720p")
