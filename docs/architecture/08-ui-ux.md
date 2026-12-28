@@ -182,6 +182,7 @@ reels check work/projects/my-film --json
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
 | `notes` | `notes_file`, `about`, `kind`, and `notes` with `second`, `text`, `scene` and `scene_text` |
+| `compare` | `first` and `second` with `duration`, `width`, `height`, `fps`, `video`, `sound`, `size_mb` and `loudness`, `differences`, and `moments` with `start_s`, `end_s` and `ssim`; the exit code is 1 when the films differ |
 | `info` | `format`, `size_mb`, `length_s`, `video`, `width`, `height`, `fps`, `sound`, `language`, `tags` with `title`, `author`, `description` and `date`, `project` and `chapters` with `start_s` and `title`; what the file does not have is left out, `project` is then null |
 | `flashing` | `film`, `limit_per_s`, and `moments` with `start_s`, `end_s`, `flashes`, `red` and `loops`; `--soften` also gives `softened` with the `film` and `moments` of the copy |
 | `loop` | `loop` with `film`, `smooth`, and the results for `picture` and `sound` |
@@ -430,6 +431,14 @@ A new command needs no code for this, because every message that it prints with 
 | `platform.outdated` | `` the limits of the platform facebook were read on 2026-12-25, more than six months ago, and can be out of date: update reelskit or compare them with the sources in `reels profiles` `` |
 | `output.folder` | `cannot save to out, it is a folder: give --out a file name that ends with .mp4` |
 | `cover.suggested` | `saved cover suggestions at 1.25, 3.5 s, best first: work/projects/my-film/out/cover_suggestions.png` |
+| `compare.facts` | `the films differ in length 8.00 s and 9.00 s` |
+| `compare.picture` | `the picture differs from 0:04.067 to 0:06.000, SSIM 0.996` |
+| `compare.sheet` | `saved the biggest differences: work/projects/my-film/out/my-film.compare.png` |
+| `compare.same` | `no difference in picture, length, loudness or format: work/projects/my-film/out/my-film.mp4` |
+| `compare.reference` | `saved the reference film: work/projects/my-film/reference.mp4` |
+| `compare.no_reference` | `there is no work/projects/my-film/reference.mp4, save one with --save-reference` |
+| `compare.arguments` | `name two films, or a project that has a reference film` |
+| `compare.no_picture` | `voice.wav has no picture to compare` |
 | `cover.grid_cut` | `at 4.5 s, scene 2 falls outside the 3:4 profile grid` |
 | `cover.small_text` | `at 4.5 s the text of scene 2 is about 5 px high in a profile tile, hard to read` |
 | `cover.low_contrast` | `at 4.5 s the picture has little contrast` |

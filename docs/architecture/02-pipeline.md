@@ -64,6 +64,7 @@ flowchart LR
 | `reels sfx list` | sound | lists the [built-in sound effects](#built-in-sound-effects) and the moments that they fit |
 | `reels sfx play <name>` | sound | plays an effect on this computer; `--seed 1 2 3` plays three variants of it |
 | `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/kit/` of the project |
+| `reels compare <a> <b>` | review | finds [where two films differ](#compare-two-films), the exit code is 1 when they do |
 | `reels info <file>` | review | shows the format, [tags and chapters](#title-language-and-chapters-in-the-film-file) and the source project of a film file |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
 | `reels skills list` | agents | shows the skills and header problems |
@@ -453,6 +454,25 @@ One number decides how loud the finished film is. The first place that holds it 
 - `reels loudness` finds the project of a film in its `out/` folder. Any other file is compared with the default, and `--target` replaces both.
 - `reels loudness` and `reels review` look at a finished film, so other mistakes in `reel.json` do not stop them. When `loudness` cannot use the film file, for example because of an unknown field
   or two names of the target, it prints `[WARN]` with the reason and takes the next place of the list.
+
+## Compare two films
+
+`reels compare <a> <b>` takes two films, or project folders with a rendered film, and compares them:
+
+- every frame of the picture, by SSIM below 0.99 or a small block that differs clearly, which catches a text moved by 10 px. Differing frames less than 1 s apart are one moment;
+- length, picture size, frame rate, video and sound codec, and loudness that differs by more than 0.5 LU.
+
+A second film of another size or frame rate is brought to those of the first one for the picture, and only the shared part of two films of another length is compared. The sound itself is not compared, only its loudness. The size of the file is shown in `--json`, it is not a difference.
+
+`<b>.compare.png` shows the up to 6 biggest moments, each as the first film, the second one and their difference made brighter. `--out` names another file.
+
+The exit code is 0 for no difference, 1 for a difference and 2 when the films cannot be compared, so CI can check that a film did not change:
+
+```text
+reels compare work/projects/my-film --save-reference    keeps the film as my-film/reference.mp4
+reels render work/projects/my-film
+reels compare work/projects/my-film                      compares the film with the reference
+```
 
 ## Title, language and chapters in the film file
 
