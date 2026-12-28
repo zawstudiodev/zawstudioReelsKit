@@ -235,3 +235,26 @@ scene.update = fromTimeline(timeline);
 - The kit does not contain either library. Copy its files to `film/vendor/` of the project. `reels lint` does not read `vendor` folders.
 - anime.js has the [MIT license](https://github.com/juliangarnier/anime/blob/master/LICENSE.md). GSAP has its own [standard license](https://gsap.com/community/standard-license/), free of charge but not open source.
 - See [gsap-film](../../examples/gsap-film/brief.md), with split text, and [anime-film](../../examples/anime-film/brief.md).
+
+## Rive
+
+`rive(parent, file, options)` draws a `.riv` file on a canvas that fills `parent`. It returns a function that takes the time, so the same time always gives the same frame.
+
+```js
+const stars = rive(box, 'assets/rating.riv', {
+  inputs: [[1.2, 'rating', 3], [2.6, 'rating', 5]],
+});
+createFilm({ duration: 4, always: [stars] });
+```
+
+| Option | Meaning |
+|---|---|
+| `artboard` | the name of the artboard, or the default one |
+| `stateMachine`, `animation` | what plays. Give one of them. Without them the first state machine plays, or the first animation |
+| `inputs` | changes of state machine inputs as `[second of the film, name, value]`. A number input takes a number. A boolean or trigger input takes `true` or `false` |
+| `at`, `speed` | when the file starts, and how fast it plays |
+
+- The player advances in fixed steps of 1/120 s from the start. A step back starts it again. So every worker of the render gets the same states.
+- Each worker plays the file from the start up to its own part, so a long film with a complex file takes longer to begin each part.
+- The kit does not contain the Rive runtime (MIT). Copy `canvas_advanced_single.mjs` from the npm package `@rive-app/canvas-advanced-single` (checked with 2.61.0) to `film/vendor/rive/` of the project.
+- Use only a `.riv` file that you have the right to use.

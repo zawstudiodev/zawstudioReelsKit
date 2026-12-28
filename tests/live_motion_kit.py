@@ -59,6 +59,24 @@ MOVE = """async (name) => {
 }"""
 
 
+RIVE_MISTAKES = """async () => {
+  const { rive } = await import('/src/reelskit/motion/runtime/motion.js');
+  const tries = [
+    { animation: 'a', stateMachine: 'b' },
+    { inputs: [1, 'happy', true] },
+    { animation: 'a', inputs: [[1, 'happy', true]] },
+    { loop: true },
+  ];
+  return tries.map((options) => {
+    try {
+      rive(document.body, 'a.riv', options);
+      return '';
+    } catch (error) {
+      return error.message;
+    }
+  });
+}"""
+
 AXES = """async () => {
   const { fontAxes } = await import('/src/reelskit/motion/runtime/motion.js');
   const data = new DataView(new ArrayBuffer(12 + 16 + 16 + 20));
@@ -151,6 +169,16 @@ class TimelineTests(unittest.TestCase):
         with easing_curves.library_page() as page:
             found = page.evaluate(TIMELINES)
             self.assertEqual(found, ["pause", [0, False], "pause", [1.5, False], "pause", 2500])
+
+
+class RiveTests(unittest.TestCase):
+    def test_wrong_options_are_refused_with_a_reason(self) -> None:
+        with easing_curves.library_page() as page:
+            found = page.evaluate(RIVE_MISTAKES)
+            self.assertIn("give animation or stateMachine", found[0])
+            self.assertIn("inputs must be a list", found[1])
+            self.assertIn("only a state machine takes inputs", found[2])
+            self.assertIn("there is no option 'loop'", found[3])
 
 
 class CameraTests(unittest.TestCase):

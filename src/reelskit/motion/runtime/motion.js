@@ -271,6 +271,7 @@ export { lottie } from './lottie.js';
 export { namePlate } from './name-plate.js';
 export { particles } from './particles.js';
 export { progress } from './progress.js';
+export { rive } from './rive.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   const moveAnimations = followTime(scenes);
