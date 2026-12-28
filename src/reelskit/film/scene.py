@@ -12,8 +12,10 @@ from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
 from reelskit.film.stabilize import strength
+from reelskit.standards import DEFAULT_TRANSITION_S, MAX_TRANSITION_S
 
 CLIP_FITS = ("cover", "contain")
+TRANSITIONS = ("fade", "slide", "wipe", "zoom", "push")
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +70,21 @@ class Clip(Fill):
         strength(self.stabilize)
 
 
+@dataclass(frozen=True, slots=True)
+class Transition:
+    """How a scene replaces the picture before it, in the first ``length`` seconds of the scene."""
+
+    type: str
+    length: float = DEFAULT_TRANSITION_S
+
+    def __post_init__(self) -> None:
+        if self.type not in TRANSITIONS:
+            raise ValueError(f"unknown transition '{self.type}', use one of: {', '.join(TRANSITIONS)}")
+        if not 0 < self.length <= MAX_TRANSITION_S:
+            limits = f"above 0 and at most {MAX_TRANSITION_S:g} s"
+            raise ValueError(f"the length of a transition is {self.length:g}, it must be {limits}")
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ScenePosition(Position):
     """Values that a scene has only in one ratio. Its ``boxes`` replace all boxes of the scene."""
@@ -91,6 +108,8 @@ class Scene(TextBlock):
     boxes: tuple[Box, ...] = ()
     logo: Logo | None = None
     clip: Clip | None = None
+    fade_out_s: float = 0
+    transition: Transition | None = None
     ratios: Mapping[str, ScenePosition] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -100,6 +119,11 @@ class Scene(TextBlock):
             text = self.text or next((block.text for block in self.texts), "")
             name = text[:20] or (self.clip.file if self.clip else "")
             raise ValueError(f"scene '{name}': start must be lower than end")
+        length = self.end - self.start
+        if not 0 <= self.fade_out_s <= length:
+            raise ValueError(f"fade_out_s is {self.fade_out_s:g}, it must be from 0 to {length:g} s, the scene length")
+        if self.transition and self.transition.length > length:
+            raise ValueError(f"the transition lasts {self.transition.length:g} s, longer than its scene")
         if self.clip and self.clip.hold >= self.end - self.start:
             raise ValueError(f"hold of the clip {self.clip.file} must be shorter than its scene")
         if self.texts:
@@ -126,7 +150,7 @@ class Scene(TextBlock):
     @property
     def blocks(self) -> tuple[Scene, ...]:
         """Return each text as a scene of its own. A scene with one text is its only block, a clip alone has none."""
-        times: dict[str, Any] = {"start": self.start, "end": self.end}
+        times: dict[str, Any] = {"start": self.start, "end": self.end, "fade_out_s": self.fade_out_s}
         own = ({item.name: getattr(block, item.name) for item in fields(block)} for block in self.texts)
         given = ({name: value for name, value in values.items() if value is not None} for values in own)
         return tuple(Scene(**times | values) for values in given) or ((self,) if self.text.strip() else ())

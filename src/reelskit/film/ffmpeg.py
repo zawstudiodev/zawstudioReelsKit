@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from itertools import accumulate
 from pathlib import Path
@@ -14,7 +14,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
-from reelskit.film import clips, progress_bar
+from reelskit.film import clips, progress_bar, transitions
 from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
@@ -54,23 +54,32 @@ def _logo_sources(spec: FilmSpec) -> list[str]:
     return [f"[0:v]split={len(logos)}{outputs}", *scaled]
 
 
-def _visible(scene: Scene, fps: int) -> str:
+def _visible(scene: Scene, fps: int, hold: int | None = None) -> str:
     frames = scene.frames(fps)
-    return f"gte(n\\,{frames.start})*lt(n\\,{frames.stop})"
+    return f"gte(n\\,{frames.start})*lt(n\\,{max(frames.stop, hold or 0)})"
 
 
-def _fade_in(scene: Scene, fps: int) -> str:
-    """Fade the text in from transparent. A fade of at most one frame would only hide that frame, so it is skipped."""
-    if scene.fade_s * fps <= 1:
+def _fade(scene: Scene, fps: int) -> str:
+    """Fade the text in from transparent and out again. A fade of at most one frame would only hide that frame."""
+    ramps = [f"clip((t-{scene.start:g})/{scene.fade_s:g}\\,0\\,1)"] if scene.fade_s * fps > 1 else []
+    if scene.fade_out_s * fps > 1:
+        ramps.append(f"clip(({scene.end:g}-t)/{scene.fade_out_s:g}\\,0\\,1)")
+    if not ramps:
         return ""
-    return f":alpha=clip((t-{scene.start:g})/{scene.fade_s:g}\\,0\\,1)"
+    return f":alpha={ramps[0] if len(ramps) == 1 else f'min({ramps[0]}\\,{ramps[1]})'}"
 
 
-def _scene_layers(spec: FilmSpec, letters: bool = True) -> list[str]:
-    """Return the drawing filters in paint order, without their input and output labels."""
+def _scene_layers(spec: FilmSpec, letters: bool = True, chosen: Mapping[int, int | None] | None = None) -> list[str]:
+    """Return the drawing filters in paint order, without their input and output labels.
+
+    ``chosen`` limits them to the scenes of one canvas, each with the frame up to which a transition holds it.
+    """
     layers: list[str] = []
     for index, scene in enumerate(spec.scenes):
-        enable = _visible(scene, spec.fps)
+        if chosen is not None and index not in chosen:
+            continue
+        hold = chosen[index] if chosen is not None else None
+        enable = _visible(scene, spec.fps, hold)
         if isinstance(scene, CaptionScene):
             files = [_line_file(index, line_index) for line_index in range(len(scene.lines))]
             layers += caption_layers(scene, spec.fonts[scene.font or spec.font], files, enable, spec.size, letters)
@@ -81,11 +90,11 @@ def _scene_layers(spec: FilmSpec, letters: bool = True) -> list[str]:
             )
         if scene.logo is not None:
             layers.append(f"[lg{index}]overlay=x={scene.logo.x}:y={scene.logo.y}:enable={enable}:format=rgb")
-        layers += _text_layers(spec, index, scene, letters)
+        layers += _text_layers(spec, index, scene, letters, hold)
     return layers
 
 
-def _text_layers(spec: FilmSpec, index: int, scene: Scene, drawn: bool = True) -> list[str]:
+def _text_layers(spec: FilmSpec, index: int, scene: Scene, drawn: bool = True, hold: int | None = None) -> list[str]:
     """Draw the plates of all texts of a scene before their letters, so no plate covers the letters of another line."""
     plates: list[str] = []
     letters: list[str] = []
@@ -98,7 +107,7 @@ def _text_layers(spec: FilmSpec, index: int, scene: Scene, drawn: bool = True) -
                 f":expansion=none:fontsize={block.size}"
             )
             x = f":x={block.drawn_left(spec.size)}"
-            shown = f"{_fade_in(block, spec.fps)}:enable={_visible(block, spec.fps)}"
+            shown = f"{_fade(block, spec.fps)}:enable={_visible(block, spec.fps, hold)}"
             place = f"{x}:y={y}"
             if block.plate is not None:
                 place = f"{x}:y={y + round(block.size * BASELINE)}:y_align=baseline"
@@ -146,17 +155,54 @@ def _mark_chains(spec: FilmSpec, mark: Watermark, source: str) -> tuple[str, str
     return f"[{source}]{shade}[mark]", f"[mark]overlay=x={left}:y={top}:format=rgb"
 
 
+def _chained(source: str, layers: Sequence[str], name: str) -> tuple[list[str], str]:
+    """Run the layers one after another from ``source`` and return the chains with the label of the last one."""
+    labels = [source, *(f"{name}{number}" for number in range(1, len(layers) + 1))]
+    return [f"[{labels[number]}]{layer}[{labels[number + 1]}]" for number, layer in enumerate(layers)], labels[-1]
+
+
+def _canvases(spec: FilmSpec, parts: Sequence[Part], canvas: str, letters: bool) -> tuple[list[str], str, list[str]]:
+    """Return the chains that draw the scenes, the label of their picture and the drawing filters of the captions."""
+    changes = transitions.cuts(spec.scenes, spec.fps)
+    if not changes:
+        return [f"{canvas}[v0]"], "v0", [*clips.layers(parts), *_scene_layers(spec, letters)]
+    scenes = {index: scene for index, scene in enumerate(spec.scenes) if not isinstance(scene, CaptionScene)}
+    on_top = {index: None for index in range(len(spec.scenes)) if index not in scenes}
+    clipped = [index for index, scene in enumerate(spec.scenes) if scene.clip]
+    overlays = dict(zip(clipped, clips.layers(parts), strict=False))
+    found, ends = [], []
+    for number in range(len(changes) + 1):
+        chosen = {
+            index: transitions.held_until(scene, changes, spec.fps)
+            for index, scene in scenes.items()
+            if transitions.part_of(scene, changes, spec.fps) == number
+        }
+        videos = [
+            overlays[index].replace("eof_action=pass", "eof_action=repeat") if hold else overlays[index]
+            for index, hold in chosen.items()
+            if index in overlays
+        ]
+        start = f"c{number}"
+        chains, end = _chained(start, [*videos, *_scene_layers(spec, letters, chosen)], f"s{number}v")
+        found += [f"{canvas}[{start}]", *chains]
+        ends.append(end)
+    mixes, picture = transitions.chains(changes, ends, spec.fps)
+    mixed = f"[{picture}]format=rgb24[mixed]"
+    return [*found, *mixes, mixed], "mixed", _scene_layers(spec, letters, on_top)
+
+
 def _picture(
     spec: FilmSpec, finish: str, parts: Sequence[Part], mark: Watermark | None, letters: bool = True
 ) -> list[str]:
     """Draw in RGB, because the drawing filters of ffmpeg convert hex colors to YUV with BT.601, not BT.709.
 
-    The clips come first, so the texts of every scene stay on top.
+    The clips come first, so the texts of every scene stay on top. Captions, progress and watermark are drawn over
+    the transitions, so they never move with a scene.
     """
     width, height = spec.size
-    canvas = f"color=c={_color(spec.background)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g},format=rgb24[v0]"
+    canvas = f"color=c={_color(spec.background)}:s={width}x{height}:r={spec.fps}:d={spec.duration_s:g},format=rgb24"
     parts = clips.scaled(parts, spec) if parts else ()
-    layers = [*clips.layers(parts), *_scene_layers(spec, letters)]
+    drawn, picture, layers = _canvases(spec, parts, canvas, letters)
     videos = clips.chains(parts, _picture_inputs(spec, mark), spec.size, spec.fps)
     sources = _logo_sources(spec)
     if spec.progress is not None:
@@ -172,8 +218,8 @@ def _picture(
     if mark is not None:
         source, layer = _mark_chains(spec, mark, f"{int(spec.logo is not None)}:v")
         sources, layers = [*sources, source], [*layers, layer]
-    chain = [f"[v{index}]{layer}[v{index + 1}]" for index, layer in enumerate(layers)]
-    return [canvas, *sources, *videos, *chain, f"[v{len(layers)}]{finish}[vout]"]
+    chain, last = _chained(picture, layers, "v")
+    return [*sources, *videos, *drawn, *chain, f"[{last}]{finish}[vout]"]
 
 
 def build_filter_graph(

@@ -21,6 +21,8 @@ def _scene_frames(scene: Scene, fps: int, total: int) -> tuple[int, ...]:
     if last < first:
         return ()
     shown = max((block.start + block.fade_s for block in scene.blocks), default=scene.start)
+    if scene.transition is not None:
+        shown = max(shown, scene.start + scene.transition.length)
     whole = min(first_frame(shown, fps), last)
     return whole, max(whole, (first + last) // 2), last
 

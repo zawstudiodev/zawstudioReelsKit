@@ -16,7 +16,18 @@ from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.progress_bar import STYLES, Progress
 from reelskit.film.providers import PROVIDERS
-from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip, Logo, Scene, ScenePosition
+from reelskit.film.scene import (
+    CLIP_FITS,
+    TRANSITIONS,
+    Box,
+    CaptionPosition,
+    Captions,
+    Clip,
+    Logo,
+    Scene,
+    ScenePosition,
+    Transition,
+)
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
@@ -35,6 +46,7 @@ from reelskit.standards import (
     MAX_PLATE_PADDING_PX,
     MAX_SHADOW_PX,
     MAX_TEXT_SIZE,
+    MAX_TRANSITION_S,
     MIN_DURATION_S,
     MIN_LINE_HEIGHT,
     MIN_LUFS,
@@ -192,7 +204,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             "Distance from line to line as a multiple of size.", minimum=MIN_LINE_HEIGHT, maximum=MAX_LINE_HEIGHT
         ),
         "fade_s": _about(
-            "Seconds to fade in, and the same to fade out, or a brand duration such as brand.fade.",
+            "Seconds to fade in, or a brand duration such as brand.fade.",
             anyOf=[{"type": "number", "minimum": 0, "maximum": MAX_DURATION_S}, _BRAND],
         ),
         "font": _about(f"Font file of this text, {_RUN_FOLDER}, or a brand font. Without it the font of the film."),
@@ -201,6 +213,10 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "shadow": _about('Shadow of the letters, such as {"x": 4, "y": 4}.'),
         "plate": _about('Rectangle behind each line, such as {"color": "#000000", "opacity": 0.6}.'),
         "ratios": _about("Size and place of this text in another shape, such as 1:1."),
+    },
+    Transition: {
+        "type": _about("Kind of the change.", enum=list(TRANSITIONS)),
+        "length": _about("Seconds that the change lasts.", exclusiveMinimum=0, maximum=MAX_TRANSITION_S),
     },
     Scene: {
         "name": _about("Name that a sound uses to follow this scene. It is never shown."),
@@ -211,6 +227,8 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "boxes": _about("Colored boxes behind the texts."),
         "logo": _about("Place of the logo in this scene."),
         "clip": _about("Your own video behind the texts."),
+        "fade_out_s": _about("Seconds in which the texts fade out at the end of the scene.", minimum=0),
+        "transition": _about('How this scene replaces the picture before it, such as {"type": "slide"}.'),
         "ratios": _about("Size and place of the text, the boxes and the logo in another shape, such as 1:1."),
     },
     Outline: {

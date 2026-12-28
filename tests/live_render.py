@@ -1140,6 +1140,23 @@ class TextFilmTests(PaletteTestCase):
         (out / "text.mp4").write_bytes(b"old film")
         self.assert_survives_a_stop(out / "text.mp4", *options)
 
+    def test_transitions_between_scenes_keep_every_frame(self) -> None:
+        kinds = ("fade", "slide", "wipe", "zoom", "push")
+        first = {"start": 0, "end": 1, "text": "First", "size": 90, "y": 800, "fade_s": 0}
+        later = [
+            first | {"start": n, "end": n + 1, "text": kind, "transition": {"type": kind}}
+            for n, kind in enumerate(kinds, 1)
+        ]
+        later[-1]["fade_out_s"] = 0.5
+        for fps in (30, 60):
+            with self.subTest(fps=fps):
+                film = self.film | {"duration_s": 6, "fps": fps, "scenes": [first, *later]}
+                self.write("work/projects/text/data/film.json", film)
+                self.reels("check", self.project)
+                self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--skip-picture-check")
+                video = probe(self.project / "out/text.mp4")["video"]
+                self.assertEqual(video["nb_frames"], str(6 * fps))
+
     def test_progress_counts_the_frames_of_a_film_and_of_a_preview(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
         options = ("--quality", "draft", "--size", "720p")

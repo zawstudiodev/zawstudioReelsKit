@@ -6,6 +6,7 @@ from itertools import combinations, product
 from pathlib import Path
 
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
+from reelskit.film import transitions
 from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
 from reelskit.film.clips import clip_problems
 from reelskit.film.effects import is_hex_color
@@ -220,6 +221,7 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
             x = block.left(width, spec.ratio.width) - block.reach
             elements.append(Element(name=name, x=x, width=width + 2 * block.reach))
     problems += violations(elements, ratio=spec.ratio, platform=platform)
+    problems += transitions.problems(spec.scenes)
     problems += _progress_problems(spec, root, platform)
     return problems + caption_problems(spec, root, platform)
 

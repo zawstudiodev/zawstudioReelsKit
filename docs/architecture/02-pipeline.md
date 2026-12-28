@@ -919,6 +919,8 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
 | `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
+| `fade_out_s` | 0 | from 0 to the length of the scene, see [transitions](#transitions-and-fade-out) |
+| `transition` | none | how the scene replaces the picture before it, see [transitions](#transitions-and-fade-out) |
 | `ratios` | none | other positions for another shape, see [below](#positions-for-another-shape) |
 
 A scene has `start`, `end` and either `text` or `texts`. Only a scene with a `clip` can go without a text. The other fields are optional.
@@ -939,6 +941,30 @@ The whole box of a logo must be inside the frame. `w` is its width, at least 1 p
 `reels check` prints `[WARN]` with the names of both texts and the shared time when two texts overlap, also inside one scene or when [captions](#captions-of-a-text-film) cover a text.
 That means that they are on screen together and a line of one crosses a line of the other. A line counts as `size` high and as wide as in the margin check.
 Scenes that only follow each other, texts at different heights or next to each other and empty lines give no warning. A box that hides the text of another scene is not taken into account.
+
+### Transitions and fade-out
+
+```json
+{ "start": 4, "end": 8, "text": "Free shipping", "fade_out_s": 0.5, "transition": { "type": "slide", "length": 0.4 } }
+```
+
+`fade_out_s` fades the texts of a scene out during its last seconds, as `fade_s` fades them in. Boxes, the logo and the clip do not fade.
+
+`transition` changes how a scene comes in. It runs in the first `length` seconds of the scene, 0.4 by default and at most 2, and the pictures of
+the scenes before it stay under it until it ends. The film is therefore still `duration_s` long, and no `start` or `end` has to move.
+
+| `type` | What happens |
+|---|---|
+| `fade` | the old picture turns into the new one |
+| `slide` | the new scene comes from the right over the old one |
+| `wipe` | a line moves from right to left and uncovers the new scene |
+| `zoom` | the old picture grows and turns into the new one |
+| `push` | the new scene comes from the right and pushes the old one out |
+
+- Every earlier scene must end by the `start` of a scene with a transition, `reels check` names one that does not.
+- Captions, progress and watermark stand still over the change.
+- The sound does not change, and the text of the new scene still fades in with its own `fade_s`.
+- Of several scenes that start at the same second, the first transition in the list is used for all of them.
 
 ### Position of the texts
 
