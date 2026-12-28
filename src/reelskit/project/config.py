@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from reelskit.delivery import cut_freshness, cut_sources, settings
+from reelskit.delivery import cut_freshness, cut_sources, metadata, settings
 from reelskit.delivery.picture_check import Part
 from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.post_text import post_notes
@@ -59,6 +59,11 @@ class ReelConfig:
     lines: tuple[str, ...] = ()
     allowed_parts: tuple[Part, ...] = ()
     loudness_lufs: float = field(default=TARGET_LUFS, metadata={OBSOLETE: True})
+    title: str = ""
+    author: str = ""
+    description: str = ""
+    language: str = ""
+    date: str = ""
 
 
 def default_config(slug: str, content: str = AUTO, platform: str = "all") -> dict[str, Any]:
@@ -84,6 +89,7 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     target = config.get("target_seconds")
     if target is not None and not (isinstance(target, (int, float)) and MIN_DURATION_S <= target <= MAX_DURATION_S):
         errors.append(f"target_seconds must be a number from {MIN_DURATION_S} to {MAX_DURATION_S}")
+    errors += metadata.field_problems(config)
     errors = [f"reel.json: {error}" for error in errors]
     try:
         build(ReelConfig, config, "reel.json")

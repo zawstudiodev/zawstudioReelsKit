@@ -63,6 +63,7 @@ flowchart LR
 | `reels sfx list` | sound | lists the [built-in sound effects](#built-in-sound-effects) and the moments that they fit |
 | `reels sfx play <name>` | sound | plays an effect on this computer; `--seed 1 2 3` plays three variants of it |
 | `reels sfx add <name> <folder>` | sound | saves an effect as WAV with its license to `assets/sfx/kit/` of the project |
+| `reels info <file>` | review | shows the format, [tags and chapters](#title-language-and-chapters-in-the-film-file) and the source project of a film file |
 | `reels flashing <file or folder>` | review | searches a finished film for [dangerous flashing](08-ui-ux.md#flashing-light) and saves frames of it; `--soften` offers a copy with weaker flashes |
 | `reels skills list` | agents | shows the skills and header problems |
 | `reels skills sync --agent claude-code` | agents | copies the skills to `.claude/skills/` |
@@ -412,6 +413,9 @@ where `2.jpg` comes before `10.jpg`. The name of the project is the name of the 
 | `duration_s` | yes | from 3 to 180 s |
 | `target_seconds` | no | wanted length, from 3 to 180 s; `reels check` and `reels render` warn when the film is more than 1 s longer or shorter |
 | `elements` | yes | items with `name`, `x` and `width`, checked against the 130 px margins; with `y` and `height` also against the [covered zones](13-render-settings.md#covered-zones) |
+| `title`, `author`, `description` | no | written into the film file, see [Title and chapters](#title-language-and-chapters-in-the-film-file) |
+| `language` | no | language of the voice, such as `pl` or `pol`, written on the sound track |
+| `date` | no | date of the film, such as `2026-12-31`, written into the film file |
 | `lines` | no | list of texts, a note for you and your agent; no command reads it |
 | `allowed_parts` | no | black, frozen or silent parts that belong in the film, see [below](#checks-after-a-render) |
 | `target_lufs` | no | [loudness](#loudness-target) of the finished film, from −70 to −5 |
@@ -448,6 +452,18 @@ One number decides how loud the finished film is. The first place that holds it 
 - `reels loudness` finds the project of a film in its `out/` folder. Any other file is compared with the default, and `--target` replaces both.
 - `reels loudness` and `reels review` look at a finished film, so other mistakes in `reel.json` do not stop them. When `loudness` cannot use the film file, for example because of an unknown field
   or two names of the target, it prints `[WARN]` with the reason and takes the next place of the list.
+
+## Title, language and chapters in the film file
+
+Every full `reels render` writes what you filled in `data/reel.json` into the MP4 file, without encoding it again:
+
+- `title`, `author` (the MP4 `artist` tag), `description` and `date`, with the name of the project as the comment `reels project: <name>`;
+- `language` as the language of the sound track;
+- chapters from the scene `name` values of a text film (`film.json`) that is longer than one minute and has at least two named scenes. An animated film has no named scenes and gets no chapters.
+
+Nothing else is written: no user name and no path. When no field is filled and there are no chapters, the file is left as it is. `reels render --no-metadata` removes all tags and chapters. A preview gets none.
+
+`reels info <file>` shows the format, length, size, picture, sound, language, tags, chapters and source project of any film file. It needs `ffprobe`. Players differ in which tags they show.
 
 ## A size limit
 

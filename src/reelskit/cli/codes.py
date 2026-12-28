@@ -652,6 +652,12 @@ CATALOGUE = (
     ("render.fitted", r"^fitted into \S+ MB: \S+ MB, picture \S+ Mbps, sound \d+ kbps$"),
     ("render.fit_quality", r"^the picture gets clearly worse at this limit, "),
     ("render.too_big", r"^the film (does not fit in |could not be encoded under )"),
+    (
+        "render.tags",
+        r"^(?:(?:title|author|description|date|language|\d+ chapters)(?:, )?)+ written into the film file$",
+    ),
+    ("render.no_tags", r"^the film file has no tags and no chapters$"),
+    ("info.unreadable", r" is not a film or a sound that ffmpeg can read$"),
     ("captions.snapped", r"^page breaks moved to a pause: \d+ of \d+, already on one: \d+$"),
     ("captions.not_moved", r"^captions \d+ and \d+: the break at \S+ stays, "),
     ("captions.no_voice", r"^(no voice recording: |missing voice recording: )"),

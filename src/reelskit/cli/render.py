@@ -33,7 +33,7 @@ from reelskit.cli.loudness import (
     warn_about_peak,
 )
 from reelskit.defaults import SETTINGS, choose
-from reelskit.delivery import cut_freshness, size_fit
+from reelskit.delivery import cut_freshness, metadata, size_fit
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
@@ -330,10 +330,38 @@ def _fit(args: argparse.Namespace, out: Path, quality: Quality) -> None:
         console.warning(note)
 
 
-def _fitted(engine: versions.Engine) -> versions.Engine:
+def _film_tags(args: argparse.Namespace, path: Path, settings: Settings) -> metadata.Tags:
+    chapters: tuple[metadata.Chapter, ...] = ()
+    if path.name == "film.json":
+        spec = film.load_spec(path, settings.ratio, params.given(args), platform=settings.platform)
+        chapters = metadata.chapters_of([(scene.start, scene.name) for scene in spec.scenes], spec.duration_s)
+    return metadata.project_tags(read_json(path.with_name("reel.json")), chapters)
+
+
+def _write_tags(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> None:
+    """Write the filled fields of ``reel.json`` and the chapters into the film, or take everything out."""
+    if args.no_metadata:
+        metadata.write(out, None)
+        console.success("the film file has no tags and no chapters")
+        return
+    tags = _film_tags(args, path, settings)
+    if not tags:
+        return
+    metadata.write(out, tags)
+    written = [name for name in tags.values if name != "project"] + (["language"] if tags.language else [])
+    written += [f"{len(tags.chapters)} chapters"] if tags.chapters else []
+    console.success(f"{', '.join(written)} written into the film file")
+
+
+def _finished(engine: versions.Engine) -> versions.Engine:
+    """Add the work on the finished file of a whole film: the size limit and the tags."""
+
     def render(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
         target = engine(args, path, out, settings)
-        _fit(args, out, settings.quality)
+        if not _is_preview(args):
+            if args.max_size is not None:
+                _fit(args, out, settings.quality)
+            _write_tags(args, path, out, settings)
         return target
 
     return render
@@ -342,9 +370,7 @@ def _fitted(engine: versions.Engine) -> versions.Engine:
 def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     """Render the film with its engine and return the loudness that it should have, or None when nobody measures it."""
     engine: versions.Engine = _render_motion if path.name == "motion.json" else _render_film
-    if args.max_size is not None:
-        engine = _fitted(engine)
-    return versions.run_engine(engine, project_name(args.project_dir), args, path, out, settings)
+    return versions.run_engine(_finished(engine), project_name(args.project_dir), args, path, out, settings)
 
 
 def check_film(
@@ -523,7 +549,9 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
-    parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None, max_size=None)
+    parser.set_defaults(
+        stems=False, stems_name=None, saved_stems=None, open=False, platform=None, max_size=None, no_metadata=False
+    )
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
@@ -559,6 +587,9 @@ def register(commands: Commands) -> None:
     )
     render.add_argument(
         "--max-size", type=_size_limit, metavar="SIZE", help="encode the film to fit in this size, such as 25MB"
+    )
+    render.add_argument(
+        "--no-metadata", action="store_true", help="write no title, tags or chapters into the film file"
     )
     render.add_argument("--stems", action="store_true", help=stems.HELP)
     render.add_argument("--open", action="store_true", help="open the finished film with the default video player")

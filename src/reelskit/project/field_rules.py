@@ -113,6 +113,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "loop": _about("true checks after each full render if the film loops smoothly.", type="boolean"),
         "lines": _about("Texts of the film, a note for you and your agent. No command reads it."),
         "allowed_parts": _about("Black, frozen or silent parts that belong in the film."),
+        "title": _about("Title that the film file carries."),
+        "author": _about("Author that the film file carries."),
+        "description": _about("Description that the film file carries."),
+        "language": _about("Language of the voice, such as pl or pol, written on the sound track.", type="string"),
+        "date": _about("Date of the film, such as 2026-12-31, written into the film file."),
         "target_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS, type=["number", "null"]),
         "loudness_lufs": _about(
             "Older versions wrote this number.",

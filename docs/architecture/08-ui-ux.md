@@ -182,6 +182,7 @@ reels check work/projects/my-film --json
 | `preview-image` | `part` with `from_s` and `to_s`, `draft_reason`, `reductions`, `file_size_mb`, `max_file_size_mb`, `width`, `height`, `fps`, `detail` |
 | `review` | `film`, `file_size_mb`, `width`, `height` |
 | `notes` | `notes_file`, `about`, `kind`, and `notes` with `second`, `text`, `scene` and `scene_text` |
+| `info` | `format`, `size_mb`, `length_s`, `video`, `width`, `height`, `fps`, `sound`, `language`, `tags` with `title`, `author`, `description` and `date`, `project` and `chapters` with `start_s` and `title`; what the file does not have is left out, `project` is then null |
 | `flashing` | `film`, `limit_per_s`, and `moments` with `start_s`, `end_s`, `flashes`, `red` and `loops`; `--soften` also gives `softened` with the `film` and `moments` of the copy |
 | `loop` | `loop` with `film`, `smooth`, and the results for `picture` and `sound` |
 | `loudness` | `file`, `loudness_lufs`, `target_lufs`, `target_source`, `tolerance_lu`, `true_peak_db`, `loudness_range_lu`, and `moments` with `start` and `lufs` |
@@ -510,6 +511,9 @@ A new command needs no code for this, because every message that it prints with 
 | `render.fitted` | `fitted into 25.0 MB: 23.9 MB, picture 6.1 Mbps, sound 320 kbps` |
 | `render.fit_quality` | `the picture gets clearly worse at this limit, 1.2 Mbps where it needs about 2.5 Mbps: use --max-size 18MB, or make the film at most 34 s long` |
 | `render.too_big` | `the film does not fit in 1.0 MB: at this limit it can last 33 s at most, it lasts 60 s` |
+| `render.tags` | `title, author, language, 3 chapters written into the film file` |
+| `render.no_tags` | `the film file has no tags and no chapters` |
+| `info.unreadable` | `notes.txt is not a film or a sound that ffmpeg can read` |
 | `captions.snapped` | `page breaks moved to a pause: 4 of 6, already on one: 1` |
 | `captions.not_moved` | `captions 2 and 3: the break at 0:05.100 stays, no pause within 0.3 s` |
 | `captions.no_voice` | `no voice recording: name it with --voice FILE, or set voice or audio of the film` |
