@@ -1,1 +1,0 @@
-A film file now carries the title, author, description, language and date from `data/reel.json`, chapters from the scene names of a text film longer than a minute, and `reels info` shows them. `reels render --no-metadata` leaves all of them out.

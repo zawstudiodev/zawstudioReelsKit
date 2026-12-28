@@ -1,1 +1,0 @@
-`reels lint <project>` names unsafe code of an animated film, such as `Date.now()` or a picture from the internet, with its file and line, and `reels check` warns about it. A render now gives the page a fixed date and seeded `Math.random()`.

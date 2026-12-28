@@ -1,1 +1,0 @@
-reels approve records your decision about a film and sets its status, and the event log now also has new projects, assets, captions, sheets, covers, loudness measurements and exports. reels events --project shows the whole history of a project.

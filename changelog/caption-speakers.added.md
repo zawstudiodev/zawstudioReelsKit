@@ -1,1 +1,0 @@
-Captions can name their speaker. Imports read WebVTT voice tags and `ANNA:` labels, WebVTT exports keep the voice tags, and `captions.json` gives each speaker a color and a side that animated and text films draw.

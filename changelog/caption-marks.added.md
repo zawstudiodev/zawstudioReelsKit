@@ -1,1 +1,0 @@
-Captions can mark a key word as `*word*` and add a picture from the project as `:name:`. Animated films highlight the word and show the picture, exports have no marks, and `reels captions --suggest-keywords` proposes words to mark.

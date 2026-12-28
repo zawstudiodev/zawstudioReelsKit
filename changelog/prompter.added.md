@@ -1,1 +1,0 @@
-`reels prompter <project>` shows the script as a teleprompter that scrolls in the planned time of each scene, with mirroring, keys for a remote and, with `--phone`, a page for a phone in your network.

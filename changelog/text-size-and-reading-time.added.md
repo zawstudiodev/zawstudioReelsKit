@@ -1,1 +1,0 @@
-`reels check` warns about a text that is too small for a phone or leaves before it can be read, and `--deep` measures the same in animated films. Mark a logo or small legal text with `fine_print` or `data-fine-print`.
