@@ -117,7 +117,6 @@ class RenderCache:
                 os.fsync(copy.fileno())
             os.replace(partial, target)
         except OSError:
-            # The cache is optional: a part that cannot be stored is drawn again next time.
             pass
         finally:
             with contextlib.suppress(OSError):
