@@ -331,6 +331,12 @@ A new command needs no code for this, because every message that it prints with 
 | `voice.exists` | `interview-clean.wav already exists, choose another name with --out` |
 | `voice.model_name` | `rename the model my model.rnnn, only letters, digits, dots and - can be in its name` |
 | `voice.short` | `the recording is too short to measure` |
+| `share.warning` | `until the server stops, everybody in your network who has the address can watch the film, and the connection is not encrypted. Use it only in a network that you trust` |
+| `share.flag` | `this opens your computer to the network, so add --lan to say that you want it` |
+| `share.json` | `share-local shows a code to scan, so it cannot run with --json or --quiet` |
+| `share.address` | `found no address in a home network, connect to one or give its address with --address` |
+| `share.no_film` | `there is no film in work/projects/my-film/out, render one first` |
+| `share.stopped` | `the server stopped` |
 | `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |

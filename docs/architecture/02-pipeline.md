@@ -30,6 +30,7 @@ flowchart LR
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
+| `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -2237,4 +2238,15 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 - `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
 - `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
 - Echo of a room is not reduced.
+
+## Watching on a phone
+
+`reels share-local work/projects/my-film --lan` serves the newest film of the project and shows a QR code. Scan it with a phone in the same network.
+
+- **Only on request.** Without `--lan` nothing is opened. The port is closed after 15 minutes (`--minutes`, at most 120) or with Ctrl+C.
+- **Only one file.** The server answers for one random address and for nothing else. It never takes a file name from a request.
+- **Only the home network.** It listens on one address such as `192.168.x.x`, not on all of them. With several networks, for example a VPN, choose with `--address`.
+- **The risk.** The connection is not encrypted, so anyone who can see the traffic of the network can see the address and the film. Do not use it in a public Wi-Fi.
+
+A firewall may ask whether Python may accept connections. Allow it for private networks only.
 

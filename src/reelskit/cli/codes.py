@@ -259,6 +259,12 @@ CATALOGUE = (
     ("voice.exists", r" already exists, choose another name with --out$"),
     ("voice.model_name", r"^rename the model .+, only letters, digits, dots and - can be in its name$"),
     ("voice.short", r"^the recording is too short to measure$"),
+    ("share.warning", r"^until the server stops, everybody in your network who has the address can watch the film, "),
+    ("share.flag", r"^this opens your computer to the network, so add --lan to say that you want it$"),
+    ("share.json", r"^share-local shows a code to scan, so it cannot run with --json or --quiet$"),
+    ("share.address", r"^found no address in a home network, connect to one or give its address with --address$"),
+    ("share.no_film", r"^there is no film in .+, render one first$"),
+    ("share.stopped", r"^the server stopped$"),
     ("setting.format", rf"^{_FILE}format must be one of: .+$"),
     ("setting.fps", rf"^{_FILE}fps must be (one of: [\w, ]+|greater than 0)$"),
     (

@@ -101,3 +101,8 @@ HyperFrames compositions are served by HyperFrames, so these rules do not apply 
 - The receiver forgets used signatures when it stops. After a restart, a captured request can be repeated once while its time is still inside the 300 s window.
 - Other processes of the same user can read environment variables. Use a secret manager on a shared computer.
 - `score.py` is Python code and can read every file of yours. Render only projects you trust.
+
+## Sharing in the home network
+
+[`reels share-local`](02-pipeline.md#watching-on-a-phone) is the only command that accepts connections from other computers. It is off unless `--lan` is given, serves one film over plain HTTP under a random address and stops by itself.
+
