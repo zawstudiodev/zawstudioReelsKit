@@ -1,1 +1,0 @@
-`reels skills sync` knows Gemini CLI, GitHub Copilot, OpenCode and Windsurf, which read `.agents/skills` without a copy, `--detect` finds the installed agents, and `reels skills list` shows where each skill is installed.

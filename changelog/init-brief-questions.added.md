@@ -1,1 +1,0 @@
-`reels init <name> --ask` asks six short questions and writes `brief.md`, the platform and the wanted length from the answers. Scripts and agents pass them with `--goal`, `--viewer`, `--message`, `--length`, `--action` or `--answers answers.json`.

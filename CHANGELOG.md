@@ -4,6 +4,73 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-28
+
+### Added
+
+- reels assets note writes how an AI tool made a file, reels assets scan reads it from PNG files, and reels credits marks the files made with AI without showing the prompt.
+- Captions can mark a key word as `*word*` and add a picture from the project as `:name:`. Animated films highlight the word and show the picture, exports have no marks, and `reels captions --suggest-keywords` proposes words to mark.
+- `reels captions <project> --snap-to-pauses` moves the moment at which one caption replaces another to a pause of the voice.
+- Captions of an animated film can move away from elements marked data-keep-clear: give captions() a list of positions, and the render, frames and check --deep warn when none is free.
+- Captions can name their speaker. Imports read WebVTT voice tags and `ANNA:` labels, WebVTT exports keep the voice tags, and `captions.json` gives each speaker a color and a side that animated and text films draw.
+- `reels captions <project> --wrap` breaks long captions into two balanced lines, moves one-letter words to the next line and splits a caption that is still too long into several.
+- `reels compare` finds where two films differ in picture, length, loudness or format, shows the biggest changes on one sheet and returns 1 for a difference, also against a saved reference film.
+- `reels contrast` measures the contrast of every text against the real picture behind it, also over photos, clips and animated pages, and names the scene, the text and the worst moment.
+- `reels cover --at` takes several moments: it saves each cover, puts them side by side as profiles show them and warns about text that the 3:4 grid cuts, small text and weak pictures. `--source` draws a cover from a separate film file.
+- `chart()` animates bars, a line, a ring or a counter from a CSV file, shows its source and formats numbers for the language of the film.
+- `device()` draws a phone, a tablet, a laptop or a browser window around a picture, a video or an element of an animated film, with scrolling and tap marks.
+- reels doctor --fix offers to install a missing ffmpeg or Chromium. It shows each command and runs it only after a yes. The doctor also lists more optional ffmpeg filters with what each one allows.
+- reels export --timeline otio saves the finished film as scenes, sounds, captions and markers in an OpenTimelineIO timeline for a video editor.
+- The background of a text film can be a gradient, a picture or a clip, for the whole film or for one scene, with slow movement and dim to darken it.
+- reels approve records your decision about a film and sets its status, and the event log now also has new projects, assets, captions, sheets, covers, loudness measurements and exports. reels events --project shows the whole history of a project.
+- `look()` adds film grain, light leaks, halation and a vignette under the captions and the logo, and `film.fps` tells a page its frame rate.
+- A film file now carries the title, author, description, language and date from `data/reel.json`, chapters from the scene names of a text film longer than a minute, and `reels info` shows them. `reels render --no-metadata` leaves all of them out.
+- `reels lint <project>` names unsafe code of an animated film, such as `Date.now()` or a picture from the internet, with its file and line, and `reels check` warns about it. A render now gives the page a fixed date and seeded `Math.random()`.
+- `reels results import FILE` reads the CSV export of a platform, and `reels results` shows views, watch time and shares next to the length, first text, scenes and tempo of each film.
+- reels frames --interface shows a film under a neutral interface of TikTok, Instagram or YouTube, with the post text of the project.
+- reels hook reviews the first three seconds of a rendered film and saves a strip of pictures with the time under each.
+- `reels init <name> --ask` asks six short questions and writes `brief.md`, the platform and the wanted length from the answers. Scripts and agents pass them with `--goal`, `--viewer`, `--message`, `--length`, `--action` or `--answers answers.json`.
+- List films can show their progress as a bar, segments or a counter, with `progress` in `film.json` or `progress()` in an animated film.
+- `photo()` brings a photo to life with a slow zoom or pan and an optional depth picture, and warns when the picture is too small.
+- New agent skill `reel-localisation` makes a second language version of a film with its captions, cover and post text, with rules for Polish.
+- `reels render <project> --max-size 25MB` encodes the film again in its video format so that it fits in a size limit, and says when the limit makes the picture clearly worse.
+- `reels pack` puts a project and the assets its film uses into one file, and `reels unpack` restores it on another computer after checking every path and checksum.
+- `particles()` adds confetti, sparks, dust and snow to animated films, in the colors of the brand.
+- reels kit collects the film, cover, captions, post text, alternative text, credits and a checklist for one post in out/kit/, and publishes nothing.
+- `reels prompter <project>` shows the script as a teleprompter that scrolls in the planned time of each scene, with mirroring, keys for a remote and, with `--phone`, a page for a phone in your network.
+- `reels render --quality auto` measures short samples with XPSNR, renders with the highest CRF that keeps the picture at 40 dB and prints the measured value, the weakest frame and the extra time.
+- `reels blocks list` and `reels blocks add` copy ten ready scenes of animated films into a project, such as a title, a price or an ending.
+- A scene of a text film can show several pictures and stickers with `images`, each with its own place, turn, time, rounded corners and shadow.
+- A scene of a text film can fade its text out with fade_out_s and come in with a transition: fade, slide, wipe, zoom or push, without changing the length of the film.
+- New agent skill `reel-series-planner` plans eight films around one viewer and a recording plan by place and clothes, and creates no project before you approve it.
+- `reels share-local <project> --lan` shows a QR code to watch the newest film on a phone in the same network, for 15 minutes.
+- `reels shots` compares the needs of a storyboard with the tags of your assets and writes a shooting plan for the missing shots.
+- `reels skills sync` knows Gemini CLI, GitHub Copilot, OpenCode and Windsurf, which read `.agents/skills` without a copy, `--detect` finds the installed agents, and `reels skills list` shows where each skill is installed.
+- Captions can describe sounds, such as `[upbeat music]`, with their own look and without a reading speed limit. `reels captions --suggest-sounds` lists the sounds of a film, and `reels check` warns when a film has sound but no captions.
+- `surface()`, `meshGradient()` and `glow()` add glass, soft gradients without color bands and light to animated films.
+- `draw()`, `morph()`, `along()` and `svgFile()` draw and morph SVG paths, with a new example of a logo that draws itself.
+- `score.py` has more sounds: FM bell, soft piano, plucked string, warm bass, choir pad, a drum set with variants and a sampler of your own WAV file, plus filter sweep, chorus, soft distortion, reverse and stutter. The sound of existing films does not change.
+- `reels init --template` starts a project from one of six templates or from a folder of your own, and `reels templates` lists them.
+- Texts of a text film can appear and leave with `enter` and `exit`: fade, slide-up, typewriter, words, pop or none, and `reels check` warns when an animated text is complete for less than a second.
+- A text of a text film can have an outline, a shadow and a plate behind it, and `reels check` warns about a text with low contrast and suggests a plate.
+- `reels check` warns about a text that is too small for a phone or leaves before it can be read, and `--deep` measures the same in animated films. Mark a logo or small legal text with `fine_print` or `data-fine-print`.
+- `reels render --transparent` saves an animated film without a background, as ProRes 4444, VP9 WebM or PNG frames with straight alpha, to lay it over another video.
+- reels verify draws frames of an animated film in two browsers and two orders, and shows the first one that differs.
+- reels render --codec saves the film as HEVC or AV1, and reels check warns when a chosen platform does not list that format. reels flashing --soften keeps the format of such a film in the copy.
+- `reels voice-clean` reduces the noise of a voice recording into a new file and prints the noise level before and after.
+
+### Removed
+
+- The reserved event name publish_requested is gone, because no command publishes. Old logs are still read.
+
+### Fixed
+
+- The film server answers a request for part of a file with that part and status 206, so a `<video>` or `<audio>` in a film page can move to a chosen second, also in a big file: the render no longer stops when the browser ends a download to move in the video. A range outside the file gets status 416. A HEAD request, and a range with a number too long to read, get the whole file with status 200.
+- Captions with `*key words*` and `:pictures:` show without the marks in the review page, the teleprompter, caption search, the timeline export and `reels hook`, and wrapping counts only what a viewer sees.
+- `reels contrast` measures a text of a text film only while all of it is on screen, so the plate of an entering or leaving text no longer counts as a low contrast.
+- A text with its own entrance or exit animation, other than the plain fade-in, gets one message about its reading time, counted while all of it is on screen, and fine print gets none.
+- A transparent overlay render no longer counts as the last render of the film in `reels list`.
+
 ## [0.3.2] - 2026-12-28
 
 ### Added

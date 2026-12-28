@@ -1,1 +1,0 @@
-Captions can describe sounds, such as `[upbeat music]`, with their own look and without a reading speed limit. `reels captions --suggest-sounds` lists the sounds of a film, and `reels check` warns when a film has sound but no captions.
