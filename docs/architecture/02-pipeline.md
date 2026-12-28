@@ -33,6 +33,7 @@ flowchart LR
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
+| `reels import figma <link>` | create | imports a frame as an animated film, see [below](#design-from-figma) |
 | `reels spell <project>` | review | finds spelling and typing mistakes and changes nothing, see [below](#checking-spelling) |
 | `reels qr <text>` | delivery | makes a QR code as SVG or PNG, or an ending scene with it, see [below](#qr-code-and-ending-card) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
@@ -2733,6 +2734,16 @@ Without any dictionary it finds double spaces, repeated words and wrong quotatio
 Words are checked when the program [Hunspell](https://hunspell.github.io/) is installed with a dictionary, such as `pl_PL` and `en_US`. The kit installs and ships neither. A file such as `captions.en.json` names its language. Other files use `--language`, then `language` in `reel.json`, then Polish when they have Polish letters and English otherwise. A file has one language.
 
 Write brand names and special words, one on each line, in `work/dictionary.txt`, which all projects share.
+
+## Design from Figma
+
+`reels import figma <link> --frame "Offer" --project work/projects/offer` reads one frame and writes a film page with one element for each layer, `data/figma-offer.json` with the name and position of each layer, and `data/motion.json` when the project has none. The layers fade in one after another for 8 seconds. Change `film/figma-offer.js` to animate them in another way. This command is the only one that talks to Figma. It needs a personal access token with the scope `file_content:read` in `REELS_FIGMA_TOKEN`.
+
+Vector layers become SVG files and pictures become PNG files. A text layer stays text when the font of its family and weight is in `work/assets/fonts` and it has one solid color and one style. Otherwise it is saved as a picture and the command says so. The files go to `work/assets/brand/figma/` with the link as their source in `manifest.json`. Check yourself that you may use them.
+
+Color and text styles of the file go to `work/assets/brand/theme.json`. A theme that is already there stays, and the styles go to `figma-theme.json` beside it. The command warns when the frame is not 1080 × 1920 and when text leaves the safe area. Blend modes, masks between layers and backgrounds that are not one color are not carried over.
+
+Without a token, export the frame from Figma as SVG, with "Include id attribute" on and "Outline text" off, and give the file: `reels import figma offer.svg --project work/projects/offer`. Each top layer of the frame becomes a layer. Pictures stay inside their SVG files, no theme is written, and only the start of each text is checked against the safe area.
 
 ## Watching on a phone
 
