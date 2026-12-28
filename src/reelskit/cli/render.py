@@ -13,6 +13,7 @@ from reelskit.cli import (
     animations,
     checks,
     console,
+    interface,
     json_data,
     notify,
     params,
@@ -36,6 +37,7 @@ from reelskit.defaults import SETTINGS, choose
 from reelskit.delivery import cut_freshness
 from reelskit.delivery.encoding import require_encoder
 from reelskit.delivery.file_type import require_type
+from reelskit.delivery.interface import INTERFACES
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
 from reelskit.delivery.platform_limits import codec_conflicts, film_conflicts
@@ -463,9 +465,35 @@ def explain_zones(args: argparse.Namespace, path: Path) -> None:
         platforms.explain(target_platform(read_json(path.with_name("reel.json"))))
 
 
+def _interface_frames(args: argparse.Namespace, path: Path, folder: Path) -> dict[float, Path]:
+    """Draw the moments for ``--interface`` at 1080p into a folder."""
+    parts = [(index + 0.5) / interface.MOMENTS for index in range(interface.MOMENTS)]
+    if path.name == "motion.json":
+        spec = motion.load_spec(path, ratio.chosen(args), params.given(args))
+        times = args.at or [spec.duration * part for part in parts]
+        for time_s in times:
+            require_moment(time_s, spec.duration)
+        checks.require_renderable(spec)
+        files = {time_s: folder / f"{index}.png" for index, time_s in enumerate(times)}
+        motion_render.stills(spec, Path.cwd(), files, SIZES["1080p"], on_animations=animations.report)
+        return files
+    text, _ = _film_at_render_rate(args, path)
+    times = args.at or [text.duration_s * part for part in parts]
+    chosen = [frame_at(second, text.duration_s, text.fps).first for second in times]
+    checks.require_renderable(text)
+    saved = {frame: folder / f"{index}.png" for index, frame in enumerate(chosen)}
+    sheet.save_frames(text, Path.cwd(), saved)
+    return {frame / text.fps: file for frame, file in saved.items()}
+
+
 def _frames(args: argparse.Namespace) -> int:
     """Save the review sheet of the film that a render would make, or a series of its frames with ``--every``."""
     path = checks.require_engine_file(args.project_dir)
+    if args.video and not args.interface:
+        raise ValueError("--video works only with --interface")
+    if args.interface:
+        interface.require_options(args, ratio.chosen(args))
+        return interface.save(args, partial(_interface_frames, args, path))
     if args.every:
         return _save_series(args, path, _sheet_name(args, path))
     explain_zones(args, path)
@@ -531,6 +559,10 @@ def register(commands: Commands) -> None:
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
     add_sheet_options(frames, series=True)
+    frames.add_argument(
+        "--interface", choices=tuple(INTERFACES), help="show the film under a neutral interface of this platform"
+    )
+    frames.add_argument("--video", action="store_true", help="with --interface, also save a short film of it")
     frames.set_defaults(handler=_frames)
 
     loudness = commands.add_parser("loudness", help="measure the loudness and peaks of a finished file (needs ffmpeg)")

@@ -472,6 +472,9 @@ A new command needs no code for this, because every message that it prints with 
 | `notify.not_shown` | `the desktop notification was not shown: notify-send not found in PATH` |
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `watch.waiting` | `Watching work/projects/my-film, Ctrl+C ends it.` |
+| `interface.sample_text` | `no publish.tiktok.md or publish.md, so the description in the picture is a sample text` |
+| `interface.picture` | `saved 4 moments under a neutral tiktok interface: out/interface-tiktok.png` |
+| `interface.video` | `saved the first 15 s with the interface: out/interface-tiktok.mp4` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |
 | `loudness.target` | `loudness target -16 LUFS (from reel.json)` |
 | `loudness.measured` | `loudness -14.1 LUFS, target -14 LUFS (default)` |

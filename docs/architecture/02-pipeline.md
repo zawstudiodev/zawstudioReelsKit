@@ -870,6 +870,22 @@ not found. It also lets a move of one pixel of the half size pass. `reels lint` 
 `Math.random()` gives the same numbers in every browser of the kit, but in the order of the calls. So a page that calls
 it while it draws still differs, and `reels verify` finds it.
 
+## Under the interface of a platform
+
+`reels frames <project> --interface tiktok|instagram|youtube` shows how the film looks in a feed. It draws four
+moments of the film, or the ones of `--at`, puts a neutral interface over each and saves them side by side as
+`out/interface-<platform>.png`. It needs no rendered film. With `--video` it also saves the first 15 seconds of the
+finished film with the interface and the sound, at 540 x 960, as `out/interface-<platform>.mp4`.
+
+The interface has tabs, buttons, an account called `Your account`, a progress bar and a navigation bar. It has no
+logo, name, font or picture of a platform and no invented numbers. The description is the text of `publish.<platform>.md`
+or `publish.md`, with up to four lines for TikTok and three for the others, so a long one covers more of the film.
+Without such a file it is a sample text, and the command says so. Only a 9:16 film can be shown.
+
+The places of the parts follow the covered zones of the platform and the usual layout of these apps. **Nobody has
+compared them with current screenshots yet**, and the apps change them without notice. The picture is for a
+presentation. To check where text may go, use `--zones` and `reels check <project> --deep`.
+
 ## `data/film.json`
 
 | Field | Required | Rule |

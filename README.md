@@ -149,6 +149,7 @@ reels render examples/animated-film
 | `reels frames <project>` | saves a sheet of frames to review before the render |
 | `reels watch <project>` | checks the project and refreshes that sheet after each saved change |
 | `reels frames <project> --every 1s` | saves one frame for every second, with its time in the name |
+| `reels frames <project> --interface tiktok` | shows the film under a neutral interface of the app, with the post text |
 | `reels render <project>` | renders the film to MP4 |
 | `reels render <project> --from 4 --to 8` | renders only a part of the film to a separate preview file |
 | `reels render <project> --open` | renders the film and opens it with the default video player |
