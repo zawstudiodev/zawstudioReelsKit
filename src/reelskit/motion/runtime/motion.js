@@ -18,6 +18,7 @@ export { fontAxes, maskUp, rollingLines, slam, stretch, variableFont, weightWave
 export { scene3d } from './scene3d.js';
 export { textDirection } from './scripts.js';
 export * from './timeline.js';
+export { transition, transitionTypes } from './transitions.js';
 
 export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a, b, p) => a + (b - a) * p;

@@ -287,3 +287,37 @@ createFilm({ duration: 5, always: [turn] });
 - Add a model to your assets with `reels assets add` and its license. Use only a model that you have the right to use.
 
 See [three-film](../../examples/three-film/brief.md).
+
+## Shader transitions
+
+`transition(parent, from, to, { type, at, duration, curve })` mixes two pictures with WebGL on a canvas that fills `parent`. It returns a function that takes the time.
+
+```js
+const change = transition(box, 'before.jpg', 'after.jpg', { type: 'liquid', at: 2, duration: 0.6 });
+createFilm({ duration: 5, always: [change] });
+```
+
+| `type` | What the viewer sees |
+|---|---|
+| `zoom-blur` | the picture rushes forward into the next one |
+| `liquid` | the next one flows in through soft drops |
+| `glitch` | rows tear apart with split colours |
+| `light-leak` | a warm light crosses the picture and covers the change |
+| `whip-up` | a fast move upwards |
+| `swirl` | the middle twists and opens as the next one |
+| `ripple` | a wave spreads from the middle |
+| `pixelate` | large blocks, then sharp again |
+| `burn` | the picture burns away along an orange edge |
+| `slices` | six columns slide up and down in turn |
+
+- A side is the path of a picture or a canvas, for example one that the page draws itself. A picture covers the whole frame. A canvas is read again at each frame, so draw it before the transition. A WebGL canvas needs `preserveDrawingBuffer`.
+- A scene made of HTML elements cannot be a side, because WebGL cannot read it. A playing video clip cannot be a side either. For these use a cut, a move or a mask.
+- Before `at` the canvas shows `from`, after the end it shows `to`. In the `update` of a scene, the time starts at 0 with the scene.
+- `curve` changes the speed, by default `ease.inOut`. `transitionTypes` lists the names.
+- A browser keeps only about 16 WebGL canvases, so use `always` with a few transitions and not a new one for each of many cuts.
+- `glitch`, `light-leak` and `burn` change brightness quickly. Run `reels flashing` on a film that uses them often.
+- The ten shaders were written for this kit by ZAWStudio and have the MIT license of the project. None is taken from another collection.
+
+The first, middle and last moments of each type, between two test pictures:
+
+![Ten transitions at five moments](../assets/transitions.jpg)

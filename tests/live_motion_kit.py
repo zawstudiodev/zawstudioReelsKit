@@ -69,6 +69,36 @@ VIEWS = """async () => {
   ];
 }"""
 
+TRANSITIONS = """async () => {
+  const kit = await import('/src/reelskit/motion/runtime/motion.js');
+  const made = (color) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 90, height: 160 });
+    const pen = canvas.getContext('2d');
+    pen.fillStyle = color;
+    pen.fillRect(0, 0, 90, 160);
+    return canvas;
+  };
+  const found = [];
+  for (const type of kit.transitionTypes) {
+    document.body.innerHTML = '<div id=box style="width:90px;height:160px"></div>';
+    const draw = kit.transition(document.getElementById('box'), made('#f00'), made('#00f'), { type, duration: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const canvas = document.querySelector('canvas.transition');
+    const seen = [0, 0.5, 1].map((t) => {
+      draw(t);
+      const copy = Object.assign(document.createElement('canvas'), { width: 90, height: 160 });
+      const pen = copy.getContext('2d');
+      pen.drawImage(canvas, 0, 0, 90, 160);
+      const all = pen.getImageData(0, 0, 90, 160).data;
+      const mean = [0, 0, 0];
+      for (let i = 0; i < all.length; i += 4) for (let c = 0; c < 3; c += 1) mean[c] += all[i + c];
+      return mean.map((sum) => Math.round(sum / (90 * 160)));
+    });
+    found.push([type, ...seen]);
+  }
+  return found;
+}"""
+
 RIVE_MISTAKES = """async () => {
   const { rive } = await import('/src/reelskit/motion/runtime/motion.js');
   const tries = [
@@ -189,6 +219,18 @@ class Scene3dTests(unittest.TestCase):
             self.assertGreater(far["away"], near["away"])
             self.assertEqual(near["away"], 1)
             self.assertEqual(stopped["around"], 0)
+
+
+class TransitionTests(unittest.TestCase):
+    def test_every_transition_starts_and_ends_with_a_whole_side(self) -> None:
+        with easing_curves.library_page() as page:
+            found: Any = page.evaluate(TRANSITIONS)
+            self.assertEqual(len(found), 10)
+            for name, start, middle, end in found:
+                with self.subTest(name):
+                    self.assertEqual(start, [255, 0, 0])
+                    self.assertEqual(end, [0, 0, 255])
+                    self.assertNotIn(middle, ([255, 0, 0], [0, 0, 255]))
 
 
 class RiveTests(unittest.TestCase):
