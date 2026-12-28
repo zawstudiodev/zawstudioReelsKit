@@ -30,6 +30,22 @@ const steps = ['en', 'pl'].flatMap((lang) =>
 );
 createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: (t) => steps.forEach((step) => step(t)) }] });
 """
+PATHS = """async () => {
+  const { draw, morph } = await import('/@reelskit/motion.js');
+  document.body.innerHTML = '<svg><path id="a" d="M0 0H90V90H0Z M30 30H60V60H30Z"/>'
+    + '<path id="b" d="M45 0L90 90H0Z M45 40L60 70H30Z"/></svg>';
+  const [a, b] = ['a', 'b'].map((id) => document.getElementById(id));
+  const from = a.getAttribute('d');
+  const to = b.getAttribute('d');
+  const ends = [morph(from, to, 0) === from, morph(from, to, 1) === to];
+  const parts = morph(from, to, 0.5).match(/M/g).length;
+  draw(a, 0);
+  const hidden = a.style.strokeOpacity;
+  draw(a, 1);
+
+
+  return { ends, parts, hidden, shown: a.style.strokeOpacity };
+}"""
 
 
 class HelperTests(LiveTestCase):
@@ -79,6 +95,10 @@ class HelperTests(LiveTestCase):
         output = self.reels("frames", "work/projects/demo", "--at", "1")
         self.assertIn("source", output)
         self.assertIn("[WARN]", output)
+
+    def test_paths_draw_and_morph(self) -> None:
+        result = self.open_film(EFFECTS).evaluate(PATHS)
+        self.assertEqual(result, {"ends": [True, True], "parts": 2, "hidden": "0", "shown": ""})
 
 
 class CatalogueTests(LiveTestCase):

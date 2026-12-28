@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">
+  <path id="outline" fill-rule="evenodd" d="M540 420 L820 920 L260 920 Z M540 600 L660 830 L420 830 Z" />
+  <path id="icon" d="M460 1000 L640 1090 L460 1180 Z M640 1090 L640 1090 L640 1090 Z" />
+  <path id="pause" display="none" d="M460 1000 L510 1000 L510 1180 L460 1180 Z M570 1000 L620 1000 L620 1180 L570 1180 Z" />
+  <path id="path" d="M260 1205 C 400 1170 680 1235 820 1205" />
+  <circle id="dot" r="22" />
+</svg>

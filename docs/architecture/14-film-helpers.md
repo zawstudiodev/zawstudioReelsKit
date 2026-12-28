@@ -86,6 +86,22 @@ Grain costs a lot of bitrate. A 4 second dark gradient at 1080 × 1920, 30 fps a
 
 Check the size limit of the platform before a long film with grain.
 
+## SVG paths
+
+```js
+import { along, draw, morph, svgFile } from 'motion';
+
+const logo = svgFile(root, 'logo.svg');
+const update = (t) => {
+  if (!logo.node.firstChild) return;
+  draw(logo.find('outline'), t);
+  morph(logo.find('play'), logo.find('pause'), t - 1);
+  along(logo.find('line'), logo.find('dot'), t - 2);
+};
+```
+
+`draw(node, p, { start, end })` draws the stroke of a shape, or of all shapes inside a node. `morph(from, to, p)` takes path elements or the texts of their `d`, and returns the exact shapes at `0` and `1`. Both shapes need the same number of parts, so holes stay holes. `along(path, node, p, { rotate })` moves an element along a path. `svgFile` loads a file of the project without its scripts, and `find(id)` returns one of its elements. See the [logo example](../../examples/logo-draw/).
+
 ## Render cost
 
 Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A frame with motion blur takes several samples. Compare the values with each other, another computer gives other numbers.
