@@ -8,7 +8,7 @@ from reelskit.delivery.profiles import VERTICAL, Ratio, ratio_of
 from reelskit.delivery.settings import own_ratio, read_json
 from reelskit.motion import access
 from reelskit.motion.network import address_problems
-from reelskit.project import params, theme
+from reelskit.project import language, params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
 from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MIN_DURATION_S
@@ -81,7 +81,10 @@ def load_spec(path: Path, ratio: Ratio | None = None, given: params.Given = para
     if broken := [f"{path.name}: {rule}" for rule, met in rules.items() if not met]:
         raise SpecError(broken)
     shape = ratio or own_ratio(read_json(path.with_name("reel.json")))
-    return replace(spec, width=shape.width, height=shape.height, params=chosen.values)
+    values = language.texts(path.parent, chosen.values)
+    if codes := language.current():
+        values.setdefault("language", codes[0])
+    return replace(spec, width=shape.width, height=shape.height, params=values)
 
 
 def problems(spec: MotionSpec, root: Path) -> list[str]:

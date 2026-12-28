@@ -58,7 +58,7 @@ from reelskit.film.tracks import voice_over_music
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
-from reelskit.project import workspace
+from reelskit.project import language, workspace
 from reelskit.project.config import film_length, length_notes, target_notes
 from reelskit.project.loudness_target import after_volume, loudness_target, with_target
 from reelskit.project.params import Chosen, Given
@@ -323,6 +323,7 @@ def _output(args: argparse.Namespace, chosen: Chosen) -> Path:
     project: Path = args.project_dir
     folder = results_place(project) if args.out else claim_results(project)
     name = params.named(ratio.named(project, project_name(project), ratio.chosen(args)), chosen)
+    name = ".".join([name, *language.current()])
     full: Path = folder / f"{name}.mp4"
     if not _is_preview(args):
         return args.out or full
@@ -436,6 +437,15 @@ def _open_film(film: Path) -> None:
 
 @console.progress()
 def run(args: argparse.Namespace) -> int:
+    """Render the film of a project in the chosen languages."""
+    first, second = getattr(args, "language", None), getattr(args, "second_language", None)
+    if second and not first:
+        raise ValueError("--second-language needs --language for the first one")
+    with language.chosen(first, second):
+        return _run(args)
+
+
+def _run(args: argparse.Namespace) -> int:
     """Render the film of a project and check it. The exit code is 1 when a check fails."""
     project: Path = args.project_dir
     path = film_file(args)
@@ -671,6 +681,8 @@ def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
     add_settings(render, (auto_quality.AUTO,))
+    render.add_argument("--language", metavar="CODE", help="use data/texts.CODE.json and data/captions.CODE.json")
+    render.add_argument("--second-language", metavar="CODE", help="show the texts of this language under the first")
     render.add_argument("--codec", choices=CODECS, help="video format (default: codec in reel.json, or h264)")
     render.add_argument("--out", type=Path, help="output MP4 file, or with --transparent .mov, .webm or a folder")
     render.add_argument(

@@ -33,6 +33,7 @@ flowchart LR
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
+| `reels render <project> --language en` | render | renders one language of a film, see [below](#several-languages) |
 | `reels describe <project>` | deliver | adds audio description to a finished film, see [below](#audio-description) |
 | `reels import figma <link>` | create | imports a frame as an animated film, see [below](#design-from-figma) |
 | `reels spell <project>` | review | finds spelling and typing mistakes and changes nothing, see [below](#checking-spelling) |
@@ -2757,6 +2758,20 @@ A blind viewer does not know what the screen shows. `reels describe work/project
 `at` is a second of the film and `file` is your recording of the sentence, from the folder of the project. The kit has no local voice-over, so it cannot read the text for you. `reels describe work/projects/my-film` then writes `out/<name>.described.mp4` beside the film, with the film lowered by 12 dB under each description, and `out/<name>.described.txt` with all sentences and their times for the post. The normal film stays as it is.
 
 Speech is taken from the `voice` of `film.json`, from the speech captions in `data/captions.json` and from `--speech <file>`, a recording of the voice that starts with the film. When there is none of these, add `--no-speech` if nobody speaks, or the command stops. A description that would cover speech, lasts longer than its pause or overlaps the one before is left out with a warning, and the command returns 1.
+
+## Several languages
+
+One project can give a film in each language. Keep the texts in `data/texts.<language>.json`, one key for each text:
+
+```json
+{"headline": "Fresh bread every morning", "price": "Only {amount} zł"}
+```
+
+Write `{headline}` in the scene texts of `film.json`. An animated film reads `film.params.headline` in its page. `{amount}` inside a text is a [parameter](#parameters) of the film. Captions of a text film go to `data/captions.<language>.json` beside the file that `captions` names. An animated film gets `film.params.language` and loads its own file.
+
+`reels render work/projects/my-film --language en` writes `out/<name>.en.mp4`. Without `--language` the films use `language` from `reel.json`. `reels check work/projects/my-film --language all` checks each language on its own: a missing translation or captions file is a `[FAIL]` with its name, and the text sizes and margins are checked with the texts of that language. Use `--deep` for the text of an animated film.
+
+`--second-language pl` puts each text of the second language on the next line, so give the texts room for two lines and use `white-space: pre-line` in a page. Captions stay in the first language.
 
 ## Watching on a phone
 

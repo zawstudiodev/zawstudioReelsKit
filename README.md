@@ -178,6 +178,7 @@ reels render examples/animated-film
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
 | `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
 | `reels share-local PROJECT --lan` | shows the newest film on a phone in the same network |
+| `reels render <project> --language en` | makes one film in several languages |
 | `reels describe <project>` | makes a second version of a film with audio description |
 | `reels import figma <link>` | turns a Figma frame, or a frame saved as SVG, into an animated film with layers |
 | `reels spell <project>` | finds spelling and typing mistakes in texts, captions and the post text |
