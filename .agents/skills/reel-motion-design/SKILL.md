@@ -28,7 +28,7 @@ Goal: a film where everything has weight, depth and a reason to move.
 2. Name one main movement per scene. Everything else supports it and is smaller.
 3. Write each scene as a **pure function of time**. Forbidden: `Date.now`, `Math.random`, `requestAnimationFrame` and CSS transitions.
    `@keyframes` and `element.animate()` are allowed, because `createFilm` moves them from the start of their scene. Use `random(seed)` for randomness and `wobble(t, seed)` for camera drift.
-4. Compose movement from ready helpers:
+4. Look in `reels blocks list` first and copy a scene that fits with `reels blocks add <name> <project>`. Compose the rest from ready helpers:
 
    | Helper | Use |
    |---|---|
