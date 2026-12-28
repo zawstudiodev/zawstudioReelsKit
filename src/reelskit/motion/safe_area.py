@@ -108,6 +108,17 @@ def moment_at(spec: MotionSpec, camera: Camera, second: float) -> Moment:
     return Moment(second, tuple(TextBox(**box) for box in answer["boxes"]), answer["unread"])
 
 
+def moments_until(spec: MotionSpec, camera: Camera, end: float) -> list[Moment]:
+    """Read the fully visible texts at short steps from the start to ``end``."""
+    script = SCRIPT.read_text(encoding="utf-8")
+    moments = []
+    for index in range(math.ceil(end / TEXT_STEP_S)):
+        time = round(index * TEXT_STEP_S, 3)
+        answer = camera.ask(time, script, FULL_OPACITY)
+        moments.append(Moment(time, tuple(TextBox(**box) for box in answer["boxes"]), answer["unread"]))
+    return moments
+
+
 def shown_texts(spec: MotionSpec, camera: Camera) -> list[ShownText]:
     """Read every text that is fully visible, with the longest time that it stays and its size at that time.
 

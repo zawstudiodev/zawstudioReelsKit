@@ -817,6 +817,22 @@ To accept one line, write `reels-allow` in a comment on it or on the line above,
 
 A render also freezes what it can: `Math.random()` starts from the same seed on every page, and `Date` shows 1 January 2026, 12:00 UTC. This makes values that a page draws once while it loads the same in every run. It does not help `Math.random()` inside `update(t)`, whose numbers depend on the order of the frames.
 
+## The first three seconds
+
+`reels hook <project>` reviews the start of the rendered film. Many people leave a reel in the first seconds, so look
+at it before you publish. The command measures:
+
+- when the first text comes and the size of the smallest one, from `film.json` and `captions.json`, or from the page of
+  an animated film. Text in a canvas, an iframe or a picture is not measured, and the command says so.
+- the large picture changes, such as cuts, and the share of the time that the picture moves. A new word on the same
+  background is not a large change,
+- whether the picture stands still, or is one flat color, in the first second,
+- the time of the first sound.
+
+It saves `out/hook.png`, one picture with a frame every 0.25 s. Read it left to right and top to bottom. Each advice
+names the value that was measured. The command gives no score and no forecast of views, and it changes nothing. It
+reads the last render, so render again after a change. The limits are in `standards.py`.
+
 ## `data/film.json`
 
 | Field | Required | Rule |

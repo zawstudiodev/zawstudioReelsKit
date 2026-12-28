@@ -712,6 +712,11 @@ A new command needs no code for this, because every message that it prints with 
 | `lint.clean` | `the film page has no unsafe code` |
 | `text.too_small` | `film.json: scene 3: text of 24 px is too small to read on a phone, use at least 34 px` |
 | `text.reading_time` | `film.json: scene 3: 62 characters in 1.8 s, needs about 3.6 s` |
+| `hook.empty` | `hook: the first second is empty, it shows one flat color and no text` |
+| `hook.still` | `hook: the picture stands still in the first second, add movement or a cut` |
+| `hook.text` | `hook: the first text comes at 1.4 s, show it in the first second` |
+| `hook.small_text` | `hook: the smallest text of the start is 24 px, use at least 34 px` |
+| `hook.sound` | `hook: no sound in the first 3 s, start the music, voice or an effect earlier` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |

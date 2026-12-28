@@ -134,6 +134,7 @@ reels render examples/animated-film
 | `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
 | `reels lint <project>` | finds code in an animated film, such as `Math.random()`, that can give another picture in a render |
+| `reels hook <project>` | reviews the first 3 seconds of a rendered film: first text, cuts, movement and sound |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |
 | `reels config set <key> <value>` | checks and saves a default in `reels.toml`, such as `quality draft` |
