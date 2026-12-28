@@ -127,7 +127,6 @@ class KineticTests(unittest.TestCase):
                     self.assertGreater(width, 300)
                     self.assertLessEqual(width, 802)
 
-
     @unittest.skipUnless(PLAIN_FONT.is_file(), "needs a font without axes")
     def test_a_preset_is_refused_when_the_font_lacks_its_axis(self) -> None:
         with easing_curves.library_page() as page:

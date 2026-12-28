@@ -374,3 +374,8 @@ Content Credentials (C2PA) and other file types are not read.
 tool and model. The prompt is never in the credits or in the post text. It stays in `work/assets/manifest.json`, which
 git ignores, and nothing sends it anywhere. Your picture file itself can still carry its prompt inside.
 
+## Open fonts
+
+`reels fonts add "Inter"` downloads a family from the Google Fonts repository on GitHub into `work/assets/fonts/inter/`, with the license text in the same folder. The manifest entry of each file has the license, the address it came from and, for a font, its version. The command then says whether the font has every Polish letter and which other languages it covers. It needs the network once. After that the film works offline: name the file in `@font-face` of the page or in `font` of `film.json`. A family that is already in the folder is left as it is.
+
+`reels fonts check <project>` reads the texts of `data/*.json` (not `reel.json` and `motion.json`) and of the pages in `film/`, and lists each character that no font of the film has. It uses the `@font-face` files of the page, or the `font` of `film.json`. Use `--font FILE` to try another font. A system font or a `.woff2` file cannot be read.

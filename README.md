@@ -176,6 +176,8 @@ reels render examples/animated-film
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
+| `reels fonts add "Inter"` | downloads an open font with its license |
+| `reels fonts check <project>` | finds characters that the font of a film does not have |
 | `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
 | `reels share-local PROJECT --lan` | shows the newest film on a phone in the same network |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |

@@ -161,6 +161,21 @@ def save_manifest(root: Path, records: list[AssetRecord]) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def append(root: Path, entries: Sequence[AssetRecord]) -> list[AssetRecord]:
+    """Write entries of files that are already in place, each with a new id."""
+    records = load_manifest(root)
+    taken = {record.id for record in records}
+    listed = {_composed(record.path).casefold() for record in records}
+    added: list[AssetRecord] = []
+    for entry in entries:
+        if _composed(entry.path).casefold() in listed:
+            raise _refused(f"{entry.path} already has an entry")
+        added.append(replace(entry, id=_new_id(entry, taken)))
+        taken.add(added[-1].id)
+    save_manifest(root, [*records, *added])
+    return added
+
+
 def removable(root: Path, asset_id: str) -> tuple[AssetRecord, Path]:
     """Return the one entry with this id and its file, which must not lead out of the assets folder."""
     found = [record for record in load_manifest(root) if record.id == asset_id]
