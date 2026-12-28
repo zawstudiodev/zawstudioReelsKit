@@ -134,6 +134,25 @@ class KineticTests(unittest.TestCase):
             self.assertIn("has no 'wdth' axis", page.evaluate(REFUSE))
 
 
+TIMELINES = """async () => {
+  const { fromTimeline } = await import('/src/reelskit/motion/runtime/motion.js');
+  const calls = [];
+  const gsap = { pause: () => calls.push('pause'), totalTime: (t, quiet) => calls.push([t, quiet]) };
+  const anime = { pause: () => calls.push('pause'), seek: (ms) => calls.push(ms) };
+  fromTimeline(gsap, { at: 1 })(0.5);
+  fromTimeline(gsap, { at: 1 })(2.5);
+  fromTimeline(anime)(2.5);
+  return calls;
+}"""
+
+
+class TimelineTests(unittest.TestCase):
+    def test_a_timeline_is_paused_and_sought_to_the_film_time(self) -> None:
+        with easing_curves.library_page() as page:
+            found = page.evaluate(TIMELINES)
+            self.assertEqual(found, ["pause", [0, False], "pause", [1.5, False], "pause", 2500])
+
+
 class CameraTests(unittest.TestCase):
     def test_no_move_shows_a_border_and_the_fixed_text_stays(self) -> None:
         with easing_curves.library_page() as page:

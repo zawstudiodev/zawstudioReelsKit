@@ -1,0 +1,4 @@
+body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #14121f; color: #fff; font-family: sans-serif; }
+.scene { position: absolute; inset: 0; }
+h1 { position: absolute; left: 140px; top: 600px; width: 800px; margin: 0; font-size: 88px; text-align: center; }
+.rule { position: absolute; left: 240px; top: 860px; width: 600px; height: 16px; background: #ffd400; }

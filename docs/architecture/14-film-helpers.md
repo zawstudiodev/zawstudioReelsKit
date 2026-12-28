@@ -219,3 +219,19 @@ scene.update = (_, t) => title(t);
 - Text in a joined script is split by word, so `weightWave` then moves whole words.
 
 ![The six presets at three moments, with Roboto Flex](../assets/kinetic.png)
+
+## GSAP and anime.js
+
+A timeline of another library runs on the clock, so a film cannot play it. `fromTimeline(timeline, { at })` pauses it and returns a function that moves it to the time of the film.
+
+```js
+const timeline = gsap.timeline({ paused: true });
+timeline.from(letters, { yPercent: 120, stagger: 0.05 });
+scene.update = fromTimeline(timeline);
+```
+
+- It takes a GSAP timeline and an anime.js timeline with the default time unit, milliseconds (checked with GSAP 3.15.1 and anime.js 5.1.0).
+- Put every tween into the timeline. A tween outside it runs on its own clock and gives wrong frames.
+- The kit does not contain either library. Copy its files to `film/vendor/` of the project. `reels lint` does not read `vendor` folders.
+- anime.js has the [MIT license](https://github.com/juliangarnier/anime/blob/master/LICENSE.md). GSAP has its own [standard license](https://gsap.com/community/standard-license/), free of charge but not open source.
+- See [gsap-film](../../examples/gsap-film/brief.md), with split text, and [anime-film](../../examples/anime-film/brief.md).

@@ -8,6 +8,8 @@ Finished films to learn from. Run the commands from the main folder of the repos
 | [animated-film](animated-film/) | `motion` | five animated scenes cut to the beat, music written in Python and highlighted captions |
 | [logo-draw](logo-draw/) | `motion` | an SVG logo that draws itself, an icon that morphs and a dot that follows a line |
 | [audio-bars](audio-bars/) | `motion` | bars and a circle that move with the sound of the film |
+| [gsap-film](gsap-film/brief.md) | `motion` | a GSAP timeline with split text, GSAP is copied in by you |
+| [anime-film](anime-film/brief.md) | `motion` | an anime.js timeline, anime.js is copied in by you |
 
 ```sh
 reels render examples/text-film
