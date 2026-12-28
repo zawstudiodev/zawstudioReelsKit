@@ -54,6 +54,18 @@ const sales = chart(root, 'data/sales.csv', { type: 'bar', highlight: 'Q2', at: 
 
 `type` is `bar`, `line`, `ring` or `counter`. The path is relative to the page. The first line that is not a comment is the header, values use a dot and keep their number of decimal places, and every chart ends on the exact values of the file. `# source:` is shown in small text under the chart, and a file without it gives a `[WARN]`. Numbers follow `lang` of the option or of `<html>`: `1 509,8` for `pl`, `1,509.8` for `en`.
 
+## Surfaces
+
+```js
+import { glow, meshGradient, surface } from 'motion';
+
+const background = meshGradient(root, ['#10123a', '#2a1650', '#0b2b3c'], { seed: 3 });
+surface(card, 'glass');
+glow(title, '#2fb8ff');
+```
+
+`meshGradient` returns a function for `update`. It adds a little fixed noise, which keeps dark gradients free of color bands after H.264 encoding. `surface(node, 'glass', { tint })` blurs what is behind the box, and `glow(node, color, { radius, strength })` lights a text, a box or an SVG shape. Without colors they take those of the brand theme. `cheap: true` draws `surface` without blur and `meshGradient` without noise, for drafts.
+
 ## Render cost
 
 Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A frame with motion blur takes several samples. Compare the values with each other, another computer gives other numbers.
@@ -62,3 +74,7 @@ Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A fra
 |---|---|
 | background and one text | 38 |
 | 500 confetti or 500 snow particles | 38 to 40 |
+| mesh gradient, `cheap: true` | 41 |
+| mesh gradient | 51 |
+| glass over a cheap mesh gradient, `cheap: true` or not | 38 to 40 |
+| glow | 39 |

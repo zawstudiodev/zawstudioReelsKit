@@ -51,6 +51,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `device(parent, { type, screen })` | a phone, tablet, laptop or browser around a screenshot, a clip or an element |
    | `particles(parent, { preset })` | confetti, sparks, dust or snow behind the text |
    | `chart(parent, 'data/x.csv', { type })` | bars, a line, a ring or a counter from a CSV file with its source. Never invent the numbers |
+   | `surface(node, 'glass')`, `meshGradient(parent, colors)`, `glow(node, color)` | modern backgrounds and light |
 
    `docs/architecture/14-film-helpers.md` shows the options of each.
 

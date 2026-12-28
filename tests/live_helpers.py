@@ -7,12 +7,15 @@ from reelskit.motion.spec import MotionSpec
 from reelskit.project import blocks
 
 PAGE = "work/projects/demo/film/index.html"
-EFFECTS = """import { createFilm, device, el, particles } from 'motion';
+EFFECTS = """import { createFilm, device, el, glow, meshGradient, particles, surface } from 'motion';
 const stage = document.getElementById('stage');
 const root = el(stage, 'section.scene');
 const card = el(root, 'div', 'Sample');
 card.style.cssText = 'position:absolute;left:150px;top:500px;width:600px;height:400px;font-size:90px;color:#fff';
+surface(card, 'glass');
+glow(card, '#2fb8ff');
 const steps = [
+  meshGradient(root, ['#10123a', '#2a1650'], { seed: 3 }),
   particles(root, { preset: 'confetti', count: 80 }),
   particles(root, { preset: 'snow', count: 80 }),
   device(root, { type: 'browser', screen: el(root, 'div', 'Sample'), url: 'example.com', width: 600 }),
