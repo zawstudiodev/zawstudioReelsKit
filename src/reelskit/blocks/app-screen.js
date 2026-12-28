@@ -3,6 +3,7 @@ import { block, rise, words } from './base.js';
 
 function sampleScreen() {
   const page = document.createElement('div');
+  page.dataset.decor = '';
   page.style.cssText = 'min-height: 100%; padding: 56px 20px 20px; background: #f4f5f7; color: #14120f';
   for (const text of ['Sample app', 'Today', 'Your orders', 'Messages', 'Reports', 'Settings', 'Invoices', 'Calendar', 'Files', 'Team', 'Profile', 'Help']) {
     const row = el(page, 'div');

@@ -135,11 +135,14 @@ class CatalogueTests(LiveTestCase):
             path = project / "data" / name
             content = json.loads(path.read_text(encoding="utf-8")) | {key: seconds}
             path.write_text(json.dumps(content), encoding="utf-8")
-        self.assertIn("safe area", self.reels("check", project, "--deep"))
+        output = self.reels("check", project, "--deep")
+        self.assertIn("safe area", output)
+        self.assertNotIn("[WARN]", output)
 
     def test_first_second_of_every_template_renders(self) -> None:
         for template in templates.built_in():
             with self.subTest(template.name):
                 self.reels("init", template.name, "--template", template.name)
                 project = Path("work/projects") / template.name
+                self.assertNotIn("[WARN]", self.reels("check", project, "--deep"))
                 self.reels("render", project, "--from", "0", "--to", "1", "--quality", "draft", "--size", "720p")
