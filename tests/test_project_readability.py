@@ -54,6 +54,24 @@ class ReadabilityTests(unittest.TestCase):
         self.assertAlmostEqual(texts[0].shown_s or 0, 2)
         self.assertAlmostEqual(texts[1].shown_s or 0, 1, delta=TEXT_STEP_S)
 
+    def test_counting_number_is_read_only_where_it_stops(self) -> None:
+        def page(time: float) -> list[tuple[str, str, bool]]:
+            value = min(int(time * 2000), 1250)
+            return [("counter", f"{value:,}+", False), ("price", f"{min(int(time * 10), 9)} zł of 9", False)]
+
+        spec = MotionSpec(page="film/index.html", duration=2)
+        texts = safe_area.shown_texts(spec, cast(Any, Camera(page)))
+        self.assertEqual(sorted(text.text.split(" at ")[0] for text in texts), ["1,250+", "9 zł of 9"])
+        self.assertEqual(readability.problems(texts, (1080, 1920)), [])
+
+    def test_number_that_never_stops_is_reported(self) -> None:
+        def page(time: float) -> list[tuple[str, str, bool]]:
+            return [("clock", f"{round(time * 1000):06} ms", False)]
+
+        spec = MotionSpec(page="film/index.html", duration=2)
+        found = readability.problems(safe_area.shown_texts(spec, cast(Any, Camera(page))), (1080, 1920))
+        self.assertEqual(len(found), 1, found)
+
 
 if __name__ == "__main__":
     unittest.main()

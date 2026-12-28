@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from operator import attrgetter
@@ -26,6 +27,7 @@ MAX_MESSAGES = 10
 MAX_QUOTE = 40
 WINDOW = round(OUTSIDE_LIMIT_S / OUTSIDE_STEP_S)
 SCRIPT = Path(__file__).with_name("text_boxes.js")
+_NUMBER = re.compile(r"\d(?:[\d.,\s]*\d)?")
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +127,8 @@ def shown_texts(spec: MotionSpec, camera: Camera) -> list[ShownText]:
     """Read every text that is fully visible, with the longest time that it stays and its size at that time.
 
     A text that grows, as one that is typed letter by letter, counts as one text for the whole time.
-    Marks of fine print, ``data-fine-print``, leave a text out.
+    Of a number that counts, only the value where it stops is read. Marks of fine print, ``data-fine-print``,
+    leave a text out.
     """
     script = SCRIPT.read_text(encoding="utf-8")
     running: dict[str, tuple[str, int, float, float]] = {}
@@ -143,8 +146,11 @@ def shown_texts(spec: MotionSpec, camera: Camera) -> list[ShownText]:
         for element in [name for name, item in running.items() if name not in now]:
             keep(element)
         for element, box in now.items():
-            if element in running and not box.text.startswith(running[element][0]):
-                keep(element)
+            if element in running and not box.text.startswith(old := running[element][0]):
+                if _NUMBER.sub("0", box.text) == _NUMBER.sub("0", old):
+                    del running[element]
+                else:
+                    keep(element)
             _, steps, size, since = running.get(element, ("", 0, 0.0, time))
             running[element] = (box.text, steps + 1, max(size, box.size), since)
     for element in list(running):
