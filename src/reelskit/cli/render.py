@@ -149,6 +149,8 @@ def _logged(
         details["ratio"] = settings.ratio.name
     if args.chosen.changed:
         details["with_values"] = True
+    if getattr(args, "transparent", False):
+        details["transparent"] = True
     if span is not None:
         details |= {"preview": True, "from": span.start, "to": span.start + span.duration}
     console.provide(engine=provider, preview=span and {"from_s": details["from"], "to_s": details["to"]})

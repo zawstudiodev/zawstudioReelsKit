@@ -229,6 +229,7 @@ class RenderTests(OverviewTestCase):
         self.log("render_finished", 1)
         self.log("render_finished", 2, preview=True)
         self.log("render_finished", 2.5, with_values=True)
+        self.log("render_failed", 2.7, transparent=True)
         self.log("render_failed", 3, reason="stopped by the user")
         self.log("render_started", 4)
         self.assertEqual(self.rendered(), ("finished", 1, False))
