@@ -13,6 +13,7 @@ export { countdown } from './countdown.js';
 export * from './cues.js';
 export * from './easing.js';
 export * from './film.js';
+export { fontAxes, maskUp, rollingLines, slam, stretch, variableFont, weightWave, wordSwap } from './kinetic.js';
 export { textDirection } from './scripts.js';
 export * from './timeline.js';
 
@@ -106,12 +107,20 @@ export function split(node, { by, lang } = {}) {
   return found;
 }
 
-export function fit(node, width) {
-  node.style.fontSize = '100px';
-  node.style.fontSize = `${(100 * width) / node.offsetWidth}px`;
+function atWidest(node) {
+  const before = node.style.fontVariationSettings;
+  if (node.dataset.widest) node.style.fontVariationSettings = node.dataset.widest;
+  return () => (node.style.fontVariationSettings = before);
 }
 
-export function shrinkToFit(node, { min = 40 } = {}) {
+export function fit(node, width) {
+  const restore = atWidest(node);
+  node.style.fontSize = '100px';
+  node.style.fontSize = `${(100 * width) / node.offsetWidth}px`;
+  restore();
+}
+
+function shrink(node, min) {
   if (!node.clientWidth) throw new Error('shrinkToFit(): the element must be shown and have a width, use a block');
   if (!Number.isInteger(min) || min < 1) throw new Error(`shrinkToFit(): min must be a whole number of px, not ${min}`);
   const fits = () => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1;
@@ -125,6 +134,15 @@ export function shrinkToFit(node, { min = 40 } = {}) {
     }
     node.style.fontSize = `${size}px`;
   } while (!fits());
+}
+
+export function shrinkToFit(node, { min = 40 } = {}) {
+  const restore = atWidest(node);
+  try {
+    shrink(node, min);
+  } finally {
+    restore();
+  }
 }
 
 export function pose(node, { x = 0, y = 0, z = 0, s = 1, sx = 1, sy = 1, rx = 0, ry = 0, rz = 0, skew = 0, o, blur }) {

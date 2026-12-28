@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import unittest
+from pathlib import Path
 from typing import Any
 
 from support import ROOT
@@ -55,6 +57,82 @@ MOVE = """async (name) => {
   }
   return { bare, moved: sky.style.transform, still: before.x === title.getBoundingClientRect().x };
 }"""
+
+
+AXES = """async () => {
+  const { fontAxes } = await import('/src/reelskit/motion/runtime/motion.js');
+  const data = new DataView(new ArrayBuffer(12 + 16 + 16 + 20));
+  data.setUint32(0, 0x00010000);
+  data.setUint16(4, 1);
+  data.setUint32(12, 0x66766172);
+  data.setUint32(20, 28);
+  data.setUint16(32, 16);
+  data.setUint16(36, 1);
+  data.setUint16(38, 20);
+  data.setUint32(44, 0x77676874);
+  [100, 400, 900].forEach((value, i) => data.setInt32(48 + i * 4, value * 65536));
+  return fontAxes(data.buffer);
+}"""
+
+KINETIC = """async () => {
+  const kit = await import('/src/reelskit/motion/runtime/motion.js');
+  const font = kit.variableFont('test-font.ttf');
+  await font.ready;
+  document.body.innerHTML = '';
+  const div = () => document.body.appendChild(document.createElement('div'));
+  const line = () => Object.assign(div(), { textContent: 'Zażółć gęś' });
+  const made = {
+    weightWave: kit.weightWave(line(), font, { width: 800 }),
+    stretch: kit.stretch(line(), font, { width: 800 }),
+    slam: kit.slam(line(), font, { width: 800 }),
+    rollingLines: kit.rollingLines(line(), font, { width: 800 }),
+    maskUp: kit.maskUp(line(), font, { width: 800 }),
+    wordSwap: kit.wordSwap(line(), font, ['żółw', 'gęś'], { width: 800 }),
+  };
+  await new Promise((done) => setTimeout(done, 300));
+  const nodes = [...document.body.children].filter((node) => node.tagName === 'DIV');
+  const widest = Object.fromEntries(Object.keys(made).map((name) => [name, 0]));
+  Object.values(made).forEach((seek, i) => {
+    for (let t = 0; t <= 4; t += 0.05) {
+      seek(t);
+      const name = Object.keys(made)[i];
+      widest[name] = Math.max(widest[name], nodes[i].getBoundingClientRect().width);
+    }
+  });
+  return { widest };
+}"""
+REFUSE = """async () => {
+  const kit = await import('/src/reelskit/motion/runtime/motion.js');
+  const { loaded } = await import('/src/reelskit/motion/runtime/loading.js');
+  const line = document.body.appendChild(document.createElement('div'));
+  kit.stretch(line, kit.variableFont('test-font.ttf'));
+  return loaded().then(() => '', (error) => error.message);
+}"""
+PLAIN_FONT = Path("C:/Windows/Fonts/arial.ttf")
+VARIABLE_FONT = Path(os.environ.get("REELS_TEST_VARIABLE_FONT", "C:/Windows/Fonts/bahnschrift.ttf"))
+
+
+class KineticTests(unittest.TestCase):
+    def test_the_axes_of_a_font_are_read_from_its_file(self) -> None:
+        with easing_curves.library_page() as page:
+            self.assertEqual(page.evaluate(AXES), {"wght": {"min": 100, "start": 400, "max": 900}})
+
+    @unittest.skipUnless(VARIABLE_FONT.is_file(), "needs a variable font with wght and wdth")
+    def test_no_preset_grows_past_its_width(self) -> None:
+        with easing_curves.library_page() as page:
+            page.route("**/test-font.ttf", lambda route: route.fulfill(body=VARIABLE_FONT.read_bytes()))
+            found: Any = page.evaluate(KINETIC)
+            for name, width in found["widest"].items():
+                with self.subTest(name):
+                    self.assertGreater(width, 300)
+                    self.assertLessEqual(width, 802)
+
+
+    @unittest.skipUnless(PLAIN_FONT.is_file(), "needs a font without axes")
+    def test_a_preset_is_refused_when_the_font_lacks_its_axis(self) -> None:
+        with easing_curves.library_page() as page:
+            page.route("**/test-font.ttf", lambda route: route.fulfill(body=PLAIN_FONT.read_bytes()))
+            self.assertIn("has no 'wdth' axis", page.evaluate(REFUSE))
 
 
 class CameraTests(unittest.TestCase):

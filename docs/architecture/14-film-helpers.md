@@ -193,3 +193,29 @@ scene.update = (_, t) => move(t);
 - `pushIn`, `pullBack`, `whipPan` and `orbit` make ready keys. They take `at`, `duration` and the size of the move.
 - The first layer is enlarged by a constant amount, so its borders never show. Set `cover: true` on another layer that fills the frame, or `cover: false` on the first one.
 - Keep captions, the logo and other fixed text outside the layers, inside the safe area. The camera refuses a layer that holds `.caption`, `.logo` or `[data-fixed]`.
+
+## Kinetic type
+
+Six presets animate a line of text with a variable font. The font is a `.ttf` or `.otf` file of the project. `variableFont(file)` loads it and reads its axes, and a preset that needs a missing axis stops the film with the list of the axes the font has.
+
+```js
+const flex = variableFont('assets/RobotoFlex.ttf');
+const title = slam(node, flex, { at: 0.4, width: 800 });
+scene.update = (_, t) => title(t);
+```
+
+| Preset | What it does | Needs |
+|---|---|---|
+| `weightWave(node, font, { at, period, spread })` | the weight runs through the letters | `wght` |
+| `stretch(node, font, { at, duration, from, to })` | the line grows from narrow to wide | `wdth` |
+| `slam(node, font, { at, from, slant })` | the line lands large and heavy, then settles | `wght`, and `slnt` with `slant: true` |
+| `rollingLines(node, font, { at, hold, duration })` | lines enter, turn once and leave | nothing |
+| `maskUp(node, font, { at, stagger, duration })` | lines rise out of a mask | nothing |
+| `wordSwap(node, font, words, { at, hold, duration })` | one word replaces another in place | nothing |
+
+- Each preset returns a function that takes the time. Put each line of `rollingLines` and `maskUp` on its own row of the element text.
+- `width` sizes the text to that many px in its widest state, so it stays in the safe area during the whole animation.
+- `fit()` and `shrinkToFit()` measure the widest state of a node that a preset has prepared.
+- Text in a joined script is split by word, so `weightWave` then moves whole words.
+
+![The six presets at three moments, with Roboto Flex](../assets/kinetic.png)
