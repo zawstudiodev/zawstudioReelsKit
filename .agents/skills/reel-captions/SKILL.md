@@ -35,6 +35,8 @@ Text first, timing second. Captions are only as good as the text behind them.
    out `style` and write CSS for `.caption`, `.word` and `.word.spoken`. In a text film add `captions` with the path of the file
    to `film.json`. It shows whole captions without a highlight. When `reels check` names a caption that is too wide, put a line
    break in its text.
+   To highlight a key word write `*word*`, to add a picture write `:fire:` and put `emoji/fire.png` next to the page.
+   `reels captions work/projects/<slug> --suggest-keywords` proposes numbers and names. Ask before you mark them.
 8. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
 9. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
 

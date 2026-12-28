@@ -47,7 +47,8 @@ def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
     style = spec.captions
     if style is None:
         return spec
-    shown = tuple(_scene(style, caption) for caption in captions.load(root / style.file))
+    items = map(captions.unmarked, captions.load(root / style.file))
+    shown = tuple(_scene(style, caption) for caption in items)
     return replace(spec, scenes=spec.scenes + shown, captions=None)
 
 
@@ -128,7 +129,7 @@ def _load(file: str, root: Path) -> tuple[list[captions.Caption], list[str]]:
         advice = "give the path to a captions.json, `reels captions` makes it from an SRT, WebVTT or ASS file"
         return [], [f"missing captions file: {file} ({advice})"]
     try:
-        items = captions.load(path)
+        items = list(map(captions.unmarked, captions.load(path)))
     except SpecError as error:
         return [], error.problems
     return items, [] if items else [f"{path.name}: the file has no captions"]

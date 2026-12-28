@@ -601,10 +601,17 @@ WRONG_CAPTION_OPTIONS = {
     "{ style: 'toString' }": "captions(): there is no style 'toString', use minimal, karaoke, pop, box, typewriter",
     "{ style: 'pop', accent: 'FF3B30' }": "captions(): accent must be a color of CSS such as '#FF3B30', not FF3B30",
     "{ accent: 16 }": "captions(): accent must be a color of CSS such as '#FF3B30', not 16",
-    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent",
+    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent, emoji",
     "'pop'": "captions(): the options must be an object such as { style: 'pop' }, not pop",
     "null": "captions(): the options must be an object such as { style: 'pop' }, not null",
 }
+MARKED_CAPTION = """(() => {
+  const words = ['*Twoją', 'swoją*', ':fire:', 'moją'].map((text, i) => ({ text, start: i * 0.4 }));
+  const stage = el(document.body, 'div');
+  captions(stage, [{ start: 0, end: 2, text: '*Twoją swoją* :fire: moją', words }]);
+  captions(stage, [{ start: 0, end: 2, text: 'Now *free*, :star: here' }], { style: 'pop', emoji: 'icons' });
+  return [...stage.querySelectorAll('p')].map((node) => node.innerHTML);
+})()"""
 TYPED_CAPTIONS = ((54, "TERAZ TAŃSZA DOSTAWA DO TWOJEGO DOMU"), (64, "teraz żółw Łódź Twojego Wóz film Każdy WAWA"))
 TYPED_WORDS = """(() => {
   document.body.innerHTML = '<div id="stage" style="position: absolute; width: 1080px; height: 1920px"></div>';
@@ -2743,6 +2750,17 @@ class MotionFilmTests(LiveTestCase):
                 places = easing_curves.evaluate(page, TYPED_WORDS.replace("SIZE", str(size)).replace("TEXT", text))
                 with self.subTest(text=text):
                     self.assertEqual(len(set(places)), 1, "a word moves or jumps to another line")
+
+    def test_marks_of_captions_become_classes_and_pictures(self) -> None:
+        with easing_curves.library_page() as page:
+            timed, spread = easing_curves.evaluate(page, MARKED_CAPTION)
+        self.assertEqual(re.findall(r'<span class="word key">(.*?)</span>', timed), ["Twoją", "swoją"])
+        self.assertIn('<img class="emoji emoji-fire" alt="" src="emoji/fire.png"', timed)
+        self.assertIn('<span class="word key">free,</span> <img class="emoji emoji-star"', spread)
+        self.assertIn('src="icons/star.png"', spread)
+        for html in (timed, spread):
+            self.assertNotIn("*", html)
+            self.assertNotIn(":fire:", html)
 
     def test_captions_without_a_style_look_as_before(self) -> None:
         with easing_curves.library_page() as page:

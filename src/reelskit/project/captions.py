@@ -6,13 +6,14 @@ import json
 import math
 import re
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from reelskit.film.font import FontError, describe, load_font
 from reelskit.project.backup import write_file
+from reelskit.project.caption_marks import plain, plain_words
 from reelskit.schema import build, read_object
 from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
 
@@ -64,6 +65,16 @@ class Caption:
 @dataclass(frozen=True, slots=True)
 class CaptionFile:
     captions: tuple[Caption, ...]
+
+
+def unmarked(caption: Caption) -> Caption:
+    """Return the caption as a viewer reads it, without the marks of key words and pictures."""
+    text = plain(caption.text)
+    found = plain_words(caption.text, [word.text for word in caption.words])
+    words = tuple(
+        replace(word, text=new) for word, new in zip(caption.words, found, strict=True) if new or not word.text
+    )
+    return caption if (text, words) == (caption.text, caption.words) else replace(caption, text=text, words=words)
 
 
 def clock(second: float) -> str:
@@ -150,7 +161,7 @@ def export(captions: list[Caption], *, webvtt: bool, duration: float | None = No
     last = math.inf if duration is None else math.floor(round(duration * 1000, 6))
     blocks = ["WEBVTT"] if webvtt else []
     separator = "." if webvtt else ","
-    for number, caption in enumerate(captions, 1):
+    for number, caption in enumerate(map(unmarked, captions), 1):
         start, end = round(caption.start * 1000), int(min(round(caption.end * 1000), last))
         if end <= start:
             raise ValueError(f"{_label(number, caption)}: too short after rounding to milliseconds")
@@ -175,7 +186,7 @@ def export_ass(captions: list[Caption], *, duration: float | None = None) -> str
         raise ValueError("the file has no captions")
     last = math.inf if duration is None else math.floor(round(duration * 100, 6))
     lines: list[str] = []
-    for number, caption in enumerate(captions, 1):
+    for number, caption in enumerate(map(unmarked, captions), 1):
         start, end = round(caption.start * 100), int(min(round(caption.end * 100), last))
         if end <= start:
             raise ValueError(f"{_label(number, caption)}: too short after rounding to centiseconds")
@@ -190,11 +201,12 @@ def transcript(captions: list[Caption]) -> str:
     """Write only the words, one caption on each line."""
     if not captions:
         raise ValueError("the file has no captions")
-    return "".join(f"{' '.join(caption.text.splitlines())}\n" for caption in captions)
+    return "".join(f"{' '.join(plain(caption.text).splitlines())}\n" for caption in captions)
 
 
 def _words_fit(caption: Caption) -> bool:
     """Tell if the words make up the text in their order. Only spaces and line breaks may stand between them."""
+    caption = unmarked(caption)
     rest = caption.text.lstrip()
     for word in caption.words:
         if not word.text or not rest.startswith(word.text):
@@ -206,7 +218,7 @@ def _words_fit(caption: Caption) -> bool:
 def text_problems(captions: list[Caption]) -> list[str]:
     problems: list[str] = []
     for number, caption in enumerate(captions, start=1):
-        if not caption.text.strip():
+        if not plain(caption.text).strip():
             problems.append(f"{_label(number, caption)}: has no text")
         elif not _words_fit(caption):
             problems.append(f"{_label(number, caption)}: words must hold every word of the text in the same order")
@@ -269,6 +281,7 @@ def reading_speed(captions: list[Caption]) -> int:
 
 def reading_problems(captions: list[Caption]) -> list[str]:
     """List captions that disappear before most people can read them."""
+    captions = list(map(unmarked, captions))
     limit = reading_speed(captions)
     problems: list[str] = []
     for first, last, phrase in _phrases(captions):
@@ -293,7 +306,7 @@ def font_problems(captions: list[Caption], root: Path, files: list[str]) -> list
             return [f"{file} {error}, so the characters of the captions were not checked"]
     missing: dict[str, str] = {}
     for number, caption in enumerate(captions, start=1):
-        first, *others = (font.missing(caption.text) for font in fonts)
+        first, *others = (font.missing(plain(caption.text)) for font in fonts)
         for char in first:
             if all(char in other for other in others):
                 missing.setdefault(char, _label(number, caption))

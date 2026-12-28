@@ -1865,7 +1865,27 @@ const show = captions(stage, file.captions, { style: 'pop', accent: '#FF3B30' })
   for example `captions(): there is no style 'neon', use minimal, karaoke, pop, box, typewriter`.
 - A text film draws whole captions with `color` and `box_color` of its [`captions`](#captions-of-a-text-film) and has no styles, because each of them except `minimal` changes with the words.
 
-The code is in `motion/runtime/caption-styles.js`. After a change of a style, draw the picture again with `python scripts/caption_styles.py`. A live test compares
+The code is in `motion/runtime/caption-styles.js`.
+
+### Key words and pictures
+
+Two marks in the `text` of a caption highlight a word and add a picture:
+
+| Mark | In an animated film |
+|---|---|
+| `*free*` or `*two words*` | each word gets the class `key`; a style draws it in the accent color |
+| `:fire:` | the picture `emoji/fire.png` next to the page, as high as the letters |
+
+- The marks are never shown. SRT, WebVTT, ASS and text exports, the reading time and a text film use the text without them.
+- A star that stands next to a space or inside a word stays, as in `5*3` or `* note`. A `:name:` starts with a letter and stands apart from words,
+  so `10:30:00` stays.
+- Pictures are your own PNG files, so they look the same on every computer. The kit ships none. Keep their license in an
+  [asset manifest](09-store-assets.md). `captions(stage, list, { emoji: '../icons' })` reads them from another folder. A missing picture stops the film
+  with its name.
+- With `words` from a recording you only add the marks to `text`.
+
+`reels captions work/projects/launch --suggest-keywords` lists numbers, names in capitals and words with a capital inside a sentence. It changes
+nothing: you choose the words and put the stars in `data/captions.json`. After a change of a style, draw the picture again with `python scripts/caption_styles.py`. A live test compares
 the picture with the code.
 
 ### Shift, stretch and merge

@@ -7,7 +7,7 @@ from pathlib import Path
 from reelskit.cli import caption_edit, console, spoken_captions
 from reelskit.cli.arguments import Commands
 from reelskit.delivery.output import replacing
-from reelskit.project import caption_formats, captions
+from reelskit.project import caption_formats, caption_marks, captions
 from reelskit.project.config import caption_notes, film_length
 from reelskit.shell import quoted
 
@@ -79,6 +79,8 @@ def _captions(args: argparse.Namespace) -> int:
     if not data.is_dir():
         raise FileNotFoundError(f"no such project: {args.project_dir}")
     spoken_captions.refuse_wrong_options(args)
+    if args.suggest_keywords and (args.file or args.from_audio or args.export or caption_edit.requested(args)):
+        raise ValueError("--suggest-keywords reads saved captions, use it without a file or another option")
     target: Path = data / captions.FILE_NAME
     is_import = args.file is not None or args.from_audio is not None
     if not is_import and not target.is_file():
@@ -86,6 +88,8 @@ def _captions(args: argparse.Namespace) -> int:
         raise FileNotFoundError(f"no {target}, import an SRT, WebVTT or ASS file first: {command}")
     if caption_edit.requested(args):
         return caption_edit.run(args, target)
+    if args.suggest_keywords:
+        return _suggest_keywords(captions.load(target))
     read = _read(args, target)
     if read is None:
         return 1
@@ -102,6 +106,19 @@ def _captions(args: argparse.Namespace) -> int:
     return console.report(problems, f"{len(items)} captions have correct times")
 
 
+def _suggest_keywords(items: list[captions.Caption]) -> int:
+    """List words that a person can put between stars. The file stays as it is."""
+    found = caption_marks.keywords([item.text for item in items])
+    rows = [
+        (number, item.start, words) for number, (item, words) in enumerate(zip(items, found, strict=True), 1) if words
+    ]
+    lines = [f"caption {number} ({captions.clock(start)}): {', '.join(words)}" for number, start, words in rows]
+    advice = "Nothing was changed. To mark a word, write it as *word* in data/captions.json."
+    suggested = [{"caption": number, "start": start, "words": words} for number, start, words in rows]
+    console.show("\n".join([*lines, advice] if lines else ["No key words to suggest."]), keywords=suggested)
+    return 0
+
+
 def register(commands: Commands) -> None:
     command = commands.add_parser("captions", help="import, check or export captions, also from a recording")
     command.add_argument("project_dir", type=Path)
@@ -112,6 +129,9 @@ def register(commands: Commands) -> None:
         "--export", choices=("srt", "vtt", "ass", "txt"), help="save checked captions in the project out folder"
     )
     command.add_argument("--replace", action="store_true", help="overwrite other captions on import or export")
+    command.add_argument(
+        "--suggest-keywords", action="store_true", help="list words that could be marked as *key* words"
+    )
     spoken_captions.add_options(command)
     caption_edit.add_options(command)
     command.set_defaults(handler=_captions)
