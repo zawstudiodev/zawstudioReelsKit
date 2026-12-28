@@ -202,6 +202,14 @@ The clips are read with `ffprobe`. The pictures and videos of an animated film a
 The time between samples is constant, so blur looks equally smooth at every frame rate. `samples` in `motion.json` is used until you pass `--fps` or `--quality`.
 When the first and last sample of a frame are identical, nothing moves and the samples in between are not captured.
 
+### Automatic quality
+
+`reels render <project> --quality auto` chooses the CRF for this film instead of taking a fixed number. It first renders short samples without loss, a tenth of the film and at least one second, encodes them with several CRF values and compares each with its original by XPSNR. It then renders the whole film with the standard motion blur and the highest tried CRF that keeps the weakest sample at 40 dB or more. The values are 12 to 28, a higher one gives a smaller file.
+
+The command prints the chosen CRF, the measured value, the weakest frame of the samples with its time, and the extra time. Only the samples are measured, so a hard moment between them can be weaker. Heavy grain can stay below 40 dB even at CRF 12, because the bitrate limit of the size holds the file back; a warning says so. The extra time is often below half of the render time of an animated film, but a short text film renders so fast that the choice can take longer than the render.
+
+An ffmpeg without the `xpsnr` filter renders with `standard` quality and says so. `--quality auto` works only for the whole film in `reels render`, not in `reel.json`.
+
 ## Platform limits
 
 `platform` in `reel.json` names the place where the film goes. `all` stands for `instagram`, `tiktok` and `youtube` together, with the strictest

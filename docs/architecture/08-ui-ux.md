@@ -347,6 +347,11 @@ A new command needs no code for this, because every message that it prints with 
 | `results.match_form` | `--match a=nothing must be TITLE=PROJECT or LINK=PROJECT with a project in work/projects` |
 | `results.match_video` | `--match b=my-film names a video that is not in the file` |
 | `results.imported` | `imported 4 videos, 3 with a project` |
+| `quality.preview` | `--quality auto chooses for the whole film, remove --from and --to` |
+| `quality.unmeasured` | `this ffmpeg has no xpsnr filter, so the film is rendered with standard quality` |
+| `quality.chosen` | `quality auto: CRF 22, XPSNR 41.2 dB, weakest frame 37.0 dB at 6.4 s` |
+| `quality.below_target` | `quality auto: CRF 12, XPSNR 38.0 dB, weakest frame 36.0 dB at 6.3 s, below the target of 40 dB even at the highest quality` |
+| `quality.no_frames` | `ffmpeg measured no frame with xpsnr` |
 | `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |

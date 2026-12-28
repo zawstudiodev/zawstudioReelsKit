@@ -275,6 +275,11 @@ CATALOGUE = (
     ("results.match_form", r"^--match .+ with a project in work/projects$"),
     ("results.match_video", r"^--match .+ names a video that is not in the file$"),
     ("results.imported", r"^imported \d+ videos, \d+ with a project$"),
+    ("quality.preview", r"^--quality auto chooses for the whole film, remove --from and --to$"),
+    ("quality.unmeasured", r"^this ffmpeg has no xpsnr filter, so the film is rendered with standard quality$"),
+    ("quality.chosen", r"^quality auto: CRF \d+, XPSNR [\d.]+ dB, weakest frame [\d.]+ dB at [\d.]+ s$"),
+    ("quality.below_target", r"^quality auto: CRF .+, below the target of [\d.]+ dB even at the highest quality$"),
+    ("quality.no_frames", r"^ffmpeg measured no frame with xpsnr$"),
     ("setting.format", rf"^{_FILE}format must be one of: .+$"),
     ("setting.fps", rf"^{_FILE}fps must be (one of: [\w, ]+|greater than 0)$"),
     (
