@@ -1,10 +1,11 @@
 import json
+from pathlib import Path
 from typing import Any
 
 from live_support import LiveTestCase
 from reelskit.motion.server import serve
 from reelskit.motion.spec import MotionSpec
-from reelskit.project import blocks
+from reelskit.project import blocks, templates
 
 PAGE = "work/projects/demo/film/index.html"
 EFFECTS = """import { createFilm, device, el, glow, look, meshGradient, particles, surface } from 'motion';
@@ -135,3 +136,10 @@ class CatalogueTests(LiveTestCase):
             content = json.loads(path.read_text(encoding="utf-8")) | {key: seconds}
             path.write_text(json.dumps(content), encoding="utf-8")
         self.assertIn("safe area", self.reels("check", project, "--deep"))
+
+    def test_first_second_of_every_template_renders(self) -> None:
+        for template in templates.built_in():
+            with self.subTest(template.name):
+                self.reels("init", template.name, "--template", template.name)
+                project = Path("work/projects") / template.name
+                self.reels("render", project, "--from", "0", "--to", "1", "--quality", "draft", "--size", "720p")

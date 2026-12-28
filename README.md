@@ -127,6 +127,7 @@ reels render examples/animated-film
 | `reels search <text>` | finds a text in the captions of all your projects |
 | `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
 | `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
+| `reels init <name> --template quote` | starts from a template: `reels templates` lists them |
 | `reels list` | lists your projects with the last render, the last check and the size |
 | `reels status NAME approved` | records that a film is a draft, in review, approved or published |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |

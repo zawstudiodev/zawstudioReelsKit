@@ -18,6 +18,7 @@ flowchart LR
 | `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
 | `reels init --from-script script.md` | start | creates a text film with one scene per heading or paragraph, see [a film from a script](#a-film-from-a-script) |
 | `reels init --from-photos FOLDER` | start | creates a slideshow of the pictures of a folder, see [a slideshow from pictures](#a-slideshow-from-pictures) |
+| `reels init <slug> --template quote` / `reels templates` | start | starts from a [template](14-film-helpers.md#templates), built in or a folder of your own, and lists the built-in ones |
 | `reels check <folder>` | configuration | checks format, fps, length and margins, and `motion.json` and `film.json` when they exist; warns when there is no film file or one of the two is not used, and when a clip, fill image or logo of `film.json` [will be enlarged](13-render-settings.md#small-sources) |
 | `reels check --all` | configuration | checks every project in `work/projects`, one line for each with its first problem, and ends with `1` when one fails |
 | `reels check <folder> --deep` | configuration | also opens the page of an animated film in a browser and finds [text outside the safe area](13-render-settings.md#text-in-animated-films) |

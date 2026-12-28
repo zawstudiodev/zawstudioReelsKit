@@ -1,0 +1,9 @@
+{
+  "description": "invite people to an event with its date",
+  "blocks": [
+    "title",
+    "counter",
+    "list",
+    "ending"
+  ]
+}

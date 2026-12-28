@@ -1,0 +1,33 @@
+{
+  "scenes": [
+    {
+      "title": "opening",
+      "duration_s": 3,
+      "needs": [
+        "finished result"
+      ]
+    },
+    {
+      "title": "steps",
+      "duration_s": 5,
+      "needs": [
+        "hands at work"
+      ]
+    },
+    {
+      "title": "result",
+      "duration_s": 4,
+      "needs": [
+        "before photo",
+        "after photo"
+      ]
+    },
+    {
+      "title": "ending",
+      "duration_s": 3,
+      "needs": [
+        "logo"
+      ]
+    }
+  ]
+}

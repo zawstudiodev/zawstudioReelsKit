@@ -136,3 +136,9 @@ A scene of `data/storyboard.json` names what it needs:
 ```
 
 `reels shots <project>` compares the needs with the `tags` in `manifest.json` of `work/assets` and of `assets/` in the project, without a network. A need is `found` when one file has all its words, a `possible` match when one file shares a word, and `missing` otherwise. The missing ones go to `out/shooting-plan.md` (`--out` names another file), one line for each shot with its length and format.
+
+## Templates
+
+`reels templates` lists `product-launch`, `tutorial`, `quote`, `list`, `before-after` and `event`. `reels init <name> --template quote` creates a project with a brief, `data/storyboard.json`, scenes made of [ready blocks](#ready-blocks) and their sound effects, which renders at once. Every text starts with `Sample`: replace them all before you publish.
+
+A folder of your own works too: `reels init client --template path/to/studio-template`. It needs `film/index.html` and `data/motion.json`, and its `film/`, `data/`, `assets/` and `brief.md` are copied. The name of the new project replaces `slug`.

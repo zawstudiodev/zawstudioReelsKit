@@ -1,0 +1,31 @@
+{
+  "scenes": [
+    {
+      "title": "opening",
+      "duration_s": 3,
+      "needs": [
+        "product close-up",
+        "logo"
+      ]
+    },
+    {
+      "title": "the product",
+      "duration_s": 4,
+      "needs": [
+        "app screenshot"
+      ]
+    },
+    {
+      "title": "offer",
+      "duration_s": 3,
+      "needs": []
+    },
+    {
+      "title": "ending",
+      "duration_s": 3,
+      "needs": [
+        "logo"
+      ]
+    }
+  ]
+}
