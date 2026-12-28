@@ -178,11 +178,26 @@ function timedWords(node, { text, words: timed }, keys, folder) {
   return found;
 }
 
+const SPEAKER_COLORS = ['#FFD400', '#4CC9F0', '#80ED99', '#FF8FAB'];
+
+function speakerLooks(list, written = {}) {
+  const names = [...new Set(list.map(({ speaker }) => speaker).filter(Boolean))];
+  return new Map(names.map((name, i) => [name, { color: SPEAKER_COLORS[i % SPEAKER_COLORS.length], ...written[name] }]));
+}
+
+function markSpeaker(node, speaker, { color, side }) {
+  node.classList.add(`speaker-${speaker.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')}`);
+  node.style.color = color;
+  if (side) node.style.textAlign = side;
+}
+
 export function captions(parent, list, options = {}) {
   checkOptions(options);
   const folder = options.emoji ?? 'emoji';
+  const voices = speakerLooks(list, options.speakers);
   const blocks = list.map((caption) => {
     const node = el(parent, 'p.caption');
+    if (caption.speaker) markSpeaker(node, caption.speaker, voices.get(caption.speaker));
     const { text, keys } = readMarks(caption.text);
     const read = caption.words?.length ? timedWords : words;
     return { ...caption, node, words: read(node, { ...caption, text }, keys, folder) };

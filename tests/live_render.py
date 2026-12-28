@@ -601,7 +601,7 @@ WRONG_CAPTION_OPTIONS = {
     "{ style: 'toString' }": "captions(): there is no style 'toString', use minimal, karaoke, pop, box, typewriter",
     "{ style: 'pop', accent: 'FF3B30' }": "captions(): accent must be a color of CSS such as '#FF3B30', not FF3B30",
     "{ accent: 16 }": "captions(): accent must be a color of CSS such as '#FF3B30', not 16",
-    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent, emoji",
+    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent, emoji, speakers",
     "'pop'": "captions(): the options must be an object such as { style: 'pop' }, not pop",
     "null": "captions(): the options must be an object such as { style: 'pop' }, not null",
 }

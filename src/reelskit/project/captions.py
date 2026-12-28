@@ -5,8 +5,8 @@ import html
 import json
 import math
 import re
-from collections.abc import Iterator
-from dataclasses import asdict, dataclass, replace
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import asdict, dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -14,8 +14,8 @@ from typing import Any
 from reelskit.film.font import FontError, describe, load_font
 from reelskit.project.backup import write_file
 from reelskit.project.caption_marks import plain, plain_words
-from reelskit.schema import build, read_object
-from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS
+from reelskit.schema import SpecError, build, read_object
+from reelskit.standards import POLISH_READING_SPEED_CPS, READING_SPEED_CPS, SPEAKER_COLORS
 
 FILE_NAME = "captions.json"
 FALLBACK_ENCODING = "cp1250"
@@ -25,6 +25,9 @@ _ARROW = "-->"
 _TIME = r"(?:(\d+):)?([0-5]?\d):([0-5]?\d)[,.](\d{1,3})"
 _TIMES = re.compile(rf"\s*{_TIME}\s*{_ARROW}\s*{_TIME}(\s.*)?")
 _STYLE = re.compile(r"</?[a-zA-Z][^<>]*>|\{\\[^{}]*\}")
+_VOICE = re.compile(r"<v(?:\.[^\s<>]*)?[ \t]+([^<>]+)>")
+_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+SIDES = ("left", "right")
 _POLISH = re.compile("[ąćęłńóśźż]", re.IGNORECASE)
 _ASS_MARKUP = re.compile(r"[{}]|\\[Nnh]")
 _ASS_HEADER = """[Script Info]
@@ -60,11 +63,39 @@ class Caption:
     end: float
     text: str
     words: tuple[Word, ...] = ()
+    speaker: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Speaker:
+    """How the captions of one person look. ``side`` moves them to the left or the right."""
+
+    color: str | None = None
+    side: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class CaptionFile:
     captions: tuple[Caption, ...]
+    speakers: Mapping[str, Speaker] = field(default_factory=dict)
+
+
+def voice_of(text: str) -> str | None:
+    """Return the name in the WebVTT voice tag ``<v Name>`` of a cue, or None. A cue is the words of one person."""
+    names = dict.fromkeys(html.unescape(name).strip() for name in _VOICE.findall(text))
+    if len(names) > 1:
+        raise ValueError(f"one caption has the voices of {' and '.join(names)}, make a caption for each")
+    return next(iter(names), None)
+
+
+def speakers_of(captions: Sequence[Caption], written: Mapping[str, Speaker]) -> dict[str, Speaker]:
+    """Return every speaker of the captions. One without a color gets the next default color."""
+    found: dict[str, Speaker] = {}
+    for name in dict.fromkeys(caption.speaker for caption in captions if caption.speaker):
+        speaker = written.get(name, Speaker())
+        color = speaker.color or SPEAKER_COLORS[len(found) % len(SPEAKER_COLORS)]
+        found[name] = replace(speaker, color=color)
+    return found
 
 
 def unmarked(caption: Caption) -> Caption:
@@ -120,7 +151,12 @@ def parse_srt(text: str) -> tuple[list[Caption], list[str]]:
             problems.append(f"caption {number}, {last}: {reason}: '{body[0].strip()[:40]}'")
             continue
         words = _STYLE.sub("", "\n".join(line.strip() for line in body[1:])).strip()
-        caption = Caption(_seconds(*times.groups()[:4]), _seconds(*times.groups()[4:8]), words)
+        try:
+            speaker = voice_of("\n".join(body[1:]))
+        except ValueError as error:
+            problems.append(f"caption {number}, {last}: {error}")
+            speaker = None
+        caption = Caption(_seconds(*times.groups()[:4]), _seconds(*times.groups()[4:8]), words, speaker=speaker)
         last = f"after {clock(caption.end)}"
         if _ARROW in words:
             problems.append(f"{_label(number, caption)}: an empty line is missing before the next caption")
@@ -171,7 +207,8 @@ def export(captions: list[Caption], *, webvtt: bool, duration: float | None = No
             raise ValueError(f"{_label(number, caption)}: use WebVTT for literal tags or arrows")
         index = "" if webvtt else f"{number}\n"
         times = f"{_timestamp(start, separator)} {_ARROW} {_timestamp(end, separator)}"
-        blocks.append(f"{index}{times}\n{_cue_text(caption, start, end) if webvtt else caption.text}")
+        voice = f"<v {html.escape(caption.speaker, quote=False)}>" if webvtt and caption.speaker else ""
+        blocks.append(f"{index}{times}\n{voice}{_cue_text(caption, start, end) if webvtt else caption.text}")
     return "\n\n".join(blocks) + "\n"
 
 
@@ -263,8 +300,9 @@ def _phrases(captions: list[Caption]) -> Iterator[tuple[int, int, Caption]]:
     short = False
     for number, caption in enumerate(captions, start=1):
         words = len(caption.text.split()) <= STREAM_WORDS
-        if phrase and short and words and caption.start - phrase.end <= STREAM_GAP_S:
-            phrase = Caption(phrase.start, caption.end, f"{phrase.text} {caption.text}")
+        follows = phrase and caption.speaker == phrase.speaker and caption.start - phrase.end <= STREAM_GAP_S
+        if phrase and short and words and follows:
+            phrase = replace(phrase, end=caption.end, text=f"{phrase.text} {caption.text}", words=())
             continue
         if phrase:
             yield first, number - 1, phrase
@@ -316,8 +354,21 @@ def font_problems(captions: list[Caption], root: Path, files: list[str]) -> list
     return [describe(" and ".join(files), list(missing), place)]
 
 
+def load_file(path: Path) -> CaptionFile:
+    content = build(CaptionFile, read_object(path), path.name)
+    problems: list[str] = []
+    for name, speaker in content.speakers.items():
+        if speaker.color is not None and not _COLOR.fullmatch(speaker.color):
+            problems.append(f"{path.name}: speakers {name}: color must be written as #RRGGBB, not {speaker.color}")
+        if speaker.side is not None and speaker.side not in SIDES:
+            problems.append(f"{path.name}: speakers {name}: side must be {' or '.join(SIDES)}, not {speaker.side}")
+    if problems:
+        raise SpecError(problems)
+    return content
+
+
 def load(path: Path) -> list[Caption]:
-    return list(build(CaptionFile, read_object(path), path.name).captions)
+    return list(load_file(path).captions)
 
 
 def to_values(caption: Caption) -> dict[str, Any]:
@@ -326,10 +377,27 @@ def to_values(caption: Caption) -> dict[str, Any]:
     values["words"] = [{name: value for name, value in word.items() if value is not None} for word in values["words"]]
     if not values["words"]:
         del values["words"]
+    if values["speaker"] is None:
+        del values["speaker"]
     return values
+
+
+def saved_speakers(path: Path) -> Mapping[str, Speaker]:
+    """Return the speakers of the file that is saved now. A damaged file has none, its copy stays next to it."""
+    try:
+        return load_file(path).speakers
+    except OSError, ValueError:
+        return {}
 
 
 def save(path: Path, captions: list[Caption]) -> Path | None:
     """Save the captions and return the copy of the older ones, if there were any."""
-    content = json.dumps({"captions": list(map(to_values, captions))}, ensure_ascii=False, indent=2)
+    document: dict[str, Any] = {"captions": list(map(to_values, captions))}
+    written = saved_speakers(path)
+    if speakers := dict(written) | speakers_of(captions, written):
+        document["speakers"] = {
+            name: {key: value for key, value in asdict(speaker).items() if value is not None}
+            for name, speaker in speakers.items()
+        }
+    content = json.dumps(document, ensure_ascii=False, indent=2)
     return write_file(path, f"{content}\n".encode())

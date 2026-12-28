@@ -9,6 +9,7 @@ from reelskit.cli.arguments import Commands
 from reelskit.delivery.output import replacing
 from reelskit.project import caption_formats, caption_marks, captions
 from reelskit.project.config import caption_notes, film_length
+from reelskit.project.speakers import speaker_notes
 from reelskit.shell import quoted
 
 
@@ -97,7 +98,8 @@ def _captions(args: argparse.Namespace) -> int:
     console.provide(captions=len(items))
     duration = film_length(args.project_dir)
     problems += captions.timing_problems(items, duration)
-    for note in caption_notes(args.project_dir, items):
+    written = captions.saved_speakers(target)
+    for note in caption_notes(args.project_dir, items) + speaker_notes(items, written, None):
         console.warning(note)
     if args.export and not problems:
         return _export(args, items, duration)

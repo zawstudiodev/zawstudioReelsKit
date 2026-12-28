@@ -20,7 +20,7 @@ from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip,
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
-from reelskit.project.captions import Caption, CaptionFile, Word
+from reelskit.project.captions import SIDES, Caption, CaptionFile, Speaker, Word
 from reelskit.project.config import ReelConfig
 from reelskit.project.margins import Element
 from reelskit.standards import (
@@ -308,12 +308,20 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "box_color": _about("Color of a box behind each line, as #RRGGBB or a brand color.", _COLOR),
         "ratios": _about("Size and height of the captions in another shape, such as 1:1."),
     },
-    CaptionFile: {"captions": _about("Captions in the order of time.")},
+    CaptionFile: {
+        "captions": _about("Captions in the order of time."),
+        "speakers": _about("How the captions of each speaker look, by the name of the speaker."),
+    },
+    Speaker: {
+        "color": _about("Text color of this speaker as #RRGGBB.", _COLOR),
+        "side": _about("Side of the frame where the captions of this speaker stand.", enum=list(SIDES)),
+    },
     Caption: {
         "start": _about("Start in seconds.", minimum=0),
         "end": _about("End in seconds, later than start.", exclusiveMinimum=0),
         "text": _about(r"Text of the caption. \n starts a new line.", _NOT_EMPTY),
         "words": _about("Every word of the text with its start, for captions that follow the voice."),
+        "speaker": _about("Who says it. A name of speakers gives the color and the side."),
     },
     Word: {
         "text": _about("The word as it stands in the text.", minLength=1),

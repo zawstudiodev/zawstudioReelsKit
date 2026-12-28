@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -19,7 +20,7 @@ from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, params, theme
+from reelskit.project import captions, cut_list, params, speakers, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
@@ -224,6 +225,12 @@ def caption_notes(project_dir: Path, items: list[captions.Caption]) -> list[str]
     return captions.reading_problems(items) + captions.font_problems(items, root, files)
 
 
+def _speaker_notes(texts: Path, items: list[captions.Caption], background: str | None) -> list[str]:
+    written = captions.load_file(texts).speakers if texts.is_file() else {}
+    solid = background if background and re.fullmatch(r"#[0-9A-Fa-f]{6}", background) else None
+    return speakers.speaker_notes(items, written, solid)
+
+
 def _film_file_notes(project_dir: Path) -> list[str]:
     found = [name for name in ENGINES if (project_dir / "data" / name).is_file()]
     if not found:
@@ -275,6 +282,8 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
         texts = Path(spec.captions.file)
     items = captions.load(texts) if texts.is_file() else []
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
+    background = spec.background if spec and spec.captions else None
+    notes += [f"{texts.name}: {note}" for note in _speaker_notes(texts, items, background)]
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:

@@ -1888,6 +1888,32 @@ Two marks in the `text` of a caption highlight a word and add a picture:
 nothing: you choose the words and put the stars in `data/captions.json`. After a change of a style, draw the picture again with `python scripts/caption_styles.py`. A live test compares
 the picture with the code.
 
+### Speakers
+
+A caption can name who says it, and `speakers` in `captions.json` says how each person looks:
+
+```json
+{
+  "captions": [
+    { "start": 0, "end": 2, "speaker": "Anna", "text": "Where do you start?" },
+    { "start": 2, "end": 4, "speaker": "Ben", "text": "With the script." }
+  ],
+  "speakers": {
+    "Anna": { "color": "#FFD400", "side": "left" },
+    "Ben": { "color": "#4CC9F0", "side": "right" }
+  }
+}
+```
+
+- An import reads WebVTT voice tags such as `<v Anna>` and labels such as `ANNA: text`. Labels count only when the file names at least two
+  people in capitals, so one `TIP: ...` stays text. A new speaker gets a color of the kit, which you can change. A WebVTT export keeps the voice tags.
+- In an animated film pass the map as `captions(stage, file.captions, { speakers: file.speakers })`. Each caption gets the class `speaker-anna`,
+  its color and, with `side`, its alignment.
+- A text film draws the color, and `side` moves the caption to the left or right margin.
+- `reels check` and `reels captions` warn when two speakers have colors that look alike. On a solid background of a text film they also warn about
+  a color with a contrast below 3:1.
+- Without `speaker` nothing changes.
+
 ### Shift, stretch and merge
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
@@ -1915,7 +1941,7 @@ its number and saves nothing. It never cuts or removes a caption. If the film ge
 
 The command shows the first ten changed captions with their old numbers, saves the new file and keeps the old one as `data/captions.backup-1.json`, then
 `captions.backup-2.json` and so on. To go back, copy the backup over `data/captions.json`. The kit never deletes a backup.
-Fields that the kit does not know, such as `speaker`, stay in the file, although `reels check` still refuses them.
+Fields that the kit does not know, such as `mood`, stay in the file, although `reels check` still refuses them.
 
 `--merge` leaves two captions apart and says why when:
 

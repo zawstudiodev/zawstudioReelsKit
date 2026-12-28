@@ -19,7 +19,7 @@ Text first, timing second. Captions are only as good as the text behind them.
 4. **Align.** Every word gets a start time. Check low-confidence words by hand. After step 1 correct the words in
    `data/captions.json`, in `text` and in `words`, and run `reels captions work/projects/<slug>` until nothing is wrong.
 5. **Split into blocks** of 1 to 3 words without breaking a question or a short sentence. A new speaker starts a new block.
-   Step 1 does this on its own, but it does not know the speakers.
+   Step 1 does this on its own, but it does not know the speakers. Name them with `speaker`, or import `<v Anna>` or `ANNA:`.
 6. **Import and check.** For text from another program, save the blocks as an SRT, WebVTT or ASS file and run `reels captions work/projects/<slug> <file>`.
    Word times are kept only from WebVTT, written as `First <00:00:01.250>words`. In the other formats use one word per
    caption for exact highlights. Remove lines that automatic captions repeat in the next block. Fix every `[FAIL]` in the

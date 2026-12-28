@@ -43,7 +43,7 @@ export const captionStyles = {
   typewriter: { prepare: cutIntoLetters, draw: type },
 };
 
-const optionNames = ['style', 'accent', 'emoji'];
+const optionNames = ['style', 'accent', 'emoji', 'speakers'];
 const names = Object.keys(captionStyles);
 const every = `:where(${names.map((name) => `.caption-${name}`).join(', ')})`;
 const LOOK = `<style class="caption-look">

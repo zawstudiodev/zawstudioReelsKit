@@ -14,7 +14,7 @@ from reelskit.delivery.profiles import RATIOS
 from reelskit.film.spec import FilmSpec
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
-from reelskit.project.captions import CaptionFile
+from reelskit.project.captions import CaptionFile, Speaker
 from reelskit.project.config import ReelConfig
 from reelskit.project.field_rules import FIELDS, OBJECTS, Schema
 from reelskit.schema import SCHEMA_FIELD
@@ -53,6 +53,8 @@ def _type(kind: Any, shared: dict[str, Schema]) -> Schema:
         entry = _type(get_args(kind)[1], shared)
         if "$ref" not in entry:
             return {"type": "object"}
+        if get_args(kind)[1] is Speaker:
+            return {"type": "object", "additionalProperties": entry}
         return {"type": "object", "properties": dict.fromkeys(RATIOS, entry), "additionalProperties": False}
     if get_origin(kind) is tuple:
         items = get_args(kind)

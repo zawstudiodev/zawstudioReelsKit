@@ -29,13 +29,14 @@ def _lines(caption: captions.Caption) -> list[str]:
     return [line.strip() for line in caption.text.splitlines() if line.strip()]
 
 
-def _scene(style: Captions, caption: captions.Caption) -> CaptionScene:
+def _scene(style: Captions, caption: captions.Caption, speaker: captions.Speaker | None = None) -> CaptionScene:
     return CaptionScene(
         start=caption.start,
         end=caption.end,
         text="\n".join(_lines(caption)),
         size=style.size,
-        color=style.color,
+        color=(speaker and speaker.color) or style.color,
+        align=(speaker and speaker.side) or "center",
         y=style.y,
         font=style.font,
         box_color=style.box_color,
@@ -47,19 +48,23 @@ def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
     style = spec.captions
     if style is None:
         return spec
-    items = map(captions.unmarked, captions.load(root / style.file))
-    shown = tuple(_scene(style, caption) for caption in items)
+    content = captions.load_file(root / style.file)
+    speakers = captions.speakers_of(content.captions, content.speakers)
+    items = map(captions.unmarked, content.captions)
+    shown = tuple(_scene(style, caption, speakers.get(caption.speaker or "")) for caption in items)
     return replace(spec, scenes=spec.scenes + shown, captions=None)
 
 
-def caption_layers(caption: CaptionScene, font: str, files: list[str], enable: str, drawn: bool = True) -> list[str]:
+def caption_layers(
+    caption: CaptionScene, font: str, files: list[str], enable: str, frame: tuple[int, int], drawn: bool = True
+) -> list[str]:
     """Draw every box before the first text, because the box of a line reaches into the letters of its neighbours.
 
     Lines stand on a baseline. Without it ffmpeg moves each line up or down with the height of its letters.
     """
     size = caption.size
     texts = [
-        (f"drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize={size}:x=(w-text_w)/2", top)
+        (f"drawtext=fontfile={font}:textfile={file}:expansion=none:fontsize={size}:x={caption.drawn_left(frame)}", top)
         for file, top in zip(files, caption.line_tops, strict=True)
     ]
     boxes: list[str] = []
