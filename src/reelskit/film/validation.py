@@ -52,7 +52,7 @@ def _composition_problems(spec: FilmSpec, page: Path) -> list[str]:
         problems.append(f"composition needs the provider '{HYPERFRAMES}', not '{spec.provider}'")
     if page.suffix.lower() != ".html" or not page.is_file():
         problems.append(f"missing composition: {spec.composition} (give the path to its HTML file)")
-    media = ("scenes", "logo", "audio", "voice", "music", "tracks", "captions", "params")
+    media = ("scenes", "logo", "audio", "voice", "music", "tracks", "captions", "progress", "params")
     if unused := [name for name in media if getattr(spec, name)]:
         problems.append(f"{', '.join(unused)}: not used with a composition, put them in its HTML file")
     return problems
@@ -172,6 +172,33 @@ def _range_problems(block: Scene, ratio: Ratio) -> list[str]:
     return problems
 
 
+def _progress_problems(spec: FilmSpec, root: Path, platform: Platform | None) -> list[str]:
+    """Refuse a progress without a scene to count, outside the frame or over a text."""
+    if (progress := spec.progress) is None:
+        return []
+    steps = progress.steps(spec.scenes)
+    if not steps:
+        return [f"progress: skip_first and skip_last leave none of the {len(spec.scenes)} scenes to count"]
+    if problems := progress.size_problems(spec.ratio):
+        return problems
+    assert progress.y is not None and progress.width is not None
+    x = (spec.ratio.width - progress.width) / 2
+    element = Element(name="progress", x=x, width=progress.width, y=progress.y, height=progress.height)
+    problems = violations([element], ratio=spec.ratio, platform=platform)
+    problems += covered([element], platform, spec.ratio) if platform else []
+    fonts = _load_fonts(spec, root)
+    taken = Area(x, progress.y, progress.width, progress.height)
+    start, end = steps[0].start, max(step.end for step in steps)
+    for name, block in (spec.blocks | caption_blocks(spec, root)).items():
+        if max(block.start, start) >= min(block.end, end) or not _has_valid_size(block):
+            continue
+        areas = block.areas(line_widths(block, fonts.get(block.font or spec.font)), spec.ratio.width)
+        if any(area.meets(taken) for area in areas):
+            below = progress.y + progress.height + block.reach
+            problems.append(f"{name}: the text is under the progress, move it to y {below} or lower, or use place")
+    return problems
+
+
 def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) -> list[str]:
     """Return every rule the spec breaks. An empty list means it can be rendered.
 
@@ -193,6 +220,7 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
             x = block.left(width, spec.ratio.width) - block.reach
             elements.append(Element(name=name, x=x, width=width + 2 * block.reach))
     problems += violations(elements, ratio=spec.ratio, platform=platform)
+    problems += _progress_problems(spec, root, platform)
     return problems + caption_problems(spec, root, platform)
 
 

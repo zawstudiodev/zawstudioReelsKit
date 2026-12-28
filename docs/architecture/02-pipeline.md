@@ -802,6 +802,7 @@ A very long paragraph can be too tall for the frame, then `reels check` says so 
 | `duck_db` | no | how much the music is lowered while the voice speaks, from 0 to 40 dB, default 12 |
 | `tracks` | no | several sounds that start at their own times, see [below](#several-sounds-at-their-own-times) |
 | `captions` | no | the lines of a `captions.json` shown over the film, see [captions of a text film](#captions-of-a-text-film) |
+| `progress` | no | [progress of a list](#progress-of-a-list-film): `bar`, `segments` or `counter` |
 | `composition` | no | path to the `index.html` of a HyperFrames project, see [03-providers.md](03-providers.md#hyperframes-optional-tested) |
 | `params` | no | as in `motion.json`, see [parameters](#parameters); not with a `composition` |
 
@@ -908,6 +909,25 @@ and the checks of the frame and the margins include it. A shadow does not count.
 
 `reels check` prints `[WARN]` when a text has a contrast below 4.5:1, or 3:1 from 72 px, with the `background` or a box behind it, and names a `plate` that helps.
 A plate or an outline with enough contrast ends the warning. Over a [clip](#your-own-video-clips) the colors are not known, so nothing is reported there.
+
+### Progress of a list film
+
+```json
+"progress": { "style": "segments", "skip_first": 1, "skip_last": 1 }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `style` | `bar` | `bar` fills from the start of the first counted scene to the end of the last, `segments` has one part for each, `counter` shows `3/5` |
+| `color` | `#FFFFFF` | `#RRGGBB` or a brand color |
+| `skip_first`, `skip_last` | 0 | scenes of the intro and the ending that do not count and show nothing |
+| `y` | below the covered top | top of the progress in px |
+| `width` | between the sides | width in px, centered |
+
+The scenes are counted in the order of their `start`, so a new length of a scene needs no other change.
+Without `y` it stands 24 px below the part that the platform covers at the top, and a `place` of a text starts below it.
+`reels check` stops with `[FAIL]` when a text or a caption with its own `y` crosses it.
+Animated films have the same with [`progress()`](#progress-in-an-animated-film).
 
 ### Positions for another shape
 
@@ -1798,6 +1818,22 @@ Fields that the kit does not know, such as `speaker`, stay in the file, although
 The kit does not hear who speaks. `Anna:` does not stop it either, because a sentence can start in the same way: "Remember: check the chain".
 When speakers are not marked in one of these ways, look at the joined captions with `--dry-run` first. The table shows their whole text.
 In a text film a joined line can be too wide for the frame at its `size`. `reels check` names it, so run it after `--merge`.
+
+## Progress in an animated film
+
+`progress(parent, scenes, options)` shows how much of a list is left, in the three styles of a [text film](#progress-of-a-list-film):
+
+```js
+import { createFilm, progress, sequence } from 'motion';
+
+const { parts, end } = sequence([['intro', 2], ['one', 3], ['two', 3], ['three', 3], ['outro', 2]]);
+const shown = progress(document.getElementById('stage'), parts, { style: 'segments', skipFirst: 1, skipLast: 1 });
+createFilm({ duration: end, scenes: [], always: shown });
+```
+
+`scenes` is the `parts` of `sequence()` or a list of `{ start, end }` in seconds. The options are `style` (`bar`, `segments`, `counter`), `skipFirst` and `skipLast`.
+It stands below the top 15 % of the frame, which the apps cover, at 150 px from the sides. Your own CSS for `.progress` moves or colors it.
+The kit does not check the texts of a page against it, so keep them below it.
 
 ## Before and after
 

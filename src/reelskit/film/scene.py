@@ -131,10 +131,10 @@ class Scene(TextBlock):
         given = ({name: value for name, value in values.items() if value is not None} for values in own)
         return tuple(Scene(**times | values) for values in given) or ((self,) if self.text.strip() else ())
 
-    def placed(self, platform: Platform, ratio: Ratio = VERTICAL) -> Scene:
+    def placed(self, platform: Platform, ratio: Ratio = VERTICAL, headroom: int = 0) -> Scene:
         if self.texts:
-            return replace(self, texts=tuple(placed(block, platform, ratio) for block in self.texts))
-        return placed(self, platform, ratio)
+            return replace(self, texts=tuple(placed(block, platform, ratio, headroom) for block in self.texts))
+        return placed(self, platform, ratio, headroom)
 
     def grown(self, factor: float) -> Scene:
         if self.texts:

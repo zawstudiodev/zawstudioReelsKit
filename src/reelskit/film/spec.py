@@ -11,6 +11,7 @@ from reelskit.delivery.settings import default_for, own_ratio, read_json
 from reelskit.film.fit import fitting_size
 from reelskit.film.font import readable_font
 from reelskit.film.layout import TextBlock, place_problem
+from reelskit.film.progress_bar import Progress
 from reelskit.film.ratios import Change
 from reelskit.film.scene import Box, Captions, Logo, Scene
 from reelskit.project import params, theme
@@ -82,6 +83,7 @@ class FilmSpec(TargetFields):
     logo: str | None = None
     audio: Audio | None = None
     captions: Captions | None = None
+    progress: Progress | None = None
     voice: Audio | None = None
     music: Audio | None = None
     duck_db: float | None = None
@@ -144,10 +146,14 @@ class FilmSpec(TargetFields):
         if spec.size == spec.ratio.layout:
             spec = spec.reshaped(Change(spec.ratio, ratio or spec.ratio, platform))
         spec = spec.fitted(platform)
-        problems = {name: place_problem(block, platform, spec.ratio) for name, block in spec.blocks.items()}
+        headroom = 0
+        if spec.progress is not None:
+            headroom = spec.progress.headroom if spec.progress.y is None else 0
+            spec = replace(spec, progress=spec.progress.resolved(platform, spec.ratio))
+        problems = {name: place_problem(block, platform, spec.ratio, headroom) for name, block in spec.blocks.items()}
         if found := [f"film.json: {name}: {problem}" for name, problem in problems.items() if problem]:
             raise SpecError(found)
-        return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio) for scene in spec.scenes))
+        return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio, headroom) for scene in spec.scenes))
 
     def fitted(self, platform: Platform) -> FilmSpec:
         """Make each text with ``fit`` smaller until its widest line fits the width of the frame."""
@@ -203,7 +209,9 @@ class FilmSpec(TargetFields):
             )
             for scene in self.scenes
         )
-        return replace(self, size=(grow(self.size[0]), grow(self.size[1])), scenes=scenes)
+        progress = self.progress.grown(factor) if self.progress else None
+        size = grow(self.size[0]), grow(self.size[1])
+        return replace(self, size=size, scenes=scenes, progress=progress)
 
     @property
     def fonts(self) -> dict[str, str]:

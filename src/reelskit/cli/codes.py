@@ -295,7 +295,10 @@ CATALOGUE = (
     ("film.no_length", r"^no length of the film in .+, find the reason: reels check .+$"),
     ("film.not_checked", r"^cannot (check .+: .+|read all of .+, so it is not checked: .+)$"),
     ("film.no_scenes", rf"^{_FILE}scenes is empty, add at least one scene$"),
-    ("film.color", rf"^({_FIELD})?(text \d+: )?invalid (box |background |outline |shadow |plate |\w+_)?color: .*$"),
+    (
+        "film.color",
+        rf"^({_FIELD})?(text \d+: )?invalid (box |background |outline |shadow |plate |progress |\w+_)?color: .*$",
+    ),
     ("composition.missing", rf"^{_FILE}(missing composition: |the provider '\w+' needs a composition, )"),
     ("composition.provider", rf"^{_FILE}composition needs the provider '\w+', not '.*'$"),
     ("composition.unused_fields", rf"^{_FILE}[\w, ]+: not used with a composition, put them in its HTML file$"),
@@ -341,6 +344,18 @@ CATALOGUE = (
     (
         "scene.contrast",
         rf"^{_FILE}scene \d+(, text \d+)?: the text has a contrast of \S+:1, it needs \S+:1, .+$",
+    ),
+    (
+        "film.progress",
+        (
+            rf"^{_FILE}progress: (unknown progress style '.*', use one of: .+|skip_first and skip_last (cannot be "
+            r"negative|leave none of the \d+ scenes to count)|(width|y) is -?\d+, it must be from .+ px)$"
+        ),
+    ),
+    (
+        "film.progress_covers",
+        rf"^{_FILE}(scene \d+(, text \d+)?|caption \d+( '.*')?): the text is under the progress, move it to y \d+ "
+        r"or lower, or use place$",
     ),
     (
         "scene.box",

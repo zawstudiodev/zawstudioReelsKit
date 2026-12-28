@@ -172,9 +172,9 @@ def free_height(platform: Platform, ratio: Ratio = VERTICAL) -> int:
     return ratio.height - zones.top - zones.bottom
 
 
-def place_problem(block: TextBlock, platform: Platform, ratio: Ratio = VERTICAL) -> str | None:
+def place_problem(block: TextBlock, platform: Platform, ratio: Ratio = VERTICAL, headroom: int = 0) -> str | None:
     """Say why a text does not fit between the parts of the frame that the platform covers."""
-    free = free_height(platform, ratio)
+    free = free_height(platform, ratio) - headroom
     height = block.height + 2 * block.reach
     if block.place is None or height <= free:
         return None
@@ -182,12 +182,12 @@ def place_problem(block: TextBlock, platform: Platform, ratio: Ratio = VERTICAL)
     return f"the text is {height} px high, but {platform.does('leave')} only {free} px uncovered, {advice}"
 
 
-def placed[Block: TextBlock](block: Block, platform: Platform, ratio: Ratio = VERTICAL) -> Block:
+def placed[Block: TextBlock](block: Block, platform: Platform, ratio: Ratio = VERTICAL, headroom: int = 0) -> Block:
     """Turn the name of a place into ``y``. The name decides how much of the uncovered height is above the text."""
     if block.place is None:
         return block
-    spare = free_height(platform, ratio) - block.height - 2 * block.reach
-    above = round(spare * PLACES[block.place]) + block.reach
+    spare = free_height(platform, ratio) - headroom - block.height - 2 * block.reach
+    above = headroom + round(spare * PLACES[block.place]) + block.reach
     return replace(block, y=platform.zones_for(ratio).top + above, place=None)
 
 

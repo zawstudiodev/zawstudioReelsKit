@@ -14,7 +14,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
-from reelskit.film import clips
+from reelskit.film import clips, progress_bar
 from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
@@ -157,6 +157,16 @@ def _picture(spec: FilmSpec, finish: str, parts: Sequence[Part], mark: Watermark
     layers = [*clips.layers(parts), *_scene_layers(spec)]
     videos = clips.chains(parts, _picture_inputs(spec, mark), spec.size, spec.fps)
     sources = _logo_sources(spec)
+    if spec.progress is not None:
+        steps, drawing = progress_bar.layers(
+            spec.progress,
+            [scene for scene in spec.scenes if not isinstance(scene, CaptionScene)],
+            spec.size,
+            spec.fps,
+            spec.duration_s,
+            spec.fonts[spec.font],
+        )
+        sources, layers = [*sources, *steps], [*layers, *drawing]
     if mark is not None:
         source, layer = _mark_chains(spec, mark, f"{int(spec.logo is not None)}:v")
         sources, layers = [*sources, source], [*layers, layer]

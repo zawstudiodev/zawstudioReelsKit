@@ -14,6 +14,7 @@ from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATI
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
+from reelskit.film.progress_bar import STYLES, Progress
 from reelskit.film.providers import PROVIDERS
 from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip, Logo, Scene, ScenePosition
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
@@ -171,6 +172,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             maximum=MAX_DUCK_DB,
         ),
         "tracks": _about("Sounds that start at their own times: voices, music and effects."),
+        "progress": _about('Progress of a list, such as {"style": "segments", "skip_first": 1}.'),
         "composition": _about(f"index.html of a HyperFrames project, {_RUN_FOLDER}.", _ending("html")),
     },
     TextBlock: {
@@ -221,6 +223,17 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
         "opacity": _about("1 is solid, 0.5 lets half of the picture through.", exclusiveMinimum=0, maximum=1),
         "padding": _about("Space around the letters in px.", minimum=0, maximum=MAX_PLATE_PADDING_PX),
+    },
+    Progress: {
+        "style": _about(
+            "bar fills from the first counted scene to the last, segments has one part per scene, counter shows 3/5.",
+            enum=list(STYLES),
+        ),
+        "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
+        "skip_first": _about("Scenes of the intro that do not count.", minimum=0),
+        "skip_last": _about("Scenes of the ending that do not count.", minimum=0),
+        "y": _about("Top in px. Without it below the part that the platform covers.", _DOWN),
+        "width": _about("Width in px, centered. Without it as wide as the sides of the platform leave free.", _ACROSS),
     },
     Box: {
         "x": _about("Left edge in px.", _ACROSS),
