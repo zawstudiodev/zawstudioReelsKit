@@ -110,7 +110,7 @@ def _captions(folder: Folder, spec: film_spec.FilmSpec | None, engine: Path, fps
     folder.write(CAPTIONS_FILE, subrip(found))
     return [
         otio.Note(caption.text, round(caption.start * fps), max(1, round((caption.end - caption.start) * fps)))
-        for caption in found
+        for caption in map(captions.unmarked, found)
     ]
 
 

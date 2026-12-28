@@ -8,7 +8,10 @@ import unittest
 from pathlib import Path
 
 from reelskit.cli.app import main
+from reelskit.delivery.profiles import VERTICAL
+from reelskit.project import caption_search, review
 from reelskit.project.caption_marks import keywords, plain, plain_words
+from reelskit.project.caption_wrap import wrap
 from reelskit.project.captions import (
     Caption,
     Word,
@@ -22,6 +25,27 @@ from reelskit.project.captions import (
 from reelskit.project.subtitles import subrip
 
 MARKED = Caption(0, 2, "It is *free* :fire: today")
+
+
+class MarksInOtherCommandsTest(unittest.TestCase):
+    def test_wrapping_counts_what_is_seen_and_keeps_both_stars_together(self) -> None:
+        shown = "x" * 20 + " :fire: :star: :rocket:"
+        self.assertEqual(wrap({"start": 0, "end": 2, "text": shown}, 24), ([{"start": 0, "end": 2, "text": shown}], ""))
+        text = "one two three four *five six* seven"
+        pages, _ = wrap({"start": 0, "end": 4, "text": text}, 9)
+        for page in pages:
+            self.assertEqual(page["text"].count("*") % 2, 0, pages)
+
+    def test_search_and_review_show_the_text_without_marks(self) -> None:
+        document = {"captions": [{"start": 0, "end": 2, "text": "It is *so free* :fire: today"}]}
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder):
+            data = Path("work/projects/t/data")
+            data.mkdir(parents=True)
+            (data / "captions.json").write_text(json.dumps(document), encoding="utf-8")
+            found = caption_search.search(Path("work/projects").resolve(), "is so free today")
+            _, parts = review.parts(Path("work/projects/t").resolve(), 2, VERTICAL)
+        self.assertEqual([match.text for match in found.matches], ["It is so free today"])
+        self.assertEqual([part.text for part in parts], ["It is so free today"])
 
 
 class PlainTextTest(unittest.TestCase):

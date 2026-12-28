@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.project.backup import replace_file
+from reelskit.project.caption_marks import plain
 from reelskit.project.caption_snap import snap
 from reelskit.project.caption_wrap import starts_turn, wrap
 from reelskit.project.captions import (
@@ -197,7 +198,7 @@ def _join(earlier: Part, later: Part) -> Part:
 
 
 def _too_fast(part: Part, speed: int) -> str:
-    length = len(part.values["text"])
+    length = len(plain(part.values["text"]))
     if length <= speed * part.length:
         return ""
     return f"together {length} characters in {part.length:.1f} s, readers need {length / speed:.1f} s"

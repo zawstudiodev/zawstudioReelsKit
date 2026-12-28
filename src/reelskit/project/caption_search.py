@@ -56,7 +56,7 @@ def search(home: Path, text: str) -> Found:
     for folder in sorted(folders, key=lambda folder: (folder.name.casefold(), folder.name)):
         try:
             file = caption_file(folder)
-            found = captions.load(file) if file.is_file() else []
+            found = list(map(captions.unmarked, captions.load(file))) if file.is_file() else []
         except (OSError, ValueError, RecursionError) as error:
             unreadable.append((folder.name, str(error)))
             continue

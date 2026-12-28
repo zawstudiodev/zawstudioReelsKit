@@ -76,7 +76,7 @@ def parts(
     path = engine_file(project)
     if path and path.name == "film.json" and (found := _scenes(film.load_spec(path, ratio, given).scenes, duration)):
         return "scene", found
-    if texts.is_file() and (found := _captions(captions.load(texts), duration)):
+    if texts.is_file() and (found := _captions(map(captions.unmarked, captions.load(texts)), duration)):
         return "caption", found
     return "part", steps(duration)
 

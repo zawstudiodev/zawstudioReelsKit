@@ -6,6 +6,7 @@ import re
 from itertools import pairwise
 from typing import Any
 
+from reelskit.project.caption_marks import KEY, plain
 from reelskit.standards import MAX_CAPTION_LINES
 
 TIME_DIGITS = 3
@@ -24,6 +25,11 @@ def starts_turn(text: str) -> bool:
     return text.lstrip().startswith(_TURNS) or (colon != "" and name.isupper())
 
 
+def _width(text: str) -> int:
+    """Return the number of characters that a viewer sees, without the marks of key words and pictures."""
+    return len(plain(text))
+
+
 def _one_letter(word: str) -> bool:
     letter = word.lstrip(_OPENING)
     return len(letter) == 1 and letter.isalpha()
@@ -33,7 +39,7 @@ def _fits(text: str, width: int) -> bool:
     lines = text.splitlines()
     return (
         len(lines) <= MAX_CAPTION_LINES
-        and all(len(line) <= width for line in lines)
+        and all(_width(line) <= width for line in lines)
         and not any(_one_letter(line.split()[-1]) for line in lines[:-1] if line.split())
     )
 
@@ -41,13 +47,13 @@ def _fits(text: str, width: int) -> bool:
 def _lines(words: list[str], width: int, keep_letters: bool) -> str | None:
     """Return the words as one line or two balanced lines, or None when they do not fit."""
     joined = " ".join(words)
-    if len(joined) <= width or len(words) == 1:
+    if _width(joined) <= width or len(words) == 1:
         return joined
     choices = []
     for place in range(1, len(words)):
         first, second = " ".join(words[:place]), " ".join(words[place:])
-        if max(len(first), len(second)) <= width and not (keep_letters and _one_letter(words[place - 1])):
-            choices.append((max(len(first), len(second)), len(first) > len(second), f"{first}\n{second}"))
+        if max(_width(first), _width(second)) <= width and not (keep_letters and _one_letter(words[place - 1])):
+            choices.append((max(_width(first), _width(second)), _width(first) > _width(second), f"{first}\n{second}"))
     return min(choices)[2] if choices else None
 
 
@@ -60,7 +66,7 @@ def _pages(words: list[str], width: int, keep_letters: bool = True) -> list[tupl
     for after in range(1, len(words) + 1):
         found = None
         for first in range(after - 1, -1, -1):
-            length = len(" ".join(words[first:after]))
+            length = _width(" ".join(words[first:after]))
             if after - first > 1 and length > width * MAX_CAPTION_LINES + 1:
                 break
             before = best[first]
@@ -78,7 +84,10 @@ def _pages(words: list[str], width: int, keep_letters: bool = True) -> list[tupl
 
 
 def _tokens(text: str, words: list[Values]) -> tuple[list[str], list[list[Values]]]:
-    """Return the parts of a text that cannot be broken, with the word times that start in each of them."""
+    """Return the parts of a text that cannot be broken, with the word times that start in each of them.
+
+    The words between two stars stay together, so no page ends with a star that has no pair.
+    """
     spans = [found.span() for found in re.finditer(r"\S+", text)]
     places = []
     end = 0
@@ -86,7 +95,8 @@ def _tokens(text: str, words: list[Values]) -> tuple[list[str], list[list[Values
         start = text.index(word["text"], end)
         end = start + len(word["text"])
         places.append((start, end, word))
-    for start, end, _ in places:
+    whole = [found.span() for found in KEY.finditer(text)]
+    for start, end in [*((start, end) for start, end, _ in places), *whole]:
         inside = [span for span in spans if span[0] < end and start < span[1]]
         if len(inside) > 1:
             first = spans.index(inside[0])
@@ -138,7 +148,7 @@ def wrap(values: Values, width: int) -> tuple[list[Values], str]:
     tokens, held = _tokens(text, words)
     pages = _pages(tokens, width)
     note = ""
-    if long := [token for token in tokens if len(token) > width]:
+    if long := [token for token in tokens if _width(token) > width]:
         note = f"the word '{long[0]}' is longer than {width} characters and stays on one line"
     if len(pages) == 1:
         return [values | {"text": pages[0][2]}], note

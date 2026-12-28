@@ -25,7 +25,8 @@ def _texts(project: Path) -> tuple[hook_texts.Texts, tuple[int, int]]:
         require_renderable(spec)
         return hook_texts.from_page(spec, Path.cwd()), (spec.width, spec.height)
     planned = film.load_spec(path)
-    items = captions.load(Path(planned.captions.file)) if planned.captions else []
+    found = captions.load(Path(planned.captions.file)) if planned.captions else []
+    items = list(map(captions.unmarked, found))
     return hook_texts.from_film(planned, items), planned.size
 
 

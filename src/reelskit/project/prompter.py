@@ -128,7 +128,7 @@ def read_script(project: Path, given: params.Given = params.NOTHING) -> Script:
     if planned := _planned(project):
         return Script("scene", BRIEF, max(part.end for part in planned), planned)
     texts = project / "data" / captions.FILE_NAME
-    if texts.is_file() and (parts := _grouped(captions.load(texts))):
+    if texts.is_file() and (parts := _grouped(map(captions.unmarked, captions.load(texts)))):
         return Script("caption", texts.name, max(part.end for part in parts), parts)
     raise FileNotFoundError(
         f"there is no script in {project}: write scenes in data/film.json, a storyboard table with the columns Time "

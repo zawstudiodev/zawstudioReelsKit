@@ -1,0 +1,1 @@
+Captions with `*key words*` and `:pictures:` show without the marks in the review page, the teleprompter, caption search, the timeline export and `reels hook`, and wrapping counts only what a viewer sees.
