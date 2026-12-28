@@ -727,6 +727,9 @@ A new command needs no code for this, because every message that it prints with 
 | `timeline.note` | `timeline: no stems, so the sound is one track. `reels render --stems` saves them` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
+| `doctor.filter` | `zscale: ready, ffmpeg has the zscale filter` |
+| `doctor.installed` | `chromium: installed` |
+| `doctor.install_failed` | `ffmpeg: cannot install it, because winget is not on this computer` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |

@@ -121,7 +121,7 @@ reels render examples/animated-film
 
 | Command | What it does |
 |---|---|
-| `reels doctor` | checks what your computer needs to render films |
+| `reels doctor` | checks what your computer needs to render films, `--fix` offers to install it after a yes |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
 | `reels search <text>` | finds a text in the captions of all your projects |

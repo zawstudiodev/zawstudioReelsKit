@@ -13,7 +13,7 @@ flowchart LR
 
 | Command | Stage | Purpose |
 |---|---|---|
-| `reels doctor` | start | checks Python, ffmpeg and its filters for shaky clips, the motion packages, Chromium and write access, and names the ready engines |
+| `reels doctor` | start | checks Python, ffmpeg and its optional filters, the motion packages, Chromium and write access, and names the ready engines; [`--fix`](12-python-environment.md#installing-missing-parts) offers to install what is missing |
 | `reels init <slug> --content brand` | start | creates `brief.md`, the project folders and a sample film (`film/`, `data/motion.json`) that renders at once, with its length in `data/reel.json` |
 | `reels copy <old> <new>` | start | copies a project without its results in `out/` (renders and saved versions), hidden files and files that programs create again; `<old>` is a folder or a name, paths to the old folder in `data/` and `film/` and the `slug` in `reel.json` point to the new one |
 | `reels init <slug> --ask` | start | also asks [six questions](#a-brief-from-six-questions) and writes the answers to `brief.md` |

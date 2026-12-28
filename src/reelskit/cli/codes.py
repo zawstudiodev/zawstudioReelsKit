@@ -48,8 +48,8 @@ CATALOGUE = (
     (
         "argument.no_answer",
         (
-            r"^nothing was (removed|rendered|written|downloaded|changed), because nobody answered the question\. "
-            r"Add --yes to skip it$"
+            r"^nothing was (removed|rendered|written|downloaded|changed|installed), "
+            r"because nobody answered the question\. Add --yes to skip it$"
         ),
     ),
     ("program.missing", r"^\w+( and \w+)? (was )?not found in PATH"),
@@ -1101,6 +1101,9 @@ CATALOGUE = (
     ("timeline.note", r"^timeline: "),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
+    ("doctor.filter", r"^(zscale|libvmaf|libplacebo|xpsnr): "),
+    ("doctor.installed", r"^(ffmpeg|chromium): installed$"),
+    ("doctor.install_failed", r"^(ffmpeg|chromium): (cannot install it, because |`.+` ended with code -?\d+\. ).*$"),
     ("doctor.engines", r"^ready engines: "),
     ("ci.result", r"^CI: "),
     ("ci.check", r"^(tests|compile|skills|projects|assets|privacy): "),

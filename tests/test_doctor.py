@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import unittest.mock as mock
 from pathlib import Path
+from typing import ClassVar
 
 from reelskit import doctor
 from reelskit.cli.app import main
@@ -164,13 +165,74 @@ class VerdictTests(unittest.TestCase):
             contextlib.redirect_stdout(io.StringIO()) as output,
         ):
             self.assertEqual(main(["doctor"]), 0)
-        self.assertIn("[--] hyperframes: not installed, optional\n       Install: npm install", output.getvalue())
+        self.assertIn(
+            "[--] hyperframes: missing, not installed, optional\n       Install: npm install", output.getvalue()
+        )
         self.assertNotIn("FAIL", output.getvalue())
 
     def test_no_engine_works_without_ffmpeg(self) -> None:
         code, output = self.verdict("ffmpeg")
         self.assertEqual(code, 1)
         self.assertIn("[FAIL] ready engines: none", output)
+
+
+class FixTests(unittest.TestCase):
+    MISSING: ClassVar[list[Finding]] = [
+        Finding("ffmpeg", False, "not found", "advice"),
+        Finding("chromium", False, "is not installed", "advice"),
+    ]
+
+    def run_fix(self, answer: str | None, returncode: int = 0, *options: str) -> tuple[int, mock.Mock, str]:
+        out = io.StringIO()
+        typed = mock.Mock(side_effect=EOFError) if answer is None else mock.Mock(return_value=answer)
+        ran = mock.Mock(return_value=mock.Mock(returncode=returncode))
+        with (
+            mock.patch("reelskit.doctor.examine", return_value=self.MISSING),
+            mock.patch("reelskit.doctor.system_name", return_value="darwin"),
+            mock.patch("reelskit.doctor.importlib.util.find_spec"),
+            mock.patch("reelskit.cli.quality.shutil.which", side_effect=lambda name: name),
+            mock.patch("reelskit.cli.quality.subprocess.run", ran),
+            mock.patch("builtins.input", typed),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(out),
+        ):
+            code = main(["doctor", "--fix", *options])
+        return code, ran, out.getvalue()
+
+    def test_nothing_is_installed_without_a_yes(self) -> None:
+        for answer in ("", "n", None):
+            with self.subTest(answer=answer):
+                _, ran, out = self.run_fix(answer)
+                ran.assert_not_called()
+                self.assertIn("brew install ffmpeg-full", out)
+
+    def test_json_output_cannot_answer_the_question(self) -> None:
+        _, ran, out = self.run_fix("y", 0, "--json")
+        ran.assert_not_called()
+        self.assertIn("nothing was installed", out)
+
+    def test_yes_runs_the_shown_commands(self) -> None:
+        _, ran, _ = self.run_fix("y")
+        commands = [call.args[0] for call in ran.call_args_list]
+        self.assertEqual(commands[0], ["brew", "install", "ffmpeg-full"])
+        self.assertEqual(commands[-1][1:], ["-m", "playwright", "install", "chromium"])
+        self.assertEqual(len(commands), 3)
+
+    def test_failed_step_stops_its_part_and_says_so(self) -> None:
+        _, ran, out = self.run_fix("y", 3)
+        self.assertEqual(ran.call_count, 2)
+        self.assertIn("ended with code 3", out)
+
+    def test_linux_is_not_offered_ffmpeg_for_an_optional_filter(self) -> None:
+        findings = [Finding("zscale", False, "ffmpeg has no zscale", optional=True)]
+        self.assertEqual(doctor.installs(findings, "linux"), [])
+        self.assertEqual([step.part for step in doctor.installs(findings, "win32")], ["ffmpeg"])
+
+    def test_every_optional_filter_has_a_row_with_its_use(self) -> None:
+        with mock.patch("reelskit.doctor.shutil.which", return_value=None):
+            rows = doctor.check_optional_filters("linux")
+        self.assertEqual([row.name for row in rows], list(doctor.OPTIONAL_FILTERS))
+        self.assertTrue(all(row.optional and not row.ok and row.allows for row in rows))
 
 
 if __name__ == "__main__":
