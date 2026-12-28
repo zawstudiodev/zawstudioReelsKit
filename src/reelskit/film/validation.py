@@ -8,11 +8,12 @@ from pathlib import Path
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
 from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
 from reelskit.film.clips import clip_problems
+from reelskit.film.effects import is_hex_color
 from reelskit.film.font import Font, FontError, describe, load_font, readable_font
 from reelskit.film.hyperframes import PROGRAM as HYPERFRAMES
 from reelskit.film.layout import Area, line_widths
 from reelskit.film.picture import picture_size, scaled_height
-from reelskit.film.scene import Logo, Scene, is_hex_color
+from reelskit.film.scene import Logo, Scene
 from reelskit.film.spec import MUSIC, VOICE, FilmSpec
 from reelskit.film.track_checks import track_problems
 from reelskit.film.tracks import all_tracks
@@ -21,10 +22,13 @@ from reelskit.project.margins import Element, covered, violations
 from reelskit.standards import (
     DEFAULT_FADE_S,
     FRAME_RATES,
+    LARGE_TEXT_PX,
     MAX_DUCK_DB,
     MAX_DURATION_S,
     MAX_TEXT_SIZE,
     MIN_DURATION_S,
+    MIN_LARGE_TEXT_CONTRAST,
+    MIN_TEXT_CONTRAST,
     MIN_TEXT_SIZE,
 )
 
@@ -156,12 +160,12 @@ def _range_problems(block: Scene, ratio: Ratio) -> list[str]:
     size = block.size if _has_valid_size(block) else MIN_TEXT_SIZE
     if size != block.size:
         problems.append(f"size is {block.size}, it must be from {MIN_TEXT_SIZE} to {MAX_TEXT_SIZE} px")
-    height = replace(block, size=size).height
-    lowest = ratio.height - height
-    if lowest < 0:
+    height, reach = replace(block, size=size).height, block.reach
+    lowest = ratio.height - height - reach
+    if lowest < reach:
         problems.append(f"the text is {height} px high, more than the frame, use fewer lines or a smaller size")
-    elif not 0 <= block.top <= lowest:
-        problems.append(f"y is {block.top}, it must be from 0 to {lowest} px to keep the whole text in the frame")
+    elif not reach <= block.top <= lowest:
+        problems.append(f"y is {block.top}, it must be from {reach} to {lowest} px to keep the whole text in the frame")
     length = round(block.end - block.start, 6)
     if not 0 <= block.fade_s <= length and block.fade_s != DEFAULT_FADE_S:
         problems.append(f"fade_s is {block.fade_s:g}, it must be from 0 to {length:g} s, the time of the text")
@@ -186,7 +190,8 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
         problems += [f"{name}: {problem}" for problem in _range_problems(block, spec.ratio)]
         if _has_valid_size(block):
             width = max(line_widths(block, fonts[block.font or spec.font]))
-            elements.append(Element(name=name, x=block.left(width, spec.ratio.width), width=width))
+            x = block.left(width, spec.ratio.width) - block.reach
+            elements.append(Element(name=name, x=x, width=width + 2 * block.reach))
     problems += violations(elements, ratio=spec.ratio, platform=platform)
     return problems + caption_problems(spec, root, platform)
 
@@ -198,8 +203,9 @@ def covered_at(spec: FilmSpec, root: Path, platform: Platform, second: float) ->
     for name, block in spec.blocks.items():
         if block.start <= second < block.end and _has_valid_size(block):
             width = max(line_widths(block, fonts[block.font or spec.font]))
-            x = block.left(width, spec.ratio.width)
-            elements.append(Element(name=name, x=x, width=width, y=block.top, height=block.height))
+            x, y = block.left(width, spec.ratio.width) - block.reach, block.top - block.reach
+            size = width + 2 * block.reach, block.height + 2 * block.reach
+            elements.append(Element(name=name, x=x, width=size[0], y=y, height=size[1]))
     found = violations(elements, ratio=spec.ratio, platform=platform) + covered(elements, platform, spec.ratio)
     return found + covered_captions(spec, root, platform, second)
 
@@ -223,6 +229,71 @@ def _overlap_note(text: _Shown, others: Sequence[_Shown], advice: str) -> str:
     start, end = max(text.block.start, first.block.start), min(text.block.end, last.block.end)
     names = f"{text.name} and {first.name}" + (f" and {more} more" if more else "")
     return f"{names}: the texts overlap from {start:g} to {end:g} s, {advice}"
+
+
+def _blend(color: str, opacity: float, under: str) -> str:
+    """Return the color that a see-through color shows over another one."""
+    mixed = (round(int(color[i : i + 2], 16) * opacity + int(under[i : i + 2], 16) * (1 - opacity)) for i in (1, 3, 5))
+    return "#" + "".join(f"{channel:02X}" for channel in mixed)
+
+
+def _backgrounds(spec: FilmSpec, block: Scene, areas: Sequence[Area]) -> set[str]:
+    """Return the colors behind the lines of a text: the background, or the boxes that lie on it."""
+    colors: set[str] = set()
+    for area in areas:
+        found = {spec.background}
+        for scene in spec.scenes:
+            if max(scene.start, block.start) >= min(scene.end, block.end):
+                continue
+            for box in scene.boxes:
+                if not area.meets(Area(box.x, box.y, box.w, box.h)):
+                    continue
+                inside = box.x <= area.left and box.y <= area.top
+                if inside and box.x + box.w >= area.left + area.width and box.y + box.h >= area.top + area.height:
+                    found = {box.color}
+                else:
+                    found.add(box.color)
+        colors |= found
+    return colors
+
+
+def _contrast_note(name: str, block: Scene, behind: set[str]) -> str | None:
+    needed = MIN_LARGE_TEXT_CONTRAST if block.size >= LARGE_TEXT_PX else MIN_TEXT_CONTRAST
+    if plate := block.plate:
+        behind = {_blend(plate.color, plate.opacity, color) for color in behind}
+    if outline := block.outline:
+        ringed = {_blend(outline.color, outline.opacity, color) for color in behind}
+        if min(theme.contrast(block.color, color) for color in ringed) >= needed:
+            return None
+    found = min(theme.contrast(block.color, color) for color in behind)
+    if found >= needed:
+        return None
+    if block.plate:
+        advice = "make its plate more opaque or change a color"
+    else:
+        color = max(("#000000", "#FFFFFF"), key=lambda shade: theme.contrast(block.color, shade))
+        advice = f'add a plate behind it, such as "plate": {{"color": "{color}"}}'
+    return f"{name}: the text has a contrast of {found:.1f}:1, it needs {needed:g}:1, {advice}"
+
+
+def contrast_notes(spec: FilmSpec, root: Path) -> list[str]:
+    """Name each text that is hard to read on the colors behind it. Over a clip the colors are not known."""
+    if not is_hex_color(spec.background):
+        return []
+    fonts = _load_fonts(spec, root)
+    notes: list[str] = []
+    for name, block in spec.blocks.items():
+        over_clip = any(
+            scene.clip and max(scene.start, block.start) < min(scene.end, block.end) for scene in spec.scenes
+        )
+        if over_clip or not _has_valid_size(block):
+            continue
+        areas = replace(block, plate=None, outline=None).areas(
+            line_widths(block, fonts[block.font or spec.font]), spec.ratio.width
+        )
+        if areas and (note := _contrast_note(name, block, _backgrounds(spec, block, areas))):
+            notes.append(note)
+    return notes
 
 
 def overlapping_texts(spec: FilmSpec, root: Path) -> list[str]:

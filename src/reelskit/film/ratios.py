@@ -50,7 +50,9 @@ class Change:
         """Return the top and bottom of all parts that move together. A logo or a clip counts only with its top."""
         own = self._own(scene)
         texts = [replace(block, ratios={}, **self._own(block)) for block in _texts(scene)]
-        parts = [(block.top, block.top + block.height) for block in texts if block.place is None]
+        parts = [
+            (block.top - block.reach, block.top + block.height + block.reach) for block in texts if block.place is None
+        ]
         if "boxes" not in own:
             inner = (box for box in scene.boxes if box.y > 0 and box.y + box.h < self.base.height)
             parts += [(box.y, box.y + box.h) for box in inner]

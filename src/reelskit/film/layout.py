@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, fields, replace
 from typing import Any
 
 from reelskit.delivery.profiles import RATIOS, VERTICAL, Platform, Ratio
+from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.font import Font
 from reelskit.standards import (
     DEFAULT_FADE_S,
@@ -81,6 +82,9 @@ class TextBlock:
     fade_s: float = DEFAULT_FADE_S
     font: str | None = None
     fit: bool = False
+    outline: Outline | None = None
+    shadow: Shadow | None = None
+    plate: Plate | None = None
     ratios: Mapping[str, Position] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -127,21 +131,30 @@ class TextBlock:
         """Return the height of all lines. The last one always counts 1.2 of the size, room for its lowest letters."""
         return round((len(self.lines) - 1) * self.size * self.line_height + self.size * DEFAULT_LINE_HEIGHT)
 
+    @property
+    def reach(self) -> int:
+        """Return how far the plate or the outline goes out from the letters."""
+        return max(self.plate.padding if self.plate else 0, self.outline.width if self.outline else 0)
+
     def left(self, width: float, frame_width: int = LAYOUT_SIZE[0]) -> float:
         """Return the left edge of a line in the layout, from its width."""
         spare = frame_width - width
-        return {"left": SAFE_MARGIN, "center": spare / 2, "right": spare - SAFE_MARGIN}[self.align]
+        margin = SAFE_MARGIN + self.reach
+        return {"left": margin, "center": spare / 2, "right": spare - margin}[self.align]
 
     def drawn_left(self, frame: tuple[int, int]) -> str:
         """Return the same edge for ffmpeg, which measures the line itself in a frame of any size."""
-        margin = round(SAFE_MARGIN * min(frame) / min(LAYOUT_SIZE))
+        margin = round(SAFE_MARGIN * min(frame) / min(LAYOUT_SIZE)) + self.reach
         return {"left": str(margin), "center": "(w-text_w)/2", "right": f"w-text_w-{margin}"}[self.align]
 
     def areas(self, widths: Sequence[float], frame_width: int = LAYOUT_SIZE[0]) -> list[Area]:
         """Return the area of each line with text. Its letters are about as high as the font size."""
         lines = zip(self.lines, self.line_tops, widths, strict=True)
+        reach = self.reach
         return [
-            Area(self.left(width, frame_width), top, width, self.size) for line, top, width in lines if line.strip()
+            Area(self.left(width, frame_width) - reach, top - reach, width + 2 * reach, self.size + 2 * reach)
+            for line, top, width in lines
+            if line.strip()
         ]
 
 
@@ -162,19 +175,28 @@ def free_height(platform: Platform, ratio: Ratio = VERTICAL) -> int:
 def place_problem(block: TextBlock, platform: Platform, ratio: Ratio = VERTICAL) -> str | None:
     """Say why a text does not fit between the parts of the frame that the platform covers."""
     free = free_height(platform, ratio)
-    if block.place is None or block.height <= free:
+    height = block.height + 2 * block.reach
+    if block.place is None or height <= free:
         return None
     advice = "use fewer lines, a smaller size or y instead of place"
-    return f"the text is {block.height} px high, but {platform.does('leave')} only {free} px uncovered, {advice}"
+    return f"the text is {height} px high, but {platform.does('leave')} only {free} px uncovered, {advice}"
 
 
 def placed[Block: TextBlock](block: Block, platform: Platform, ratio: Ratio = VERTICAL) -> Block:
     """Turn the name of a place into ``y``. The name decides how much of the uncovered height is above the text."""
     if block.place is None:
         return block
-    above = round((free_height(platform, ratio) - block.height) * PLACES[block.place])
+    spare = free_height(platform, ratio) - block.height - 2 * block.reach
+    above = round(spare * PLACES[block.place]) + block.reach
     return replace(block, y=platform.zones_for(ratio).top + above, place=None)
 
 
 def grown[Block: TextBlock](block: Block, factor: float) -> Block:
-    return replace(block, size=round(block.size * factor), y=round(block.top * factor))
+    return replace(
+        block,
+        size=round(block.size * factor),
+        y=round(block.top * factor),
+        outline=block.outline.grown(factor) if block.outline else None,
+        shadow=block.shadow.grown(factor) if block.shadow else None,
+        plate=block.plate.grown(factor) if block.plate else None,
+    )

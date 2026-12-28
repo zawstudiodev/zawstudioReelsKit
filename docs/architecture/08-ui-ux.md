@@ -352,6 +352,8 @@ A new command needs no code for this, because every message that it prints with 
 | `scene.parts_height` | `film.json: scene 2: its texts and boxes are 900 px high together, but the apps leave only 820 px uncovered, set their positions for 16:9 in ratios` |
 | `scene.text_position` | `film.json: scene 1: y is 1900, it must be from 0 to 1812 px to keep the whole text in the frame` |
 | `scene.fade` | `film.json: scene 1: fade_s is 5, it must be from 0 to 2 s, the time of the text` |
+| `scene.effect` | `film.json: scenes item 1: outline width is 40, it must be from 1 to 20 px` |
+| `scene.contrast` | `film.json: scene 1: the text has a contrast of 1.2:1, it needs 3:1, add a plate behind it, such as "plate": {"color": "#000000"}` |
 | `scene.box` | `film.json: a box in scene 1 leaves the frame` |
 | `scene.overlap` | `film.json: scene 1 and scene 2: the texts overlap from 1 to 2 s, change y, place or align of one of them, or its time` |
 | `font.missing` | `film.json: missing font file: work/assets/fonts/Main.ttf (put it in work/assets/fonts)` |

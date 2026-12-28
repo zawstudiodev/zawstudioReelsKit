@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
@@ -10,15 +9,11 @@ from typing import Any
 from reelskit.delivery.profiles import VERTICAL, Platform, Ratio
 from reelskit.delivery.timing import first_frame
 from reelskit.film.clip_fill import Fill
+from reelskit.film.effects import is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
 from reelskit.film.stabilize import strength
 
 CLIP_FITS = ("cover", "contain")
-_HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
-
-
-def is_hex_color(value: str) -> bool:
-    return _HEX_COLOR.match(value) is not None
 
 
 @dataclass(frozen=True, slots=True)

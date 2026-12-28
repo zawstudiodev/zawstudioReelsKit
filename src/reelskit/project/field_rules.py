@@ -12,6 +12,7 @@ from typing import Any
 from reelskit.delivery import picture_check
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
 from reelskit.film.clip_fill import FILLS
+from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
 from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip, Logo, Scene, ScenePosition
@@ -29,6 +30,9 @@ from reelskit.standards import (
     MAX_DURATION_S,
     MAX_LINE_HEIGHT,
     MAX_LUFS,
+    MAX_OUTLINE_PX,
+    MAX_PLATE_PADDING_PX,
+    MAX_SHADOW_PX,
     MAX_TEXT_SIZE,
     MIN_DURATION_S,
     MIN_LINE_HEIGHT,
@@ -186,6 +190,9 @@ FIELDS: dict[type, dict[str, Schema]] = {
         ),
         "font": _about(f"Font file of this text, {_RUN_FOLDER}, or a brand font. Without it the font of the film."),
         "fit": _about("Makes the size smaller until the widest line fits between the sides of the frame."),
+        "outline": _about('Line around every letter, such as {"color": "#000000", "width": 4}.'),
+        "shadow": _about('Shadow of the letters, such as {"x": 4, "y": 4}.'),
+        "plate": _about('Rectangle behind each line, such as {"color": "#000000", "opacity": 0.6}.'),
         "ratios": _about("Size and place of this text in another shape, such as 1:1."),
     },
     Scene: {
@@ -198,6 +205,22 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "logo": _about("Place of the logo in this scene."),
         "clip": _about("Your own video behind the texts."),
         "ratios": _about("Size and place of the text, the boxes and the logo in another shape, such as 1:1."),
+    },
+    Outline: {
+        "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
+        "width": _about("Width in px.", minimum=1, maximum=MAX_OUTLINE_PX),
+        "opacity": _about("1 is solid, 0.5 lets half of the picture through.", exclusiveMinimum=0, maximum=1),
+    },
+    Shadow: {
+        "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
+        "x": _about("Move to the right in px.", minimum=-MAX_SHADOW_PX, maximum=MAX_SHADOW_PX),
+        "y": _about("Move down in px.", minimum=-MAX_SHADOW_PX, maximum=MAX_SHADOW_PX),
+        "opacity": _about("1 is solid, 0.5 lets half of the picture through.", exclusiveMinimum=0, maximum=1),
+    },
+    Plate: {
+        "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
+        "opacity": _about("1 is solid, 0.5 lets half of the picture through.", exclusiveMinimum=0, maximum=1),
+        "padding": _about("Space around the letters in px.", minimum=0, maximum=MAX_PLATE_PADDING_PX),
     },
     Box: {
         "x": _about("Left edge in px.", _ACROSS),

@@ -295,7 +295,7 @@ CATALOGUE = (
     ("film.no_length", r"^no length of the film in .+, find the reason: reels check .+$"),
     ("film.not_checked", r"^cannot (check .+: .+|read all of .+, so it is not checked: .+)$"),
     ("film.no_scenes", rf"^{_FILE}scenes is empty, add at least one scene$"),
-    ("film.color", rf"^({_FIELD})?(text \d+: )?invalid (box |background |\w+_)?color: .*$"),
+    ("film.color", rf"^({_FIELD})?(text \d+: )?invalid (box |background |outline |shadow |plate |\w+_)?color: .*$"),
     ("composition.missing", rf"^{_FILE}(missing composition: |the provider '\w+' needs a composition, )"),
     ("composition.provider", rf"^{_FILE}composition needs the provider '\w+', not '.*'$"),
     ("composition.unused_fields", rf"^{_FILE}[\w, ]+: not used with a composition, put them in its HTML file$"),
@@ -331,6 +331,17 @@ CATALOGUE = (
         ),
     ),
     ("scene.fade", rf"^{_FILE}scene \d+(, text \d+)?: fade_s is \S+, it must be from "),
+    (
+        "scene.effect",
+        (
+            rf"^({_FIELD})?(text \d+: )?((outline|shadow|plate) (opacity|width|padding) is \S+, it must be "
+            r".+|shadow x and y must be from -\d+ to \d+ px)$"
+        ),
+    ),
+    (
+        "scene.contrast",
+        rf"^{_FILE}scene \d+(, text \d+)?: the text has a contrast of \S+:1, it needs \S+:1, .+$",
+    ),
     (
         "scene.box",
         rf"^({_FILE}a box in scene \d+ leaves the frame|({_FIELD})?a box needs a positive width and height)$",

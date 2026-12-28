@@ -15,7 +15,7 @@ from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
 from reelskit.film import clips
-from reelskit.film.captions import CaptionScene, caption_layers, with_captions
+from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
 from reelskit.film.ducking import VOICE_LUFS, film_sound
@@ -25,6 +25,7 @@ from reelskit.film.spec import FilmSpec
 from reelskit.film.tracks import film_mix
 from reelskit.project import theme, watermark
 from reelskit.project.watermark import Watermark
+from reelskit.standards import DEFAULT_LINE_HEIGHT
 from reelskit.work_folder import work_folder
 
 BOX_WORK = 2
@@ -80,15 +81,55 @@ def _scene_layers(spec: FilmSpec) -> list[str]:
             )
         if scene.logo is not None:
             layers.append(f"[lg{index}]overlay=x={scene.logo.x}:y={scene.logo.y}:enable={enable}:format=rgb")
-        lines = [(block, y) for block in scene.blocks for y in block.line_tops]
-        for line_index, (block, y) in enumerate(lines):
-            layers.append(
-                f"drawtext=fontfile={spec.fonts[block.font or spec.font]}:textfile={_line_file(index, line_index)}"
-                f":expansion=none:fontsize={block.size}:fontcolor={_color(block.color)}"
-                f":x={block.drawn_left(spec.size)}:y={y}{_fade_in(block, spec.fps)}"
-                f":enable={_visible(block, spec.fps)}"
-            )
+        layers += _text_layers(spec, index, scene)
     return layers
+
+
+def _text_layers(spec: FilmSpec, index: int, scene: Scene) -> list[str]:
+    """Draw the plates of all texts of a scene before their letters, so no plate covers the letters of another line."""
+    plates: list[str] = []
+    letters: list[str] = []
+    line_index = 0
+    for block in scene.blocks:
+        tops = block.line_tops
+        for number, (line, y) in enumerate(zip(block.lines, tops, strict=True)):
+            text = (
+                f"drawtext=fontfile={spec.fonts[block.font or spec.font]}:textfile={_line_file(index, line_index)}"
+                f":expansion=none:fontsize={block.size}"
+            )
+            x = f":x={block.drawn_left(spec.size)}"
+            shown = f"{_fade_in(block, spec.fps)}:enable={_visible(block, spec.fps)}"
+            place = f"{x}:y={y}"
+            if block.plate is not None:
+                place = f"{x}:y={y + round(block.size * BASELINE)}:y_align=baseline"
+                if line.strip():
+                    color = f"{_color(block.plate.color)}@0"
+                    box = f"{x}:y={y}:y_align=font{_plate(block, number)}"
+                    plates.append(f"{text}:fontcolor={color}{box}{shown}")
+            letters.append(f"{text}:fontcolor={_color(block.color)}{_effects(block)}{place}{shown}")
+            line_index += 1
+    return plates + letters
+
+
+def _effects(block: Scene) -> str:
+    options = ""
+    if outline := block.outline:
+        options += f":borderw={outline.width}:bordercolor={_color(outline.color)}@{outline.opacity:g}"
+    if shadow := block.shadow:
+        options += f":shadowx={shadow.x}:shadowy={shadow.y}:shadowcolor={_color(shadow.color)}@{shadow.opacity:g}"
+    return options
+
+
+def _plate(block: Scene, number: int) -> str:
+    """Return the box of one line. It ends where the box of the next line starts, so two boxes never add up."""
+    assert block.plate is not None
+    lines, tops, padding = block.lines, block.line_tops, block.plate.padding
+    above = 0 if number > 0 and lines[number - 1].strip() else padding
+    below, height = padding, round(block.size * DEFAULT_LINE_HEIGHT)
+    if number + 1 < len(lines) and lines[number + 1].strip():
+        below, height = 0, tops[number + 1] - tops[number]
+    color = f"{_color(block.plate.color)}@{block.plate.opacity:g}"
+    return f":box=1:boxcolor={color}:boxborderw={above}|{padding}|{below}|{padding}:boxh={height}"
 
 
 def _picture_inputs(spec: FilmSpec, mark: Watermark | None) -> int:

@@ -825,6 +825,7 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `fade_s` | 0.4 | from 0 to the time of the text on screen; the default also works in a shorter scene |
 | `font` | `font` of the film | relative path to an existing file |
 | `fit` | false | `true` makes `size` smaller until the widest line fits, see [long texts](#long-texts) |
+| `outline`, `shadow`, `plate` | none | keep the text readable over any picture, see [below](#outline-shadow-and-plate) |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
 | `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
@@ -884,6 +885,29 @@ A text with its own `y` is not compared with the covered zones.
 Each of the `texts` has its own `text`, `size`, `color`, `y` or `place`, `align`, `line_height`, `fade_s`, `font` and `fit`, with the defaults from the table above. The scene itself then has none of these fields.
 `start` is a second of the film within the scene, by default the start of the scene. Every text stays until the scene ends, and a later one is drawn over an earlier one.
 The checks look at each text and name it, for example `scene 1, text 2`.
+
+### Outline, shadow and plate
+
+Light text on a light picture is hard to read. A scene, or each of its `texts`, can have any of these three, also all at once:
+
+```json
+{ "start": 0, "end": 4, "text": "Free shipping", "outline": { "width": 4 }, "shadow": {}, "plate": { "opacity": 0.7 } }
+```
+
+| Field | Values and defaults |
+|---|---|
+| `outline` | line around every letter: `color` `#000000`, `width` 4 px from 1 to 20, `opacity` 1 |
+| `shadow` | copy of the letters behind them: `color` `#000000`, `x` 4 and `y` 4 px from -40 to 40, `opacity` 0.6 |
+| `plate` | rectangle behind each line, as wide as the line: `color` `#000000`, `opacity` 0.6, `padding` 24 px from 0 to 80 |
+
+`{}` takes all defaults. `opacity` is above 0 and at most 1, and colors can be brand names. The effects grow with the output size and fade with their text.
+The plates of lines that follow each other touch and never add up, and all plates of a scene are drawn under all of its letters.
+Lines with a plate stand on a common baseline, so their height does not depend on their letters.
+The plate, or else the outline, counts as part of the text: `left` and `right` start it at the margin, `place` keeps it between the covered zones, `fit` leaves room for it
+and the checks of the frame and the margins include it. A shadow does not count.
+
+`reels check` prints `[WARN]` when a text has a contrast below 4.5:1, or 3:1 from 72 px, with the `background` or a box behind it, and names a `plate` that helps.
+A plate or an outline with enough contrast ends the warning. Over a [clip](#your-own-video-clips) the colors are not known, so nothing is reported there.
 
 ### Positions for another shape
 
