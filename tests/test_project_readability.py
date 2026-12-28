@@ -1,0 +1,59 @@
+import unittest
+from typing import Any, cast
+
+from reelskit.motion import safe_area
+from reelskit.motion.spec import MotionSpec
+from reelskit.project import readability
+from reelskit.project.readability import ShownText
+from reelskit.standards import MIN_VIEW_TEXT_SIZE, TEXT_STEP_S
+
+
+class Camera:
+    def __init__(self, at: Any) -> None:
+        self.at = at
+
+    def ask(self, time: float, script: str, argument: Any = None) -> Any:
+        boxes = [
+            {"element": name, "text": text, "left": 0, "top": 0, "right": 1, "bottom": 1, "size": 40, "fine": fine}
+            for name, text, fine in self.at(time)
+        ]
+        return {"boxes": boxes, "unread": False}
+
+
+class ReadabilityTests(unittest.TestCase):
+    def test_small_text_and_short_time_are_named_with_the_fix(self) -> None:
+        found = readability.problems([ShownText("scene 3", "x" * 62, 30, 1.8)], (1080, 1920))
+        self.assertEqual(MIN_VIEW_TEXT_SIZE, 34)
+        self.assertEqual(
+            found,
+            [
+                "scene 3: text of 30 px is too small to read on a phone, use at least 34 px",
+                "scene 3: 62 characters in 1.8 s, needs about 3.1 s",
+            ],
+        )
+
+    def test_polish_text_needs_more_time_and_size_follows_the_frame(self) -> None:
+        found = readability.problems([ShownText("scene 1", "ą" * 34, 60, 1.8)], (2160, 3840))
+        self.assertEqual(
+            found,
+            [
+                "scene 1: text of 60 px is too small to read on a phone, use at least 68 px",
+                "scene 1: 34 characters in 1.8 s, needs about 2.0 s",
+            ],
+        )
+
+    def test_typed_text_counts_once_and_fine_print_is_left_out(self) -> None:
+        def page(time: float) -> list[tuple[str, str, bool]]:
+            typed = ("typed", "abcdefghij"[: int(time * 10) + 1], False)
+            return [typed, ("legal", "Terms apply", True)] + ([("title", "Hello", False)] if time < 1 else [])
+
+        spec = MotionSpec(page="film/index.html", duration=2)
+        texts = safe_area.shown_texts(spec, cast(Any, Camera(page)))
+        texts.sort(key=lambda text: text.text, reverse=True)
+        self.assertEqual([text.text for text in texts], ["abcdefghij", "Hello"])
+        self.assertAlmostEqual(texts[0].shown_s or 0, 2)
+        self.assertAlmostEqual(texts[1].shown_s or 0, 1, delta=TEXT_STEP_S)
+
+
+if __name__ == "__main__":
+    unittest.main()

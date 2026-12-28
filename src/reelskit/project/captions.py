@@ -5,7 +5,7 @@ import html
 import json
 import math
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -263,7 +263,12 @@ def _phrases(captions: list[Caption]) -> Iterator[tuple[int, int, Caption]]:
 
 def reading_speed(captions: list[Caption]) -> int:
     """Return how many characters per second people can read. Polish letters anywhere mean Polish captions."""
-    polish = any(_POLISH.search(caption.text) for caption in captions)
+    return speed_for([caption.text for caption in captions])
+
+
+def speed_for(texts: Sequence[str]) -> int:
+    """Return the reading speed of the language of the texts, in characters for a second."""
+    polish = any(_POLISH.search(text) for text in texts)
     return POLISH_READING_SPEED_CPS if polish else READING_SPEED_CPS
 
 

@@ -19,7 +19,7 @@ from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, params, theme
+from reelskit.project import captions, cut_list, params, readability, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.project.page_lint import page_findings
@@ -233,6 +233,18 @@ def _source_notes(project_dir: Path, spec: film.FilmSpec) -> list[str]:
     return enlargement_notes(spec, Path.cwd(), size)
 
 
+def _readability_notes(spec: film.FilmSpec) -> list[str]:
+    """Check the size and reading time of the scene texts, and the size of the captions, which have their own times."""
+    texts = [
+        readability.ShownText(name, block.text, block.size, block.end - block.start - block.fade_s)
+        for name, block in spec.blocks.items()
+        if not block.fine_print
+    ]
+    if spec.captions:
+        texts.append(readability.ShownText("captions", "", spec.captions.size, None))
+    return readability.problems(texts, spec.size)
+
+
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
     notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
@@ -240,6 +252,7 @@ def _film_notes(spec: film.FilmSpec) -> list[str]:
     files = dict.fromkeys(path for file in spec.recordings for path in cut_list.sources(Path(file)))
     unlicensed = [path.as_posix() for path in files if not has_license(root, path)]
     advice = {file: scan if Path(file).exists() else f"put it back, {scan}" for file in unlicensed}
+    notes += _readability_notes(spec)
     return notes + [f"{file} has no license in an asset manifest, {steps}" for file, steps in advice.items()]
 
 

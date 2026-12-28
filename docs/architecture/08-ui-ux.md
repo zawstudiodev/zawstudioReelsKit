@@ -710,6 +710,8 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.hyperframes` | `hyperframes: is not installed, optional` |
 | `lint.unsafe` | `film/film.js:12: unsafe in a film: Date.now() reads the clock of the computer, draw from the time that update(t) gets` |
 | `lint.clean` | `the film page has no unsafe code` |
+| `text.too_small` | `film.json: scene 3: text of 24 px is too small to read on a phone, use at least 34 px` |
+| `text.reading_time` | `film.json: scene 3: 62 characters in 1.8 s, needs about 3.6 s` |
 | `doctor.speech` | `speech: missing faster-whisper, huggingface_hub for captions from a recording, optional` |
 | `doctor.whisper_filter` | `whisper filter: found, with word times` |
 | `doctor.engines` | `ready engines: motion, ffmpeg` |

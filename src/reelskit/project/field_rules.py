@@ -180,6 +180,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "line_height": _about(
             "Distance from line to line as a multiple of size.", minimum=MIN_LINE_HEIGHT, maximum=MAX_LINE_HEIGHT
         ),
+        "fine_print": _about("Small legal text or a logo as text: `reels check` leaves out its size and reading time."),
         "fade_s": _about(
             "Seconds to fade in, and the same to fade out, or a brand duration such as brand.fade.",
             anyOf=[{"type": "number", "minimum": 0, "maximum": MAX_DURATION_S}, _BRAND],

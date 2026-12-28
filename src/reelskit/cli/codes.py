@@ -1084,6 +1084,8 @@ CATALOGUE = (
     ("doctor.hyperframes", r"^hyperframes: "),
     ("lint.unsafe", r"^(?P<file>[^\n]+?):\d+: unsafe in a film: "),
     ("lint.clean", r"^the film page has no unsafe code$"),
+    ("text.too_small", r": text of \d+ px is too small to read on a phone, use at least \d+ px$"),
+    ("text.reading_time", r": \d+ characters in [\d.]+ s, needs about [\d.]+ s$"),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
     ("doctor.engines", r"^ready engines: "),

@@ -330,6 +330,16 @@ The browser cannot measure text in a canvas, a picture, a video, a form field or
 not read text in an `iframe`, a shadow root or an SVG `<use>`. When the page has an `iframe` or an open shadow root,
 `reels check --deep` says so. Look at such text with `reels frames <folder> --zones`. Text behind another element still counts as
 visible.
+### Size and reading time of texts
+
+A text on a phone needs a size and enough time. `reels check` looks at text films, and `reels check --deep` at animated films, with the same limits:
+
+- **Size:** at least 34 px in a frame 1080 px wide, and twice as much in a frame 2160 px wide. In an animated film the size counts with the scale of the element.
+- **Time:** at most 20 characters for each second, and 17 when the film has Polish letters, as for captions. A text film counts from the end of the fade in to the end of the scene. An animated film is measured every 0.2 s while the text is fully visible, and a text typed letter by letter counts as one.
+
+Each finding is a `[WARN]` such as `scene 3: 62 characters in 1.8 s, needs about 3.6 s`.
+
+A logo written as text or small legal text is an exception: set `"fine_print": true` on a scene or a text of `film.json`, or add the attribute `data-fine-print` to an element of the page. Text in a canvas or a picture cannot be measured. Captions of `captions.json` have their own reading check.
 
 ## Adding a choice
 

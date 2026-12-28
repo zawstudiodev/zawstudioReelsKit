@@ -125,6 +125,7 @@ class DeepCheckTests(RatioCase):
         self.places: dict[str, Frame | None] = {}
         look = mock.patch("reelskit.cli.safe_area.look", side_effect=self.look)
         self.enterContext(look)
+        self.enterContext(mock.patch("reelskit.cli.safe_area.shown_texts", return_value=[]))
         survey = mock.patch("reelskit.cli.safe_area.survey", side_effect=lambda _, __, inspect: inspect(None))
         self.survey = self.enterContext(survey)
 

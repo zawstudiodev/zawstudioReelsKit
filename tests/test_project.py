@@ -487,7 +487,7 @@ class ConfigTests(unittest.TestCase):
                 [scene(start=3.5, end=9, size=100, y=899)],
                 ["1 and scene 2: the texts overlap from 3.5 to 4 s"],
             ),
-            "smaller text inside": ([scene(end=1, size=20, y=850)], ["1 and scene 2: the texts overlap from 0 to 1 s"]),
+            "smaller text inside": ([scene(end=1, size=40, y=850)], ["1 and scene 2: the texts overlap from 0 to 1 s"]),
             "second line": ([scene(size=100, y=700, text="A\nB")], ["1 and scene 2: the texts overlap from 0 to 2 s"]),
             "not only neighbours": (
                 [scene(size=50, y=900), scene(start=1, size=60, y=880)],

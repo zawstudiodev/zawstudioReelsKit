@@ -81,6 +81,7 @@ class TextBlock:
     fade_s: float = DEFAULT_FADE_S
     font: str | None = None
     fit: bool = False
+    fine_print: bool = False
     ratios: Mapping[str, Position] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
