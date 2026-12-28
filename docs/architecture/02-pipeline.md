@@ -2496,6 +2496,46 @@ It returns a function of the film time. `at` is the second of the film where the
 Call `countdown()` while the page loads. The number is in the middle of the frame, in `--brand-accent` or white.
 Your own CSS for `.countdown` is stronger.
 
+## Code that types and changes
+
+`reels code` reads lines of a real source file and writes their colored tokens to a JSON file next to the page:
+
+```bash
+reels code app.py --lines 10-24 --before old/app.py --before-lines 10-20 --out work/projects/demo/film/code.json
+```
+
+The page loads the file and calls `code(parent, data, options)`. Put the function it returns into the `update`
+of a scene:
+
+```js
+import { code, createFilm, el } from 'motion';
+
+const data = await (await fetch('code.json')).json();
+const show = code(scene, data, {
+  y: 500,
+  type: { at: 0.2, duration: 3 },
+  highlight: [{ at: 3.5, until: 5, lines: [2, 3] }],
+  morph: { at: 5.5, duration: 1 },
+});
+```
+
+| Option | Effect |
+|---|---|
+| `x`, `y` | top left corner of the text, default 130 and 400 |
+| `type` | the text is typed from `at` for `duration` seconds |
+| `highlight` | between `at` and `until` these lines of the version on screen are marked and the rest is dim |
+| `morph` | the old version turns into the new one: tokens that stay move, the others fade out or in |
+| `theme` | colors `background`, `name`, `keyword`, `string`, `comment`, `number`, `call`, `punct`, `mark` and `font` |
+
+Every state depends only on the time, so the same frame is the same in two renders. The colors come from a
+small highlighter in the kit for Python, JavaScript and TypeScript, and JSON. Other files show strings and
+numbers only. It reads the text and does not parse it, so a rare construction, such as a regular expression
+with a quote in it, can get the wrong color. The colors are computed by `reels code`, not by the page.
+
+The text is as large as the longest line allows, between 34 and 48 pixels. `reels code` warns when a line has
+more than 40 characters, because it does not fit into the safe width of a phone screen at a readable size.
+Run `reels code` again after the source file changes.
+
 ## Picture of the sound
 
 `reels wave <folder>` saves `out/wave.png`, or another PNG file with `--out`. It shows the peaks and the average level of the sound with a time axis,
