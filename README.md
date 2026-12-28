@@ -136,6 +136,7 @@ reels render examples/animated-film
 | `reels lint <project>` | finds code in an animated film, such as `Math.random()`, that can give another picture in a render |
 | `reels verify <project>` | draws frames of an animated film twice, in two browsers and orders, and compares them |
 | `reels hook <project>` | reviews the first 3 seconds of a rendered film: first text, cuts, movement and sound |
+| `reels export <project> --timeline otio` | cuts the finished film into scenes and sounds for a video editor |
 | `reels kit <project>` | collects the film, cover, captions, texts, credits and a checklist for one post |
 | `reels recommend <project>` | suggests fps and size, with reasons |
 | `reels profiles` | lists the content, size, quality and platform choices |

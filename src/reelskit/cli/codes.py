@@ -1098,6 +1098,7 @@ CATALOGUE = (
     ("platform.codec", r"(does not list|nobody has checked whether \S+ takes) (hevc|av1)"),
     ("verify.differs", r"^the frame at [\d.]+ s differs between two browsers"),
     ("verify.same", r"checked frames are the same in two browsers and two drawing orders$"),
+    ("timeline.note", r"^timeline: "),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
     ("doctor.engines", r"^ready engines: "),

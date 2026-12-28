@@ -886,6 +886,39 @@ The places of the parts follow the covered zones of the platform and the usual l
 compared them with current screenshots yet**, and the apps change them without notice. The picture is for a
 presentation. To check where text may go, use `--zones` and `reels check <project> --deep`.
 
+## A timeline for a video editor
+
+`reels export <project> --timeline otio` cuts the finished film for DaVinci Resolve, Premiere Pro and other editors. It
+renders nothing again and needs no extra package. Everything goes into `out/timeline/`, and the timeline names its files
+without folders, so the whole folder can be moved:
+
+| File or track | Contents |
+|---|---|
+| `<name>.otio` | the [OpenTimelineIO](https://opentimelineio.readthedocs.io) timeline |
+| Scenes, `scene-01.mp4` and so on | one clip for each scene, H.264 at CRF 12, without sound |
+| Captions, `captions.srt` | a marker for each caption, and the same captions as a subtitle file |
+| Markers | a marker for each bar of `data/beats.json` |
+| Voice, Music, Effects and Sound of the clips | the stems of `reels render --stems`, one track each |
+| Sound, `sound.wav` | the whole sound of the film, when there are no stems that are up to date |
+
+The scenes of `film.json` are the ones written there. For an animated film or a composition they are the hard cuts that
+ffmpeg finds in the picture, so a slow fade or a soft transition gives no cut.
+
+**What is lost:**
+
+- The layers. Titles, captions, the logo and effects are part of the picture of each scene, and there are no
+  transparent title layers.
+- The editable text and its font. Captions come back as markers and as the SRT file, which you import by hand.
+- Transitions. An overlap of two scenes becomes its own short clip.
+- Handles. A clip holds only its scene, so it cannot be made longer in the editor.
+- The animation and its settings, and the recordings that the film was made from.
+- The last step of the mix. The stems together are the sound before the limiter.
+- One encoding step of picture quality, because each scene is encoded again.
+
+**Nobody has opened the timeline in DaVinci Resolve or Premiere Pro yet.** The library OpenTimelineIO reads it. Some
+editors leave out markers on an empty track. When an editor does not find a file, point it at the folder of the
+timeline. There is no FCPXML export.
+
 ## `data/film.json`
 
 | Field | Required | Rule |

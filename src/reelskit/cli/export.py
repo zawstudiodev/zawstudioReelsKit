@@ -8,7 +8,18 @@ from functools import partial
 from pathlib import Path
 
 from reelskit import progress
-from reelskit.cli import console, export_files, export_plan, export_results, json_data, notify, params, render, stems
+from reelskit.cli import (
+    console,
+    export_files,
+    export_plan,
+    export_results,
+    json_data,
+    notify,
+    params,
+    render,
+    stems,
+    timeline_export,
+)
 from reelskit.cli.arguments import Commands
 from reelskit.cli.export_plan import Picture, Target
 from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
@@ -229,6 +240,8 @@ def _show_settings(found: Sequence[Target]) -> None:
 @console.progress()
 def _export(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
+    if args.timeline:
+        return timeline_export.run(args)
     if args.yes and args.out is None:
         raise ValueError("--yes works only with --out")
     path = render.film_file(_whole_film(args))
@@ -280,4 +293,7 @@ def register(commands: Commands) -> None:
     export.add_argument("--out", type=Path, metavar="FOLDER", help="folder for the files (default: out/)")
     export.add_argument("--yes", action="store_true", help="replace files in the folder of --out without a question")
     export.add_argument("--stems", action="store_true", help=stems.HELP)
+    export.add_argument(
+        "--timeline", choices=("otio",), help="save the finished film as scenes and sounds for a video editor"
+    )
     export.set_defaults(handler=notify.notified(_export))
