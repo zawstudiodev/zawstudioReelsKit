@@ -61,8 +61,8 @@ def render_part(args: argparse.Namespace) -> int:
     workers = args.workers or choose("workers").value
     with replacing(target) as drawn:
         motion_render.render_segments(spec, root, span, drawn, settings.size, workers, cache)
-    if render_cache.project_state(spec, root) != state:
-        raise ValueError("the project changed while the part was drawn, render the part again")
+        if render_cache.project_state(spec, root) != state:
+            raise ValueError("the project changed while the part was drawn, render the part again")
     description = split.Description(
         project=project_name(args.project_dir),
         part=part,

@@ -266,6 +266,8 @@ def _capture(
 
     chunks = [frames[start : start + CHUNK_FRAMES] for start in range(0, len(frames), CHUNK_FRAMES)]
     targets = [folder / f"{chunk.start:06d}.mp4" for chunk in chunks]
+    if cache is not None:
+        cache.include({"scale": scale})
     missing = [
         (chunk, target)
         for chunk, target in zip(chunks, targets, strict=True)

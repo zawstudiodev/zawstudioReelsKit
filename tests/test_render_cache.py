@@ -27,7 +27,7 @@ class RenderCacheTests(unittest.TestCase):
         self.page.write_text("one", encoding="utf-8")
         self.drawn = 0
 
-    def capture(self, stop_after: int | None = None) -> list[tuple[int, int]]:
+    def capture(self, stop_after: int | None = None, scale: float = 1.0) -> list[tuple[int, int]]:
         """Run a render with a fake browser and ffmpeg. Return how many parts were reused and how many there are."""
         reused: list[tuple[int, int]] = []
         test = self
@@ -60,13 +60,20 @@ class RenderCacheTests(unittest.TestCase):
             mock.patch.object(render, "FFMPEG", [PYTHON, "-c", FAKE_FFMPEG]),
         ):
             report = lambda done, total: reused.append((done, total))  # noqa: E731
-            render._capture(SPEC, range(48), self.root, folder, 1, 1.0, folder / "a.mp4", cache=cache, on_reuse=report)
+            render._capture(
+                SPEC, range(48), self.root, folder, 1, scale, folder / "a.mp4", cache=cache, on_reuse=report
+            )
         return reused
 
     def test_stopped_render_continues_from_the_last_finished_part(self) -> None:
         with self.assertRaises(MotionError):
             self.capture(stop_after=30)
         self.assertEqual(self.capture(), [(1, 2)])
+        self.assertEqual(self.capture(), [(2, 2)])
+
+    def test_other_size_never_shows_a_part_of_the_first_one(self) -> None:
+        self.capture()
+        self.assertEqual(self.capture(scale=2.0), [(0, 2)])
         self.assertEqual(self.capture(), [(2, 2)])
 
     def test_changed_page_never_shows_an_old_part(self) -> None:

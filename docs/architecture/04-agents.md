@@ -55,7 +55,7 @@ runs only while the client starts it and opens no network port. Add it to the se
 | Tool | What it does | Writes |
 | --- | --- | --- |
 | `list_projects` | projects with their last render and check | no |
-| `check_project` | configuration and safe margins | no |
+| `check_project` | configuration and safe margins | a line in the event log |
 | `recommend` | fps and size, with reasons | no |
 | `loudness` | loudness and peaks of a finished file | no |
 | `read_captions` | text of a captions file | no |

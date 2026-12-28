@@ -14,6 +14,8 @@ HARDWARE = {"nvenc": "h264_nvenc", "qsv": "h264_qsv", "amf": "h264_amf", "videot
 CHOICES = ("auto", "cpu", *HARDWARE)
 PROBE_TIMEOUT_S = 30
 AUTO_QUALITY = "draft"
+ONLY_ON_REQUEST = {"videotoolbox"}
+"""Encoders that ``auto`` leaves alone, because the same film does not come out the same every time."""
 
 
 @cache
@@ -47,7 +49,7 @@ def choose_encoder(asked: str, quality: Quality, preview: bool = False) -> tuple
         note = "" if asked == "auto" else f"{asked} is used only for h264, so the processor encodes {quality.codec}"
         return quality, note
     if asked == "auto":
-        found = next(iter(working()), None)
+        found = next((kind for kind in working() if kind not in ONLY_ON_REQUEST), None)
         return (quality if found is None else replace(quality, encoder=HARDWARE[found])), ""
     if not works(asked):
         return quality, f"the encoder {asked} does not work on this computer, so the processor encodes the film"

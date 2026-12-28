@@ -87,9 +87,10 @@ def _deliver(hook: Hook, body: bytes, warn: Warn) -> None:
             _post(hook, body, secret)
             return
         except Exception as error:
-            if attempt == RETRIES:
+            refused = isinstance(error, urllib.error.HTTPError) and error.code < 500 and error.code not in (408, 429)
+            if refused or attempt == RETRIES:
                 reason = f"HTTP {error.code}" if isinstance(error, urllib.error.HTTPError) else type(error).__name__
-                warn(f"webhook {hook.name} was not delivered after {RETRIES + 1} attempts: {reason}")
+                warn(f"webhook {hook.name} was not delivered after {attempt + 1} attempts: {reason}")
                 return
             time.sleep(RETRY_DELAYS_S[attempt])
 

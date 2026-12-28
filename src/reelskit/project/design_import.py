@@ -430,7 +430,7 @@ def save(imported: Imported, root: Path, project: Path, source: str, replace: bo
     motion = project / "data" / "motion.json"
     duration = DURATION_S
     if motion.is_file():
-        duration = float(json.loads(motion.read_text(encoding="utf-8")).get("duration", DURATION_S))
+        duration = float(json.loads(motion.read_text(encoding="utf-8-sig")).get("duration", DURATION_S))
     copies = project / "film" / name
     saved: list[Path] = []
     for folder in (stored, copies):

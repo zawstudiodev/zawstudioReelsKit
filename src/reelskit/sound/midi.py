@@ -22,6 +22,7 @@ _DRUMS = {35: "kick", 36: "kick", 38: "snare", 40: "snare", 46: "open_hat"}
 _DRUMS |= dict.fromkeys((41, 43, 45, 47, 48, 50), "tom")
 _MAX_BYTES = 5_000_000
 _MAX_SECONDS = 3600.0
+_MAX_BEATS = 100_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,7 +192,7 @@ def read(path: Path) -> Song:
             tracks.append(_track(_Reader(data, start, start + size, path.name)))
     at = _clock(division, [tempo for track in tracks for tempo in track.tempos])
     end = max((track.end for track in tracks), default=0)
-    if at(end) > _MAX_SECONDS:
+    if at(end) > _MAX_SECONDS or (not division & 0x8000 and end // division > _MAX_BEATS):
         raise ValueError(f"{path.name}: the music is longer than {_MAX_SECONDS / 60:g} minutes")
     notes = sorted(
         (

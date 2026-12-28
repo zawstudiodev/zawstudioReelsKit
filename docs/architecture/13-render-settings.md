@@ -446,6 +446,7 @@ The project lives in `work/`, which git ignores, so a CI job has to fetch it fro
 ## Encoding with the graphics card
 
 `--encoder auto|cpu|nvenc|qsv|amf|videotoolbox` chooses who encodes H.264 in the final step.
+`auto` never takes `videotoolbox`, because it does not give the same file every time.
 
 - `auto`, the default, uses a card for a whole film at `--quality draft` only. `standard` and `master` keep `libx264`, which gives a better picture at the same size. A preview with `--from` or `--to` keeps it too: it is too short to gain time, and a draft of the card can look softer. `--encoder` with a name uses the card for a preview as well.
 - Every encoder is first tried with a short clip, because `ffmpeg` also lists encoders whose card or driver is missing. A named encoder that fails is replaced by `libx264` with a warning.

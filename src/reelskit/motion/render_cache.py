@@ -84,10 +84,10 @@ class RenderCache:
         self.folder, self.limit = folder, limit
         self._state = f"{state} {_encoder_version()}"
 
-    def include(self, heard: Mapping[str, object]) -> None:
-        """Keep films apart by the sound that their page can read."""
-        if heard:
-            self._state += f" {hashlib.sha256(json.dumps(heard, sort_keys=True).encode()).hexdigest()}"
+    def include(self, given: Mapping[str, object]) -> None:
+        """Keep films apart by what else their pictures are made of: the size and the sound that the page can read."""
+        if given:
+            self._state += f" {hashlib.sha256(json.dumps(given, sort_keys=True).encode()).hexdigest()}"
 
     def path(self, frames: range) -> Path:
         key = hashlib.sha256(f"{self._state} {frames.start} {frames.stop}".encode()).hexdigest()

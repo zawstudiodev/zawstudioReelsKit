@@ -140,7 +140,9 @@ def _file(description: str) -> dict[str, Any]:
 
 TOOLS = {
     "list_projects": Tool("List the projects with their last render and check.", _list_projects),
-    "check_project": Tool("Check the configuration and safe margins of a project.", _check, _PROJECT, ("project",)),
+    "check_project": Tool(
+        "Check the configuration and safe margins of a project.", _check, _PROJECT, ("project",), True
+    ),
     "recommend": Tool("Recommend fps and size for a project, with reasons.", _recommend, _PROJECT, ("project",)),
     "loudness": Tool("Measure loudness and peaks of a finished file.", _loudness, _file("a file in work/"), ("file",)),
     "read_captions": Tool("Read a captions file.", _captions, _file("captions file in work/"), ("file",)),
@@ -188,7 +190,7 @@ def handle(line: bytes, run: Run = run_reels) -> dict[str, Any] | None:
     try:
         try:
             message = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             raise _Fault(-32700, "the line is not JSON") from None
         if not isinstance(message, dict) or not isinstance(message.get("method"), str):
             raise _Fault(-32600, "not a request")

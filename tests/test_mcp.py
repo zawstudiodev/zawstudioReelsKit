@@ -53,11 +53,11 @@ class McpTest(unittest.TestCase):
                     self.assertIn("only paths in work/", result["content"][0]["text"])
         self.assertEqual(self.ran, [])
 
-    def test_only_the_review_sheet_is_marked_as_writing(self) -> None:
+    def test_tools_that_write_are_marked(self) -> None:
         reply = mcp.handle(request("tools/list"))
         assert reply is not None
         writing = [tool["name"] for tool in reply["result"]["tools"] if not tool["annotations"]["readOnlyHint"]]
-        self.assertEqual(writing, ["review_frames"])
+        self.assertEqual(writing, ["check_project", "review_frames"])
 
     def test_the_sheet_comes_back_as_a_picture(self) -> None:
         sheet = Path("work/projects/demo/frames.png")
