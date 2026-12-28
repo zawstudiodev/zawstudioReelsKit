@@ -11,7 +11,6 @@ from typing import Any
 
 from reelskit.delivery import picture_check
 from reelskit.delivery.profiles import AUTO, CODECS, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
-from reelskit.film.animation import ANIMATIONS
 from reelskit.film.background import Background
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
@@ -38,6 +37,7 @@ from reelskit.project.captions import KINDS, SIDES, Caption, CaptionFile, Speake
 from reelskit.project.config import ReelConfig
 from reelskit.project.margins import Element
 from reelskit.standards import (
+    ANIMATIONS,
     DUCK_DB,
     FRAME_RATES,
     LAYOUT_SIZE,

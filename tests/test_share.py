@@ -36,10 +36,10 @@ class QrTests(unittest.TestCase):
 
 class AddressTests(unittest.TestCase):
     def test_only_addresses_of_a_home_network_are_used(self) -> None:
-        self.assertEqual(share.home_address("192.168.1.20"), "192.168.1.20")
+        self.assertEqual(share.lan_host("192.168.1.20"), "192.168.1.20")
         for address in ("127.0.0.1", "0.0.0.0", "8.8.8.8", "169.254.1.1", "::", "example.com"):
             with self.subTest(address), self.assertRaises(ValueError):
-                share.home_address(address)
+                share.lan_host(address)
 
     def test_the_flag_is_needed(self) -> None:
         error = io.StringIO()

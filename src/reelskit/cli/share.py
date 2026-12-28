@@ -58,14 +58,14 @@ def _share(args: argparse.Namespace) -> int:
         raise ValueError("share-local shows a code to scan, so it cannot run with --json or --quiet")
     project: Path = args.project_dir
     film = share.newest_film(results_folder(project))
-    address = share.home_address(args.address)
+    host = share.lan_host(args.address)
     route = f"/{secrets.token_urlsafe(12)}{film.suffix.lower()}"
 
     def played(client: str) -> None:
         console.show(f"a device at {client} is loading the film")
 
-    with share.FilmServer((address, args.port), film, route, played) as server:
-        url = f"http://{address}:{server.server_address[1]}{route}"
+    with share.FilmServer((host, args.port), film, route, played) as server:
+        url = f"http://{host}:{server.server_address[1]}{route}"
         console.warning(WARNING)
         console.show(_picture(url))
         console.show(f"film: {film}")

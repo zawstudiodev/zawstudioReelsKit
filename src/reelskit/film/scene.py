@@ -8,13 +8,12 @@ from typing import Any
 
 from reelskit.delivery.profiles import VERTICAL, Platform, Ratio
 from reelskit.delivery.timing import first_frame
-from reelskit.film.animation import ANIMATIONS
 from reelskit.film.background import Background
 from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import Shadow, is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
 from reelskit.film.stabilize import strength
-from reelskit.standards import DEFAULT_TRANSITION_S, MAX_ANIMATION_S, MAX_TRANSITION_S
+from reelskit.standards import ANIMATIONS, DEFAULT_TRANSITION_S, MAX_ANIMATION_S, MAX_TRANSITION_S
 
 CLIP_FITS = ("cover", "contain")
 TRANSITIONS = ("fade", "slide", "wipe", "zoom", "push")

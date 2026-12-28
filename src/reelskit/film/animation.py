@@ -14,7 +14,6 @@ from reelskit.standards import DEFAULT_FADE_S, MIN_READING_S, TYPED_CHARACTER_S,
 if TYPE_CHECKING:
     from reelskit.film.scene import Scene
 
-ANIMATIONS = ("fade", "slide-up", "typewriter", "words", "pop", "none")
 TYPED = {"typewriter": (r"\S", TYPED_CHARACTER_S), "words": (r"\S+", TYPED_WORD_S)}
 
 

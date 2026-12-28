@@ -11,7 +11,7 @@ NAMES = ("before-after", "event", "list", "product-launch", "quote", "tutorial")
 
 class TemplateTests(unittest.TestCase):
     def setUp(self) -> None:
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(contextlib.chdir(folder))
         self.projects = folder / "work/projects"
 

@@ -33,7 +33,7 @@ def newest_film(folder: Path) -> Path:
     return max(films, key=lambda path: path.stat().st_mtime_ns)
 
 
-def home_address(chosen: str | None = None) -> str:
+def lan_host(chosen: str | None = None) -> str:
     """Return an address of this computer in a home network. An address that others on the internet see is refused."""
     address = chosen
     if address is None:

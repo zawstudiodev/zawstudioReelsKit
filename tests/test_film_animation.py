@@ -9,6 +9,7 @@ from reelskit.film import animation
 from reelskit.film.ffmpeg import build_filter_graph
 from reelskit.film.scene import Scene
 from reelskit.film.validation import reading_notes
+from reelskit.standards import ANIMATIONS
 from support import film_spec, scene
 
 
@@ -19,7 +20,7 @@ def text(**values: Any) -> Scene:
 
 class AnimationTests(unittest.TestCase):
     def test_every_animation_draws_every_line(self) -> None:
-        for kind in animation.ANIMATIONS:
+        for kind in ANIMATIONS:
             with self.subTest(kind=kind):
                 spec = film_spec(duration_s=4, scenes=[scene(start=0, end=4, text="a b\nc", enter=kind, exit=kind)])
                 graph = build_filter_graph(spec)
