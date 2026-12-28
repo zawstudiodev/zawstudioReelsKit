@@ -131,6 +131,7 @@ class Camera:
     """
 
     _plays_clips = False
+    _clear = False
 
     def __init__(
         self,
@@ -342,8 +343,15 @@ class Camera:
                 return base64.b64decode(answer["data"])
         raise AssertionError("unreachable")
 
+    def clear_background(self) -> None:
+        """Take away the white of an empty page, and capture PNG pictures, which keep what is clear."""
+        clear = {"r": 0, "g": 0, "b": 0, "a": 0}
+        self._session.send("Emulation.setDefaultBackgroundColorOverride", {"color": clear})
+        self._clear = True
+
     def shoot(self, time: float) -> bytes:
-        return self._screenshot(time, {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True})
+        picture: dict[str, Any] = {"format": "png"} if self._clear else {"format": "jpeg", "quality": JPEG_QUALITY}
+        return self._screenshot(time, picture | {"optimizeForSpeed": True})
 
     def photograph(self, time: float) -> bytes:
         """Capture one moment as a lossless PNG."""
@@ -360,6 +368,15 @@ class Camera:
         """Return the sounds that the page asked for while it loaded, in the order of the film."""
         cues = [Cue(**cue) for cue in self._page.evaluate("window.filmCues?.list() ?? []")]
         return tuple(sorted(cues, key=lambda cue: cue.at))
+
+    def blocked_captions(self) -> list[tuple[float, float]]:
+        """Return the parts of the film in which captions with ``positions`` found no free place."""
+        parts = self._page.evaluate("window.filmCaptionsBlocked ?? []")
+        return [(part["from"], part["to"]) for part in parts]
+
+    def mark_blocked_captions(self) -> None:
+        """Draw a red frame around captions without a free place, for a review picture."""
+        self._page.evaluate("window.filmMarkBlocked = true")
 
     def ask(self, time: float, script: str, argument: Any = None) -> Any:
         """Show one moment and return what a script reads from the page, without taking a picture."""

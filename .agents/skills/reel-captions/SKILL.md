@@ -19,7 +19,7 @@ Text first, timing second. Captions are only as good as the text behind them.
 4. **Align.** Every word gets a start time. Check low-confidence words by hand. After step 1 correct the words in
    `data/captions.json`, in `text` and in `words`, and run `reels captions work/projects/<slug>` until nothing is wrong.
 5. **Split into blocks** of 1 to 3 words without breaking a question or a short sentence. A new speaker starts a new block.
-   Step 1 does this on its own, but it does not know the speakers.
+   Step 1 does this on its own, but it does not know the speakers. Name them with `speaker`, or import `<v Anna>` or `ANNA:`.
 6. **Import and check.** For text from another program, save the blocks as an SRT, WebVTT or ASS file and run `reels captions work/projects/<slug> <file>`.
    Word times are kept only from WebVTT, written as `First <00:00:01.250>words`. In the other formats use one word per
    caption for exact highlights. Remove lines that automatic captions repeat in the next block. Fix every `[FAIL]` in the
@@ -35,8 +35,22 @@ Text first, timing second. Captions are only as good as the text behind them.
    out `style` and write CSS for `.caption`, `.word` and `.word.spoken`. In a text film add `captions` with the path of the file
    to `film.json`. It shows whole captions without a highlight. When `reels check` names a caption that is too wide, put a line
    break in its text.
+   To highlight a key word write `*word*`, to add a picture write `:fire:` and put `emoji/fire.png` next to the page.
+   `reels captions work/projects/<slug> --suggest-keywords` proposes numbers and names. Ask before you mark them.
 8. **Style.** Keep captions off faces and inside the free height from `reel-safe-margins`. The apps cover the bottom 35%.
 9. **Review sheet.** Show a few frames at key moments. Render the whole film only after approval.
+
+## Sounds
+
+Describe the sounds that carry meaning in square brackets with `"kind": "sound"`. `--suggest-sounds` lists the known ones; write
+what a listener would understand, and ask before you add them.
+
+| Good | Bad | Why |
+|---|---|---|
+| `[upbeat music]` | `[music.mp3]` | name the mood, not the file |
+| `[door slams]` | `[sound]` | say what happens |
+| `[audience laughs]` | `laughter` | brackets mark it as a sound |
+| `[music stops]` | `[silence, the music that played is no longer playing]` | short enough to read in passing |
 
 ## Styles
 
@@ -49,6 +63,9 @@ Text first, timing second. Captions are only as good as the text behind them.
 | command, message, quote, search | `typewriter` |
 
 `karaoke`, `pop` and `box` follow single words, so they need word times or short captions. Take the accent from the brand.
+
+When a headline, a price or a logo shares the frame, mark it `data-keep-clear` and pass `positions: ['bottom', 'middle', 'top']`
+to `captions()`. Fix every `no free place` warning.
 
 ## Report
 

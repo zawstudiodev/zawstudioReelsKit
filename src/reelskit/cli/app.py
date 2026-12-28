@@ -35,6 +35,7 @@ from reelskit.cli import (
     pack,
     preview_image,
     project,
+    prompter,
     quality,
     quiet,
     render,
@@ -59,6 +60,7 @@ from reelskit.cli.json_output import Parser, print_json, take_option
 
 COMMAND_GROUPS = (
     project,
+    prompter,
     schema,
     overview,
     search,

@@ -3,10 +3,10 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import batched, groupby
 
-from reelskit.project.captions import Caption, Word, parse_srt, read_time
+from reelskit.project.captions import SOUND, Caption, Word, is_sound, parse_srt, read_time, voice_of
 
 type Line = tuple[int, str]
 type Parsed = tuple[list[Caption], list[str]]
@@ -17,6 +17,7 @@ _VTT_HEADER = re.compile(r"WEBVTT(?:[ \t].*)?")
 _VTT_NO_CAPTION = re.compile(rf"{_VTT_HEADER.pattern}|NOTE(?:[ \t].*)?|(?:STYLE|REGION)[ \t]*")
 _VTT_TIME_TAG = re.compile(r"<(\d[^<>]*)>")
 _VTT_OTHER_TAG = re.compile(r"<(?![\s\d])[^<>]*>")
+_LABEL = re.compile(r"((?:[^\W\d_]|[ .'\-])+?):[ \t]+")
 _ASS_SECTION = re.compile(r"\[.+\]")
 _ASS_EVENTS = "[events]"
 _ASS_UNUSED_EVENTS = {"comment", "picture", "sound", "movie", "command"}
@@ -98,10 +99,15 @@ def _read_block(block: list[Line]) -> Caption | None:
     line, *payload = block[arrows[0] :]
     first, _, rest = line[1].partition(_ARROW)
     start, end = _times(line, first, "".join(rest.split()[:1]))
-    text, words = _cue_text(line, start, "\n".join(text for _, text in payload))
+    cue = "\n".join(text for _, text in payload)
+    text, words = _cue_text(line, start, cue)
     if not text:
         raise ValueError(_problem(line, "a caption without text"))
-    return Caption(start, end, text, words)
+    try:
+        speaker = voice_of(cue)
+    except ValueError as error:
+        raise ValueError(_problem(line, str(error))) from error
+    return Caption(start, end, text, words, speaker)
 
 
 def parse_vtt(text: str) -> Parsed:
@@ -180,6 +186,31 @@ def parse_ass(text: str) -> Parsed:
 _READERS: dict[str, Callable[[str], Parsed]] = {".vtt": parse_vtt, ".ass": parse_ass, ".ssa": parse_ass}
 
 
+def _label(caption: Caption) -> str | None:
+    """Return the name at the start of ``ANNA: text``. Only names in capitals count."""
+    found = _LABEL.match(caption.text)
+    if caption.speaker or found is None:
+        return None
+    name = found[1].strip()
+    return name if name.isupper() and sum(map(str.isalpha, name)) > 1 else None
+
+
+def _spoken_by(caption: Caption, name: str) -> Caption:
+    found = _LABEL.match(caption.text)
+    assert found is not None
+    said = len(found[0].split())
+    return replace(caption, text=caption.text[found.end() :], words=caption.words[said:], speaker=name)
+
+
+def _read_labels(captions: list[Caption]) -> list[Caption]:
+    """Turn labels such as ``ANNA:`` into speakers. A file with one such name may mean something else, as ``TIP:``."""
+    names = [_label(caption) for caption in captions]
+    if len(set(filter(None, names))) < 2:
+        return captions
+    return [_spoken_by(caption, name) if name else caption for caption, name in zip(captions, names, strict=True)]
+
+
 def parse(text: str, suffix: str) -> Parsed:
     """Read a caption file by its suffix. A file with another suffix is read as SRT."""
-    return _READERS.get(suffix.lower(), parse_srt)(text)
+    captions, problems = _READERS.get(suffix.lower(), parse_srt)(text)
+    return [replace(item, kind=SOUND) if is_sound(item.text) else item for item in _read_labels(captions)], problems

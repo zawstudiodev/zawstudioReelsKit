@@ -625,10 +625,35 @@ WRONG_CAPTION_OPTIONS = {
     "{ style: 'toString' }": "captions(): there is no style 'toString', use minimal, karaoke, pop, box, typewriter",
     "{ style: 'pop', accent: 'FF3B30' }": "captions(): accent must be a color of CSS such as '#FF3B30', not FF3B30",
     "{ accent: 16 }": "captions(): accent must be a color of CSS such as '#FF3B30', not 16",
-    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent",
+    "{ acent: '#FF3B30' }": "captions(): there is no option 'acent', use style, accent, emoji, speakers, positions",
     "'pop'": "captions(): the options must be an object such as { style: 'pop' }, not pop",
     "null": "captions(): the options must be an object such as { style: 'pop' }, not null",
 }
+MARKED_CAPTION = """(() => {
+  const words = ['*Twoją', 'swoją*', ':fire:', 'moją'].map((text, i) => ({ text, start: i * 0.4 }));
+  const stage = el(document.body, 'div');
+  captions(stage, [{ start: 0, end: 2, text: '*Twoją swoją* :fire: moją', words }]);
+  captions(stage, [{ start: 0, end: 2, text: 'Now *free*, :star: here' }], { style: 'pop', emoji: 'icons' });
+  return [...stage.querySelectorAll('p')].map((node) => node.innerHTML);
+})()"""
+PLACED_CAPTIONS = """(async () => {
+  document.body.innerHTML = '';
+  const stage = el(document.body, 'div');
+  stage.style.cssText = 'position: absolute; width: 1080px; height: 1920px';
+  const roots = [el(stage, 'div'), el(stage, 'div')];
+  const sign = el(roots[0], 'div', 'PRICE');
+  sign.dataset.keepClear = '';
+  sign.style.cssText = 'position: absolute; left: 0; right: 0; bottom: 30%; height: 300px';
+  const subtitles = el(stage, 'div');
+  subtitles.style.cssText = 'position: absolute; inset: 0';
+  const list = [{ start: 0, end: 4, text: 'Still here' }];
+  const show = captions(subtitles, list, { style: 'box', positions: ['bottom', 'top'] });
+  const scenes = roots.map((root, i) => ({ root, from: i * 2, to: i * 2 + 2, update() {} }));
+  createFilm({ duration: 4, scenes, always: show });
+  await window.film.ready;
+  const top = () => stage.querySelector('p').style.top;
+  return [1, 1.9, 3].map((t) => (window.film.seek(t), top())).concat(window.filmCaptionsBlocked.length);
+})()"""
 TYPED_CAPTIONS = ((54, "TERAZ TAŃSZA DOSTAWA DO TWOJEGO DOMU"), (64, "teraz żółw Łódź Twojego Wóz film Każdy WAWA"))
 TYPED_WORDS = """(() => {
   document.body.innerHTML = '<div id="stage" style="position: absolute; width: 1080px; height: 1920px"></div>';
@@ -1138,6 +1163,23 @@ class TextFilmTests(PaletteTestCase):
             self.reels("versions", self.project, "--remove", number, "--yes")
         (out / "text.mp4").write_bytes(b"old film")
         self.assert_survives_a_stop(out / "text.mp4", *options)
+
+    def test_transitions_between_scenes_keep_every_frame(self) -> None:
+        kinds = ("fade", "slide", "wipe", "zoom", "push")
+        first = {"start": 0, "end": 1, "text": "First", "size": 90, "y": 800, "fade_s": 0}
+        later = [
+            first | {"start": n, "end": n + 1, "text": kind, "transition": {"type": kind}}
+            for n, kind in enumerate(kinds, 1)
+        ]
+        later[-1]["fade_out_s"] = 0.5
+        for fps in (30, 60):
+            with self.subTest(fps=fps):
+                film = self.film | {"duration_s": 6, "fps": fps, "scenes": [first, *later]}
+                self.write("work/projects/text/data/film.json", film)
+                self.reels("check", self.project)
+                self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--skip-picture-check")
+                video = probe(self.project / "out/text.mp4")["video"]
+                self.assertEqual(video["nb_frames"], str(6 * fps))
 
     def test_progress_counts_the_frames_of_a_film_and_of_a_preview(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
@@ -2796,6 +2838,21 @@ class MotionFilmTests(LiveTestCase):
                 places = easing_curves.evaluate(page, TYPED_WORDS.replace("SIZE", str(size)).replace("TEXT", text))
                 with self.subTest(text=text):
                     self.assertEqual(len(set(places)), 1, "a word moves or jumps to another line")
+
+    def test_marks_of_captions_become_classes_and_pictures(self) -> None:
+        with easing_curves.library_page() as page:
+            timed, spread = easing_curves.evaluate(page, MARKED_CAPTION)
+        self.assertEqual(re.findall(r'<span class="word key">(.*?)</span>', timed), ["Twoją", "swoją"])
+        self.assertIn('<img class="emoji emoji-fire" alt="" src="emoji/fire.png"', timed)
+        self.assertIn('<span class="word key">free,</span> <img class="emoji emoji-star"', spread)
+        self.assertIn('src="icons/star.png"', spread)
+        for html in (timed, spread):
+            self.assertNotIn("*", html)
+            self.assertNotIn(":fire:", html)
+
+    def test_captions_take_a_free_position_for_each_scene(self) -> None:
+        with easing_curves.library_page() as page:
+            self.assertEqual(easing_curves.evaluate(page, PLACED_CAPTIONS), ["16%", "16%", "", 0])
 
     def test_captions_without_a_style_look_as_before(self) -> None:
         with easing_curves.library_page() as page:

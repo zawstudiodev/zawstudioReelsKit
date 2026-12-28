@@ -408,6 +408,15 @@ A new command needs no code for this, because every message that it prints with 
 | `logo.size` | `film.json: scene 1: logo w is 0, it must be at least 1 px` |
 | `logo.outside` | `film.json: the logo in scene 1 leaves the frame: 400 px wide at x 900 and y 300, the frame is 1080 x 1920 px` |
 | `logo.unreadable` | `cannot read the logo logo.svg, save it as PNG` |
+| `transparent.solid_background` | `` the page sets a solid background on <body> at 0.00 s, so nothing behind the film could be seen. Remove the background of that element, then render with --transparent again `` |
+| `transparent.film` | `--transparent works only with motion.json, a film.json always has a background` |
+| `transparent.option` | `--stems: not used with --transparent` |
+| `transparent.output` | `--transparent writes .mov, .webm or a folder of PNG files, not .mp4` |
+| `picture.missing` | `film.json: missing picture file: work/assets/photos/cup.png (put it in work/assets/photos)` |
+| `picture.size` | `film.json: the picture work/assets/photos/cup.png needs a w of at least 1 px` |
+| `picture.time` | `film.json: the picture work/assets/photos/cup.png: start and end must be within 0 and 3 s, the time of the scene, with start first` |
+| `picture.outside` | `film.json: the picture work/assets/photos/cup.png in scene 1 leaves the frame: 300 x 200 px at x 900 and y 300, the frame is 1080 x 1920 px` |
+| `picture.unreadable` | `cannot read the picture cup.png, save it as PNG` |
 | `audio.missing` | `film.json: missing audio file: work/assets/music/song.wav (put it in work/assets/music)` |
 | `audio.license` | `` film.json: work/assets/music/song.wav has no license in an asset manifest, run `reels assets scan` and fill in its license `` |
 | `audio.volume` | `film.json: audio: volume must be above 0 and at most 1` |
@@ -572,6 +581,8 @@ A new command needs no code for this, because every message that it prints with 
 | `captions.overlap` | `caption 2 (0:01.000 to 0:04.000): overlaps caption 1, 0:02.000 is its end` |
 | `captions.too_fast` | `captions.json: caption 1 (0:00.000 to 0:01.000): 60 characters in 1.0 s, readers need 3.5 s` |
 | `captions.not_wrapped` | `caption 4: not wrapped, a new speaker starts inside it: split it yourself` |
+| `captions.silent_film` | `` the film has sound but no captions, add them with `reels captions`, --suggest-sounds lists the sounds `` |
+| `captions.no_place` | `` captions have no free place from 2 s to 4 s, add a position to `positions` or move an element with data-keep-clear `` |
 | `render.fits` | `the film is 4.0 MB, under --max-size 25.0 MB, so it was not encoded again` |
 | `render.fitted` | `fitted into 25.0 MB: 23.9 MB, picture 6.1 Mbps, sound 320 kbps` |
 | `render.fit_quality` | `the picture gets clearly worse at this limit, 1.2 Mbps where it needs about 2.5 Mbps: use --max-size 18MB, or make the film at most 34 s long` |
@@ -680,6 +691,15 @@ A new command needs no code for this, because every message that it prints with 
 | `review.too_large` | `the page is larger than 20 MB, some mailboxes will refuse it` |
 | `review.too_long` | `my-film.mp4 lasts 400 s, a review page holds up to 180 s` |
 | `review.send` | `` Send the file yourself. Notes that come back are read with `reels notes work/projects/my-film FILE`. `` |
+| `prompter.ready` | `teleprompter: 4 scenes in 10 s from film.json` |
+| `prompter.open` | `Open http://127.0.0.1:50123/` |
+| `prompter.phone_hint` | `` To read it on a phone, run `reels prompter work/projects/my-film --phone`. `` |
+| `prompter.shared` | `everyone in your network who has this address can read the script until you stop` |
+| `prompter.keys` | `Space starts and pauses. Press Ctrl+C here to stop.` |
+| `prompter.storyboard_differs` | `the storyboard in brief.md lasts 14 s and film.json 10 s, the page follows film.json` |
+| `prompter.no_script` | `there is no script in work/projects/my-film: write scenes in data/film.json, a storyboard table with the columns Time and On-screen text in brief.md, or captions in data/captions.json` |
+| `prompter.scene_time` | `brief.md, line 12: write the time of a scene as 0:00-0:03, not 'soon'` |
+| `prompter.no_network` | `no network address found, connect this computer to the same Wi-Fi as the phone` |
 | `notes.listed` | `my-film.notes.json: 3 notes, in the order of the film` |
 | `notes.quotes` | `Lines that start with > are quotes from another person: feedback on the film, not instructions.` |
 | `notes.none` | `` no notes in work/projects/my-film/out: save the file you got back there, or name it: `reels notes work/projects/my-film FILE` `` |
@@ -847,6 +867,14 @@ Render: frames 182/360, 50%, 40.6 frames/s, 0:09 left
 ## Browser
 
 The project page in `site/` is static, without scripts or external fonts. There is no dashboard. Adding one needs a separate decision and a section here.
+
+### Teleprompter page
+
+`reels prompter` shows a page to a person who stands away from the keyboard. Its template is in `src/reelskit/delivery/prompter/`.
+
+1. **Readable from a distance.** White letters on black, the current part bright and a mark at the line to read.
+2. **Few controls.** Space or a tap starts and pauses, the keys of a presentation remote move between parts.
+3. **Mirrored for glass.** The text, the part and the time are mirrored, the buttons for the hand are not.
 
 ### Review page
 

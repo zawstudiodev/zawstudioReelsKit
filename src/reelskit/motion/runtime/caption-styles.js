@@ -1,3 +1,4 @@
+import { positionNames } from './caption-places.js';
 import { el, lerp, spring } from './motion.js';
 
 const LETTER_S = 0.05;
@@ -43,7 +44,7 @@ export const captionStyles = {
   typewriter: { prepare: cutIntoLetters, draw: type },
 };
 
-const optionNames = ['style', 'accent'];
+const optionNames = ['style', 'accent', 'emoji', 'speakers', 'positions'];
 const names = Object.keys(captionStyles);
 const every = `:where(${names.map((name) => `.caption-${name}`).join(', ')})`;
 const LOOK = `<style class="caption-look">
@@ -62,6 +63,8 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
   content: attr(data-text); position: absolute; inset: 0; color: var(--caption-accent);
   clip-path: inset(-1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em) -1em -0.1em);
 }
+:where(.caption-minimal, .caption-karaoke, .caption-typewriter) :where(.word.key) { color: var(--caption-accent) }
+:where(.caption-pop, .caption-box) :where(.word.key:not(.now)) { color: var(--caption-accent) }
 :where(.caption-pop) { font-size: 80px; line-height: 1.25 }
 :where(.caption-pop .now) { color: var(--caption-accent) }
 :where(.caption-box .now) {
@@ -70,10 +73,13 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
 :where(.caption-box .now)::before {
   content: ''; position: absolute; inset: 0 -0.14em; z-index: -1; border-radius: 0.2em; background: var(--caption-accent);
 }
+:where(.caption.sound) { font-size: 48px; font-style: italic; letter-spacing: 0.02em }
 :where(.caption-typewriter .caret)::after {
   content: ''; position: absolute; width: 0.1em; height: 1em; margin: 0.17em 0 0 0.08em; background: var(--caption-accent);
 }
 </style>`;
+
+const isPosition = (name) => positionNames.includes(name);
 
 function mistake(options) {
   if (options === null || typeof options !== 'object') {
@@ -81,7 +87,11 @@ function mistake(options) {
   }
   const unknown = Object.keys(options).find((name) => !optionNames.includes(name));
   if (unknown !== undefined) return `there is no option '${unknown}', use ${optionNames.join(', ')}`;
-  const { style, accent } = options;
+  const { style, accent, emoji, positions } = options;
+  if (positions !== undefined && !(Array.isArray(positions) && positions.length && positions.every(isPosition))) {
+    return `positions must be a list from ${positionNames.join(', ')}, not ${JSON.stringify(positions)}`;
+  }
+  if (emoji !== undefined && typeof emoji !== 'string') return `emoji must be a folder with pictures, not ${emoji}`;
   if (style !== undefined && !names.includes(style)) return `there is no style '${style}', use ${names.join(', ')}`;
   if (accent === undefined || (typeof accent === 'string' && CSS.supports('color', accent))) return '';
   return `accent must be a color of CSS such as '#FF3B30', not ${accent}`;

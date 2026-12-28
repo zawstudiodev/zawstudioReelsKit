@@ -14,7 +14,7 @@ from typing import Any, BinaryIO, cast
 from urllib.parse import quote
 
 from reelskit import progress
-from reelskit.delivery.encoding import video_arguments, video_filter
+from reelskit.delivery.encoding import COLOR_TAGS, video_arguments, video_filter
 from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size, Zones
 from reelskit.delivery.sheet import sheet_filter
@@ -23,6 +23,7 @@ from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.film.stabilize import SteadyReport
 from reelskit.motion.animations import AnimationReport, Animations, joined
 from reelskit.motion.camera import Camera, FilmBrowser, MotionError
+from reelskit.motion.caption_places import BlockedReport
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.cue_labels import strip_filter
 from reelskit.motion.cue_sound import save_cue_sound
@@ -39,6 +40,19 @@ POLL_S = 0.1
 INTERRUPT_GRACE_S = 0.5
 STOP_LIMIT_S = 3.0
 JOINING_SHARE = 0.3
+CLEAR_FRAMES = "%06d.png"
+CLEAR_CODECS = {
+    ".mov": (
+        "yuva444p10le",
+        ("-c:v", "prores_ks", "-profile:v", "4444", "-alpha_bits", "16", "-vendor", "apl0"),
+        ("-c:a", "pcm_s16le", "-ar", "48000"),
+    ),
+    ".webm": (
+        "yuva420p",
+        ("-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "24", "-row-mt", "1"),
+        ("-c:a", "libopus", "-b:a", "192k"),
+    ),
+}
 FFMPEG = ["ffmpeg", "-v", "error", "-y"]
 
 type LengthReport = Callable[[float | None], None]
@@ -166,17 +180,33 @@ def _supervise(threads: list[threading.Thread], stop: _Stop) -> None:
                     thread.join(max(0.0, deadline - time.monotonic()))
 
 
-def _encode_chunk(camera: Camera, frames: range, spec: MotionSpec, target: Path, stop: _Stop) -> None:
+def _chunk_command(spec: MotionSpec, frames: range, target: Path, clear: bool) -> list[str]:
+    """Return the command that averages the shutter samples of a chunk into a segment, or into PNG frames.
+
+    Clear pixels hold no color, so their samples are averaged premultiplied, or edges in motion would turn dark.
+    """
+    count = spec.samples
+    blend = f"tmix=frames={count},select='eq(mod(n,{count}),{count - 1})'," if count > 1 else ""
+    if clear and blend:
+        blend = f"format=gbrap,premultiply=inplace=1,{blend}unpremultiply=inplace=1,"
+    pictures = "png" if clear else "mjpeg"
+    command = [*FFMPEG, "-f", "image2pipe", "-c:v", pictures, "-framerate", str(spec.fps), "-i", "-"]
+    command += ["-vf", f"{blend}setpts=N/({spec.fps}*TB),format={'rgba' if clear else 'yuv444p'}"]
+    command += ["-fps_mode", "passthrough"]
+    if clear:
+        return [*command, "-c:v", "png", "-start_number", str(frames.start), CLEAR_FRAMES]
+    return [*command, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", str(target)]
+
+
+def _encode_chunk(
+    camera: Camera, frames: range, spec: MotionSpec, target: Path, stop: _Stop, clear: bool = False
+) -> None:
     """Capture a run of frames and average their shutter samples into a near-lossless segment.
 
     When ffmpeg ends early, the pipe breaks. The capture then stops and the message of ffmpeg is the one to show.
     """
-    count = spec.samples
-    blend = f"tmix=frames={count},select='eq(mod(n,{count}),{count - 1})'," if count > 1 else ""
-    command = [*FFMPEG, "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", str(spec.fps), "-i", "-"]
-    command += ["-vf", f"{blend}setpts=N/({spec.fps}*TB),format=yuv444p", "-fps_mode", "passthrough"]
-    command += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", str(target)]
-    with _ffmpeg(command, stdin=subprocess.PIPE) as process:
+    command = _chunk_command(spec, frames, target, clear)
+    with _ffmpeg(command, stdin=subprocess.PIPE, folder=target.parent if clear else None) as process:
         pipe = cast(BinaryIO, process.stdin)
         for frame in frames:
             stop.check()
@@ -218,6 +248,7 @@ def _capture(
     on_steady: SteadyReport | None = None,
     inspect: Inspection[None] | None = None,
     on_animations: AnimationReport | None = None,
+    clear: bool = False,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
@@ -242,6 +273,8 @@ def _capture(
         try:
             with sync_playwright() as playwright, stop.reaching(asyncio.get_running_loop()):
                 camera = Camera(playwright, url, spec, scale, clips.prepare)
+                if clear:
+                    camera.clear_background()
                 with contextlib.suppress(queue.Empty):
                     while True:
                         chunk, target = jobs.get_nowait()
@@ -249,7 +282,7 @@ def _capture(
                             on_length(camera.film_length())
                         if chunk.start > frames.start:
                             _show_moment_before(camera, chunk.start, spec)
-                        _encode_chunk(camera, chunk, spec, target, stop)
+                        _encode_chunk(camera, chunk, spec, target, stop, clear)
                 with contextlib.suppress(queue.Empty):
                     inspections.get_nowait()(camera)
                 animations.append(camera.animations())
@@ -380,6 +413,58 @@ def render(
     return out
 
 
+def _join_clear(spec: MotionSpec, span: Span, folder: Path, audio: Track | None, size: Size, target: Path) -> None:
+    """Join the PNG frames into a video that keeps their alpha, with the sound of the film."""
+    pixels, video, sound = CLEAR_CODECS[target.suffix.lower()]
+    command = [*FFMPEG, "-framerate", str(spec.fps), "-start_number", str(span.frames.start), "-i", CLEAR_FRAMES]
+    if audio is not None:
+        command += ["-ss", f"{span.start:.6f}", "-i", str(audio.file.resolve()), *sound]
+    picture = f"scale={size.width}:{size.height}:out_color_matrix=bt709:out_range=tv,format={pixels},{COLOR_TAGS}"
+    command += ["-vf", f"{picture},{progress.FRAME_FILTER}", *video, "-t", f"{span.duration:.6f}", str(target)]
+    _run(command, folder=folder)
+
+
+def render_clear(
+    spec: MotionSpec,
+    root: Path,
+    out: Path,
+    *,
+    size: Size = SIZES["1080p"],
+    workers: int = 6,
+    span: Span | None = None,
+    on_steady: SteadyReport | None = None,
+    on_animations: AnimationReport | None = None,
+) -> Path:
+    """Render the film without a background: a .mov or .webm file with alpha, or a folder of PNG frames."""
+    _require_tools()
+    span = span or Span(0, spec.frames, spec.fps)
+    with work_folder() as folder:
+        progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
+        _capture(
+            spec,
+            span.frames,
+            root,
+            folder,
+            workers,
+            size.scale,
+            out,
+            on_steady=on_steady,
+            on_animations=on_animations,
+            clear=True,
+        )
+        if not out.suffix:
+            out.mkdir(parents=True, exist_ok=True)
+            for number, frame in enumerate(span.frames):
+                shutil.move(folder / (CLEAR_FRAMES % frame), out / f"frame_{number:06d}.png")
+            return out
+        progress.start("sound")
+        audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
+        progress.start("joining", len(span.frames))
+        with replacing(out) as target:
+            _join_clear(spec, span, folder, audio, size, target)
+    return out
+
+
 def still(spec: MotionSpec, root: Path, second: float, out: Path, size: Size) -> Path:
     """Save one moment of the film as PNG at the output size, without motion blur."""
     stills(spec, root, {second: out}, size)
@@ -478,22 +563,24 @@ class Sheets:
 
     def _shoot(
         self, spec: MotionSpec, root: Path, times: Sequence[float], check: Callable[[], None]
-    ) -> tuple[list[bytes], tuple[Cue, ...], Animations]:
+    ) -> tuple[list[bytes], tuple[Cue, ...], Animations, list[tuple[float, float]]]:
         url, browser = self._open(spec, root)
         with _clip_pictures(spec, root, 1.0, times, check) as clips:
             camera = Camera(self._playwright, url, spec, cut_clips=clips.prepare, browser=browser)
             shots: list[bytes] = []
             try:
+                camera.mark_blocked_captions()
                 for time_s in times:
                     check()
                     shots.append(camera.shoot(time_s))
                 cues, animations = camera.cues(), camera.animations()
+                blocked = camera.blocked_captions()
             except BaseException:
                 with shielded(), contextlib.suppress(Exception):
                     camera.leave()
                 raise
             camera.close()
-        return shots, cues, animations
+        return shots, cues, animations, blocked
 
     def draw(
         self,
@@ -506,13 +593,16 @@ class Sheets:
         columns: int = 6,
         on_animations: AnimationReport | None = None,
         check: Callable[[], None] = lambda: None,
+        on_blocked: BlockedReport | None = None,
     ) -> Path:
         """Capture chosen moments without motion blur and tile them into one review image, with ``zones`` shaded.
 
         The names and times of the cues stand under the pictures. ``check`` runs before each picture and can raise.
         """
         out.parent.mkdir(parents=True, exist_ok=True)
-        shots, cues, animations = self._shoot(spec, root, times, check)
+        shots, cues, animations, blocked = self._shoot(spec, root, times, check)
+        if on_blocked is not None:
+            on_blocked(blocked)
         if on_animations is not None:
             on_animations(animations)
         with work_folder() as folder:
@@ -552,7 +642,10 @@ def contact_sheet(
     zones: Zones | None = None,
     columns: int = 6,
     on_animations: AnimationReport | None = None,
+    on_blocked: BlockedReport | None = None,
 ) -> Path:
     """Draw one review sheet, see ``Sheets.draw``."""
     with open_sheets() as sheets:
-        return sheets.draw(spec, root, times, out, zones, columns=columns, on_animations=on_animations)
+        return sheets.draw(
+            spec, root, times, out, zones, columns=columns, on_animations=on_animations, on_blocked=on_blocked
+        )

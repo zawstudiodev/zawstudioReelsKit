@@ -13,7 +13,7 @@ from reelskit.motion.render import Inspection
 from reelskit.motion.safe_area import Moment, TextBox
 from reelskit.motion.spec import MotionSpec
 from reelskit.project.config import default_config
-from support import FONT, scene, tiny_font, touch
+from support import FONT, quiet_camera, scene, tiny_font, touch
 
 VALID = "configuration and margins are valid"
 type Frame = tuple[float, float, float, float]
@@ -126,7 +126,10 @@ class DeepCheckTests(RatioCase):
         look = mock.patch("reelskit.cli.safe_area.look", side_effect=self.look)
         self.enterContext(look)
         self.enterContext(mock.patch("reelskit.cli.safe_area.shown_texts", return_value=[]))
-        survey = mock.patch("reelskit.cli.safe_area.survey", side_effect=lambda _, __, inspect: inspect(None))
+        survey = mock.patch(
+            "reelskit.cli.safe_area.survey",
+            side_effect=lambda _, __, inspect: inspect(quiet_camera()),
+        )
         self.survey = self.enterContext(survey)
 
     def look(self, spec: MotionSpec, _: object, zones: Zones) -> list[Moment]:

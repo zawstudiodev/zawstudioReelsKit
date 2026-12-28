@@ -9,6 +9,7 @@ from reelskit.cli.platform_label import labelled
 from reelskit.cli.ratio import Found, as_option, is_other
 from reelskit.delivery.profiles import Platform, Ratio, strictest
 from reelskit.delivery.settings import engine_file, read_json, target_platform
+from reelskit.motion import caption_places
 from reelskit.motion.camera import Camera, MotionError
 from reelskit.motion.render import survey
 from reelskit.motion.safe_area import (
@@ -39,6 +40,7 @@ def _look_at(path: Path, platform: Platform, ratio: Ratio, given: Given, unreada
     spec = load_spec(path, ratio, given)
 
     def inspect(camera: Camera) -> list[Moment]:
+        report_blocked(camera.blocked_captions())
         moments = look(spec, camera, platform.zones_for(ratio))
         unreadable.extend(readability.problems(shown_texts(spec, camera), (spec.width, spec.height)))
         return moments
@@ -108,6 +110,12 @@ def name_unchecked(project: Path, ratios: Sequence[Ratio]) -> None:
         print(f"Note: the text of the film page is not checked for {others}, add --deep to look at it in a browser.")
 
 
+def report_blocked(blocked: Sequence[tuple[float, float]]) -> None:
+    """Warn about the parts of an animated film without a free place for its captions."""
+    for problem in caption_places.problems(blocked):
+        console.warning(problem)
+
+
 def warn(spec: MotionSpec, platforms: Sequence[Platform], camera: Camera) -> None:
     """Warn about text outside the safe area during a render. The film may be meant so, so it does not stop.
 
@@ -118,6 +126,7 @@ def warn(spec: MotionSpec, platforms: Sequence[Platform], camera: Camera) -> Non
         moments = look(spec, camera, zones)
         edges = {platform.name: texts_outside(moments, platform, spec.ratio) for platform in platforms}
         found = labelled({name: problems(outside) for name, outside in edges.items()})
+        report_blocked(camera.blocked_captions())
     except MotionError as error:
         found = [f"the safe area was not checked: {error}"]
     for problem in found:

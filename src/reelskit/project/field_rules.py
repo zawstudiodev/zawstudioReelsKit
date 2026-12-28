@@ -11,22 +11,37 @@ from typing import Any
 
 from reelskit.delivery import picture_check
 from reelskit.delivery.profiles import AUTO, CODECS, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
+from reelskit.film.animation import ANIMATIONS
+from reelskit.film.background import Background
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.progress_bar import STYLES, Progress
 from reelskit.film.providers import PROVIDERS
-from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip, Logo, Scene, ScenePosition
+from reelskit.film.scene import (
+    CLIP_FITS,
+    TRANSITIONS,
+    Box,
+    CaptionPosition,
+    Captions,
+    Clip,
+    Image,
+    Logo,
+    Scene,
+    ScenePosition,
+    Transition,
+)
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
-from reelskit.project.captions import Caption, CaptionFile, Word
+from reelskit.project.captions import KINDS, SIDES, Caption, CaptionFile, Speaker, Word
 from reelskit.project.config import ReelConfig
 from reelskit.project.margins import Element
 from reelskit.standards import (
     DUCK_DB,
     FRAME_RATES,
     LAYOUT_SIZE,
+    MAX_ANIMATION_S,
     MAX_DUCK_DB,
     MAX_DURATION_S,
     MAX_LINE_HEIGHT,
@@ -35,6 +50,7 @@ from reelskit.standards import (
     MAX_PLATE_PADDING_PX,
     MAX_SHADOW_PX,
     MAX_TEXT_SIZE,
+    MAX_TRANSITION_S,
     MIN_DURATION_S,
     MIN_LINE_HEIGHT,
     MIN_LUFS,
@@ -154,13 +170,23 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "allow_network": _about("Addresses outside the film that the page may use, such as https://example.com."),
         "allow_folders": _about(f"Folders outside the project that the page may read, each a {_RUN_FOLDER}."),
     },
+    Background: {
+        "gradient": _about("Two colors, from the top of the frame down."),
+        "picture": _about(f"Picture that covers the frame, {_RUN_FOLDER}."),
+        "clip": _about(f"Video that covers the frame, without its sound, {_RUN_FOLDER}."),
+        "from_s": _about("Second of the clip from which it plays.", minimum=0),
+        "move": _about("Turn the gradient or zoom slowly into the picture."),
+        "dim": _about("How much darker the background is: 0 as it is, 1 black.", minimum=0, maximum=1),
+    },
     FilmSpec: {
         "duration_s": _about("Length of the film in seconds.", _LENGTH),
         "size": _about(
             "Layout in which the positions are written. Choose the output size with --size.",
             enum=[list(ratio.layout) for ratio in RATIOS.values()],
         ),
-        "background": _about("Background color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
+        "background": _about(
+            "Color as #RRGGBB or a brand color such as brand.paper, or a gradient, a picture or a clip.", _COLOR
+        ),
         "font": _about(f"Font file, {_RUN_FOLDER}, or a brand font such as brand.title."),
         "scenes": _about("Parts of the film with their texts."),
         "fps": _about("Frames per second. Without it reel.json or the recommendation decides.", _fps(FRAME_RATES)),
@@ -194,7 +220,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         ),
         "fine_print": _about("Small legal text or a logo as text: `reels check` leaves out its size and reading time."),
         "fade_s": _about(
-            "Seconds to fade in, and the same to fade out, or a brand duration such as brand.fade.",
+            "Seconds to fade in, or a brand duration such as brand.fade.",
             anyOf=[{"type": "number", "minimum": 0, "maximum": MAX_DURATION_S}, _BRAND],
         ),
         "font": _about(f"Font file of this text, {_RUN_FOLDER}, or a brand font. Without it the font of the film."),
@@ -204,6 +230,10 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "plate": _about('Rectangle behind each line, such as {"color": "#000000", "opacity": 0.6}.'),
         "ratios": _about("Size and place of this text in another shape, such as 1:1."),
     },
+    Transition: {
+        "type": _about("Kind of the change.", enum=list(TRANSITIONS)),
+        "length": _about("Seconds that the change lasts.", exclusiveMinimum=0, maximum=MAX_TRANSITION_S),
+    },
     Scene: {
         "name": _about("Name that a sound uses to follow this scene. It is never shown."),
         "start": _about("Start of the scene in seconds.", minimum=0),
@@ -212,8 +242,24 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "texts": _about("Several texts instead of text, each with its own place and look."),
         "boxes": _about("Colored boxes behind the texts."),
         "logo": _about("Place of the logo in this scene."),
+        "images": _about("Pictures and stickers, each with its own place and time, painted over the boxes."),
         "clip": _about("Your own video behind the texts."),
-        "ratios": _about("Size and place of the text, the boxes and the logo in another shape, such as 1:1."),
+        "fade_out_s": _about("Seconds in which the texts fade out at the end of the scene.", minimum=0),
+        "background": _about("Background of this scene, in place of the one of the film.", _COLOR),
+        "enter": _about("How the texts appear.", enum=list(ANIMATIONS)),
+        "exit": _about("How the texts leave before the end of the scene.", enum=list(ANIMATIONS)),
+        "enter_s": _about(
+            "Seconds until the whole text is there. Without it fade_s, or the length of the text.",
+            exclusiveMinimum=0,
+            maximum=MAX_ANIMATION_S,
+        ),
+        "exit_s": _about(
+            "Seconds that the text takes to leave. Without it fade_out_s, fade_s or the length of the text.",
+            exclusiveMinimum=0,
+            maximum=MAX_ANIMATION_S,
+        ),
+        "transition": _about('How this scene replaces the picture before it, such as {"type": "slide"}.'),
+        "ratios": _about("Size and place of the text, the boxes and the pictures in another shape, such as 1:1."),
     },
     Outline: {
         "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
@@ -253,6 +299,17 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "x": _about("Left edge in px.", _ACROSS),
         "y": _about("Top edge in px.", _DOWN),
         "w": _about("Width in px. The height follows the picture.", minimum=1, maximum=_WIDEST),
+    },
+    Image: {
+        "file": _about(f"PNG, JPEG or WebP picture, {_RUN_FOLDER}."),
+        "x": _about("Left edge in px, before the picture is turned.", _ACROSS),
+        "y": _about("Top edge in px, before the picture is turned.", _DOWN),
+        "w": _about("Width in px. The height follows the picture.", minimum=1, maximum=_WIDEST),
+        "rotate": _about("Degrees to turn it clockwise around its center.", minimum=-360, maximum=360),
+        "start": _about("Second of the film at which it appears. Without it the start of the scene.", minimum=0),
+        "end": _about("Second of the film at which it leaves. Without it the end of the scene.", exclusiveMinimum=0),
+        "radius": _about("Radius of its rounded corners in px.", minimum=0),
+        "shadow": _about('Shadow behind it in the shape of the picture, such as {"x": 8, "y": 8}.'),
     },
     Clip: {
         "file": _about(f"Video file, {_RUN_FOLDER}."),
@@ -310,12 +367,21 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "box_color": _about("Color of a box behind each line, as #RRGGBB or a brand color.", _COLOR),
         "ratios": _about("Size and height of the captions in another shape, such as 1:1."),
     },
-    CaptionFile: {"captions": _about("Captions in the order of time.")},
+    CaptionFile: {
+        "captions": _about("Captions in the order of time."),
+        "speakers": _about("How the captions of each speaker look, by the name of the speaker."),
+    },
+    Speaker: {
+        "color": _about("Text color of this speaker as #RRGGBB.", _COLOR),
+        "side": _about("Side of the frame where the captions of this speaker stand.", enum=list(SIDES)),
+    },
     Caption: {
         "start": _about("Start in seconds.", minimum=0),
         "end": _about("End in seconds, later than start.", exclusiveMinimum=0),
         "text": _about(r"Text of the caption. \n starts a new line.", _NOT_EMPTY),
         "words": _about("Every word of the text with its start, for captions that follow the voice."),
+        "speaker": _about("Who says it. A name of speakers gives the color and the side."),
+        "kind": _about("What the caption holds. A sound is written in square brackets.", enum=list(KINDS)),
     },
     Word: {
         "text": _about("The word as it stands in the text.", minLength=1),
@@ -347,13 +413,14 @@ FIELDS: dict[type, dict[str, Schema]] = {
 
 for _position, _whole, _names in (
     (Position, TextBlock, ("size", "y", "place", "align", "line_height")),
-    (ScenePosition, Scene, ("boxes", "logo")),
+    (ScenePosition, Scene, ("boxes", "logo", "images")),
     (CaptionPosition, Captions, ("size", "y")),
 ):
     FIELDS[_position] = {name: FIELDS[_whole][name] for name in _names}
 
 OBJECTS: dict[type, Schema] = {
     Scene: {"anyOf": [{"required": [name]} for name in ("text", "texts", "clip")]},
+    Background: {"anyOf": [{"required": [name]} for name in ("gradient", "picture", "clip")]},
     FilmSpec: {
         "required": ["duration_s"],
         "if": {"required": ["composition"], "properties": {"composition": {"type": "string", "minLength": 1}}},

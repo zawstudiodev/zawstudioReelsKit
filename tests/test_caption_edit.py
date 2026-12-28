@@ -208,12 +208,12 @@ class FileTests(unittest.TestCase):
         self.path.write_text(json.dumps(document), encoding="utf-8")
 
     def test_unknown_fields_are_kept_and_named(self) -> None:
-        self.write(captions=[caption(0, 1, "Zażółć", speaker="Ola")], language="pl")
+        self.write(captions=[caption(0, 1, "Zażółć", mood="calm")], language="pl")
         document = read(self.path)
-        self.assertEqual(unknown_fields(document), ["language", "speaker"])
+        self.assertEqual(unknown_fields(document), ["language", "mood"])
         save(self.path, document, apply(document, Edit(shift=1), None).parts)
         saved = json.loads(self.path.read_text(encoding="utf-8"))
-        self.assertEqual(saved, {"captions": [caption(1, 2, "Zażółć", speaker="Ola")], "language": "pl"})
+        self.assertEqual(saved, {"captions": [caption(1, 2, "Zażółć", mood="calm")], "language": "pl"})
         self.assertIn("Zażółć", self.path.read_text(encoding="utf-8"))
 
     def test_the_address_of_the_schema_is_no_unknown_field(self) -> None:
@@ -357,9 +357,9 @@ class CommandTests(unittest.TestCase):
         self.assertIn("[WARN] and 2 more", self.errors.getvalue())
 
     def test_reading_time_and_unknown_fields_are_reported(self) -> None:
-        self.write([caption(1, 2, "Twelve chars", speaker="Ola")])
+        self.write([caption(1, 2, "Twelve chars", mood="calm")])
         self.assertEqual(self.captions("--scale", "0.5"), 0)
-        self.assertIn("does not know, they stay as they are: speaker", self.errors.getvalue())
+        self.assertIn("does not know, they stay as they are: mood", self.errors.getvalue())
         self.assertIn("result: caption 1 (0:00.500 to 0:01.000): 12 characters in 0.5 s", self.errors.getvalue())
 
     def test_options_that_do_not_fit_together_are_refused(self) -> None:

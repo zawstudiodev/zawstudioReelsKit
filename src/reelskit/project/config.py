@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -16,10 +17,10 @@ from reelskit.film.clips import clip_notes
 from reelskit.film.enlargement import enlargement_notes
 from reelskit.film.providers import get_provider
 from reelskit.film.track_checks import track_notes
-from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, validate_film
+from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, reading_notes, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, params, readability, theme
+from reelskit.project import captions, cut_list, params, readability, sound_captions, speakers, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.project.page_lint import page_findings
@@ -226,6 +227,26 @@ def caption_notes(project_dir: Path, items: list[captions.Caption]) -> list[str]
     return captions.reading_problems(items) + captions.font_problems(items, root, files)
 
 
+def _speaker_notes(texts: Path, items: list[captions.Caption], background: str | None) -> list[str]:
+    written = captions.load_file(texts).speakers if texts.is_file() else {}
+    solid = background if background and re.fullmatch(r"#[0-9A-Fa-f]{6}", background) else None
+    return speakers.speaker_notes(items, written, solid)
+
+
+def _silent_notes(project_dir: Path, spec: film.FilmSpec | None, texts: Path) -> list[str]:
+    """Warn when a film has a sound and shows no captions, so viewers without sound miss it."""
+    engine = project_dir / "data" / "motion.json"
+    if spec is not None:
+        shown, sounds = spec.captions is not None, sound_captions.has_sound(spec)
+    else:
+        data = settings.read_json(engine) if engine.is_file() else {}
+        shown, sounds = texts.is_file(), bool(data.get("score"))
+    if shown or not sounds:
+        return []
+    advice = "add them with `reels captions`, --suggest-sounds lists the sounds"
+    return [f"the film has sound but no captions, {advice}"]
+
+
 def _film_file_notes(project_dir: Path) -> list[str]:
     found = [name for name in ENGINES if (project_dir / "data" / name).is_file()]
     if not found:
@@ -255,7 +276,7 @@ def _readability_notes(spec: film.FilmSpec) -> list[str]:
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
     notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
-    notes += contrast_notes(spec, root)
+    notes += contrast_notes(spec, root) + reading_notes(spec)
     scan = "run `reels assets scan` and fill in its license"
     files = dict.fromkeys(path for file in spec.recordings for path in cut_list.sources(Path(file)))
     unlicensed = [path.as_posix() for path in files if not has_license(root, path)]
@@ -293,6 +314,9 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
         texts = Path(spec.captions.file)
     items = captions.load(texts) if texts.is_file() else []
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
+    background = spec.background if spec and spec.captions and isinstance(spec.background, str) else None
+    notes += [f"{texts.name}: {note}" for note in _speaker_notes(texts, items, background)]
+    notes += _silent_notes(project_dir, spec, texts)
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     notes += page_findings(project_dir) or []

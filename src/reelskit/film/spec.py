@@ -8,6 +8,7 @@ from typing import Any
 
 from reelskit.delivery.profiles import PLATFORMS, VERTICAL, Platform, Ratio, ratio_of
 from reelskit.delivery.settings import default_for, own_ratio, read_json
+from reelskit.film.background import FILM, Background
 from reelskit.film.fit import fitting_size
 from reelskit.film.font import readable_font
 from reelskit.film.layout import TextBlock, place_problem
@@ -73,7 +74,7 @@ class FilmSpec(TargetFields):
 
     duration_s: float
     size: tuple[int, int]
-    background: str
+    background: str | Background
     font: str
     scenes: tuple[Scene, ...]
     fps: int = 30
@@ -103,11 +104,19 @@ class FilmSpec(TargetFields):
         return {name: sound for name, sound in files.items() if sound is not None}
 
     @property
+    def backgrounds(self) -> dict[int, Background]:
+        """Return the backgrounds that are no plain color, by scene number from 0, the film's own as ``FILM``."""
+        found = [(FILM, self.background), *((index, scene.background) for index, scene in enumerate(self.scenes))]
+        return {number: look for number, look in found if isinstance(look, Background)}
+
+    @property
     def recordings(self) -> list[str]:
         """Own video, picture and sound files that the film shows or plays."""
         clips = [scene.clip for scene in self.scenes if scene.clip]
         shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
-        return [*shown, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
+        behind = [look.file for look in self.backgrounds.values() if look.file]
+        placed_on = [image.file for scene in self.scenes for image in scene.images]
+        return [*shown, *behind, *placed_on, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
 
     @property
     def volume_db(self) -> float:
@@ -205,6 +214,7 @@ class FilmSpec(TargetFields):
                 scene.grown(factor),
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
+                images=tuple(image.grown(factor) for image in scene.images),
                 clip=scene.clip.grown(factor) if scene.clip else None,
             )
             for scene in self.scenes
