@@ -59,26 +59,26 @@ def _ps() -> Iterable[tuple[int, int, int]]:
 
 
 if sys.platform == "win32":
-    from ctypes import wintypes
+    import ctypes.wintypes
 
     class _Entry(ctypes.Structure):
         _fields_ = [
-            ("size", wintypes.DWORD),
-            ("usage", wintypes.DWORD),
-            ("process", wintypes.DWORD),
+            ("size", ctypes.wintypes.DWORD),
+            ("usage", ctypes.wintypes.DWORD),
+            ("process", ctypes.wintypes.DWORD),
             ("heap", ctypes.c_size_t),
-            ("module", wintypes.DWORD),
-            ("threads", wintypes.DWORD),
-            ("parent", wintypes.DWORD),
-            ("priority", wintypes.LONG),
-            ("flags", wintypes.DWORD),
+            ("module", ctypes.wintypes.DWORD),
+            ("threads", ctypes.wintypes.DWORD),
+            ("parent", ctypes.wintypes.DWORD),
+            ("priority", ctypes.wintypes.LONG),
+            ("flags", ctypes.wintypes.DWORD),
             ("name", ctypes.c_char * 260),
         ]
 
     class _Counters(ctypes.Structure):
         _fields_ = [
-            ("size", wintypes.DWORD),
-            ("faults", wintypes.DWORD),
+            ("size", ctypes.wintypes.DWORD),
+            ("faults", ctypes.wintypes.DWORD),
             ("peak_working_set", ctypes.c_size_t),
             ("working_set", ctypes.c_size_t),
             ("rest", ctypes.c_size_t * 6),
@@ -86,12 +86,12 @@ if sys.platform == "win32":
 
     def _windows() -> int:
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
-        kernel.OpenProcess.restype = wintypes.HANDLE
-        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-        kernel.Process32First.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
-        kernel.Process32Next.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
-        kernel.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+        kernel.CreateToolhelp32Snapshot.restype = ctypes.wintypes.HANDLE
+        kernel.OpenProcess.restype = ctypes.wintypes.HANDLE
+        kernel.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
+        kernel.Process32First.argtypes = [ctypes.wintypes.HANDLE, ctypes.c_void_p]
+        kernel.Process32Next.argtypes = [ctypes.wintypes.HANDLE, ctypes.c_void_p]
+        kernel.K32GetProcessMemoryInfo.argtypes = [ctypes.wintypes.HANDLE, ctypes.c_void_p, ctypes.wintypes.DWORD]
         snapshot = kernel.CreateToolhelp32Snapshot(2, 0)
         entry = _Entry(size=ctypes.sizeof(_Entry))
         found: list[tuple[int, int]] = []

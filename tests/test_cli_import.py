@@ -4,9 +4,9 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 import support  # noqa: F401
 from reelskit.cli.app import main
