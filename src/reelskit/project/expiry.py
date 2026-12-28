@@ -19,7 +19,7 @@ def note(file: str, record: AssetRecord, today: date) -> str | None:
         return None
     try:
         expires = date.fromisoformat(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return f"{file}: expires must be a date such as 2027-01-31, not '{value}'"
     if expires < today:
         return f"{file}: the license expired on {expires}, renew it before you publish a film with this file"

@@ -263,7 +263,9 @@ def _decode(piece: Piece, target: IO[bytes], *output: str) -> None:
 
 def _add_sound(sound: IO[bytes], at: int, earlier: bytes) -> None:
     sound.seek(at)
-    mixed = array("f", map(add, array("f", earlier), array("f", sound.read(len(earlier))), strict=True))
+    mixed = array(
+        "f", (add(old, new) for old, new in zip(array("f", earlier), array("f", sound.read(len(earlier))), strict=True))
+    )
     sound.seek(at)
     sound.write(mixed.tobytes())
 

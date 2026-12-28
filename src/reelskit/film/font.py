@@ -7,9 +7,10 @@ import struct
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from itertools import batched
 from pathlib import Path
 from typing import BinaryIO
+
+from reelskit import compat
 
 MAX_TABLE_BYTES = 16 * 1024 * 1024
 MAX_LISTED = 10
@@ -129,7 +130,7 @@ def _advances(file: BinaryIO, tables: Tables) -> tuple[float, ...]:
         head, header, metrics = (_read(file, *tables[tag]) for tag in (b"head", b"hhea", b"hmtx"))
         (units,), (count,) = struct.unpack_from(">H", head, 18), struct.unpack_from(">H", header, 34)
         return tuple(width / units for width, _ in struct.iter_unpack(">HH", metrics[: count * 4]))
-    except KeyError, FontError, struct.error, ZeroDivisionError:
+    except (KeyError, FontError, struct.error, ZeroDivisionError):
         return ()
 
 
@@ -155,7 +156,7 @@ def _segments(table: bytes) -> GlyphLookup:
 def _groups(table: bytes) -> GlyphLookup:
     """Read subtable format 12, which holds every Unicode character."""
     (count,) = struct.unpack_from(">L", table, 12)
-    groups = tuple(batched(struct.unpack_from(f">{count * 3}L", table, 16), 3, strict=True))
+    groups = tuple(compat.batched(struct.unpack_from(f">{count * 3}L", table, 16), 3))
 
     def glyph(code: int) -> int:
         return next((first + code - start for start, end, first in groups if start <= code <= end), 0)

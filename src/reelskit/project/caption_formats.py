@@ -4,8 +4,9 @@ import html
 import re
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
-from itertools import batched, groupby
+from itertools import groupby
 
+from reelskit import compat
 from reelskit.project.captions import SOUND, Caption, Word, is_sound, parse_srt, read_time, voice_of
 
 type Line = tuple[int, str]
@@ -76,7 +77,7 @@ def _cue_text(line: Line, start: float, payload: str) -> tuple[str, tuple[Word, 
     """Return the text of a cue without tags, and its words when tags such as ``<00:00:01.500>`` give their times."""
     first, *timed = _VTT_TIME_TAG.split(_VTT_OTHER_TAG.sub("", payload))
     pieces = [(start, html.unescape(first))]
-    for tag, piece in batched(timed, 2, strict=True):
+    for tag, piece in compat.batched(timed, 2):
         time = read_time(tag)
         if time is None:
             raise ValueError(_problem(line, f"cannot read the word time <{tag}> in the caption"))
@@ -143,7 +144,7 @@ def _event_text(raw: str) -> tuple[str, bool]:
     closed = raw.rfind("}") + 1
     first, *tagged = _ASS_TAGS.split(raw[:closed])
     shown, drawing, draws = [first], False, False
-    for tags, piece in batched(tagged, 2, strict=True):
+    for tags, piece in compat.batched(tagged, 2):
         for scale in _ASS_DRAWING.findall(tags):
             drawing = int(scale) > 0
         draws |= drawing

@@ -84,8 +84,9 @@ def _files(folder: Path, root: Path, problems: list[str]) -> Iterator[Path]:
         problems.append(f"cannot read {_from_root(Path(error.filename), root)}: {error.strerror}")
 
     for place, folders, names in folder.walk(on_error=unreadable):
-        folders[:] = [name for name in folders if not _is_skipped(name)]
-        for file in (place / name for name in names if not _is_skipped(name)):
+        junctions = [name for name in folders if (place / name).is_junction()]
+        folders[:] = [name for name in folders if name not in junctions and not _is_skipped(name)]
+        for file in (place / name for name in [*names, *junctions] if not _is_skipped(name)):
             if file.is_symlink() or file.is_junction():
                 problems.append(
                     f"{_from_root(file, root)} is a link and was not followed, "

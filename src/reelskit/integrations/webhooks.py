@@ -92,7 +92,7 @@ def verify(secret: bytes, body: bytes, header: str, now: int | None = None, tole
     try:
         timestamp = int(parts["t"])
         received = parts["v1"]
-    except KeyError, ValueError:
+    except (KeyError, ValueError):
         raise SignatureError("missing or malformed signature header") from None
     current = int(time.time()) if now is None else now
     if abs(current - timestamp) > tolerance:
@@ -106,7 +106,7 @@ def verify(secret: bytes, body: bytes, header: str, now: int | None = None, tole
 def parse_event(body: bytes) -> dict[str, Any]:
     try:
         event = json.loads(body)
-    except ValueError, RecursionError:
+    except (ValueError, RecursionError):
         raise WebhookError("the body is not valid JSON") from None
     if not isinstance(event, dict) or str(event.get("type")) not in ALLOWED_TYPES or "data" not in event:
         raise WebhookError("unknown event type or missing data field")

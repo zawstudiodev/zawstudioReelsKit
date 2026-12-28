@@ -74,7 +74,7 @@ def _git(project: Path, *arguments: str) -> str:
         result = subprocess.run(
             command, capture_output=True, encoding="utf-8", errors="replace", check=False, timeout=GIT_TIMEOUT_S
         )
-    except OSError, subprocess.TimeoutExpired:
+    except (OSError, subprocess.TimeoutExpired):
         return ""
     return result.stdout.strip() if result.returncode == 0 else ""
 

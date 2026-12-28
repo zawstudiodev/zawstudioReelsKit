@@ -11,7 +11,7 @@ This is a proposal. The order may change after the first community feedback.
 
 ## 0.2.0 (done)
 
-- [x] Python 3.14 as the required version.
+- [x] Python 3.12 to 3.15.
 - [x] Skills in `.agents/skills`.
 - [x] Rendering with the `ffmpeg` provider (`reels render`) and a loudness check afterwards.
 - [x] CI Runner: `reels ci` and the GitHub Actions workflow.

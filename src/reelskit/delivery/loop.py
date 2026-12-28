@@ -10,9 +10,10 @@ import subprocess
 from array import array
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import batched, pairwise
+from itertools import pairwise
 from pathlib import Path
 
+from reelskit import compat
 from reelskit.delivery.encoding import video_arguments, video_filter
 from reelskit.delivery.footage import UnusableClipError, probe
 from reelskit.delivery.loop_preview import MARK
@@ -168,7 +169,7 @@ def _picture_changes(film: Path, fps: float) -> list[float]:
         *("-fps_mode", "passthrough", "-f", "null", "-"),
     )
     levels = map(float, _CHANGE.findall(output.decode()))
-    return [sum(planes) * 100 / 255 for planes in batched(levels, 3, strict=True)]
+    return [sum(planes) * 100 / 255 for planes in compat.batched(levels, 3)]
 
 
 def _picture_start(film: Path) -> float:
@@ -177,7 +178,7 @@ def _picture_start(film: Path) -> float:
     answer = json.loads(_run("ffprobe", "-select_streams", "v:0", *entries, *video_input(film)))
     try:
         return float(answer["streams"][0]["start_time"]) - float(answer["format"]["start_time"])
-    except LookupError, ValueError:
+    except (LookupError, ValueError):
         return 0.0
 
 

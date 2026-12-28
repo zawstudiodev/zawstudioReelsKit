@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import ntpath
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
 from operator import itemgetter
 from pathlib import Path
 
-from reelskit import __version__
+from reelskit import __version__, compat
 from reelskit.cli import checks, params, ratio, render
 from reelskit.delivery.freshness import inputs
 from reelskit.delivery.settings import Choice, Settings, resolve
@@ -110,7 +109,7 @@ def folder(args: argparse.Namespace) -> Path:
 def _require_folder(args: argparse.Namespace) -> None:
     """Refuse a table whose name no folder can have, because the system explains it only with a number."""
     wanted = folder(args)
-    if ntpath.isreserved(wanted.name):
+    if compat.is_reserved_path(wanted.name):
         reason = f"Windows keeps the name {wanted.name} for a device"
     elif wanted.exists() and not wanted.is_dir():
         reason = f"{wanted} is a file"

@@ -111,7 +111,7 @@ class Canvas:
         pixels = b"".join(self._planes)
         with work_folder("reels-canvas-") as folder:
             shutil.copyfile(font, folder / "font")
-            for labels in batched(filter(lambda label: label.text.strip(), self.labels), LABELS_PER_RUN, strict=False):
+            for labels in batched(filter(lambda label: label.text.strip(), self.labels), LABELS_PER_RUN):
                 for index, label in enumerate(labels):
                     (folder / f"{index}.txt").write_text(label.text, encoding="utf-8")
                 filters = ",".join(label.filter(f"{index}.txt") for index, label in enumerate(labels))

@@ -76,7 +76,7 @@ def picture_size(path: Path) -> tuple[int, int] | None:
                 size = _jpeg_size(file)
             elif start.startswith(b"RIFF") and start.endswith(b"WEBP"):
                 size = _webp_size(file)
-    except OSError, struct.error:
+    except (OSError, struct.error):
         return None
     return size if size is not None and min(size) > 0 else None
 

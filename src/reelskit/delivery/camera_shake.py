@@ -45,7 +45,7 @@ def _spread(values: Sequence[int]) -> float:
 def _misfit(before: Line, after: Line, step: int) -> float:
     """Compare two lines after a move by whole pixels. Light that changes everywhere at once makes no difference."""
     kept, moved = before[max(0, -step) : LENGTH - max(0, step)], after[max(0, step) : LENGTH + min(0, step)]
-    return _spread(list(map(sub, moved, kept, strict=True)))
+    return _spread([sub(new, old) for new, old in zip(moved, kept, strict=True)])
 
 
 def _move(before: Line, after: Line) -> float | None:

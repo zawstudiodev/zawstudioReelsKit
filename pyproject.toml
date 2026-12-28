@@ -7,13 +7,16 @@ name = "zawstudioReelsKit"
 version = "0.3.3"
 description = "Tools and agent skills for producing vertical 9:16 reels."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "ZAWStudio contributors" }]
 keywords = ["reels", "shorts", "video", "claude-code", "codex", "ffmpeg", "agent-skills", "ci"]
 classifiers = [
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Typing :: Typed",
@@ -37,14 +40,14 @@ sources = { "src" = "", "templates/project" = "reelskit/project/sample" }
 
 [tool.ruff]
 line-length = 120
-target-version = "py314"
+target-version = "py312"
 src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "A", "RUF"]
 
 [tool.mypy]
-python_version = "3.14"
+python_version = "3.12"
 strict = true
 files = ["src", "tests", "scripts", "examples"]
 

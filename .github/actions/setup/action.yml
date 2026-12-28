@@ -1,7 +1,10 @@
 name: Set up the kit
-description: Install Python 3.14 and the package, and optionally ffmpeg and Chromium for real renders
+description: Install Python and the package, and optionally ffmpeg and Chromium for real renders
 
 inputs:
+  python-version:
+    description: Python to install
+    default: "3.14"
   extras:
     description: Optional dependency groups to install
     default: dev,motion
@@ -14,7 +17,7 @@ runs:
   steps:
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.14"
+        python-version: ${{ inputs.python-version }}
 
     - name: Install the package
       shell: bash

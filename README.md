@@ -41,7 +41,7 @@ Nothing is ever published for you. Your projects and films stay in the private `
 
 ## Install
 
-You need Python 3.14 and ffmpeg. Download `zawstudioReelsKit.zip` from the [latest release](https://github.com/zawstudiodev/zawstudioReelsKit/releases/latest) and unzip it, open a terminal in its folder and run the commands for your system.
+You need Python 3.12, 3.13, 3.14 or 3.15, and ffmpeg. The commands below install 3.14; with another of these versions, use its number instead. Captions from a recording (`speech` extra) do not install on 3.15 yet. Download `zawstudioReelsKit.zip` from the [latest release](https://github.com/zawstudiodev/zawstudioReelsKit/releases/latest) and unzip it, open a terminal in its folder and run the commands for your system.
 
 ### Windows
 
@@ -75,7 +75,7 @@ reels doctor
 
 ### Linux
 
-For Ubuntu 26.04 or newer. On other systems, install Python 3.14 and ffmpeg with your package manager.
+For Ubuntu 26.04 or newer. On other systems, install Python 3.12 or newer and ffmpeg with your package manager.
 
 ```sh
 sudo apt update
