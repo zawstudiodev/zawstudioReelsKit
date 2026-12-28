@@ -4,8 +4,8 @@ import json
 import socket
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli.app import main
 
@@ -35,7 +35,7 @@ class KitTest(unittest.TestCase):
     def run_kit(self) -> tuple[int, str]:
         output = io.StringIO()
         with (
-            mock.patch.object(socket.socket, "connect", side_effect=AssertionError("network")),
+            unittest.mock.patch.object(socket.socket, "connect", side_effect=AssertionError("network")),
             contextlib.redirect_stdout(output),
             contextlib.redirect_stderr(output),
         ):
@@ -60,7 +60,7 @@ class KitTest(unittest.TestCase):
         (self.project / "alt.md").write_text("A loaf of bread.", encoding="utf-8")
         (out / "kit").mkdir()
         (out / "kit" / "old.txt").write_text("old", encoding="utf-8")
-        with mock.patch("reelskit.cli.kit.film_length", return_value=None):
+        with unittest.mock.patch("reelskit.cli.kit.film_length", return_value=None):
             _, output = self.run_kit()
         files = {file.name for file in (out / "kit").iterdir()}
         expected = {"bread.mp4", "cover.png", "captions.srt", "publish.md", "alt-text.md", "credits.txt"}

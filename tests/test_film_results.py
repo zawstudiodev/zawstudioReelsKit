@@ -5,8 +5,8 @@ import io
 import json
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli import app
 from reelskit.project import film_results
@@ -45,7 +45,7 @@ class ResultsTest(unittest.TestCase):
         with (
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(out),
-            mock.patch("sys.stdin", io.StringIO(answers)),
+            unittest.mock.patch("sys.stdin", io.StringIO(answers)),
         ):
             code = app.main(list(args))
         return code, out.getvalue()

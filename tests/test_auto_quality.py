@@ -6,8 +6,8 @@ import json
 import shutil
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli import app
 from reelskit.delivery import auto_quality as search
@@ -37,7 +37,7 @@ class SearchTest(unittest.TestCase):
             tried.append(crf)
             return search.Measured(crf, 45 if crf <= limit else 35, 30, 1)
 
-        with mock.patch.object(search, "_measure", measure):
+        with unittest.mock.patch.object(search, "_measure", measure):
             found = search.search([], 30, SIZES["1080p"], "h264", Path())
         return found, len(tried)
 
@@ -81,7 +81,7 @@ class RenderTest(unittest.TestCase):
         self.assertTrue(Path("film/out/film.mp4").is_file())
 
     def test_without_the_filter_the_film_has_standard_quality(self) -> None:
-        with mock.patch.object(search, "measurable", return_value=False):
+        with unittest.mock.patch.object(search, "measurable", return_value=False):
             code, out = self.render()
         self.assertEqual(code, 0, out)
         self.assertIn("rendered with standard quality", out)

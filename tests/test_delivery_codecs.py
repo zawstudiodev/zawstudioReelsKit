@@ -1,9 +1,9 @@
 import json
 import tempfile
 import unittest
+import unittest.mock
 from dataclasses import replace
 from pathlib import Path
-from unittest import mock
 
 from reelskit.delivery import encoding
 from reelskit.delivery.platform_limits import codec_conflicts
@@ -14,8 +14,8 @@ from reelskit.delivery.settings import Choice, problems, resolve
 def arguments(codec: str, available: frozenset[str]) -> list[str]:
     quality = replace(QUALITIES["standard"], codec=codec)
     with (
-        mock.patch.object(encoding, "_available", return_value=available),
-        mock.patch.object(encoding, "require_ffmpeg"),
+        unittest.mock.patch.object(encoding, "_available", return_value=available),
+        unittest.mock.patch.object(encoding, "require_ffmpeg"),
     ):
         return encoding.video_arguments(30, SIZES["1080p"], quality)
 

@@ -1,10 +1,10 @@
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from dataclasses import replace
 from pathlib import Path
 from shutil import which
-from unittest import mock
 
 from reelskit.delivery import encoding, size_fit
 from reelskit.delivery.profiles import QUALITIES
@@ -48,11 +48,11 @@ class FitCodecTests(unittest.TestCase):
         film = Film(1.0, 360, 640, 30.0, None)
         with (
             tempfile.TemporaryDirectory() as folder,
-            mock.patch.object(size_fit, "read_film", return_value=film),
-            mock.patch.object(size_fit, "run_ffmpeg", ffmpeg),
-            mock.patch.object(size_fit, "MIN_FIT_VIDEO_KBPS", 1),
-            mock.patch.object(encoding, "_available", return_value=frozenset({encoder})),
-            mock.patch.object(encoding, "require_ffmpeg"),
+            unittest.mock.patch.object(size_fit, "read_film", return_value=film),
+            unittest.mock.patch.object(size_fit, "run_ffmpeg", ffmpeg),
+            unittest.mock.patch.object(size_fit, "MIN_FIT_VIDEO_KBPS", 1),
+            unittest.mock.patch.object(encoding, "_available", return_value=frozenset({encoder})),
+            unittest.mock.patch.object(encoding, "require_ffmpeg"),
         ):
             file = Path(folder) / "film.mp4"
             file.write_bytes(b"x" * 2000)

@@ -4,8 +4,8 @@ import shutil
 import tempfile
 import textwrap
 import unittest
+import unittest.mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.agents.skills import SKILLS_DIR, discover, parse_frontmatter
 from reelskit.agents.sync import RECORD_NAME, copy_state, detect, sync
@@ -161,7 +161,7 @@ class SyncTests(unittest.TestCase):
     def test_agents_are_found_by_their_command_or_settings_folder(self) -> None:
         home = self.root / "home"
         (home / ".config" / "opencode").mkdir(parents=True)
-        with mock.patch("shutil.which", side_effect=lambda name: name if name == "claude" else None):
+        with unittest.mock.patch("shutil.which", side_effect=lambda name: name if name == "claude" else None):
             self.assertEqual(detect(home), ["claude-code", "opencode"])
 
     def test_the_folders_of_a_skill_show_an_old_copy(self) -> None:
