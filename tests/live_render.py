@@ -2415,6 +2415,20 @@ class MotionFilmTests(LiveTestCase):
         output = self.reels("frames", self.project, "--at", "0", "--ratio", "4:5", code=2)
         self.assertIn("4:5,1080,1350,4:5,1080,1350", output)
 
+    def test_contrast_and_size_of_a_scaled_text_are_those_on_the_screen(self) -> None:
+        script = (
+            "import { createFilm, el } from 'motion';\n"
+            "const text = el(document.getElementById('stage'), 'div');\n"
+            "text.textContent = 'Now';\n"
+            "text.style.cssText = 'position: absolute; left: 400px; top: 700px; font: 20px sans-serif;'\n"
+            "  + 'color: #6a6a6a; transform: scale(5); transform-origin: left top';\n"
+            "document.getElementById('stage').style.background = '#000000';\n"
+            "createFilm({ duration: 3, scenes: [] });\n"
+        )
+        (self.project / "film/film.js").write_text(script, encoding="utf-8")
+        self.assertIn("have enough contrast", self.reels("contrast", self.project))
+        self.assertNotIn("too small to read", self.reels("check", self.project, "--deep"))
+
     def test_animated_film_that_stops_gives_a_warning(self) -> None:
         page = self.project / "film/film.js"
         moving = "update(t) {"

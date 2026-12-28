@@ -122,13 +122,13 @@ visible => {
     swatch.fillRect(0, 0, 1, 1);
     return `#${Array.from(swatch.getImageData(0, 0, 1, 1).data, (value) => value.toString(16).padStart(2, '0')).join('')}`;
   };
-  const paint = (element, style, opacity, box) => {
+  const paint = (element, style, opacity, box, size) => {
     const stroked = parseFloat(style.webkitTextStrokeWidth) > 0;
     return {
       ...box,
       color: hex(element.ownerSVGElement ? style.fill : style.webkitTextFillColor),
       outline: stroked ? hex(style.webkitTextStrokeColor) : '',
-      size: parseFloat(style.fontSize),
+      size,
       opacity,
     };
   };
@@ -153,10 +153,11 @@ visible => {
       const block = blockOf(element);
       const known = blocks.get(block) ?? { box, size: Infinity, fine: true };
       const fine = element.closest('[data-fine-print]') !== null;
-      const size = fine ? Infinity : parseFloat(style.fontSize) * Math.hypot(matrix.c, matrix.d);
-      blocks.set(block, { box: join(known.box, box), size: Math.min(known.size, size), fine: known.fine && fine });
+      const size = parseFloat(style.fontSize) * Math.hypot(matrix.c, matrix.d);
+      const smallest = fine ? known.size : Math.min(known.size, size);
+      blocks.set(block, { box: join(known.box, box), size: smallest, fine: known.fine && fine });
       if (!paints.has(block)) paints.set(block, []);
-      paints.get(block).push(paint(element, style, opacity, meet(box, frame)));
+      paints.get(block).push(paint(element, style, opacity, meet(box, frame), size));
     }
   }
   const boxes = Array.from(blocks, ([block, { box, size, fine }]) => ({
