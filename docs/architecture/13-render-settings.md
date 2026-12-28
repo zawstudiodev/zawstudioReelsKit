@@ -462,3 +462,17 @@ Encoding a 10 s test picture with draft settings on one Windows computer with an
 | 4K | 5.4 s | 2.7 s | 4.7 s | 27.5, 54.9, 59.6 MB |
 
 A card helps mainly at 4K and makes larger files. `qsv` and `videotoolbox` were not measured.
+
+## Measuring this computer
+
+`reels bench` draws a built-in film of 192 frames at 720p with 4, 8, 2 and 1 browsers, in `standard` and `draft`
+quality, and prints frames per second and the highest memory use. It recommends the fewest workers that reach 95% of
+the fastest speed. No run starts that is expected to pass `--budget` seconds (105), and the runs left out are named,
+so a slow computer gets fewer numbers. Choose your own with `--workers 2,6` and `--quality standard`.
+
+The result goes to `work/bench/<time>.json`. `reels bench --compare old.json` shows the change in percent for the
+pairs of quality and workers that both runs measured. One run of each pair is noisy: a difference of about 10% can
+appear without any change.
+
+Memory is the sum of this process and everything it started. Memory that processes share is counted in each, so the
+number is higher than what the computer really gives up.
