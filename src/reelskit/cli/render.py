@@ -58,6 +58,7 @@ from reelskit.film.tracks import voice_over_music
 from reelskit.integrations import outgoing
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
+from reelskit.motion import render_cache
 from reelskit.motion import spec as motion
 from reelskit.project import workspace
 from reelskit.project.config import film_length, length_notes, target_notes
@@ -215,6 +216,12 @@ def load_motion(args: argparse.Namespace, path: Path, settings: Settings, given:
     return spec
 
 
+def _report_reuse(reused: int, total: int) -> None:
+    console.provide(reused_parts=reused, parts=total)
+    if reused:
+        console.success(f"reused {reused} of {total} parts")
+
+
 def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     root = Path.cwd()
     spec = load_motion(args, path, settings, params.given(args))
@@ -226,7 +233,10 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
     inspect = None if span else partial(safe_area.warn, spec, (settings.platform, *settings.others))
 
+    cache = None if args.no_cache else render_cache.open_cache(spec, root, args.cache_limit)
     render = partial(motion_render.render, spec, root, out, size=size, quality=quality, workers=workers, span=span)
+    if cache is not None:
+        render = partial(render, cache=cache, on_reuse=_report_reuse)
 
     def job() -> Path:
         with stems.saving(args, out, args.stems_name or _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
@@ -651,7 +661,7 @@ def add_settings(parser: argparse.ArgumentParser, extra_qualities: tuple[str, ..
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
     parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None, codec=None)
-    parser.set_defaults(max_size=None, no_metadata=False)
+    parser.set_defaults(max_size=None, no_metadata=False, no_cache=False, cache_limit=None)
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
@@ -698,6 +708,10 @@ def register(commands: Commands) -> None:
         "--no-metadata", action="store_true", help="write no title, tags or chapters into the film file"
     )
     render.add_argument("--stems", action="store_true", help=stems.HELP)
+    render.add_argument("--no-cache", action="store_true", help="draw every frame of motion.json again")
+    render.add_argument(
+        "--cache-limit", type=_size_limit, metavar="SIZE", help="size limit of work/.cache/render (default: 2GB)"
+    )
     render.add_argument("--open", action="store_true", help="open the finished film with the default video player")
     params.add_options(render)
     render.set_defaults(handler=notify.notified(_render_command))

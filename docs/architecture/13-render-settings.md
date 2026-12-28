@@ -393,3 +393,16 @@ Add an entry to `CONTENT`, `RATIOS`, `SIZES`, `QUALITIES` or `PLATFORMS` in `del
 For a platform write the page into `sources` and the day on which you read it into `checked`. Leave a number out when the platform does not state it: `None` prints
 "not stated". `zones_basis` says whether the zones are published, measured on a picture or template of the platform, or not published.
 When you read the sources again, correct the numbers and set `checked` to the new day.
+
+## Continuing a render
+
+`reels render` keeps every finished part of a `motion.json` film, 24 frames long, in `work/.cache/render`. A render that stopped, after Ctrl+C or a power cut, draws only the parts that are missing and prints `reused 8 of 12 parts`.
+
+The key of a part holds the settings, the time range, the versions of the kit, Playwright and ffmpeg, and the content of every file that the page can read: the project, `work/assets/`, `allow_folders` and the animation library. Any change there draws the whole film again, also when it touches only the last scene, because one script can change every moment. Results in `out/` of the project are not part of the key, so a page must not read them.
+
+- `--no-cache` draws every frame and saves nothing.
+- `--cache-limit 500MB` changes the size limit, 2 GB by default. The parts that were used the longest ago leave first.
+- A film with `allow_network`, a preview of `film.json`, `--transparent` and both other engines do not use the cache.
+- A page that draws random numbers or the clock without a seed can differ between a kept and a new part.
+
+`work/` is ignored by git, so the cache is too.
