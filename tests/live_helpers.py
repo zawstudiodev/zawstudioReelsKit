@@ -139,6 +139,29 @@ class CatalogueTests(LiveTestCase):
         self.assertIn("safe area", output)
         self.assertNotIn("[WARN]", output)
 
+    def test_every_chart_is_readable(self) -> None:
+        self.reels("init", "demo")
+        project = self.root / "work/projects/demo"
+        data = project / "film/data/results.csv"
+        data.parent.mkdir()
+        data.write_text("# source: Sample data\nlabel,value\nQ1,1200.5\nQ2,1509.8\nQ3,1800\n", encoding="utf-8")
+        script = """import { chart, createFilm, el } from 'motion';
+const stage = document.getElementById('stage');
+const scenes = ['bar', 'line', 'ring', 'counter'].map((type, index) => {
+  const root = el(stage, 'section.scene');
+  const update = chart(root, 'data/results.csv', { type });
+  return { root, from: index * 4, to: index * 4 + 4, update };
+});
+createFilm({ duration: 16, scenes, ready: document.fonts.ready });
+"""
+        (project / "film/film.js").write_text(script, encoding="utf-8")
+        for name, key in (("motion.json", "duration"), ("reel.json", "duration_s")):
+            path = project / "data" / name
+            content = json.loads(path.read_text(encoding="utf-8")) | {key: 16}
+            path.write_text(json.dumps(content), encoding="utf-8")
+        output = self.reels("check", project, "--deep")
+        self.assertNotIn("[WARN]", output)
+
     def test_first_second_of_every_template_renders(self) -> None:
         for template in templates.built_in():
             with self.subTest(template.name):
