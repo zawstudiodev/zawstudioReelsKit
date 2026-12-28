@@ -33,6 +33,7 @@ flowchart LR
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
+| `reels spell <project>` | review | finds spelling and typing mistakes and changes nothing, see [below](#checking-spelling) |
 | `reels qr <text>` | delivery | makes a QR code as SVG or PNG, or an ending scene with it, see [below](#qr-code-and-ending-card) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
@@ -2722,6 +2723,16 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 `reels qr https://example.com --ending work/projects/my-film --sentence "See the offer" --logo work/assets/logo.png` saves `assets/qr.png` in the project and prints an ending: for a text film a scene to add to `film.json`, for an animated film a call of the `ending` block. It changes no data file. A place of the code is at least 8 px in the 1080 px wide film, and a longer address is refused.
 
 Test with a phone before you publish. `--read-back frame.png` reads the code from a frame, for example from `reels frames`, when the program `zbarimg` is installed. A sheet makes the code small, so save single frames with `--every`.
+
+## Checking spelling
+
+`reels spell work/projects/my-film` reads the scene texts of `film.json`, `captions*.json`, `texts*.json` and `publish*.md`. Each finding names the file, the place and a suggestion. The command changes nothing and returns 1 when it finds something. Text written inside the HTML or JavaScript of an animated film is not read.
+
+Without any dictionary it finds double spaces, repeated words and wrong quotation marks for the language.
+
+Words are checked when the program [Hunspell](https://hunspell.github.io/) is installed with a dictionary, such as `pl_PL` and `en_US`. The kit installs and ships neither. A file such as `captions.en.json` names its language. Other files use `--language`, then `language` in `reel.json`, then Polish when they have Polish letters and English otherwise. A file has one language.
+
+Write brand names and special words, one on each line, in `work/dictionary.txt`, which all projects share.
 
 ## Watching on a phone
 

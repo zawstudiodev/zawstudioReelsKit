@@ -47,6 +47,7 @@ from reelskit.cli import (
     sfx,
     share,
     shots,
+    spell,
     status,
     templates,
     theme,
@@ -106,6 +107,7 @@ COMMAND_GROUPS = (
     film_credits,
     qr,
     integrations,
+    spell,
     quality,
 )
 
