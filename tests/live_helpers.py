@@ -7,7 +7,7 @@ from reelskit.motion.spec import MotionSpec
 from reelskit.project import blocks
 
 PAGE = "work/projects/demo/film/index.html"
-EFFECTS = """import { createFilm, device, el, glow, meshGradient, particles, surface } from 'motion';
+EFFECTS = """import { createFilm, device, el, glow, look, meshGradient, particles, surface } from 'motion';
 const stage = document.getElementById('stage');
 const root = el(stage, 'section.scene');
 const card = el(root, 'div', 'Sample');
@@ -19,6 +19,7 @@ const steps = [
   particles(root, { preset: 'confetti', count: 80 }),
   particles(root, { preset: 'snow', count: 80 }),
   device(root, { type: 'browser', screen: el(root, 'div', 'Sample'), url: 'example.com', width: 600 }),
+  look(stage, { grain: 0.15, leak: 'warm', vignette: 0.2, halation: 0.1 }),
 ];
 createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: (t) => steps.forEach((step) => step(t)) }] });
 """

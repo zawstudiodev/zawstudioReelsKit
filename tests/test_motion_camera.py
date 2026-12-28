@@ -120,7 +120,7 @@ class PageStartTests(unittest.TestCase):
             Camera(self.playwright, PAGE, MotionSpec("film/index.html", 3, width=width, height=height))
             scripts = [call.args[0] for call in self.page.add_init_script.call_args_list]
             with self.subTest(name):
-                shape = f'{{"width": {width}, "height": {height}, "ratio": "{name}"}}'
+                shape = f'{{"width": {width}, "height": {height}, "ratio": "{name}", "fps": 30}}'
                 self.assertIn(f"window.film = {{...window.film, ...{shape}}};", scripts)
                 self.assertEqual(self.browser.new_page.call_args.kwargs["viewport"], {"width": width, "height": height})
 

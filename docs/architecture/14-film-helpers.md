@@ -66,6 +66,26 @@ glow(title, '#2fb8ff');
 
 `meshGradient` returns a function for `update`. It adds a little fixed noise, which keeps dark gradients free of color bands after H.264 encoding. `surface(node, 'glass', { tint })` blurs what is behind the box, and `glow(node, color, { radius, strength })` lights a text, a box or an SVG shape. Without colors they take those of the brand theme. `cheap: true` draws `surface` without blur and `meshGradient` without noise, for drafts.
 
+## Film looks
+
+```js
+import { look } from 'motion';
+
+const finish = look(stage, { grain: 0.15, leak: 'warm', vignette: 0.2, halation: 0.1 });
+```
+
+Each of the four effects is optional. `leak` is `warm` or `cool`. The noise comes from `seed` and the frame number, so two renders are identical. Call the returned function in `update` or in `always` of `createFilm`. Captions, name plates, elements with the class `logo` and elements with `data-above-look` stay above the effects. Put them in a box that does not move or fade, or straight in the stage: otherwise the film stops with an error, and `cover: true` accepts that the effects cover them.
+
+Grain costs a lot of bitrate. A 4 second dark gradient at 1080 × 1920, 30 fps and standard quality:
+
+| Picture | File size |
+|---|---|
+| without noise (`cheap: true`) | 2.4 MB |
+| mesh gradient with its fixed noise | 3.7 MB |
+| with `grain: 0.15` | 14.4 MB |
+
+Check the size limit of the platform before a long film with grain.
+
 ## Render cost
 
 Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A frame with motion blur takes several samples. Compare the values with each other, another computer gives other numbers.
@@ -78,3 +98,5 @@ Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A fra
 | mesh gradient | 51 |
 | glass over a cheap mesh gradient, `cheap: true` or not | 38 to 40 |
 | glow | 39 |
+| grain | 68 |
+| light leak, vignette or halation | 35 to 38 |

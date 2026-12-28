@@ -184,6 +184,7 @@ export function captions(parent, list, options = {}) {
 
 export { clip } from './clip.js';
 export { compare } from './compare.js';
+export { look } from './look.js';
 export { glow, meshGradient, surface } from './surface.js';
 export { device } from './device.js';
 export { lottie } from './lottie.js';

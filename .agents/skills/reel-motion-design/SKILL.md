@@ -52,6 +52,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `particles(parent, { preset })` | confetti, sparks, dust or snow behind the text |
    | `chart(parent, 'data/x.csv', { type })` | bars, a line, a ring or a counter from a CSV file with its source. Never invent the numbers |
    | `surface(node, 'glass')`, `meshGradient(parent, colors)`, `glow(node, color)` | modern backgrounds and light |
+   | `look(stage, { grain, leak, vignette, halation })` | a film finish under the captions and the logo. Grain makes large files |
 
    `docs/architecture/14-film-helpers.md` shows the options of each.
 

@@ -175,7 +175,7 @@ class Camera:
             self._page.add_init_script(watermark.page_script(mark, spec.ratio))
         if spec.params:
             self._page.add_init_script(params.page_script(spec.params))
-        shape = {**viewport, "ratio": spec.ratio.name}
+        shape = {**viewport, "ratio": spec.ratio.name, "fps": spec.fps}
         self._page.add_init_script(_SHAPE % json.dumps(shape))
         self._session = self._page.context.new_cdp_session(self._page)
         self._stop_animation_clock()
