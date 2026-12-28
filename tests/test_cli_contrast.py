@@ -51,3 +51,9 @@ class ContrastCommandTest(unittest.TestCase):
         self.assertIn("scene 1", output)
         self.assertNotIn("scene 2", output)
         self.assertEqual(code, 1)
+
+    def test_a_plate_is_not_measured_while_its_text_comes_or_leaves(self) -> None:
+        plate = {"color": "#000000", "opacity": 1}
+        code, output = self.measured(plate=plate, enter="slide-up", exit="fade", fade_s=0)
+        self.assertNotIn("scene 2", output)
+        self.assertEqual(code, 1, output)

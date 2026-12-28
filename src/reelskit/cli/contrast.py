@@ -10,7 +10,7 @@ from reelskit.cli import checks, console, params, ratio
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import contrast
 from reelskit.delivery.settings import Choice, Settings, resolve
-from reelskit.film import ffmpeg
+from reelskit.film import animation, ffmpeg
 from reelskit.film import spec as film
 from reelskit.film.captions import caption_blocks
 from reelskit.film.layout import line_widths
@@ -69,10 +69,12 @@ def _film(path: Path, settings: Settings, given: Given) -> list[contrast.Finding
     shown: dict[int, list[contrast.Ink]] = {}
     for name, block in (spec.blocks | caption_blocks(spec, Path.cwd())).items():
         frames = block.frames(spec.fps)
-        first = max(frames.start, math.ceil((block.start + block.fade_s) * spec.fps))
-        last = min(frames.stop, round(spec.duration_s * spec.fps)) - 1
-        if last < frames.start:
+        first = max(frames.start, math.ceil((block.start + animation.enter_length(block)) * spec.fps))
+        leaves = math.floor((block.end - animation.exit_length(block)) * spec.fps)
+        end = min(frames.stop, round(spec.duration_s * spec.fps)) - 1
+        if end < frames.start:
             continue
+        last = max(frames.start, min(end, leaves))
         lines = list(_lines(spec, name, block))
         for frame in contrast.moments(min(first, last), last, step):
             shown.setdefault(int(frame), []).extend(lines)
