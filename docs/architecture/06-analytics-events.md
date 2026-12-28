@@ -17,17 +17,33 @@ Events are a local log of actions in `work/analytics/events.jsonl` (JSON Lines).
 
 ## Events
 
-| Event | When | Recorded today |
+| Event | When | Properties besides `folder` |
 |---|---|---|
-| `render_started` | before the first frame | yes |
-| `render_finished` | after a successful render, with its time in `seconds` | yes |
-| `render_failed` | after a failed or stopped render, with `seconds` and `reason` | yes |
-| `check_passed` | after `reels check` without a problem | yes |
-| `check_failed` | after `reels check` with problems, with their number in `problems` | yes |
-| `webhook_received` | after a correctly signed webhook | yes |
-| `project_created` | after `reels init` | reserved |
-| `loudness_measured` | after a loudness measurement | reserved |
-| `publish_requested` | when the user asks to publish; the code itself never publishes | reserved |
+| `project_created` | after `reels init` and `reels copy` | |
+| `assets_added` | after `reels assets add`, or a scan that found new files; `project` is empty and there is no `folder` | `count` |
+| `captions_saved` | after captions were imported, found in a recording or changed | `count` |
+| `check_passed` | after `reels check` without a problem | `warnings`, not with `--all` |
+| `check_failed` | after `reels check` with problems | `problems`, `warnings` |
+| `sheet_saved` | after `reels frames` saved a review sheet, or `reels review` a page; not the sheets of `reels watch` | `type`: `frames` or `page` |
+| `render_started` | before the first frame | see below |
+| `render_finished` | after a successful render | `seconds` |
+| `render_failed` | after a failed or stopped render | `seconds`, `reason` |
+| `cover_saved` | after `reels cover` saved a cover | |
+| `loudness_measured` | after `reels loudness` measured a film inside `work/projects/<name>/` | `lufs` |
+| `export_finished` | after `reels export` | `platforms`, `ready` |
+| `project_approved` | after `reels approve <project>` | `note`, when given |
+| `project_rejected` | after `reels approve <project> --reject` | `note`, when given |
+| `webhook_received` | after a correctly signed webhook | `type` |
+
+A folder without `work/` gets no log for these steps, except for checks and renders.
+
+Older logs can hold other names. They are still shown.
+
+`reels approve <project> --note "ok"` only writes the decision of a person into this log. It publishes, sends and
+changes nothing else. The note is the one free text in the log, at most 200 characters, so do not put private data in it.
+No other event holds texts of the film or paths outside of the folder where `reels` runs.
+
+`reels events --project <name>` shows all events of a project, from the brief (`project_created`) to the approval.
 
 Every `render_started` is followed by `render_finished` or `render_failed`. A start without an end means that the render is still running or that the whole process was killed.
 

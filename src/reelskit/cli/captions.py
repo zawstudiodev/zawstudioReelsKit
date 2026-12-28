@@ -4,7 +4,7 @@ import argparse
 import os
 from pathlib import Path
 
-from reelskit.cli import caption_edit, console, spoken_captions
+from reelskit.cli import caption_edit, console, history, spoken_captions
 from reelskit.cli.arguments import Commands
 from reelskit.delivery.output import replacing
 from reelskit.project import caption_formats, captions
@@ -64,6 +64,7 @@ def _save(args: argparse.Namespace, target: Path, items: list[captions.Caption],
         raise FileExistsError(f"{target} holds other captions, add --replace to overwrite them")
     if backup := captions.save(target, items):
         console.success(f"copy of the old captions saved: {backup}")
+    history.record("captions_saved", args.project_dir, count=len(items))
     summary = f"{len(items)} captions imported to {target}"
     if problems:
         console.success(summary)

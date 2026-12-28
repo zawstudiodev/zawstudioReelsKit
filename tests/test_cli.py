@@ -589,7 +589,7 @@ class RenderEventTests(unittest.TestCase):
         ):
             project = folder or str(workspace.PROJECTS / "reel")
             self.code = main(["render", project, "--skip-loudness", "--skip-picture-check", *options])
-        return EventLog(workspace.EVENTS).read()
+        return [event for event in EventLog(workspace.EVENTS).read() if event["event"] != "project_created"]
 
     def picture_check(self, *options: str, **outcome: Any) -> str:
         """Render without drawing, with a prepared result of the picture check, and return everything printed."""

@@ -4,7 +4,7 @@ import argparse
 from dataclasses import replace
 from pathlib import Path
 
-from reelskit.cli import checks, console, json_data, params, ratio, safe_area
+from reelskit.cli import checks, console, history, json_data, params, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.delivery import cover_suggestions, stills
 from reelskit.delivery.file_type import refuse_folder, require_type
@@ -137,6 +137,7 @@ def _cover(args: argparse.Namespace) -> int:
         if args.grid:
             grid = stills.export(picture, stills.grid_file(out), grid=True)
             console.success(f"saved the part visible in a 3:4 profile grid: {grid}")
+    history.record("cover_saved", project)
     if args.platform:
         _warn_about_covered(path, args.at, settings, params.given(args))
     return 0

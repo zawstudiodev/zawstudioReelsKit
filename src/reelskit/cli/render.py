@@ -13,6 +13,7 @@ from reelskit.cli import (
     animations,
     checks,
     console,
+    history,
     interface,
     json_data,
     notify,
@@ -498,6 +499,7 @@ def _frames(args: argparse.Namespace) -> int:
         return _save_series(args, path, _sheet_name(args, path))
     explain_zones(args, path)
     save_sheet(args, path)
+    history.record("sheet_saved", args.project_dir, type="frames")
     return 0
 
 

@@ -4,7 +4,7 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from reelskit.cli import asset_report, console
+from reelskit.cli import asset_report, console, history
 from reelskit.cli.arguments import Commands
 from reelskit.project import asset_report as usage_search
 from reelskit.project import assets, origin, workspace
@@ -44,6 +44,7 @@ def _add(args: argparse.Namespace) -> int:
     console.wrote(workspace.ASSETS / assets.MANIFEST_NAME)
     console.provide(entry=record.to_dict())
     console.success(f"added {(workspace.ASSETS / record.path).as_posix()} with the id {record.id}")
+    history.record("assets_added", count=1)
     return 0
 
 
@@ -83,12 +84,16 @@ def _scan(_: argparse.Namespace) -> int:
     workspace.prepare(Path.cwd())
     _warn_about_skipped_files()
     root = Path.cwd() / workspace.ASSETS
+    known = {record.path for record in assets.load_manifest(root)}
     result = assets.scan(root)
+    new = len({record.path for record in result.records} - known - {new for _, new in result.moved})
     assets.save_manifest(root, result.records)
     console.wrote(workspace.ASSETS / assets.MANIFEST_NAME)
     console.provide(entries=len(result.records))
     _report_changes(result)
     console.success(f"saved {len(result.records)} entries. Fill in the license and source fields by hand.")
+    if new:
+        history.record("assets_added", count=new)
     return 0
 
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from reelskit.cli import console, json_data
+from reelskit.cli import console, history, json_data
 from reelskit.project.loudness_target import measured_target, project_of
 from reelskit.sound.loudness import TRUE_PEAK_DB, NoSoundTrackError
 from reelskit.sound.meter import (
@@ -80,12 +80,19 @@ def explain_quiet(sound: SoundLevels, target: LoudnessTarget) -> None:
     )
 
 
+def _record(file: Path, lufs: float) -> None:
+    project = history.project_of(file)
+    if project is not None:
+        history.record("loudness_measured", project, lufs=round(lufs, 1))
+
+
 def print_report(file: Path, target: LoudnessTarget) -> int:
     """Print every level of a finished file. Only the integrated loudness decides about the exit code."""
     console.provide(file=file)
     sound = measure_or_explain(file, target)
     if sound is None:
         return 1
+    _record(file, sound.integrated)
     code = print_loudness(sound.integrated, target, ": the average of the whole file, also called integrated loudness")
     if not warn_about_peak(sound, target):
         meaning = "the highest point of the sound wave, also between two samples"

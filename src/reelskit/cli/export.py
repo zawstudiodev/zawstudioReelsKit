@@ -13,6 +13,7 @@ from reelskit.cli import (
     export_files,
     export_plan,
     export_results,
+    history,
     json_data,
     notify,
     params,
@@ -272,6 +273,8 @@ def _export(args: argparse.Namespace) -> int:
     export.make_all(pictures, sources)
     results = list(export.results.values())
     export_results.show(results)
+    ready = sum(result.ready for result in results)
+    history.record("export_finished", project, platforms=len(results), ready=ready)
     return export_results.report(results, place)
 
 

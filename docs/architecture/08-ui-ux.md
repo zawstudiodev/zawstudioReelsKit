@@ -697,6 +697,9 @@ A new command needs no code for this, because every message that it prints with 
 | `skills.no_description` | `reel-brief: missing description` |
 | `skills.damaged_record` | `.reels-sync.json is damaged, delete it and sync again: Expecting value: line 1 column 1 (char 0)` |
 | `skills.own_folder` | `reel-brief was not created by a sync, rename or remove it first` |
+| `events.approval` | `recorded: my-film is approved. Nothing was published` |
+| `events.note_long` | `the note is too long, it can have 200 characters` |
+| `events.not_written` | `the step is not in the log: cannot write work/analytics/events.jsonl: Permission denied` |
 | `events.damaged` | `work/analytics/events.jsonl, line 3: not a complete event, skipped` |
 | `webhook.listening` | `listening on http://127.0.0.1:8787 (Ctrl+C to stop)` |
 | `webhook.not_local` | `the receiver only binds to 127.0.0.1, ::1; use a proxy for external access` |

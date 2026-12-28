@@ -77,6 +77,7 @@ flowchart LR
 | `reels theme import <file>` | assets | checks a design tokens file, shows its values and saves it as the [brand theme](09-store-assets.md#brand-theme) |
 | `reels theme check` | assets | names the text and background colors of the [brand theme](09-store-assets.md#brand-theme) that are [hard to read together](09-store-assets.md#colors-that-are-hard-to-read) |
 | `reels credits <folder>` | publishing | writes the [credits](09-store-assets.md#credits-of-a-film) and licenses of the files that the film uses; stops when a license or its author is missing |
+| `reels approve <project> --note TEXT` | analytics | records in the local log that you approved the film, or with `--reject` that you did not |
 | `reels events --last N --project NAME` | analytics | shows the latest events, with `--project` only those of the project with this folder name |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
