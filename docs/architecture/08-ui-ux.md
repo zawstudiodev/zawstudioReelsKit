@@ -324,6 +324,13 @@ A new command needs no code for this, because every message that it prints with 
 | `pack.unpacked` | `unpacked 8 files of work/projects/my-film` |
 | `pack.next` | `next, run reels check work/projects/my-film` |
 | `pack.unsafe` | `the pack is not safe or is damaged, so nothing was unpacked. there is no pack.json` |
+| `voice.saved` | `the cleaned recording is in interview-clean.wav` |
+| `voice.clean` | `The recording is already clean, so no noise was reduced.` |
+| `voice.noise` | `noise in pauses: -45.2 dB before, -58.6 dB after` |
+| `voice.level` | `voice: -21.9 dB before, -22.0 dB after` |
+| `voice.exists` | `interview-clean.wav already exists, choose another name with --out` |
+| `voice.model_name` | `rename the model my model.rnnn, only letters, digits, dots and - can be in its name` |
+| `voice.short` | `the recording is too short to measure` |
 | `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |

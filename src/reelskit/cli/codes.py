@@ -252,6 +252,13 @@ CATALOGUE = (
     ("pack.unpacked", r"^unpacked \d+ files of work/projects/.+$"),
     ("pack.next", r"^next, run reels check work/projects/.+$"),
     ("pack.unsafe", r"^the pack is not safe or is damaged, so nothing was unpacked\. .+$"),
+    ("voice.saved", r"^the cleaned recording is in (?P<file>.+\.(wav|m4v|mkv|mov|mp4))$"),
+    ("voice.clean", r"^The recording is already clean, so no noise was reduced\.$"),
+    ("voice.noise", r"^noise in pauses: -?[\d.]+ dB before, -?[\d.]+ dB after$"),
+    ("voice.level", r"^voice: -?[\d.]+ dB before, -?[\d.]+ dB after$"),
+    ("voice.exists", r" already exists, choose another name with --out$"),
+    ("voice.model_name", r"^rename the model .+, only letters, digits, dots and - can be in its name$"),
+    ("voice.short", r"^the recording is too short to measure$"),
     ("setting.format", rf"^{_FILE}format must be one of: .+$"),
     ("setting.fps", rf"^{_FILE}fps must be (one of: [\w, ]+|greater than 0)$"),
     (

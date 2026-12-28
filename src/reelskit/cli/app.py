@@ -42,6 +42,7 @@ from reelskit.cli import (
     theme,
     verify,
     versions,
+    voice,
     watch,
     wave,
 )
@@ -75,6 +76,7 @@ COMMAND_GROUPS = (
     flashing,
     wave,
     audio,
+    voice,
     sfx,
     cover,
     preview_image,

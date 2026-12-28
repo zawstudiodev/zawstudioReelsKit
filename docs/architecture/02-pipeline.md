@@ -29,6 +29,7 @@ flowchart LR
 | `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
+| `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -2226,4 +2227,14 @@ It answers from this list and from the names of the folders, so it starts neithe
 `reels unpack my-film.reelpack.zip` on the other computer checks the whole pack first. It writes only below the project and `work/assets/`, and refuses paths that lead elsewhere, links, doubles and content that does not match its SHA-256. A file of yours that differs stays unless you answer yes or add `--overwrite`.
 
 A pack can hold code, such as `score.py` or the script of a page. It runs on your computer when you render, so unpack only a pack from a person you trust.
+
+## Cleaning a voice recording
+
+`reels voice-clean interview.wav` writes `interview-clean.wav` and keeps the original. A video (MP4, MOV, M4V, MKV) keeps its picture as it is and gets the cleaned sound. It works with the first sound track.
+
+The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction (`afftdn`), softer "s" sounds (`deesser`), a light compressor (`acompressor`) and a level that gives the voice the loudness it had. The command prints the noise in the pauses and the voice before and after. A recording with very quiet pauses gets no noise reduction.
+
+- `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
+- `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
+- Echo of a room is not reduced.
 
