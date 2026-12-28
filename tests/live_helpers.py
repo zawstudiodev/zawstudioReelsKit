@@ -1,7 +1,54 @@
 import json
+from typing import Any
 
 from live_support import LiveTestCase
+from reelskit.motion.server import serve
+from reelskit.motion.spec import MotionSpec
 from reelskit.project import blocks
+
+PAGE = "work/projects/demo/film/index.html"
+EFFECTS = """import { createFilm, device, el, particles } from 'motion';
+const stage = document.getElementById('stage');
+const root = el(stage, 'section.scene');
+const card = el(root, 'div', 'Sample');
+card.style.cssText = 'position:absolute;left:150px;top:500px;width:600px;height:400px;font-size:90px;color:#fff';
+const steps = [
+  particles(root, { preset: 'confetti', count: 80 }),
+  particles(root, { preset: 'snow', count: 80 }),
+  device(root, { type: 'browser', screen: el(root, 'div', 'Sample'), url: 'example.com', width: 600 }),
+];
+createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: (t) => steps.forEach((step) => step(t)) }] });
+"""
+
+
+class HelperTests(LiveTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "demo")
+        self.film = self.root / "work/projects/demo/film"
+
+    def open_film(self, script: str) -> Any:
+        from playwright.sync_api import sync_playwright
+
+        (self.film / "film.js").write_text(script, encoding="utf-8")
+        base = self.enterContext(serve(self.root, MotionSpec(PAGE, 3)))
+        browser = self.enterContext(sync_playwright()).chromium.launch()
+        self.addCleanup(browser.close)
+        page = browser.new_page(viewport={"width": 1080, "height": 1920})
+        page.goto(f"{base}/{PAGE}")
+        page.evaluate("window.film.ready")
+        return page
+
+    def test_effects_draw_the_same_picture_at_the_same_time(self) -> None:
+        page = self.open_film(EFFECTS)
+
+        def picture(moment: float) -> bytes:
+            page.evaluate("moment => window.film.seek(moment)", moment)
+            return bytes(page.screenshot())
+
+        first, other = picture(1.0), picture(2.2)
+        self.assertNotEqual(first, other)
+        self.assertEqual(picture(1.0), first)
 
 
 class CatalogueTests(LiveTestCase):

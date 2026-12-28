@@ -186,6 +186,7 @@ export { compare } from './compare.js';
 export { device } from './device.js';
 export { lottie } from './lottie.js';
 export { namePlate } from './name-plate.js';
+export { particles } from './particles.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   const moveAnimations = followTime(scenes);

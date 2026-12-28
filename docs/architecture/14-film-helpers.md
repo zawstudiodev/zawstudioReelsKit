@@ -24,3 +24,24 @@ const scenes = [titleBlock(stage, { at: 0, duration: 3, heading: 'Sample heading
 ```
 
 A block takes its colors from the variables `--brand-background`, `--brand-accent` and `--brand-font` of the [brand theme](09-store-assets.md#brand-theme). A copy that you changed stays as it is, and `--replace` overwrites it. `base.js` is shared by the blocks of a project.
+
+## Particles
+
+```js
+import { particles } from 'motion';
+
+const confetti = particles(root, { preset: 'confetti', at: 0.5, count: 500 });
+```
+
+`preset` is `confetti`, `sparks`, `dust` or `snow`, and `count`, `at`, `seed`, `shape` (`rect`, `circle` or `line`), `gravity`, `from` (the start point as shares of the frame) and `colors` change it. Call the returned function in `update`. Every position follows from the time, and all particles are drawn on one canvas. The canvas lies behind the content of its box, so text stays readable, and `front: true` puts it on top. Without `colors`, confetti and sparks take the colors of the brand theme.
+
+At 1080 × 1920, 500 particles changed the time of a sample by less than 6 % (see [render cost](#render-cost)).
+
+## Render cost
+
+Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A frame with motion blur takes several samples. Compare the values with each other, another computer gives other numbers.
+
+| Film | ms per sample |
+|---|---|
+| background and one text | 38 |
+| 500 confetti or 500 snow particles | 38 to 40 |
