@@ -139,6 +139,7 @@ reels render examples/animated-film
 | `reels theme export <file>` | saves the theme to a file for another folder or computer |
 | `reels theme import <file>` | saves the colors and fonts of your brand for all films |
 | `reels blocks list` | shows ready scenes of animated films, `reels blocks add <name> <project>` copies one |
+| `reels shots <project>` | finds the shots of a storyboard that your assets do not have |
 | `reels captions <project> file.srt` | imports captions from SRT, WebVTT or ASS and checks their timing |
 | `reels captions <project> --export srt` | saves the captions as SRT, WebVTT, ASS or plain text (`--export ass`, `--export txt`) |
 | `reels beats <project>` | finds the beats of the music, so that scenes change on them |

@@ -23,6 +23,7 @@ A storyboard is a list of timed scenes. Every scene has one job.
 - **On-screen text** stays in the safe area (`reel-safe-margins`), with a few words per line at most.
 - **Tone and content** come from the brief. Do not add promises the user did not make.
 - **Materials:** mark each shot as the user's footage or a graphic to create. Do not assume that footage exists. For recordings in `video/` run `reels footage <folder>` and choose the moments on its contact sheet. Its grades rate only the picture and the sound, so look at the content yourself.
+- **Missing shots:** save the scenes in `data/storyboard.json` with `duration_s` and `needs` of each, such as `["product close-up", "logo"]`, and run `reels shots <project>`. Show the user the missing list and `out/shooting-plan.md` before the animation starts.
 - **Length:** scene times add up to the length from the brief, within 1 s.
 
 ## Approval

@@ -126,3 +126,13 @@ Time of one sample at 1080 × 1920 on a desktop computer, with one worker. A fra
 | glow | 39 |
 | grain | 68 |
 | light leak, vignette or halation | 35 to 38 |
+
+## Shooting plan
+
+A scene of `data/storyboard.json` names what it needs:
+
+```json
+{ "scenes": [{ "title": "hook", "duration_s": 3, "needs": ["product close-up", "logo"] }] }
+```
+
+`reels shots <project>` compares the needs with the `tags` in `manifest.json` of `work/assets` and of `assets/` in the project, without a network. A need is `found` when one file has all its words, a `possible` match when one file shares a word, and `missing` otherwise. The missing ones go to `out/shooting-plan.md` (`--out` names another file), one line for each shot with its length and format.
