@@ -31,6 +31,13 @@ const steps = ['en', 'pl'].flatMap((lang) =>
 );
 createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: (t) => steps.forEach((step) => step(t)) }] });
 """
+WIPED = """import { createFilm, el } from 'motion';
+const root = el(document.getElementById('stage'), 'section.scene');
+root.style.cssText = 'background: #c1a20c; font-size: 64px; display: grid; place-content: center; gap: 40px';
+el(root, 'div', 'Read me').style.color = '#000';
+el(root, 'div', 'Wiped away').style.cssText = 'color: #fff; clip-path: inset(0 0 0 30%)';
+createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: () => {} }] });
+"""
 PATHS = """async () => {
   const { draw, morph, photoView } = await import('/@reelskit/motion.js');
   document.body.innerHTML = '<svg><path id="a" d="M0 0H90V90H0Z M30 30H60V60H30Z"/>'
@@ -139,6 +146,12 @@ class CatalogueTests(LiveTestCase):
         self.assertIn("safe area", output)
         self.assertNotIn("[WARN]", output)
         self.reels("contrast", project)
+
+    def test_sliver_that_a_wipe_leaves_is_not_measured(self) -> None:
+        self.reels("init", "demo")
+        project = self.root / "work/projects/demo"
+        (project / "film/film.js").write_text(WIPED, encoding="utf-8")
+        self.assertIn("1 texts have enough contrast", self.reels("contrast", project))
 
     def test_every_chart_is_readable(self) -> None:
         self.reels("init", "demo")
