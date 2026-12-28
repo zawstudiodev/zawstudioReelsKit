@@ -23,6 +23,9 @@ def _factors(spec: FilmSpec, root: Path, size: Size) -> Iterator[tuple[str, floa
     for scene in spec.scenes:
         if scene.logo is not None and spec.logo is not None and (logo := picture_size(root / spec.logo)):
             yield spec.logo, scene.logo.w * scale / logo[0]
+        for placed in scene.images:
+            if image := picture_size(root / placed.file):
+                yield placed.file, placed.w * scale / image[0]
         if (clip := scene.clip) is None:
             continue
         if clip.fill_image is not None and (image := picture_size(root / clip.fill_image)):

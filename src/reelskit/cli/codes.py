@@ -374,6 +374,11 @@ CATALOGUE = (
     ("logo.size", rf"^{_FILE}scene \d+: logo w is "),
     ("logo.outside", rf"^{_FILE}the logo in scene \d+ leaves the frame: "),
     ("logo.unreadable", r"^cannot read the logo "),
+    ("picture.missing", rf"^{_FILE}missing picture file: "),
+    ("picture.size", rf"^{_FILE}.*(the picture .+ needs a w of |the radius of the picture |rotate of the picture )"),
+    ("picture.time", rf"^{_FILE}.*the picture .+: start and end must be within "),
+    ("picture.outside", rf"^{_FILE}the picture .+ in scene \d+ leaves the frame: "),
+    ("picture.unreadable", r"^cannot read the picture "),
     ("audio.missing", rf"^{_FILE}(track \d+: )?missing (audio|voice|music|effect) file: "),
     (
         "audio.license",

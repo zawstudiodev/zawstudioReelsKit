@@ -367,6 +367,11 @@ A new command needs no code for this, because every message that it prints with 
 | `logo.size` | `film.json: scene 1: logo w is 0, it must be at least 1 px` |
 | `logo.outside` | `film.json: the logo in scene 1 leaves the frame: 400 px wide at x 900 and y 300, the frame is 1080 x 1920 px` |
 | `logo.unreadable` | `cannot read the logo logo.svg, save it as PNG` |
+| `picture.missing` | `film.json: missing picture file: work/assets/photos/cup.png (put it in work/assets/photos)` |
+| `picture.size` | `film.json: the picture work/assets/photos/cup.png needs a w of at least 1 px` |
+| `picture.time` | `film.json: the picture work/assets/photos/cup.png: start and end must be within 0 and 3 s, the time of the scene, with start first` |
+| `picture.outside` | `film.json: the picture work/assets/photos/cup.png in scene 1 leaves the frame: 300 x 200 px at x 900 and y 300, the frame is 1080 x 1920 px` |
+| `picture.unreadable` | `cannot read the picture cup.png, save it as PNG` |
 | `audio.missing` | `film.json: missing audio file: work/assets/music/song.wav (put it in work/assets/music)` |
 | `audio.license` | `` film.json: work/assets/music/song.wav has no license in an asset manifest, run `reels assets scan` and fill in its license `` |
 | `audio.volume` | `film.json: audio: volume must be above 0 and at most 1` |

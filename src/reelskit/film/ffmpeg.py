@@ -14,7 +14,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
-from reelskit.film import animation, background, clips, progress_bar, transitions
+from reelskit.film import animation, background, clips, images, progress_bar, transitions
 from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
@@ -83,6 +83,7 @@ def _scene_layers(spec: FilmSpec, letters: bool = True, chosen: Mapping[int, int
             )
         if scene.logo is not None:
             layers.append(f"[lg{index}]overlay=x={scene.logo.x}:y={scene.logo.y}:enable={enable}:format=rgb")
+        layers += images.layers(index, scene, spec.fps, hold)
         layers += _text_layers(spec, index, scene, letters, hold)
     return layers
 
@@ -245,6 +246,8 @@ def _picture(
     drawn, picture, layers = _canvases(spec, parts, canvas, letters)
     videos = clips.chains(parts, _picture_inputs(spec, mark), spec.size, spec.fps)
     sources = _logo_sources(spec)
+    for index, scene in enumerate(spec.scenes):
+        sources += images.chains(index, scene.images)
     if spec.progress is not None:
         steps, drawing = progress_bar.layers(
             spec.progress,
@@ -367,6 +370,8 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
         if look.picture is not None:
             _save_picture(root / look.picture, folder / background.picture_name(number), "background picture")
     for scene_index, scene in enumerate(spec.scenes):
+        for number, image in enumerate(scene.images):
+            _save_picture(root / image.file, folder / images.copy_name(scene_index, number), "picture")
         drawn = ((block, line, found) for block in scene.blocks for line, found in _lines(spec, block))
         for line_index, (_, line, pieces) in enumerate(drawn):
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")

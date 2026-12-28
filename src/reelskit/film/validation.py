@@ -6,7 +6,7 @@ from itertools import combinations, product
 from pathlib import Path
 
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
-from reelskit.film import animation, transitions
+from reelskit.film import animation, images, transitions
 from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
 from reelskit.film.clips import clip_problems
 from reelskit.film.effects import is_hex_color
@@ -127,6 +127,28 @@ def _scene_problems(index: int, scene: Scene, spec: FilmSpec, picture: tuple[int
     return problems
 
 
+def _image_problems(index: int, scene: Scene, spec: FilmSpec, root: Path) -> list[str]:
+    """Name each picture that is missing, or whose turned box leaves the frame. A shadow may leave it."""
+    width, height = spec.ratio.layout
+    problems: list[str] = []
+    for image in scene.images:
+        if not (root / image.file).is_file():
+            problems.append(f"missing picture file: {image.file} (put it in work/assets/photos)")
+            continue
+        picture = picture_size(root / image.file)
+        tall = scaled_height(picture, image.w) if picture else None
+        across, down = images.size(image, picture, tall)
+        middle_x, middle_y = image.x + image.w / 2, image.y + (tall or 1) / 2
+        inside_x = middle_x - across / 2 >= -0.5 and middle_x + across / 2 <= width + 0.5
+        inside_y = middle_y - down / 2 >= -0.5 and middle_y + down / 2 <= height + 0.5
+        if not (inside_x and inside_y):
+            shape = f"{image.w} px wide" if tall is None else f"{image.w} x {tall} px"
+            turned = f", turned by {image.rotate:g} degrees" if image.rotate else ""
+            place = f"{shape} at x {image.x} and y {image.y}{turned}, the frame is {width} x {height} px"
+            problems.append(f"the picture {image.file} in scene {index} leaves the frame: {place}")
+    return problems
+
+
 def load_fonts(spec: FilmSpec, root: Path) -> dict[str, Font | None]:
     """Read each font of the film once. A font that cannot be read is None, and ``font_notes`` names it."""
     return {name: readable_font(root / name) for name in spec.fonts}
@@ -216,7 +238,7 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
     picture = picture_size(root / spec.logo) if spec.logo is not None else None
     elements: list[Element] = []
     for index, scene in enumerate(spec.scenes, start=1):
-        problems += _scene_problems(index, scene, spec, picture)
+        problems += _scene_problems(index, scene, spec, picture) + _image_problems(index, scene, spec, root)
     for name, block in spec.blocks.items():
         problems += [f"{name}: {problem}" for problem in _range_problems(block, spec.ratio)]
         if _has_valid_size(block):

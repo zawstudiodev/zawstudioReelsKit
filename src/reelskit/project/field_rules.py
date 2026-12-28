@@ -25,6 +25,7 @@ from reelskit.film.scene import (
     CaptionPosition,
     Captions,
     Clip,
+    Image,
     Logo,
     Scene,
     ScenePosition,
@@ -239,6 +240,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "texts": _about("Several texts instead of text, each with its own place and look."),
         "boxes": _about("Colored boxes behind the texts."),
         "logo": _about("Place of the logo in this scene."),
+        "images": _about("Pictures and stickers, each with its own place and time, painted over the boxes."),
         "clip": _about("Your own video behind the texts."),
         "fade_out_s": _about("Seconds in which the texts fade out at the end of the scene.", minimum=0),
         "background": _about("Background of this scene, in place of the one of the film.", _COLOR),
@@ -255,7 +257,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             maximum=MAX_ANIMATION_S,
         ),
         "transition": _about('How this scene replaces the picture before it, such as {"type": "slide"}.'),
-        "ratios": _about("Size and place of the text, the boxes and the logo in another shape, such as 1:1."),
+        "ratios": _about("Size and place of the text, the boxes and the pictures in another shape, such as 1:1."),
     },
     Outline: {
         "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
@@ -295,6 +297,17 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "x": _about("Left edge in px.", _ACROSS),
         "y": _about("Top edge in px.", _DOWN),
         "w": _about("Width in px. The height follows the picture.", minimum=1, maximum=_WIDEST),
+    },
+    Image: {
+        "file": _about(f"PNG, JPEG or WebP picture, {_RUN_FOLDER}."),
+        "x": _about("Left edge in px, before the picture is turned.", _ACROSS),
+        "y": _about("Top edge in px, before the picture is turned.", _DOWN),
+        "w": _about("Width in px. The height follows the picture.", minimum=1, maximum=_WIDEST),
+        "rotate": _about("Degrees to turn it clockwise around its center.", minimum=-360, maximum=360),
+        "start": _about("Second of the film at which it appears. Without it the start of the scene.", minimum=0),
+        "end": _about("Second of the film at which it leaves. Without it the end of the scene.", exclusiveMinimum=0),
+        "radius": _about("Radius of its rounded corners in px.", minimum=0),
+        "shadow": _about('Shadow behind it in the shape of the picture, such as {"x": 8, "y": 8}.'),
     },
     Clip: {
         "file": _about(f"Video file, {_RUN_FOLDER}."),
@@ -398,7 +411,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
 
 for _position, _whole, _names in (
     (Position, TextBlock, ("size", "y", "place", "align", "line_height")),
-    (ScenePosition, Scene, ("boxes", "logo")),
+    (ScenePosition, Scene, ("boxes", "logo", "images")),
     (CaptionPosition, Captions, ("size", "y")),
 ):
     FIELDS[_position] = {name: FIELDS[_whole][name] for name in _names}

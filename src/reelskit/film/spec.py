@@ -115,7 +115,8 @@ class FilmSpec(TargetFields):
         clips = [scene.clip for scene in self.scenes if scene.clip]
         shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
         behind = [look.file for look in self.backgrounds.values() if look.file]
-        return [*shown, *behind, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
+        placed_on = [image.file for scene in self.scenes for image in scene.images]
+        return [*shown, *behind, *placed_on, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
 
     @property
     def volume_db(self) -> float:
@@ -213,6 +214,7 @@ class FilmSpec(TargetFields):
                 scene.grown(factor),
                 boxes=tuple(Box(grow(box.x), grow(box.y), grow(box.w), grow(box.h), box.color) for box in scene.boxes),
                 logo=Logo(grow(scene.logo.x), grow(scene.logo.y), grow(scene.logo.w)) if scene.logo else None,
+                images=tuple(image.grown(factor) for image in scene.images),
                 clip=scene.clip.grown(factor) if scene.clip else None,
             )
             for scene in self.scenes

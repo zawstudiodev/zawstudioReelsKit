@@ -918,6 +918,7 @@ Colors, fonts, text sizes, `logo` and `fade_s` can also be names from the [brand
 | `outline`, `shadow`, `plate` | none | keep the text readable over any picture, see [below](#outline-shadow-and-plate) |
 | `boxes` | none | `x`, `y`, `w`, `h` and `color`; `w` and `h` above 0, the whole box in the frame |
 | `logo` | none | `x`, `y` and `w`, inside the frame |
+| `images` | none | [pictures and stickers](#pictures-and-stickers) with their own places and times |
 | `clip` | none | your own video behind the text, see [below](#your-own-video-clips) |
 | `fade_out_s` | 0 | from 0 to the length of the scene, see [transitions](#transitions-and-fade-out) |
 | `transition` | none | how the scene replaces the picture before it, see [transitions](#transitions-and-fade-out) |
@@ -941,6 +942,28 @@ The whole box of a logo must be inside the frame. `w` is its width, at least 1 p
 `reels check` prints `[WARN]` with the names of both texts and the shared time when two texts overlap, also inside one scene or when [captions](#captions-of-a-text-film) cover a text.
 That means that they are on screen together and a line of one crosses a line of the other. A line counts as `size` high and as wide as in the margin check.
 Scenes that only follow each other, texts at different heights or next to each other and empty lines give no warning. A box that hides the text of another scene is not taken into account.
+
+### Pictures and stickers
+
+`images` puts several pictures into one scene, such as icons of a list, two product photos or a price badge. `logo` stays the short form for the one logo of the film.
+
+```json
+"images": [
+  { "file": "work/assets/photos/cup.png", "x": 90, "y": 900, "w": 420, "radius": 32, "shadow": { "x": 12, "y": 12 } },
+  { "file": "work/assets/photos/price.webp", "x": 620, "y": 860, "w": 300, "rotate": -8, "start": 1.5, "end": 3 }
+]
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `file` | required | a PNG, JPEG or WebP picture; transparent parts stay transparent, an animation shows its first frame |
+| `x`, `y`, `w` | required | left edge, top edge and width in layout px; the height follows from the picture |
+| `rotate` | 0 | degrees to turn it clockwise around its center |
+| `start`, `end` | the scene | seconds of the film at which it appears and leaves |
+| `radius` | 0 | radius of rounded corners in px |
+| `shadow` | none | `color`, `x`, `y` and `opacity` as for a [text shadow](#outline-shadow-and-plate), in the shape of the picture and without blur |
+
+The pictures lie over the boxes and the logo and under the texts, in the order of the list. They appear and leave at once, without a fade. `reels check` names a picture that is missing or leaves the frame after it is turned, and warns about one without a license in an [asset manifest](09-store-assets.md). The shadow may leave the frame.
 
 ### Text animations
 
@@ -1112,7 +1135,7 @@ Animated films have the same with [`progress()`](#progress-in-an-animated-film).
 | Where | Fields in a shape |
 |---|---|
 | scene with `text`, or one of its `texts` | `size`, `y`, `place`, `align`, `line_height` |
-| scene | also `boxes`, a list that replaces all boxes, and `logo` |
+| scene | also `boxes` and `images`, lists that replace all of them, and `logo` |
 | `captions` | `size` and `y` |
 
 What a shape does not name comes from the scene. A new `y` or `place` of a text also takes the other parts of its scene along, so a line under a title stays under it.
