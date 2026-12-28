@@ -2536,6 +2536,32 @@ The text is as large as the longest line allows, between 34 and 48 pixels. `reel
 more than 40 characters, because it does not fit into the safe width of a phone screen at a readable size.
 Run `reels code` again after the source file changes.
 
+## Route on a map
+
+`reels route` turns a GPX track or route, or GeoJSON lines, into a JSON file next to the page. It needs no
+network and no map tiles:
+
+```bash
+reels route ride.gpx --outline country.geojson --credit "© OpenStreetMap contributors" --out work/projects/demo/film/route.json
+```
+
+```js
+import { createFilm, el, route } from 'motion';
+
+const data = await (await fetch('route.json')).json();
+const move = route(scene, data, { x: 130, y: 400, draw: { at: 0.5, duration: 4 } });
+```
+
+Put `move` into the `update` of a scene. The line grows and a marker moves along it from `at` for `duration`
+seconds. The map is 820 pixels wide and `--height` high (900), in the Web Mercator projection, with north at
+the top. `--outline` draws the shapes of a second GeoJSON file under the route, such as a country border.
+`theme` sets the colors `background`, `outline`, `route`, `marker` and `credit`.
+
+There is no street map: the kit draws only the lines from your files, so no frame can have a missing tile.
+`--credit` is required. The block always draws it under the map, has no option to hide it and stops when the
+map with its credit leaves the safe area. Keep it short, one line. Write the credit that the license of your
+route and outline asks for.
+
 ## Picture of the sound
 
 `reels wave <folder>` saves `out/wave.png`, or another PNG file with `--out`. It shows the peaks and the average level of the sound with a time axis,
