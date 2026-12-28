@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS
-from reelskit.project import captions
+from reelskit.project import captions, config
 from reelskit.project import scaffold as scaffolding
 from reelskit.project.assets import AssetRecord, load_manifest, save_manifest
 from reelskit.project.config import check_project, default_config, length_notes, target_notes, validate_config, warnings
@@ -246,6 +246,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_project_files_work_with_and_without_a_bom(self) -> None:
         self.enterContext(contextlib.chdir(self.project))
+        self.enterContext(mock.patch.object(config, "_silent_notes", return_value=[]))
         for name in ("film.html", "work/assets/music/song.mp3"):
             touch(Path(name))
         touch(Path("Main.ttf"), tiny_font("AHi"))
@@ -418,6 +419,7 @@ class ConfigTests(unittest.TestCase):
 
     def test_audio_without_a_license_gives_a_warning(self) -> None:
         self.enterContext(contextlib.chdir(self.project))
+        self.enterContext(mock.patch.object(config, "_silent_notes", return_value=[]))
         self.configure(duration_s=15)
         film = {"duration_s": 15, "size": [1080, 1920], "background": "#000000", "font": "Main.ttf"}
         track, assets = touch(Path("work/assets/music/song.mp3")), Path("work/assets")

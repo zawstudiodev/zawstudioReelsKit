@@ -1914,7 +1914,21 @@ A caption can name who says it, and `speakers` in `captions.json` says how each 
   a color with a contrast below 3:1.
 - Without `speaker` nothing changes.
 
-### Shift, stretch and merge
+### Sounds
+
+A caption with `"kind": "sound"` describes a sound for viewers who cannot hear it, in square brackets:
+
+```json
+{ "start": 0, "end": 2, "text": "[upbeat music]", "kind": "sound" }
+```
+
+- An import of SRT, WebVTT or ASS takes a caption that is only text in square brackets as a sound. Exports keep the brackets.
+- Sounds are not speech, so the reading speed does not count them.
+- Every caption style shows them in smaller italic letters, without word highlights. A film page without a style styles `.caption.sound` itself.
+  A text film draws them at 80% of the caption size.
+- `reels captions work/projects/launch --suggest-sounds` lists the music, the sound tracks and the `cue()` sounds of the film page with their
+  times. It changes no file. Hits inside a `score.py` that are not cues have no names, so it cannot list them.
+- `reels check` warns when a film has a sound and shows no captions.
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
 

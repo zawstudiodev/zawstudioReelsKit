@@ -72,6 +72,7 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
 :where(.caption-box .now)::before {
   content: ''; position: absolute; inset: 0 -0.14em; z-index: -1; border-radius: 0.2em; background: var(--caption-accent);
 }
+:where(.caption.sound) { font-size: 48px; font-style: italic; letter-spacing: 0.02em }
 :where(.caption-typewriter .caret)::after {
   content: ''; position: absolute; width: 0.1em; height: 1em; margin: 0.17em 0 0 0.08em; background: var(--caption-accent);
 }

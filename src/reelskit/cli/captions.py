@@ -6,8 +6,11 @@ from pathlib import Path
 
 from reelskit.cli import caption_edit, console, spoken_captions
 from reelskit.cli.arguments import Commands
+from reelskit.cli.checks import require_engine_file
 from reelskit.delivery.output import replacing
-from reelskit.project import caption_formats, caption_marks, captions
+from reelskit.film import spec as film
+from reelskit.motion import spec as motion
+from reelskit.project import caption_formats, caption_marks, captions, sound_captions
 from reelskit.project.config import caption_notes, film_length
 from reelskit.project.speakers import speaker_notes
 from reelskit.shell import quoted
@@ -80,9 +83,15 @@ def _captions(args: argparse.Namespace) -> int:
     if not data.is_dir():
         raise FileNotFoundError(f"no such project: {args.project_dir}")
     spoken_captions.refuse_wrong_options(args)
-    if args.suggest_keywords and (args.file or args.from_audio or args.export or caption_edit.requested(args)):
-        raise ValueError("--suggest-keywords reads saved captions, use it without a file or another option")
+    if args.suggest_keywords and args.suggest_sounds:
+        raise ValueError("choose --suggest-keywords or --suggest-sounds")
+    suggests = args.suggest_keywords or args.suggest_sounds
+    if suggests and (args.file or args.from_audio or args.export or caption_edit.requested(args)):
+        option = "--suggest-keywords" if args.suggest_keywords else "--suggest-sounds"
+        raise ValueError(f"{option} changes nothing, use it without a file or another option")
     target: Path = data / captions.FILE_NAME
+    if args.suggest_sounds:
+        return _suggest_sounds(args.project_dir)
     is_import = args.file is not None or args.from_audio is not None
     if not is_import and not target.is_file():
         command = f"reels captions {quoted(args.project_dir)} <file>"
@@ -121,6 +130,18 @@ def _suggest_keywords(items: list[captions.Caption]) -> int:
     return 0
 
 
+def _suggest_sounds(project: Path) -> int:
+    """List sounds that a person can add as captions. The files stay as they are."""
+    engine = require_engine_file(project)
+    spec = motion.load_spec(engine) if engine.name == "motion.json" else film.load_spec(engine)
+    found = sound_captions.suggestions(spec, Path.cwd())
+    lines = [f"{captions.clock(item.at)} {item.text}" for item in found]
+    advice = 'Nothing was changed. To show a sound, add a caption with "kind": "sound" to data/captions.json.'
+    text = "\n".join([*lines, advice] if lines else ["The project names no music, sound track or cue."])
+    console.show(text, sounds=[{"start": item.at, "text": item.text} for item in found])
+    return 0
+
+
 def register(commands: Commands) -> None:
     command = commands.add_parser("captions", help="import, check or export captions, also from a recording")
     command.add_argument("project_dir", type=Path)
@@ -133,6 +154,9 @@ def register(commands: Commands) -> None:
     command.add_argument("--replace", action="store_true", help="overwrite other captions on import or export")
     command.add_argument(
         "--suggest-keywords", action="store_true", help="list words that could be marked as *key* words"
+    )
+    command.add_argument(
+        "--suggest-sounds", action="store_true", help="list sounds of the film that captions could describe"
     )
     spoken_captions.add_options(command)
     caption_edit.add_options(command)

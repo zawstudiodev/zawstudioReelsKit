@@ -11,7 +11,7 @@ from reelskit.film.spec import FilmSpec
 from reelskit.project import captions
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import SpecError
-from reelskit.standards import DEFAULT_LINE_HEIGHT, MAX_TEXT_SIZE, MIN_TEXT_SIZE
+from reelskit.standards import DEFAULT_LINE_HEIGHT, MAX_TEXT_SIZE, MIN_TEXT_SIZE, SOUND_CAPTION_SCALE
 
 BASELINE = 0.95
 BOX_PADDING_X = 0.35
@@ -30,11 +30,12 @@ def _lines(caption: captions.Caption) -> list[str]:
 
 
 def _scene(style: Captions, caption: captions.Caption, speaker: captions.Speaker | None = None) -> CaptionScene:
+    scale = SOUND_CAPTION_SCALE if caption.kind == captions.SOUND else 1
     return CaptionScene(
         start=caption.start,
         end=caption.end,
         text="\n".join(_lines(caption)),
-        size=style.size,
+        size=max(MIN_TEXT_SIZE, round(style.size * scale)),
         color=(speaker and speaker.color) or style.color,
         align=(speaker and speaker.side) or "center",
         y=style.y,

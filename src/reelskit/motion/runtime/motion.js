@@ -199,6 +199,11 @@ export function captions(parent, list, options = {}) {
     const node = el(parent, 'p.caption');
     if (caption.speaker) markSpeaker(node, caption.speaker, voices.get(caption.speaker));
     const { text, keys } = readMarks(caption.text);
+    if (caption.kind === 'sound') {
+      node.classList.add('sound');
+      write(node, text, folder);
+      return { ...caption, node, words: [] };
+    }
     const read = caption.words?.length ? timedWords : words;
     return { ...caption, node, words: read(node, { ...caption, text }, keys, folder) };
   });

@@ -20,7 +20,7 @@ from reelskit.film.scene import CLIP_FITS, Box, CaptionPosition, Captions, Clip,
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
-from reelskit.project.captions import SIDES, Caption, CaptionFile, Speaker, Word
+from reelskit.project.captions import KINDS, SIDES, Caption, CaptionFile, Speaker, Word
 from reelskit.project.config import ReelConfig
 from reelskit.project.margins import Element
 from reelskit.standards import (
@@ -322,6 +322,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "text": _about(r"Text of the caption. \n starts a new line.", _NOT_EMPTY),
         "words": _about("Every word of the text with its start, for captions that follow the voice."),
         "speaker": _about("Who says it. A name of speakers gives the color and the side."),
+        "kind": _about("What the caption holds. A sound is written in square brackets.", enum=list(KINDS)),
     },
     Word: {
         "text": _about("The word as it stands in the text.", minLength=1),

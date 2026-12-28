@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
 from itertools import batched, groupby
 
-from reelskit.project.captions import Caption, Word, parse_srt, read_time, voice_of
+from reelskit.project.captions import SOUND, Caption, Word, is_sound, parse_srt, read_time, voice_of
 
 type Line = tuple[int, str]
 type Parsed = tuple[list[Caption], list[str]]
@@ -213,4 +213,4 @@ def _read_labels(captions: list[Caption]) -> list[Caption]:
 def parse(text: str, suffix: str) -> Parsed:
     """Read a caption file by its suffix. A file with another suffix is read as SRT."""
     captions, problems = _READERS.get(suffix.lower(), parse_srt)(text)
-    return _read_labels(captions), problems
+    return [replace(item, kind=SOUND) if is_sound(item.text) else item for item in _read_labels(captions)], problems

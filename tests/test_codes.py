@@ -567,7 +567,7 @@ class RealMessagesTests(unittest.TestCase):
                 ({"film": FILM | {"audio": {"file": "none.wav"}}}, ["audio.missing"]),
                 (
                     {"film": FILM | {"audio": {"file": "song.wav"}}},
-                    ["audio.license", "loudness.target", "project.valid"],
+                    ["captions.silent_film", "audio.license", "loudness.target", "project.valid"],
                 ),
                 ({"film": FILM | {"audio": {"file": "song.wav", "volume": 2}}}, ["audio.volume"]),
                 ({"film": FILM | {"audio": {"file": "song.wav", "start_s": -1}}}, ["audio.time"]),
@@ -641,16 +641,34 @@ class RealMessagesTests(unittest.TestCase):
             film = FILM | {"scenes": [scene(size=90, y=900, name="end")], "tracks": [effect | changes]}
             self.assert_check([({"film": film}, [code])])
         self.assert_check(
-            [({"film": FILM | {"tracks": [effect]}}, ["audio.license", "loudness.target", "project.valid"])]
+            [
+                (
+                    {"film": FILM | {"tracks": [effect]}},
+                    ["captions.silent_film", "audio.license", "loudness.target", "project.valid"],
+                )
+            ]
         )
         late = FILM | {"tracks": [effect | {"at": 3.5}]}
-        self.assert_check([({"film": late}, ["audio.cut", "audio.license", "loudness.target", "project.valid"])])
+        self.assert_check(
+            [
+                (
+                    {"film": late},
+                    ["captions.silent_film", "audio.cut", "audio.license", "loudness.target", "project.valid"],
+                )
+            ]
+        )
         same = [scene(size=90, y=900, name="end", start=start, end=start + 1) for start in range(2)]
         self.assert_check([({"film": FILM | {"scenes": same}}, ["scene.name"])])
         length.side_effect = ValueError("cannot read the length of pop.wav")
         self.assert_check([({"film": FILM | {"tracks": [effect]}}, ["audio.unreadable"])])
         with mock.patch("shutil.which", return_value=None):
-            unchecked = ["audio.not_checked", "audio.license", "loudness.target", "project.valid"]
+            unchecked = [
+                "captions.silent_film",
+                "audio.not_checked",
+                "audio.license",
+                "loudness.target",
+                "project.valid",
+            ]
             self.assert_check([({"film": FILM | {"tracks": [effect]}}, unchecked)])
 
     def test_captions(self) -> None:

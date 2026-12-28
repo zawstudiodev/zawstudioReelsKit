@@ -20,7 +20,7 @@ from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import captions, cut_list, params, speakers, theme
+from reelskit.project import captions, cut_list, params, sound_captions, speakers, theme
 from reelskit.project.assets import has_license
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import OBSOLETE, SpecError, build, read_object
@@ -231,6 +231,20 @@ def _speaker_notes(texts: Path, items: list[captions.Caption], background: str |
     return speakers.speaker_notes(items, written, solid)
 
 
+def _silent_notes(project_dir: Path, spec: film.FilmSpec | None, texts: Path) -> list[str]:
+    """Warn when a film has a sound and shows no captions, so viewers without sound miss it."""
+    engine = project_dir / "data" / "motion.json"
+    if spec is not None:
+        shown, sounds = spec.captions is not None, sound_captions.has_sound(spec)
+    else:
+        data = settings.read_json(engine) if engine.is_file() else {}
+        shown, sounds = texts.is_file(), bool(data.get("score"))
+    if shown or not sounds:
+        return []
+    advice = "add them with `reels captions`, --suggest-sounds lists the sounds"
+    return [f"the film has sound but no captions, {advice}"]
+
+
 def _film_file_notes(project_dir: Path) -> list[str]:
     found = [name for name in ENGINES if (project_dir / "data" / name).is_file()]
     if not found:
@@ -284,6 +298,7 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     notes = [f"{texts.name}: {note}" for note in caption_notes(project_dir, items)]
     background = spec.background if spec and spec.captions else None
     notes += [f"{texts.name}: {note}" for note in _speaker_notes(texts, items, background)]
+    notes += _silent_notes(project_dir, spec, texts)
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     if spec:

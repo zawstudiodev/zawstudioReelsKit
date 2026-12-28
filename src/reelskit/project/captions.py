@@ -28,6 +28,8 @@ _STYLE = re.compile(r"</?[a-zA-Z][^<>]*>|\{\\[^{}]*\}")
 _VOICE = re.compile(r"<v(?:\.[^\s<>]*)?[ \t]+([^<>]+)>")
 _COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 SIDES = ("left", "right")
+SPEECH, SOUND = KINDS = ("speech", "sound")
+_BRACKETS = re.compile(r"\[[^\[\]]+\]")
 _POLISH = re.compile("[ąćęłńóśźż]", re.IGNORECASE)
 _ASS_MARKUP = re.compile(r"[{}]|\\[Nnh]")
 _ASS_HEADER = """[Script Info]
@@ -64,6 +66,7 @@ class Caption:
     text: str
     words: tuple[Word, ...] = ()
     speaker: str | None = None
+    kind: str = "speech"
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +81,11 @@ class Speaker:
 class CaptionFile:
     captions: tuple[Caption, ...]
     speakers: Mapping[str, Speaker] = field(default_factory=dict)
+
+
+def is_sound(text: str) -> bool:
+    """Tell if a text describes a sound, which is written in square brackets such as ``[upbeat music]``."""
+    return _BRACKETS.fullmatch(plain(text).strip()) is not None
 
 
 def voice_of(text: str) -> str | None:
@@ -257,6 +265,8 @@ def text_problems(captions: list[Caption]) -> list[str]:
     for number, caption in enumerate(captions, start=1):
         if not plain(caption.text).strip():
             problems.append(f"{_label(number, caption)}: has no text")
+        elif caption.kind == SOUND and not is_sound(caption.text):
+            problems.append(f"{_label(number, caption)}: write a sound in square brackets, such as [upbeat music]")
         elif not _words_fit(caption):
             problems.append(f"{_label(number, caption)}: words must hold every word of the text in the same order")
     return problems
@@ -299,7 +309,7 @@ def _phrases(captions: list[Caption]) -> Iterator[tuple[int, int, Caption]]:
     phrase: Caption | None = None
     short = False
     for number, caption in enumerate(captions, start=1):
-        words = len(caption.text.split()) <= STREAM_WORDS
+        words = len(caption.text.split()) <= STREAM_WORDS and caption.kind == SPEECH
         follows = phrase and caption.speaker == phrase.speaker and caption.start - phrase.end <= STREAM_GAP_S
         if phrase and short and words and follows:
             phrase = replace(phrase, end=caption.end, text=f"{phrase.text} {caption.text}", words=())
@@ -318,11 +328,13 @@ def reading_speed(captions: list[Caption]) -> int:
 
 
 def reading_problems(captions: list[Caption]) -> list[str]:
-    """List captions that disappear before most people can read them."""
+    """List captions that disappear before most people can read them. Sounds are not speech, so they do not count."""
     captions = list(map(unmarked, captions))
     limit = reading_speed(captions)
     problems: list[str] = []
     for first, last, phrase in _phrases(captions):
+        if phrase.kind == SOUND:
+            continue
         length, shown = len(phrase.text), phrase.end - phrase.start
         if shown > 0 and length / shown > limit:
             name = (
@@ -356,7 +368,11 @@ def font_problems(captions: list[Caption], root: Path, files: list[str]) -> list
 
 def load_file(path: Path) -> CaptionFile:
     content = build(CaptionFile, read_object(path), path.name)
-    problems: list[str] = []
+    problems = [
+        f"{path.name}: captions item {number}: kind must be {' or '.join(KINDS)}, not {caption.kind}"
+        for number, caption in enumerate(content.captions, start=1)
+        if caption.kind not in KINDS
+    ]
     for name, speaker in content.speakers.items():
         if speaker.color is not None and not _COLOR.fullmatch(speaker.color):
             problems.append(f"{path.name}: speakers {name}: color must be written as #RRGGBB, not {speaker.color}")
@@ -379,6 +395,8 @@ def to_values(caption: Caption) -> dict[str, Any]:
         del values["words"]
     if values["speaker"] is None:
         del values["speaker"]
+    if values["kind"] == SPEECH:
+        del values["kind"]
     return values
 
 
