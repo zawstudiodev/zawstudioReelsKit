@@ -117,7 +117,7 @@ class RenderCache:
                 os.fsync(copy.fileno())
             os.replace(partial, target)
         except OSError:
-            pass
+            return
         finally:
             with contextlib.suppress(OSError):
                 partial.unlink(missing_ok=True)
