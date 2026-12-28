@@ -47,7 +47,7 @@ def _names(path: str) -> list[str]:
 def _resolve(path: Path) -> Path:
     """Follow every link. The end of the path may be missing, but a link that cannot be read is refused."""
     try:
-        return Path(os.path.realpath(path, strict=os.path.ALLOW_MISSING))
+        return Path(compat.realpath_allow_missing(path))
     except OSError:
         raise Refused(UNREADABLE) from None
 
