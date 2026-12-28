@@ -529,7 +529,7 @@ reels render work/projects/launch --max-size 25MB
 A mail, a chat or an upload form can refuse a large file. `--max-size` takes a size such as `25MB`, `800KB` or `1.5GB`, where a megabyte is a million bytes.
 
 - A film that is already smaller stays as it is.
-- A larger one is encoded again from the finished file, in two passes, with a video bitrate that follows from its length. It usually uses at least 90% of the
+- A larger one is encoded again from the finished file, in the same [video format](13-render-settings.md#video-format), with a video bitrate that follows from its length. It takes two passes, or one with `libsvtav1`. It usually uses at least 90% of the
   limit. The sound is copied, and only when it would take more than a quarter of the limit it is encoded at 128 kbps.
 - `[WARN]` says when the picture gets clearly worse, under 0.04 bits for every pixel of every frame, which is about 2.5 Mbps for 1080p at 30 fps. It gives a
   larger limit, a shorter length or `--size 720p` with numbers.

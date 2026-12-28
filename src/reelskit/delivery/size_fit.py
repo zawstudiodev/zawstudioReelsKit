@@ -1,4 +1,4 @@
-"""Encodes a finished film again in two passes, so that the file fits in a size limit."""
+"""Encodes a finished film again with its codec, so that the file fits in a size limit."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from reelskit.delivery.encoding import COLOR_TAGS, KEYFRAME_INTERVAL_S
+from reelskit.delivery.encoding import COLOR_TAGS, KEYFRAME_INTERVAL_S, bitrate_arguments
 from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import SIZES, Quality
 from reelskit.delivery.runner import run_ffmpeg
@@ -121,17 +121,21 @@ def advice(film: Film, limit: int) -> str:
     )
 
 
-def _passes(source: Path, out: Path, film: Film, quality: Quality, video: int, sound: int) -> None:
-    log = out.with_name("passes")
+def _encode(source: Path, out: Path, film: Film, quality: Quality, video: int, sound: int) -> None:
+    encoder, two_passes = bitrate_arguments(quality, video)
     common: list[str | Path] = [
         *("-i", source, "-map", "0:v:0", "-vf", COLOR_TAGS),
-        *("-c:v", "libx264", "-preset", quality.preset, "-b:v", str(video), "-pix_fmt", "yuv420p"),
-        *("-g", str(round(film.fps * KEYFRAME_INTERVAL_S)), "-flags", "+cgop", "-passlogfile", log),
+        *(*encoder, "-pix_fmt", "yuv420p"),
+        *("-g", str(round(film.fps * KEYFRAME_INTERVAL_S)), "-flags", "+cgop"),
     ]
-    run_ffmpeg(*common, "-pass", "1", "-an", "-f", "null", "-")
+    second: list[str | Path] = []
+    if two_passes:
+        common += ["-passlogfile", out.with_name("passes")]
+        run_ffmpeg(*common, "-pass", "1", "-an", "-f", "null", "-")
+        second = ["-pass", "2"]
     audio = ["-c:a", "copy"] if sound == film.sound_bps else ["-c:a", "aac", "-b:a", str(sound), "-ar", "48000"]
     audio = [] if film.sound_bps is None else ["-map", "0:a:0", *audio]
-    run_ffmpeg(*common, "-pass", "2", *audio, "-movflags", "+faststart", out)
+    run_ffmpeg(*common, *second, *audio, "-movflags", "+faststart", out)
 
 
 def fit(file: Path, limit: int, quality: Quality) -> Fit:
@@ -152,7 +156,7 @@ def fit(file: Path, limit: int, quality: Quality) -> Fit:
         attempt = best.with_name(f"attempt{file.suffix}")
         kept: tuple[int, int] | None = None
         for _ in range(SIZE_FIT_PASSES):
-            _passes(file, attempt, film, quality, video, sound)
+            _encode(file, attempt, film, quality, video, sound)
             made = attempt.stat().st_size
             if made <= limit and (kept is None or made > kept[0]):
                 attempt.replace(best)

@@ -61,6 +61,22 @@ def _codec_arguments(quality: Quality, size: Size) -> list[str]:
     return ["-c:v", encoder, "-cpu-used", speed, "-row-mt", "1", "-crf", crf, "-b:v", f"{size.peak_mbps}M"]
 
 
+def bitrate_arguments(quality: Quality, bitrate: int) -> tuple[list[str], bool]:
+    """Settings of the encoder of a codec for a video bitrate, and whether it can learn the film in a first pass."""
+    codec = quality.codec
+    rate = ["-b:v", str(bitrate)]
+    if codec == "h264":
+        return ["-c:v", "libx264", "-preset", quality.preset, *rate], True
+    encoder = require_encoder(codec)
+    if codec == "hevc":
+        tags = ["-tag:v", "hvc1", "-x265-params", "open-gop=0:log-level=error"]
+        return ["-c:v", encoder, "-preset", quality.preset, *rate, *tags], True
+    speed = _SPEEDS[encoder][quality.preset]
+    if encoder == "libsvtav1":
+        return ["-c:v", encoder, "-preset", speed, *rate], False
+    return ["-c:v", encoder, "-cpu-used", speed, "-row-mt", "1", *rate], True
+
+
 def video_arguments(fps: float, size: Size, quality: Quality) -> list[str]:
     """Encoder settings shared by all engines: a bitrate cap and closed two-second groups of pictures.
 

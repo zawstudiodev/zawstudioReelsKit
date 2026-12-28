@@ -1,9 +1,12 @@
 import subprocess
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from shutil import which
+from unittest import mock
 
+from reelskit.delivery import encoding, size_fit
 from reelskit.delivery.profiles import QUALITIES
 from reelskit.delivery.size_fit import Film, advice, fit, parse_size, read_film
 
@@ -33,6 +36,42 @@ class AdviceTests(unittest.TestCase):
         self.assertIn("--size 720p", note)
 
 
+class FitCodecTests(unittest.TestCase):
+    def encoded(self, codec: str, encoder: str) -> list[list[str]]:
+        calls: list[list[str]] = []
+
+        def ffmpeg(*arguments: str | Path) -> None:
+            calls.append([str(argument) for argument in arguments])
+            if calls[-1][-1] != "-":
+                Path(calls[-1][-1]).write_bytes(b"x" * 950)
+
+        film = Film(1.0, 360, 640, 30.0, None)
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            mock.patch.object(size_fit, "read_film", return_value=film),
+            mock.patch.object(size_fit, "run_ffmpeg", ffmpeg),
+            mock.patch.object(size_fit, "MIN_FIT_VIDEO_KBPS", 1),
+            mock.patch.object(encoding, "_available", return_value=frozenset({encoder})),
+            mock.patch.object(encoding, "require_ffmpeg"),
+        ):
+            file = Path(folder) / "film.mp4"
+            file.write_bytes(b"x" * 2000)
+            fit(file, 1000, replace(QUALITIES["draft"], codec=codec))
+        return calls
+
+    def test_a_fitted_film_keeps_its_codec(self) -> None:
+        encoders = {"h264": "libx264", "hevc": "libx265", "av1": "libaom-av1"}
+        for codec, encoder in encoders.items():
+            with self.subTest(codec):
+                calls = self.encoded(codec, encoder)
+                self.assertEqual([call[call.index("-c:v") + 1] for call in calls], [encoder, encoder])
+                self.assertEqual("hvc1" in calls[-1], codec == "hevc")
+
+    def test_an_encoder_without_a_first_pass_runs_once(self) -> None:
+        (call,) = self.encoded("av1", "libsvtav1")
+        self.assertNotIn("-pass", call)
+
+
 @unittest.skipUnless(which("ffmpeg") and which("ffprobe"), "ffmpeg is not installed")
 class FitTests(unittest.TestCase):
     def film(self, folder: str, seconds: int) -> Path:
@@ -54,6 +93,19 @@ class FitTests(unittest.TestCase):
                     self.assertGreaterEqual(file.stat().st_size, limit * 0.9)
                     self.assertAlmostEqual(read_film(file).duration, seconds, delta=0.1)
                     self.assertEqual(list(file.parent.glob(".reels-*")), [])
+
+    def test_an_hevc_film_stays_hevc(self) -> None:
+        if "libx265" not in encoding._available():
+            self.skipTest("ffmpeg has no libx265")
+        with tempfile.TemporaryDirectory() as folder:
+            file = self.film(folder, 3)
+            limit = file.stat().st_size // 3
+            fit(file, limit, replace(QUALITIES["draft"], codec="hevc"))
+            self.assertLessEqual(file.stat().st_size, limit)
+            command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+            command += ["stream=codec_name,codec_tag_string", "-of", "csv=p=0", str(file)]
+            found = subprocess.run(command, capture_output=True, text=True, check=True).stdout
+            self.assertEqual(found.strip(), "hevc,hvc1")
 
     def test_a_small_film_is_not_touched(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
