@@ -7,6 +7,7 @@ Finished films to learn from. Run the commands from the main folder of the repos
 | [text-film](text-film/) | `ffmpeg` | scenes, fades, colored backgrounds and captions from JSON files, without any code |
 | [animated-film](animated-film/) | `motion` | five animated scenes cut to the beat, music written in Python and highlighted captions |
 | [logo-draw](logo-draw/) | `motion` | an SVG logo that draws itself, an icon that morphs and a dot that follows a line |
+| [remotion-film](remotion-film/) | `remotion` | one React composition, off until you accept the license of Remotion |
 
 ```sh
 reels render examples/text-film

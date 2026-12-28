@@ -374,6 +374,32 @@ Renders films made with [HyperFrames](https://github.com/heygen-com/hyperframes)
 
 The live tests render a short film with it on every system in CI. On your computer they are skipped when HyperFrames is not installed.
 
+## `remotion` (optional, tested)
+
+Renders compositions made with [Remotion](https://www.remotion.dev/) (React). `data/film.json` names the entry file, the
+composition and its props. [examples/remotion-film](../../examples/remotion-film/) is a sample.
+
+```json
+{ "provider": "remotion", "duration_s": 5, "fps": 30, "composition": "examples/remotion-film/index.jsx",
+  "remotion": { "id": "Title", "props": { "title": "Hello" } } }
+```
+
+- **License:** Remotion is not open source in the usual sense. It is free for individuals, for-profit companies with up
+  to 3 employees, non-profit organizations and for trying it out before commercial use. Everyone else needs a paid
+  company license. Read [the terms](https://www.remotion.dev/docs/license) yourself, they can change and version 5 is
+  announced with other rules. Checked on 2026-12-28.
+- **Off by default:** nothing runs until the environment variable `REELS_REMOTION` is `on`. It is a setting of your
+  computer, not of a project, so a project from someone else cannot switch it on.
+- **Setup:** Node.js, then `npm install remotion @remotion/cli react react-dom` in the folder of the composition or in a
+  folder above it. The kit runs only the CLI that is there and never installs anything. Remotion downloads its own
+  headless Chrome when it is missing. Tested with 4.0.552.
+- **Code:** a composition is a program that runs on your computer with your rights. Render only one that you trust.
+- **Size and frame rate:** the composition must have the `size` of `film.json` (1080 × 1920 unless you set another) and
+  its `fps`. Set `fps` in `film.json`. 4K is drawn with `--scale=2`, 720p is scaled down.
+- **Encoding, sound, length:** as for `hyperframes`. A composition shorter than `duration_s` gives an error.
+- The kit passes no license key to Remotion and cannot block the internet for a composition.
+- **Review sheet:** `reels frames` bundles the composition once and draws each still from the bundle.
+
 ## Adding a provider
 
 1. Write the rendering in `src/reelskit/film/<name>.py` and a class in `providers.py` with `name`, `setup`, `available`, `render`, `still` and `stills`.
