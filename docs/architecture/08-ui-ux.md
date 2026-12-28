@@ -367,6 +367,10 @@ A new command needs no code for this, because every message that it prints with 
 | `logo.size` | `film.json: scene 1: logo w is 0, it must be at least 1 px` |
 | `logo.outside` | `film.json: the logo in scene 1 leaves the frame: 400 px wide at x 900 and y 300, the frame is 1080 x 1920 px` |
 | `logo.unreadable` | `cannot read the logo logo.svg, save it as PNG` |
+| `transparent.solid_background` | `` the page sets a solid background on <body> at 0.00 s, so nothing behind the film could be seen. Remove the background of that element, then render with --transparent again `` |
+| `transparent.film` | `--transparent works only with motion.json, a film.json always has a background` |
+| `transparent.option` | `--stems: not used with --transparent` |
+| `transparent.output` | `--transparent writes .mov, .webm or a folder of PNG files, not .mp4` |
 | `picture.missing` | `film.json: missing picture file: work/assets/photos/cup.png (put it in work/assets/photos)` |
 | `picture.size` | `film.json: the picture work/assets/photos/cup.png needs a w of at least 1 px` |
 | `picture.time` | `film.json: the picture work/assets/photos/cup.png: start and end must be within 0 and 3 s, the time of the scene, with start first` |

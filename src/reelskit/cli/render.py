@@ -20,6 +20,7 @@ from reelskit.cli import (
     ratio,
     safe_area,
     stems,
+    transparent,
     versions,
 )
 from reelskit.cli.arguments import Commands, interval, positive
@@ -222,6 +223,35 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     return target if _measures_loudness(args) and (spec.score is not None or has_sound(out)) else None
 
 
+def _settings(args: argparse.Namespace) -> Settings:
+    choice = Choice(args.fps, args.size, args.quality, args.ratio, args.platform)
+    return resolve(args.project_dir, choice)
+
+
+def _render_clear(args: argparse.Namespace, path: Path, settings: Settings) -> int:
+    """Render the film without a background. Checks of the finished MP4, its tags and its size are not for it."""
+    transparent.refuse(args, path)
+    spec = load_motion(args, path, settings, params.given(args))
+    checks.require_renderable(spec)
+    spec = with_target(spec, loudness_target(args.project_dir, settings.platform))
+    out = transparent.output(args.out or _output(args, params.choose(args, path)).with_suffix(".mov"))
+    span = choose_span(args.start, args.end, spec.duration, spec.fps) if _is_preview(args) else None
+    job = partial(
+        motion_render.render_clear,
+        spec,
+        Path.cwd(),
+        out,
+        size=settings.size,
+        workers=args.workers or choose("workers").value,
+        span=span,
+        on_steady=_report_steady,
+    )
+    _logged(args, "motion", settings, span, lambda: transparent.render(args, spec, out, job))
+    if args.open and out.suffix:
+        _open_film(out)
+    return 0
+
+
 def _report_voice(spec: film.FilmSpec, root: Path) -> None:
     """Say how clear the voice is over the music, before the long part of a render."""
     difference = voice_over_music(spec, root)
@@ -400,7 +430,7 @@ def run(args: argparse.Namespace) -> int:
     if args.max_size is not None and _is_preview(args):
         raise ValueError("--max-size fits only the whole film, remove --from and --to")
     require_type(out, ".mp4")
-    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform))
+    settings = _settings(args)
     off_target = [] if _is_preview(args) else target_notes(project)
     for problem in (*settings.footage_warnings, *cut_freshness.notes(project), *off_target):
         console.warning(problem)
@@ -421,6 +451,17 @@ def run(args: argparse.Namespace) -> int:
     if args.open:
         _open_film(out)
     return code
+
+
+def _render_command(args: argparse.Namespace) -> int:
+    """Run ``reels render``. Other commands call ``run``, because they only make MP4 files."""
+    return _run_clear(args) if args.transparent else run(args)
+
+
+@console.progress()
+def _run_clear(args: argparse.Namespace) -> int:
+    path = film_file(args)
+    return _render_clear(args, path, _settings(args))
 
 
 def _motion_sheet(args: argparse.Namespace, path: Path, out: Path, draw: SheetDrawer | None = None) -> list[float]:
@@ -575,7 +616,12 @@ def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
     add_settings(render)
-    render.add_argument("--out", type=Path, help="output MP4 file")
+    render.add_argument("--out", type=Path, help="output MP4 file, or with --transparent .mov, .webm or a folder")
+    render.add_argument(
+        "--transparent",
+        action="store_true",
+        help="render motion.json without a background, to lay over another video: .mov (default), .webm or PNG files",
+    )
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")
     render.add_argument(
         "--skip-picture-check", action="store_true", help="do not look for black, frozen and silent parts"
@@ -594,7 +640,7 @@ def register(commands: Commands) -> None:
     render.add_argument("--stems", action="store_true", help=stems.HELP)
     render.add_argument("--open", action="store_true", help="open the finished film with the default video player")
     params.add_options(render)
-    render.set_defaults(handler=notify.notified(run))
+    render.set_defaults(handler=notify.notified(_render_command))
 
     frames = commands.add_parser("frames", help="save a review sheet with frames of the film")
     add_sheet_options(frames, series=True)

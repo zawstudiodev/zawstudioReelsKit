@@ -108,6 +108,7 @@ class Camera:
     """
 
     _plays_clips = False
+    _clear = False
 
     def __init__(
         self,
@@ -310,8 +311,15 @@ class Camera:
                 return base64.b64decode(answer["data"])
         raise AssertionError("unreachable")
 
+    def clear_background(self) -> None:
+        """Take away the white of an empty page, and capture PNG pictures, which keep what is clear."""
+        clear = {"r": 0, "g": 0, "b": 0, "a": 0}
+        self._session.send("Emulation.setDefaultBackgroundColorOverride", {"color": clear})
+        self._clear = True
+
     def shoot(self, time: float) -> bytes:
-        return self._screenshot(time, {"format": "jpeg", "quality": JPEG_QUALITY, "optimizeForSpeed": True})
+        picture: dict[str, Any] = {"format": "png"} if self._clear else {"format": "jpeg", "quality": JPEG_QUALITY}
+        return self._screenshot(time, picture | {"optimizeForSpeed": True})
 
     def photograph(self, time: float) -> bytes:
         """Capture one moment as a lossless PNG."""

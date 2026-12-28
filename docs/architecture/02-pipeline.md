@@ -522,6 +522,30 @@ A mail, a chat or an upload form can refuse a large file. `--max-size` takes a s
 
 It works only for a whole film, not for a preview.
 
+## A transparent overlay
+
+```sh
+reels render work/projects/title --transparent
+reels render work/projects/title --transparent --out work/projects/title/out/title.webm
+reels render work/projects/title --transparent --out work/projects/title/out/title-frames
+```
+
+Titles, captions and lower thirds of an animated film (`motion.json`) can be saved without a background, to lay over another video. The name of `--out` chooses the format:
+
+| `--out` | Written | For |
+|---|---|---|
+| `name.mov`, also the default | ProRes 4444 with alpha, sound as PCM | video editors |
+| `name.webm` | VP9 with alpha, sound as Opus | web pages |
+| a name without a suffix | a new folder of PNG files `frame_000000.png` and so on, without sound | every program, the safest form |
+
+The alpha is **straight, not premultiplied**, in all three. When your editor asks how to read it, choose straight or unmatted. Motion blur is averaged premultiplied and then turned back, so edges in motion do not get dark borders.
+
+The page must leave the background clear: remove `background` from `html`, `body` and every element that fills the whole frame. The render looks at the page every quarter of a second and stops with the name of the first such element with a solid color or a solid gradient. It does not find a background that a canvas, a picture or a pseudo-element paints, so look at the result over a bright and a dark picture.
+
+`--size`, `--fps`, `--quality`, `--from` and `--to` work as in other renders, and `--quality` changes only the motion blur. The checks of a finished film, `--stems`, `--max-size` and `--keep` are for MP4 files and are not used. A text film (`film.json`) always has a background.
+
+Some players ignore the alpha and show black. In `ffmpeg`, read such a WebM file with `-c:v libvpx-vp9` before `-i`.
+
 ## Checks after a render
 
 `reels render` checks the finished file in this order: its size, its black, frozen and silent parts, with `"loop": true` in `reel.json` also [its loop](#a-film-that-loops), and its loudness.
