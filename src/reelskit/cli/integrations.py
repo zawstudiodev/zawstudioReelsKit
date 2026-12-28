@@ -11,7 +11,7 @@ from reelskit.cli.arguments import Commands, port, positive
 from reelskit.integrations.events import Event, EventLog
 from reelskit.integrations.tokens import load_token
 from reelskit.integrations.webhooks import LOOPBACK, make_server
-from reelskit.project import workspace
+from reelskit.project import status, workspace
 from reelskit.project.results import project_name
 
 LAST_EVENTS = 20
@@ -41,6 +41,7 @@ def _approve(args: argparse.Namespace) -> int:
     if len(note) > NOTE_LIMIT:
         raise ValueError(f"the note is too long, it can have {NOTE_LIMIT} characters")
     decision = "rejected" if args.reject else "approved"
+    status.save_status(project, "draft" if args.reject else "approved")
     history.record(f"project_{decision}", project, **({"note": note} if note else {}))
     console.success(f"recorded: {project_name(project)} is {decision}. Nothing was published")
     return 0
@@ -69,7 +70,9 @@ def register(commands: Commands) -> None:
     events.add_argument("--project", metavar="NAME", help="show only the events of this project")
     events.set_defaults(handler=_events)
 
-    approve = commands.add_parser("approve", help="record that you approved or rejected a film, in the local event log")
+    approve = commands.add_parser(
+        "approve", help="approve or reject a film, sets its status and records it in the local event log"
+    )
     approve.add_argument("project_dir", type=Path)
     approve.add_argument("--note", metavar="TEXT", help="a short reason, it is saved in the log")
     approve.add_argument("--reject", action="store_true", help="record that the film was rejected")

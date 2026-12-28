@@ -88,7 +88,7 @@ flowchart LR
 | `reels blocks list` / `add` | assets | lists the [ready blocks](14-film-helpers.md#ready-blocks) of animated films and copies one into a project |
 | `reels shots <project>` | assets | compares the needs of a storyboard with the asset tags and writes a [shooting plan](14-film-helpers.md#shooting-plan) |
 | `reels credits <folder>` | publishing | writes the [credits](09-store-assets.md#credits-of-a-film) and licenses of the files that the film uses; stops when a license or its author is missing |
-| `reels approve <project> --note TEXT` | analytics | records in the local log that you approved the film, or with `--reject` that you did not |
+| `reels approve <project> --note TEXT` | analytics | sets the status to approved, or with `--reject` to draft, and records it in the local log |
 | `reels events --last N --project NAME` | analytics | shows the latest events, with `--project` only those of the project with this folder name |
 | `reels webhook serve` | integrations | receives webhooks on 127.0.0.1 |
 | `reels ci` | quality | runs all CI checks |
@@ -174,6 +174,7 @@ A project with a damaged caption file is named with a `[WARN]` and the others ar
 ## Status of a project
 
 `reels status <name> draft|review|approved|published` records whether the owner accepted the film. It publishes nothing and renders nothing.
+`reels approve` sets the same status and can keep a note in the event log.
 `<name>` is a folder in `work/projects/` (or in `--projects-root`), or the path of a project. Without a status the command shows the current one.
 The status is saved in `status.json` of the project. It stays until you change it, also after the film changes.
 `reels list` has a **Status** column when a listed project has one, and `--status` filters by it. `--sort status` sorts by the technical state, not by this status.

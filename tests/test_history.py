@@ -46,6 +46,16 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(self.run_reels("approve", "work/projects/none")[0], 2)
         self.assertEqual(len(self.names()), 2)
 
+    def test_approve_and_status_tell_the_same(self) -> None:
+        project = "work/projects/sea"
+        self.run_reels("init", "sea")
+        for flags, expected in (((), "approved"), (("--reject",), "draft")):
+            with self.subTest(expected):
+                self.run_reels("approve", project, *flags)
+                self.assertIn(f"the status of sea is {expected}", self.run_reels("status", "sea")[1])
+        self.run_reels("status", "sea", "approved")
+        self.assertEqual(self.names()[-1], "project_approved")
+
     def test_old_log_is_still_read(self) -> None:
         log = self.root / workspace.EVENTS
         log.parent.mkdir(parents=True)

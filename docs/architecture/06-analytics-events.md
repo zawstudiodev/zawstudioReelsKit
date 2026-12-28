@@ -31,7 +31,7 @@ Events are a local log of actions in `work/analytics/events.jsonl` (JSON Lines).
 | `cover_saved` | after `reels cover` saved a cover | |
 | `loudness_measured` | after `reels loudness` measured a film inside `work/projects/<name>/` | `lufs` |
 | `export_finished` | after `reels export` | `platforms`, `ready` |
-| `project_approved` | after `reels approve <project>` | `note`, when given |
+| `project_approved` | after `reels approve <project>` or `reels status <name> approved` | `note`, when given |
 | `project_rejected` | after `reels approve <project> --reject` | `note`, when given |
 | `webhook_received` | after a correctly signed webhook | `type` |
 
@@ -39,8 +39,9 @@ A folder without `work/` gets no log for these steps, except for checks and rend
 
 Older logs can hold other names. They are still shown.
 
-`reels approve <project> --note "ok"` only writes the decision of a person into this log. It publishes, sends and
-changes nothing else. The note is the one free text in the log, at most 200 characters, so do not put private data in it.
+`reels approve <project> --note "ok"` writes the decision of a person into this log and sets the
+[status of the project](02-pipeline.md#status-of-a-project) to `approved`, or with `--reject` to `draft`. It publishes and
+sends nothing. The note is the one free text in the log, at most 200 characters, so do not put private data in it.
 No other event holds texts of the film or paths outside of the folder where `reels` runs.
 
 `reels events --project <name>` shows all events of a project, from the brief (`project_created`) to the approval.

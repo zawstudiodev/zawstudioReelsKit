@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from reelskit.cli import console
+from reelskit.cli import console, history
 from reelskit.cli.arguments import Commands
 from reelskit.cli.columns import printable
 from reelskit.project import overview, status, workspace
@@ -26,6 +26,8 @@ def _status(args: argparse.Namespace) -> int:
         console.show(f"the status of {name} is {current or 'not set'}")
         return 0
     path = status.save_status(folder, args.status)
+    if args.status == "approved":
+        history.record("project_approved", folder)
     console.provide(owner_status=args.status)
     console.success(f"saved the status {args.status}: {path.as_posix()}")
     return 0
