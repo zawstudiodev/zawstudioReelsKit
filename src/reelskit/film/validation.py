@@ -6,7 +6,7 @@ from itertools import combinations, product
 from pathlib import Path
 
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
-from reelskit.film import transitions
+from reelskit.film import animation, transitions
 from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
 from reelskit.film.clips import clip_problems
 from reelskit.film.effects import is_hex_color
@@ -331,6 +331,12 @@ def _contrast_note(name: str, block: Scene, behind: set[str]) -> str | None:
         color = max(("#000000", "#FFFFFF"), key=lambda shade: theme.contrast(block.color, shade))
         advice = f'add a plate behind it, such as "plate": {{"color": "{color}"}}'
     return f"{name}: the text has a contrast of {found:.1f}:1, it needs {needed:g}:1, {advice}"
+
+
+def reading_notes(spec: FilmSpec) -> list[str]:
+    """Name each animated text that is complete on screen for too short a time."""
+    notes = ((name, animation.reading_note(block)) for name, block in spec.blocks.items())
+    return [f"{name}: {note}" for name, note in notes if note]
 
 
 def contrast_notes(spec: FilmSpec, root: Path) -> list[str]:

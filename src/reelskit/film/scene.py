@@ -8,12 +8,13 @@ from typing import Any
 
 from reelskit.delivery.profiles import VERTICAL, Platform, Ratio
 from reelskit.delivery.timing import first_frame
+from reelskit.film.animation import ANIMATIONS
 from reelskit.film.background import Background
 from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
 from reelskit.film.stabilize import strength
-from reelskit.standards import DEFAULT_TRANSITION_S, MAX_TRANSITION_S
+from reelskit.standards import DEFAULT_TRANSITION_S, MAX_ANIMATION_S, MAX_TRANSITION_S
 
 CLIP_FITS = ("cover", "contain")
 TRANSITIONS = ("fade", "slide", "wipe", "zoom", "push")
@@ -109,6 +110,10 @@ class Scene(TextBlock):
     boxes: tuple[Box, ...] = ()
     logo: Logo | None = None
     clip: Clip | None = None
+    enter: str = "fade"
+    exit: str = "none"
+    enter_s: float | None = None
+    exit_s: float | None = None
     fade_out_s: float = 0
     transition: Transition | None = None
     background: str | Background | None = None
@@ -121,6 +126,7 @@ class Scene(TextBlock):
             text = self.text or next((block.text for block in self.texts), "")
             name = text[:20] or (self.clip.file if self.clip else "")
             raise ValueError(f"scene '{name}': start must be lower than end")
+        self._check_animations()
         length = self.end - self.start
         if not 0 <= self.fade_out_s <= length:
             raise ValueError(f"fade_out_s is {self.fade_out_s:g}, it must be from 0 to {length:g} s, the scene length")
@@ -138,6 +144,13 @@ class Scene(TextBlock):
             raise ValueError(f"invalid background color: {self.background}")
         self.check_ratios()
 
+    def _check_animations(self) -> None:
+        for name, kind, seconds in (("enter", self.enter, self.enter_s), ("exit", self.exit, self.exit_s)):
+            if kind not in ANIMATIONS:
+                raise ValueError(f"unknown {name} '{kind}', use one of: {', '.join(ANIMATIONS)}")
+            if seconds is not None and not 0 < seconds <= MAX_ANIMATION_S:
+                raise ValueError(f"{name}_s is {seconds:g}, it must be above 0 and at most {MAX_ANIMATION_S:g} s")
+
     def _check_texts(self) -> None:
         own = {item.name for item in fields(TextBlock)} - {"start", "ratios"}
         if unused := [
@@ -154,7 +167,8 @@ class Scene(TextBlock):
     @property
     def blocks(self) -> tuple[Scene, ...]:
         """Return each text as a scene of its own. A scene with one text is its only block, a clip alone has none."""
-        times: dict[str, Any] = {"start": self.start, "end": self.end, "fade_out_s": self.fade_out_s}
+        shared = ("start", "end", "enter", "exit", "enter_s", "exit_s", "fade_out_s")
+        times: dict[str, Any] = {name: getattr(self, name) for name in shared}
         own = ({item.name: getattr(block, item.name) for item in fields(block)} for block in self.texts)
         given = ({name: value for name, value in values.items() if value is not None} for values in own)
         return tuple(Scene(**times | values) for values in given) or ((self,) if self.text.strip() else ())

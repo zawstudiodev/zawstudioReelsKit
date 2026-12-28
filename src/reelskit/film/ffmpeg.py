@@ -14,11 +14,13 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
-from reelskit.film import background, clips, progress_bar, transitions
+from reelskit.film import animation, background, clips, progress_bar, transitions
 from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
 from reelskit.film.ducking import VOICE_LUFS, film_sound
+from reelskit.film.font import readable_font
+from reelskit.film.layout import line_widths
 from reelskit.film.scene import Scene
 from reelskit.film.soundtrack import SoundReport, Track, mix, tone
 from reelskit.film.spec import FilmSpec
@@ -39,8 +41,9 @@ def _color(value: str) -> str:
     return "0x" + value.removeprefix("#")
 
 
-def _line_file(scene_index: int, line_index: int) -> str:
-    return f"scene{scene_index}_line{line_index}.txt"
+def _line_file(scene_index: int, line_index: int, end: int | None = None) -> str:
+    part = "" if end is None else f"_{end}"
+    return f"scene{scene_index}_line{line_index}{part}.txt"
 
 
 def _logo_sources(spec: FilmSpec) -> list[str]:
@@ -57,16 +60,6 @@ def _logo_sources(spec: FilmSpec) -> list[str]:
 def _visible(scene: Scene, fps: int, hold: int | None = None) -> str:
     frames = scene.frames(fps)
     return f"gte(n\\,{frames.start})*lt(n\\,{max(frames.stop, hold or 0)})"
-
-
-def _fade(scene: Scene, fps: int) -> str:
-    """Fade the text in from transparent and out again. A fade of at most one frame would only hide that frame."""
-    ramps = [f"clip((t-{scene.start:g})/{scene.fade_s:g}\\,0\\,1)"] if scene.fade_s * fps > 1 else []
-    if scene.fade_out_s * fps > 1:
-        ramps.append(f"clip(({scene.end:g}-t)/{scene.fade_out_s:g}\\,0\\,1)")
-    if not ramps:
-        return ""
-    return f":alpha={ramps[0] if len(ramps) == 1 else f'min({ramps[0]}\\,{ramps[1]})'}"
 
 
 def _scene_layers(spec: FilmSpec, letters: bool = True, chosen: Mapping[int, int | None] | None = None) -> list[str]:
@@ -101,21 +94,32 @@ def _text_layers(spec: FilmSpec, index: int, scene: Scene, drawn: bool = True, h
     line_index = 0
     for block in scene.blocks:
         tops = block.line_tops
-        for number, (line, y) in enumerate(zip(block.lines, tops, strict=True)):
-            text = (
-                f"drawtext=fontfile={spec.fonts[block.font or spec.font]}:textfile={_line_file(index, line_index)}"
-                f":expansion=none:fontsize={block.size}"
-            )
+        font_file = block.font or spec.font
+        typed = animation.is_typed(block)
+        widths = line_widths(block, readable_font(Path(font_file))) if typed else []
+        shown = animation.pieces(block, spec.fps, hold)
+        for number, (line, y, pieces) in enumerate(zip(block.lines, tops, shown, strict=True)):
+            drawtext = f"drawtext=fontfile={spec.fonts[font_file]}"
             x = f":x={block.drawn_left(spec.size)}"
-            shown = f"{_fade(block, spec.fps)}:enable={_visible(block, spec.fps, hold)}"
-            place = f"{x}:y={y}"
-            if block.plate is not None:
-                place = f"{x}:y={y + round(block.size * BASELINE)}:y_align=baseline"
-                if line.strip():
-                    color = f"{_color(block.plate.color)}@0"
-                    box = f"{x}:y={y}:y_align=font{_plate(block, number)}"
-                    plates.append(f"{text}:fontcolor={color}{box}{shown}")
-            letters.append(f"{text}:fontcolor={_color(block.color)}{_effects(block)}{place}{shown}")
+            start = f":x={round(block.left(widths[number], spec.size[0]))}" if typed else x
+            lowered = y_align = ""
+            if typed or block.plate is not None:
+                lowered, y_align = f"+{round(block.size * BASELINE)}", ":y_align=baseline"
+            fade = animation.alpha(block, spec.fps)
+            if block.plate is not None and line.strip():
+                color = f"{_color(block.plate.color)}@0"
+                box = f"{x}:y={y}:y_align=font{_plate(block, number)}"
+                enable = f"{fade}:enable={_visible(block, spec.fps, hold)}"
+                text = f"{drawtext}:textfile={_line_file(index, line_index)}:expansion=none:fontsize={block.size}"
+                plates.append(f"{text}:fontcolor={color}{box}{enable}")
+            look = f"fontcolor={_color(block.color)}{_effects(block)}{start}"
+            for piece in pieces:
+                top = animation.top(block, spec.fps, y, piece.size)
+                name = _line_file(index, line_index, piece.end)
+                placed = f"y={top}{lowered}{y_align}{fade}"
+                letters.append(
+                    f"{drawtext}:textfile={name}:expansion=none:fontsize={piece.size}:{look}:{placed}:enable={piece.enable}"
+                )
             line_index += 1
     return plates + letters if drawn else plates
 
@@ -344,6 +348,10 @@ def _save_picture(source: Path, out: Path, name: str) -> None:
         raise ValueError(f"cannot read the {name} {source.name}, save it as PNG")
 
 
+def _lines(spec: FilmSpec, block: Scene) -> Iterator[tuple[str, list[animation.Piece]]]:
+    return zip(block.lines, animation.pieces(block, spec.fps), strict=True)
+
+
 def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Part]) -> None:
     """Copy inputs under plain names, because ffmpeg filters cannot take Windows drive paths."""
     for source, name in spec.fonts.items():
@@ -359,8 +367,11 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
         if look.picture is not None:
             _save_picture(root / look.picture, folder / background.picture_name(number), "background picture")
     for scene_index, scene in enumerate(spec.scenes):
-        for line_index, line in enumerate(line for block in scene.blocks for line in block.lines):
+        drawn = ((block, line, found) for block in scene.blocks for line, found in _lines(spec, block))
+        for line_index, (_, line, pieces) in enumerate(drawn):
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
+            for end in (piece.end for piece in pieces if piece.end is not None):
+                (folder / _line_file(scene_index, line_index, end)).write_text(line[:end], encoding="utf-8")
     clips.save_moves(parts, folder)
 
 

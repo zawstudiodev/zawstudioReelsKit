@@ -11,6 +11,7 @@ from typing import Any
 
 from reelskit.delivery import picture_check
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
+from reelskit.film.animation import ANIMATIONS
 from reelskit.film.background import Background
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
@@ -39,6 +40,7 @@ from reelskit.standards import (
     DUCK_DB,
     FRAME_RATES,
     LAYOUT_SIZE,
+    MAX_ANIMATION_S,
     MAX_DUCK_DB,
     MAX_DURATION_S,
     MAX_LINE_HEIGHT,
@@ -240,6 +242,18 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "clip": _about("Your own video behind the texts."),
         "fade_out_s": _about("Seconds in which the texts fade out at the end of the scene.", minimum=0),
         "background": _about("Background of this scene, in place of the one of the film.", _COLOR),
+        "enter": _about("How the texts appear.", enum=list(ANIMATIONS)),
+        "exit": _about("How the texts leave before the end of the scene.", enum=list(ANIMATIONS)),
+        "enter_s": _about(
+            "Seconds until the whole text is there. Without it fade_s, or the length of the text.",
+            exclusiveMinimum=0,
+            maximum=MAX_ANIMATION_S,
+        ),
+        "exit_s": _about(
+            "Seconds that the text takes to leave. Without it fade_out_s, fade_s or the length of the text.",
+            exclusiveMinimum=0,
+            maximum=MAX_ANIMATION_S,
+        ),
         "transition": _about('How this scene replaces the picture before it, such as {"type": "slide"}.'),
         "ratios": _about("Size and place of the text, the boxes and the logo in another shape, such as 1:1."),
     },

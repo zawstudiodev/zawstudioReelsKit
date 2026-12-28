@@ -942,6 +942,27 @@ The whole box of a logo must be inside the frame. `w` is its width, at least 1 p
 That means that they are on screen together and a line of one crosses a line of the other. A line counts as `size` high and as wide as in the margin check.
 Scenes that only follow each other, texts at different heights or next to each other and empty lines give no warning. A box that hides the text of another scene is not taken into account.
 
+### Text animations
+
+`enter` of a scene says how its texts appear and `exit` how they leave before its end. All lines of the texts take part.
+
+| Value | On the way in | On the way out |
+|---|---|---|
+| `fade` | from transparent (default of `enter`) | to transparent |
+| `slide-up` | rises into place while it fades in | rises away while it fades out |
+| `typewriter` | letter by letter, 0.04 s each, line after line | erased letter by letter from the end |
+| `words` | word by word, 0.2 s each | removed word by word from the end |
+| `pop` | grows from a smaller size, a little past its size, and settles | shrinks while it fades out |
+| `none` | there at once | stays until the end (default of `exit`) |
+
+`enter_s` and `exit_s` set the seconds, up to 10. Without them `fade`, `slide-up` and `pop` take `fade_s`, on the way out `fade_out_s` if it is set, and `typewriter` and `words` follow the length of the text. A plate fades with its text and keeps the size of the whole line. `reels check` warns when a text with an animation is complete on screen for less than 1 s.
+
+```json
+{"start": 0, "end": 4, "text": "Three steps\nto a better morning", "y": 800, "enter": "words", "exit": "slide-up"}
+```
+
+These animations need only ffmpeg. Move to an [animated film](#animated-films) when single words or elements need their own paths, timing with a voice, curves of your own or effects between elements: it has all of CSS and JavaScript and needs Chromium.
+
 ### Backgrounds
 
 `background` of the film, or of one scene, is a color (`"#101010"`) or an object with one of these:
