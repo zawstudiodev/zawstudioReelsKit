@@ -10,7 +10,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from reelskit.delivery import picture_check
-from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
+from reelskit.delivery.profiles import AUTO, CODECS, CONTENT, PLATFORMS, QUALITIES, RATIOS, SIZES
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
 from reelskit.film.providers import PROVIDERS
@@ -100,6 +100,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         ),
         "elements": _about("Important parts of the picture, checked against the safe margins."),
         "content": _about("Kind of film. It decides the recommended frame rate.", _choice(_CONTENT)),
+        "codec": _about("Video format of the film. h264 is the one for upload.", enum=list(CODECS), default="h264"),
         "platform": _about("Where the film goes. It decides the covered zones.", enum=list(PLATFORMS), default=None),
         "quality": _about(
             "Effort of the render.", _choice({name: item.purpose for name, item in QUALITIES.items()}), default=None

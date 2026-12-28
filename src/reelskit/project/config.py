@@ -7,9 +7,9 @@ from typing import Any
 
 from reelskit.delivery import cut_freshness, cut_sources, settings
 from reelskit.delivery.picture_check import Part
-from reelskit.delivery.platform_limits import film_conflicts
+from reelskit.delivery.platform_limits import codec_conflicts, film_conflicts
 from reelskit.delivery.post_text import post_notes
-from reelskit.delivery.profiles import AUTO, Platform, Ratio
+from reelskit.delivery.profiles import AUTO, CODECS, Platform, Ratio
 from reelskit.film import spec as film
 from reelskit.film.captions import covered_captions
 from reelskit.film.clips import clip_notes
@@ -53,6 +53,7 @@ class ReelConfig:
     content: object = AUTO
     platform: object = "all"
     quality: object = "standard"
+    codec: object = "h264"
     keep_versions: bool = False
     loop: object = False
     target_lufs: object = None
@@ -270,8 +271,11 @@ def _platform_notes(project_dir: Path, ratio: Ratio | None) -> list[str]:
     if platform is None:
         return []
     shape = ratio or settings.own_ratio(settings.read_json(project_dir / "data" / "reel.json"))
-    texts = post_notes(project_dir, platform.covers or (platform.name,))
-    return film_conflicts(platform, shape, film_length(project_dir)) + texts
+    names = platform.covers or (platform.name,)
+    codec = str(settings.read_json(project_dir / "data" / "reel.json").get("codec", CODECS[0]))
+    formats = codec_conflicts(platform, codec)
+    texts = post_notes(project_dir, names)
+    return film_conflicts(platform, shape, film_length(project_dir)) + formats + texts
 
 
 def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given = params.NOTHING) -> list[str]:

@@ -1092,6 +1092,7 @@ CATALOGUE = (
     ("hook.small_text", r"^hook: the smallest text of the start is"),
     ("hook.sound", r"^hook: (the film has no sound, the start|no sound in the first|the first sound comes at)"),
     ("kit.missing", r"^kit: "),
+    ("platform.codec", r"(does not list|nobody has checked whether \S+ takes) (hevc|av1)"),
     ("doctor.speech", r"^speech: "),
     ("doctor.whisper_filter", r"^whisper filter: "),
     ("doctor.engines", r"^ready engines: "),

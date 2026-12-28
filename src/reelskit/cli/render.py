@@ -34,11 +34,12 @@ from reelskit.cli.loudness import (
 )
 from reelskit.defaults import SETTINGS, choose
 from reelskit.delivery import cut_freshness
+from reelskit.delivery.encoding import require_encoder
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.picture_check import FROZEN, Part, unexpected_parts
-from reelskit.delivery.platform_limits import film_conflicts
-from reelskit.delivery.profiles import QUALITIES, SIZES, Platform
+from reelskit.delivery.platform_limits import codec_conflicts, film_conflicts
+from reelskit.delivery.profiles import CODECS, QUALITIES, SIZES, Platform
 from reelskit.delivery.settings import Choice, Settings, read_json, resolve, target_platform
 from reelskit.delivery.timing import Span, choose_span, frame_at, frame_name, require_moment, series_frames
 from reelskit.film import sheet
@@ -314,6 +315,8 @@ def refuse_options_without_effect(args: argparse.Namespace, path: Path) -> None:
 
 def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     """Render the film with its engine and return the loudness that it should have, or None when nobody measures it."""
+    if settings.quality.codec != CODECS[0]:
+        require_encoder(settings.quality.codec)
     engine = _render_motion if path.name == "motion.json" else _render_film
     return versions.run_engine(engine, project_name(args.project_dir), args, path, out, settings)
 
@@ -343,7 +346,7 @@ def run(args: argparse.Namespace) -> int:
     path = film_file(args)
     out = _output(args, params.choose(args, path))
     require_type(out, ".mp4")
-    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform))
+    settings = resolve(project, Choice(args.fps, args.size, args.quality, args.ratio, args.platform, args.codec))
     off_target = [] if _is_preview(args) else target_notes(project)
     for problem in (*settings.footage_warnings, *cut_freshness.notes(project), *off_target):
         console.warning(problem)
@@ -351,6 +354,7 @@ def run(args: argparse.Namespace) -> int:
     console.show(f"Settings: {settings}", settings=json_data.render_settings(settings))
     length = None if _is_preview(args) else film_length(project)
     conflicts = film_conflicts(settings.platform, settings.ratio, length)
+    conflicts += codec_conflicts(settings.platform, settings.quality.codec)
     for conflict in settings.platform.conflicts(settings.size) + conflicts:
         print(f"Note: {conflict}.")
     loudness = make_film(args, path, out, settings)
@@ -485,7 +489,7 @@ def add_settings(parser: argparse.ArgumentParser) -> None:
     workers = f"browsers for motion.json only (default: {SETTINGS['workers'].built_in})"
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
-    parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None)
+    parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None, codec=None)
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
@@ -509,6 +513,7 @@ def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
     add_settings(render)
+    render.add_argument("--codec", choices=CODECS, help="video format (default: codec in reel.json, or h264)")
     render.add_argument("--out", type=Path, help="output MP4 file")
     render.add_argument("--skip-loudness", action="store_true", help="do not measure loudness after the render")
     render.add_argument(

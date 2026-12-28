@@ -14,7 +14,7 @@ from reelskit.cli.export_plan import Picture, Target
 from reelskit.cli.export_results import CHECKS, FILM, LOUDNESS, Result
 from reelskit.cli.platform_label import concerns
 from reelskit.delivery.output import replacing
-from reelskit.delivery.platform_limits import film_conflicts, listed
+from reelskit.delivery.platform_limits import codec_conflicts, film_conflicts, listed
 from reelskit.delivery.post_text import post_notes
 from reelskit.delivery.profiles import PLATFORMS, Platform
 from reelskit.delivery.resize import resize
@@ -57,6 +57,7 @@ class Export:
             settings = result.target.settings
             conflicts = settings.platform.conflicts(settings.size)
             conflicts += film_conflicts(settings.platform, settings.ratio, self.length)
+            conflicts += codec_conflicts(settings.platform, settings.quality.codec)
             result.warnings = conflicts + post_notes(self.args.project_dir, (result.target.name,))
             for conflict in result.warnings:
                 console.warning(conflict)

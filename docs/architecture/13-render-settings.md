@@ -341,6 +341,43 @@ Each finding is a `[WARN]` such as `scene 3: 62 characters in 1.8 s, needs about
 
 A logo written as text or small legal text is an exception: set `"fine_print": true` on a scene or a text of `film.json`, or add the attribute `data-fine-print` to an element of the page. Text in a canvas or a picture cannot be measured. Captions of `captions.json` have their own reading check.
 
+## Video format
+
+`reels render --codec h264|hevc|av1` chooses the format of the film. `"codec"` in `reel.json` sets it for a project,
+and `reels export` uses that value. H.264 is the default and the one for upload. HEVC and AV1 give a smaller file for a
+website or an archive. All three keep the BT.709 tags, and HEVC has the `hvc1` tag, so that Apple devices play it. The
+file name stays the same, so use `--out` to keep two formats.
+
+| Codec | Encoder of ffmpeg |
+|---|---|
+| `h264` | `libx264` |
+| `hevc` | `libx265` |
+| `av1` | `libsvtav1`, or else `libaom-av1` |
+
+The command stops before the render when ffmpeg has none of the encoders of the codec.
+
+One sample, the 12 s film of `examples/animated-film` at 1080 x 1920, 30 fps, standard quality and 4 browsers, on a
+Windows computer that also ran other work, with `libaom-av1`, on 2026-12-28. The time is the whole command with the
+browser capture, so compare it only roughly.
+
+| Codec | File size | Time | SSIM against the H.264 film |
+|---|---|---|---|
+| `h264` | 1.7 MB | 91 s | 1 |
+| `hevc` | 1.5 MB | 76 s | 0.999 |
+| `av1` | 1.0 MB | 159 s | 0.999 |
+
+`reels check` and `reels render` warn when a chosen platform does not list the format. What the official pages listed
+on 2026-12-28:
+
+| Platform | H.264 | HEVC | AV1 | Source |
+|---|---|---|---|---|
+| facebook | yes | yes | yes | [Reels publishing](https://developers.facebook.com/documentation/video-api/guides/reels-publishing) |
+| instagram | yes | yes | not listed | [IG user media](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media) |
+| tiktok | yes | yes | not listed | [Media requirements](https://developers.tiktok.com/doc/content-posting-api-media-requirements) |
+| youtube | yes | not listed | not listed | [Recommended upload settings](https://support.google.com/youtube/answer/1722171?hl=en) |
+
+The pages of the other platforms were not checked for this, so the kit warns for HEVC and AV1 there.
+
 ## Adding a choice
 
 Add an entry to `CONTENT`, `RATIOS`, `SIZES`, `QUALITIES` or `PLATFORMS` in `delivery/profiles.py`, a test, and a row here. A platform limit, zone or loudness (`target_lufs`, `tolerance_lu`) needs an official source.

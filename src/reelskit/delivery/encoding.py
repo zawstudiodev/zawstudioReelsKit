@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+import re
+import subprocess
+from functools import cache
+
 from reelskit.delivery.profiles import Quality, Size
+from reelskit.delivery.runner import require_ffmpeg
 
 KEYFRAME_INTERVAL_S = 2
 COLOR_TAGS = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
@@ -15,14 +20,55 @@ def video_filter(width: int, height: int, scaling: str = "") -> str:
     return f"scale={width}:{height}:out_color_matrix=bt709:out_range=tv{flags},format=yuv420p,{COLOR_TAGS}"
 
 
+ENCODERS = {"h264": ("libx264",), "hevc": ("libx265",), "av1": ("libsvtav1", "libaom-av1")}
+_CRF_SHIFT = {"h264": 0, "hevc": 4, "av1": 14}
+_SPEEDS = {
+    "libsvtav1": {"veryfast": "10", "slow": "6", "slower": "4"},
+    "libaom-av1": {"veryfast": "8", "slow": "4", "slower": "3"},
+}
+
+
+@cache
+def _available() -> frozenset[str]:
+    command = ["ffmpeg", "-hide_banner", "-encoders"]
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    return frozenset(re.findall(r"^ \S+ +([\w-]+) ", result.stdout, re.MULTILINE))
+
+
+def require_encoder(codec: str) -> str:
+    """Return the encoder of a codec, and stop before a long render when this build of ffmpeg has none."""
+    require_ffmpeg()
+    found = next((name for name in ENCODERS[codec] if name in _available()), None)
+    if found is None:
+        advice = "install a full build of ffmpeg or use --codec h264"
+        raise RuntimeError(f"ffmpeg has no encoder {' or '.join(ENCODERS[codec])} for {codec}, {advice}")
+    return found
+
+
+def _codec_arguments(quality: Quality, size: Size) -> list[str]:
+    """Settings of one encoder. The same quality asks for another CRF number in each of them."""
+    codec = quality.codec
+    crf = str(quality.crf + _CRF_SHIFT[codec])
+    if codec == "h264":
+        return ["-c:v", "libx264", "-preset", quality.preset, "-crf", crf]
+    encoder = require_encoder(codec)
+    if codec == "hevc":
+        tags = ["-tag:v", "hvc1", "-x265-params", "open-gop=0:log-level=error"]
+        return ["-c:v", encoder, "-preset", quality.preset, "-crf", crf, *tags]
+    speed = _SPEEDS[encoder][quality.preset]
+    if encoder == "libsvtav1":
+        return ["-c:v", encoder, "-preset", speed, "-crf", crf]
+    return ["-c:v", encoder, "-cpu-used", speed, "-row-mt", "1", "-crf", crf, "-b:v", f"{size.peak_mbps}M"]
+
+
 def video_arguments(fps: float, size: Size, quality: Quality) -> list[str]:
-    """Encoder settings shared by all engines: H.264 with a bitrate cap and closed two-second groups of pictures.
+    """Encoder settings shared by all engines: a bitrate cap and closed two-second groups of pictures.
 
     ffmpeg reports a film without a single frame as an error, not as a success.
     """
     return [
         *("-abort_on", "empty_output"),
-        *("-c:v", "libx264", "-preset", quality.preset, "-crf", str(quality.crf)),
+        *_codec_arguments(quality, size),
         *("-maxrate", f"{size.peak_mbps}M", "-bufsize", f"{size.peak_mbps * 2}M"),
         *("-pix_fmt", "yuv420p", "-g", str(round(fps * KEYFRAME_INTERVAL_S)), "-flags", "+cgop", "-r", str(fps)),
     ]
