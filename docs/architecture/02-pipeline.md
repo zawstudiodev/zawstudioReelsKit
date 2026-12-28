@@ -28,6 +28,7 @@ flowchart LR
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
 | `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
+| `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -2212,3 +2213,17 @@ It answers from this list and from the names of the folders, so it starts neithe
 ## Events
 
 `render` writes `render_started` and `render_finished` or `render_failed`, and `check` writes `check_passed` or `check_failed`, to `work/analytics/events.jsonl`. See [06-analytics-events.md](06-analytics-events.md).
+
+## Moving a project
+
+`reels pack work/projects/my-film` writes `work/packs/my-film.reelpack.zip`. Before it writes, it lists every file with its size and asks; `--yes` answers. `--output` chooses another name.
+
+- **What goes in.** The files of the project without its results, its status and hidden files, the shared files that the film uses with their entries in the manifest, and the brand theme when the film uses it.
+- **What stays.** Files such as `.env`, cookies, keys, tokens, the event log, temporary files and backups. A file outside the project and `work/assets/` is named and left out.
+- **What changes in the copy.** The prompt of an AI-made asset is not sent: it is removed from the manifest entry and from the text of a PNG file. Other data inside a file, such as the place in a photo, stays.
+- **Licenses.** A file with no license, or with one that the kit does not know, is named before the question. This helps you decide and is not legal advice.
+
+`reels unpack my-film.reelpack.zip` on the other computer checks the whole pack first. It writes only below the project and `work/assets/`, and refuses paths that lead elsewhere, links, doubles and content that does not match its SHA-256. A file of yours that differs stays unless you answer yes or add `--overwrite`.
+
+A pack can hold code, such as `score.py` or the script of a page. It runs on your computer when you render, so unpack only a pack from a person you trust.
+

@@ -311,6 +311,19 @@ A new command needs no code for this, because every message that it prints with 
 | `clean.deleted` | `deleted 2 folders, 260.4 MB` |
 | `clean.failed` | `cannot delete work/projects/my-film/out/.reels-1a2b3c4d: Permission denied` |
 | `clean.folder_missing` | `no such folder: Videos` |
+| `pack.saved` | `saved the pack: work/packs/my-film.reelpack.zip` |
+| `pack.nothing` | `nothing was packed` |
+| `pack.left_out` | `left out work/projects/my-film/cookies.txt: it can hold a password or a key` |
+| `pack.license` | `work/assets/music/a.mp3: no license is noted, check that you may give this file to another person.` |
+| `pack.only_projects` | `my-film cannot be packed, only a project in work/projects can` |
+| `pack.exists` | `work/packs/my-film.reelpack.zip already exists, choose another name with --output` |
+| `pack.code` | `a pack can hold code, such as score.py or the script of a page, that runs on your computer when the film is rendered. Unpack only a pack from a person you trust` |
+| `pack.code_files` | `this pack holds code in work/projects/my-film/film/film.js` |
+| `pack.differs` | `work/projects/my-film/brief.md is already here with other content` |
+| `pack.kept` | `kept your 1 files that differ, add --overwrite to replace them` |
+| `pack.unpacked` | `unpacked 8 files of work/projects/my-film` |
+| `pack.next` | `next, run reels check work/projects/my-film` |
+| `pack.unsafe` | `the pack is not safe or is damaged, so nothing was unpacked. there is no pack.json` |
 | `setting.format` | `reel.json: format must be one of: 9:16, 4:5, 1:1, 16:9` |
 | `setting.fps` | `reel.json: fps must be one of: auto, 24, 25, 30, 50, 60` |
 | `setting.duration` | `reel.json: duration_s must be a number from 3 to 180` |

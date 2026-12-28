@@ -172,6 +172,8 @@ reels render examples/animated-film
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
+| `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
+| `reels unpack FILE` | restores a pack and checks every path and checksum first |
 | `reels approve <project>` | records your approval or rejection of a film in the local log |
 | `reels events` | shows the latest local events, of one project with `--project` |
 | `reels webhook serve` | starts the local webhook receiver |

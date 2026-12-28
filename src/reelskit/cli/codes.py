@@ -48,7 +48,7 @@ CATALOGUE = (
     (
         "argument.no_answer",
         (
-            r"^nothing was (removed|rendered|written|downloaded|changed|installed), "
+            r"^nothing was (removed|rendered|written|downloaded|changed|installed|packed|unpacked), "
             r"because nobody answered the question\. Add --yes to skip it$"
         ),
     ),
@@ -227,6 +227,31 @@ CATALOGUE = (
     ("clean.deleted", r"^deleted \d+ folders?, \S+ [kMG]?B$"),
     ("clean.failed", r"^cannot delete .+: .*$"),
     ("clean.folder_missing", r"^no such folder: .+$"),
+    ("pack.saved", r"^saved the pack: (?P<file>.+\.zip)$"),
+    ("pack.nothing", r"^nothing was (packed|unpacked)$"),
+    (
+        "pack.left_out",
+        (
+            r"^left out .+: (the event log|it can hold a password or a key|a temporary file or a backup"
+            r"|it is outside this folder|it cannot be read|it is not in this project or in work/assets)$"
+        ),
+    ),
+    (
+        "pack.license",
+        (
+            r"(: no license is noted, check that you may give this file to another person\.|"
+            r"' lets you give this file to another person\.)( A desktop or web font often may not be passed on\.)?$"
+        ),
+    ),
+    ("pack.only_projects", r" cannot be packed, only a project in work/projects can$"),
+    ("pack.exists", r" already exists, choose another name with --output$"),
+    ("pack.code", r"^a pack can hold code, such as score\.py or the script of a page, that runs on your computer "),
+    ("pack.code_files", r"^this pack holds code in .+$"),
+    ("pack.differs", r" is already here with other content$"),
+    ("pack.kept", r"^kept your \d+ files that differ, add --overwrite to replace them$"),
+    ("pack.unpacked", r"^unpacked \d+ files of work/projects/.+$"),
+    ("pack.next", r"^next, run reels check work/projects/.+$"),
+    ("pack.unsafe", r"^the pack is not safe or is damaged, so nothing was unpacked\. .+$"),
     ("setting.format", rf"^{_FILE}format must be one of: .+$"),
     ("setting.fps", rf"^{_FILE}fps must be (one of: [\w, ]+|greater than 0)$"),
     (

@@ -204,6 +204,15 @@ def note_files(root: Path, kind: str, files: Iterable[Path]) -> None:
     save_manifest(root, _with_unique_ids(records))
 
 
+def merge_records(root: Path, incoming: Sequence[AssetRecord], replaced: Container[str]) -> None:
+    """Add the entries of files that another computer sent. An entry here stays unless its file was ``replaced``."""
+    records = [record for record in load_manifest(root) if record.path not in replaced]
+    known = {_composed(record.path).casefold() for record in records}
+    records += [record for record in incoming if _composed(record.path).casefold() not in known]
+    root.mkdir(parents=True, exist_ok=True)
+    save_manifest(root, _with_unique_ids(records))
+
+
 def verify(root: Path, records: list[AssetRecord], require_files: bool = True) -> list[str]:
     """List manifest problems. Binaries stay local, so clean clones pass ``require_files=False``."""
     problems: list[str] = []

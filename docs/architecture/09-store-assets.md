@@ -353,6 +353,10 @@ A license can be limited in time. Add `"expires": "2027-01-31"` to the entry in 
 `reels check` warns about the files that the film uses, and `reels assets report` about every entry.
 The warning comes 30 days before that day and stays after it. It is only a `[WARN]`, so no command stops.
 
+## Moving assets to another computer
+
+[`reels pack`](02-pipeline.md#moving-a-project) puts a project and only the assets that its film uses into one file.
+
 ## How an AI tool made a file
 
 An entry can also say how a picture, a clip or a voice was made. All fields are optional, and old manifests work
