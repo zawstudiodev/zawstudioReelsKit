@@ -33,6 +33,7 @@ flowchart LR
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
+| `reels qr <text>` | delivery | makes a QR code as SVG or PNG, or an ending scene with it, see [below](#qr-code-and-ending-card) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -2697,6 +2698,14 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 - `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
 - `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
 - Echo of a room is not reduced.
+
+## QR code and ending card
+
+`reels qr https://example.com/offer --out code.svg` draws the code on your computer. It holds exactly the text that you give, with no redirect and no counting of visitors. It is black on white with a quiet margin of four places, and it takes at most 106 bytes.
+
+`reels qr https://example.com --ending work/projects/my-film --sentence "See the offer" --logo work/assets/logo.png` saves `assets/qr.png` in the project and prints an ending: for a text film a scene to add to `film.json`, for an animated film a call of the `ending` block. It changes no data file. A place of the code is at least 8 px in the 1080 px wide film, and a longer address is refused.
+
+Test with a phone before you publish. `--read-back frame.png` reads the code from a frame, for example from `reels frames`, when the program `zbarimg` is installed. A sheet makes the code small, so save single frames with `--every`.
 
 ## Watching on a phone
 

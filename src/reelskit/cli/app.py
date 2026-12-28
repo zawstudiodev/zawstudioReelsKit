@@ -36,6 +36,7 @@ from reelskit.cli import (
     preview_image,
     project,
     prompter,
+    qr,
     quality,
     quiet,
     render,
@@ -103,6 +104,7 @@ COMMAND_GROUPS = (
     templates,
     shots,
     film_credits,
+    qr,
     integrations,
     quality,
 )

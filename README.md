@@ -178,6 +178,7 @@ reels render examples/animated-film
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
 | `reels pack PROJECT` | puts a project and the assets its film uses into one file for another computer |
 | `reels share-local PROJECT --lan` | shows the newest film on a phone in the same network |
+| `reels qr TEXT --out FILE` | makes a QR code without an online service, or an ending scene with it |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
 | `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |
 | `reels unpack FILE` | restores a pack and checks every path and checksum first |

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import struct
+import zlib
 from collections.abc import Callable
 
 _DATA_WORDS = (19, 34, 55, 80, 108)
@@ -168,3 +170,43 @@ def text_picture(grid: list[list[bool]], dark_on_light: bool) -> str:
         "".join(blocks[top, bottom] for top, bottom in zip(drawn[y], drawn[y + 1], strict=True))
         for y in range(0, len(drawn), 2)
     )
+
+
+def modules(text: str) -> int:
+    """Return how many places one side of the picture of a code has, with its quiet margin."""
+    return len(matrix(text)) + 2 * _QUIET
+
+
+def _with_margin(grid: list[list[bool]]) -> list[list[bool]]:
+    side = len(grid) + 2 * _QUIET
+    empty = [False] * side
+    body = [[*empty[:_QUIET], *row, *empty[:_QUIET]] for row in grid]
+    return [empty] * _QUIET + body + [empty] * _QUIET
+
+
+def svg(grid: list[list[bool]], size: int) -> str:
+    """Draw the code black on white, with its quiet margin, as an SVG picture of ``size`` pixels."""
+    rows = _with_margin(grid)
+    path = "".join(f"M{x} {y}h1v1h-1z" for y, row in enumerate(rows) for x, dark in enumerate(row) if dark)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+        f'viewBox="0 0 {len(rows)} {len(rows)}" shape-rendering="crispEdges">'
+        f'<rect width="100%" height="100%" fill="#FFFFFF"/><path fill="#000000" d="{path}"/></svg>\n'
+    )
+
+
+def _chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+def png(grid: list[list[bool]], size: int) -> bytes:
+    """Draw the code as a PNG with places of whole pixels, so its side is at most ``size``."""
+    rows = _with_margin(grid)
+    scale = size // len(rows)
+    if scale < 1:
+        raise ValueError(f"a code of this address needs at least {len(rows)} pixels")
+    lines = (b"".join((b"\x00" if dark else b"\xff") * scale for dark in row) for row in rows)
+    picture = b"".join((b"\x00" + line) * scale for line in lines)
+    header = struct.pack(">IIBBBBB", len(rows) * scale, len(rows) * scale, 8, 0, 0, 0, 0)
+    body = _chunk(b"IHDR", header) + _chunk(b"IDAT", zlib.compress(picture, 9)) + _chunk(b"IEND", b"")
+    return b"\x89PNG\r\n\x1a\n" + body
