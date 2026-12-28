@@ -28,9 +28,9 @@ Goal: a film where everything has weight, depth and a reason to move.
 2. Name one main movement per scene. Everything else supports it and is smaller.
 3. Write each scene as a **pure function of time**. Forbidden: `Date.now`, `Math.random`, `requestAnimationFrame` and CSS transitions.
    `@keyframes` and `element.animate()` are allowed, because `createFilm` moves them from the start of their scene. Use `random(seed)` for randomness and `wobble(t, seed)` for camera drift.
-4. Compose movement from ready blocks:
+4. Compose movement from ready helpers:
 
-   | Block | Use |
+   | Helper | Use |
    |---|---|
    | `tween(t, at, duration, ease.expoOut)` | entrance: fast start, soft landing |
    | `spring(t, at)` | an object with mass and a slight overshoot |
@@ -48,6 +48,9 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `clip(parent, file, { at, from, duration, speed, stabilize })` | a video inside the film, `stabilize: true` for a shaky one, see `docs/architecture/03-providers.md` |
    | `compare(parent, before, after, { at, duration, labels })` | a wipe from one picture to another |
    | `lottie(parent, file, { at, speed, loop })` | a `.lottie` or `.json` animation from a designer. The user adds the player, see `docs/architecture/03-providers.md` |
+   | `device(parent, { type, screen })` | a phone, tablet, laptop or browser around a screenshot, a clip or an element |
+
+   `docs/architecture/14-film-helpers.md` shows the options of each.
 
    Keep the parts in `data/timeline.json` when the score needs the same times, as `docs/architecture/02-pipeline.md` shows.
 

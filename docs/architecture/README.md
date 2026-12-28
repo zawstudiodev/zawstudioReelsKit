@@ -17,5 +17,6 @@ One file per topic. Each one says what the part is, how it works in the code and
 | [11-security-privacy.md](11-security-privacy.md) | security and privacy | whole package |
 | [12-python-environment.md](12-python-environment.md) | Python 3.14 and tooling | `pyproject.toml` |
 | [13-render-settings.md](13-render-settings.md) | fps, size and quality recommendations | `delivery/` |
+| [14-film-helpers.md](14-film-helpers.md) | devices, blocks, effects, charts, photos, templates | `motion/runtime/`, `blocks/`, `templates/` |
 
 Other documents: [research](../research.md), [skills](../skills.md), [roadmap](../roadmap.md).

@@ -183,6 +183,7 @@ export function captions(parent, list, options = {}) {
 
 export { clip } from './clip.js';
 export { compare } from './compare.js';
+export { device } from './device.js';
 export { lottie } from './lottie.js';
 export { namePlate } from './name-plate.js';
 
