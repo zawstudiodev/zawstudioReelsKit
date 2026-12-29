@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SKILLS_DIR = Path(".agents") / "skills"
+SETUP_MARK = SKILLS_DIR / ".reels-setup"
 _BLOCK = re.compile(r"[>|][+-]?")
 
 
@@ -56,14 +57,21 @@ def repository_root(here: Path) -> Path | None:
     return next((folder for folder in (here, *here.parents) if _is_clone(folder)), None)
 
 
-def require_repository(command: str, here: Path) -> Path:
+def skills_root(here: Path) -> Path | None:
+    """Return the nearest clone, or folder of ``reels setup``, from here upwards."""
+    return next(
+        (folder for folder in (here, *here.parents) if _is_clone(folder) or (folder / SETUP_MARK).is_file()), None
+    )
+
+
+def require_repository(command: str, here: Path, setup_is_enough: bool = False) -> Path:
     """Return the folder of the clone that holds here, or explain that the command needs one."""
-    root = repository_root(here)
+    root = skills_root(here) if setup_is_enough else repository_root(here)
     if root is None:
         raise FileNotFoundError(
             f"{command} needs a clone of the repository, and there is no {SKILLS_DIR.as_posix()} with src/reelskit "
             f"in {here} or a folder above it. Run it in the cloned folder or one of its subfolders. "
-            "The installed package has no skills."
+            "With the installed package, `reels setup` makes a folder with the skills."
         )
     return root
 

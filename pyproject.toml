@@ -31,11 +31,12 @@ speech = ["faster-whisper>=1.2.1"]
 
 [project.scripts]
 reels = "reelskit.cli.app:main"
+reelskit = "reelskit.cli.app:main"
 
 [tool.hatch.build.targets.wheel]
-only-include = ["src/reelskit", "templates/project"]
+only-include = ["src/reelskit", "templates/project", ".agents/skills"]
 dev-mode-dirs = ["src"]
-sources = { "src" = "", "templates/project" = "reelskit/project/sample" }
+sources = { "src" = "", "templates/project" = "reelskit/project/sample", ".agents/skills" = "reelskit/agents/packed_skills" }
 
 [tool.ruff]
 line-length = 120

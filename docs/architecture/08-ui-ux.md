@@ -847,6 +847,8 @@ A new command needs no code for this, because every message that it prints with 
 | `plugin.problem` | `the plugin brief found a problem (brief.md is missing)` |
 | `plugin.failed` | `plugin demo from demo 1.0 failed to load, ImportError (no module)` |
 | `plugin.unknown` | `` no installed plugin package has the name demo, look at `reels plugins` `` |
+| `setup.ready` | `the folder is ready: films/work and 42 new files of the kit` |
+| `setup.next` | `` Next, open a terminal in films and run `reels init my-film` `` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |
 | `other` | every message without a code of its own |
 

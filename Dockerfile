@@ -23,6 +23,7 @@ RUN pip install -r docker/requirements.txt \
 COPY pyproject.toml README.md LICENSE ./
 COPY src src
 COPY templates templates
+COPY .agents .agents
 RUN pip install --no-deps --no-build-isolation . \
     && pip check \
     && rm -rf src templates build

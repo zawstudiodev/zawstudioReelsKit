@@ -56,6 +56,7 @@ from reelskit.cli import (
     schema,
     search,
     series,
+    setup,
     sfx,
     share,
     shots,
@@ -136,6 +137,7 @@ COMMAND_GROUPS = (
     describe,
     quality,
     plugins,
+    setup,
 )
 
 

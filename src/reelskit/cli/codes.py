@@ -1267,6 +1267,8 @@ CATALOGUE = (
     ("plugin.problem", r"^the plugin [\w.-]+ found a problem \(.*\)$"),
     ("plugin.failed", r"^plugin .+ (failed to load|was not loaded), .*$"),
     ("plugin.unknown", r"^no installed plugin package has the name .+$"),
+    ("setup.ready", r"^the folder is ready: "),
+    ("setup.next", r"^Next, open a terminal in .+ and run `reels init my-film`$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
 )
 
