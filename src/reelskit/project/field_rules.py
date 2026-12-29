@@ -349,6 +349,10 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "from_s": _about("Second of the video that the scene starts with.", minimum=0),
         "lut": _about(f"Color look as a .cube file, {_RUN_FOLDER}."),
         "grade": _about("Color corrections of the clip, such as the ones that reels match writes."),
+        "focus": _about(
+            "Camera over the clip: points [second of the video, x, y, zoom] or the path of a JSON click log.",
+            type=["string", "array"],
+        ),
         "speed": _about(
             "Playback speed: a number, or points [second of the scene, speed] of a ramp. "
             "The sound is silent while the speed changes.",

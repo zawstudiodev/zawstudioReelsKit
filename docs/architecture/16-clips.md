@@ -23,3 +23,25 @@ reels match work/assets/video/b.mp4 --to work/assets/video/a.mp4 --sheet work/pr
 ```
 
 `match` measures both clips, shows a `grade` of exposure, contrast and white balance and, with `--project`, writes it to the clips of `film.json`. `--sheet` shows before, after and the target in one picture. The grade is limited, and it holds back where bright areas such as skin would turn white. It is a start for your eyes, not a color grading: check the sheet.
+
+## Zoom in a screen recording
+
+A whole computer screen is unreadable on a phone. `focus` moves a window over the clip that has the shape of its place:
+
+```json
+"clip": {"file": "work/assets/video/screen.mp4", "focus": [[0, 300, 200], [4.5, 1500, 800, 3], [9, 960, 540, 1]]}
+```
+
+A point is `[second, x, y, zoom]`: the second of the video, the pixel to look at and the zoom from 1 to 4, or 2 when it
+is left out. The camera arrives at a point at its second, moves for up to 0.6 s before it and holds still otherwise.
+The zoom 1 is the largest window of that shape. A window never leaves the picture, so near an edge the point is not in
+its middle. `focus` needs the fit `cover`, follows `from_s` and `speed`, and takes at most 60 points.
+
+The value can also be the path of a JSON file, so a click log can be corrected by hand:
+
+```json
+[{"time": 1.2, "x": 300, "y": 200}, {"time": 4.5, "x": 1500, "y": 800, "zoom": 3}]
+```
+
+This is the format of ReelsKit. Logs of screen recorders are not read directly: convert them to it. There is no search
+for the cursor, no click ring, no larger cursor and no shadow. `clip()` of an animated film has no `focus`.

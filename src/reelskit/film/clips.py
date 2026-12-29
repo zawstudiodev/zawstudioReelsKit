@@ -19,6 +19,7 @@ from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, FilmSpec
 from reelskit.film.speed import Speed, speed_of, tempo
 from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
+from reelskit.film.window import Point, focus_points, keys, outside, window_filters
 from reelskit.sound.in_place import IN_PLACE
 
 COLOR_FILTERS = ("zscale", "tonemap")
@@ -62,6 +63,7 @@ class Part:
     frames: range
     plan: Plan | None = None
     behind: int | None = None
+    points: tuple[Point, ...] = ()
 
     def moving(self, fps: int) -> int:
         """Return how many frames pass before the picture is held. A scene always shows at least one."""
@@ -125,7 +127,16 @@ def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
             parts.append((Clip(look.clip, look.from_s, lut=spec.lut), frames, number))
     if parts and shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, a film with clips needs it")
-    return [Part(clip, read_source((root / clip.file).resolve()), frames, behind=of) for clip, frames, of in parts]
+    return [
+        Part(
+            clip,
+            read_source((root / clip.file).resolve()),
+            frames,
+            behind=of,
+            points=() if clip.focus is None else focus_points(clip.focus, root),
+        )
+        for clip, frames, of in parts
+    ]
 
 
 def scaled(parts: Sequence[Part], spec: FilmSpec) -> list[Part]:
@@ -254,13 +265,23 @@ def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[st
     return [on_background(clip, picture, background(clip, cover, size, fps, number), number)]
 
 
+def _focus(part: Part, size: tuple[int, int], fps: int) -> list[str]:
+    if not part.points:
+        return []
+    clip = part.clip
+    place = (size[0], size[1] - (clip.y or 0))
+    speed, length = speed_of(clip.speed), part.moving(fps) / fps
+    path = keys(part.points, part.source.upright_size, place, speed, clip.from_s, length)
+    return window_filters(path, fps)
+
+
 def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
     return ClipChain(
         frame_rate=_frame_rate(part, fps),
         colors=video_colors(part.source),
         look=look_filters(part.clip.grade, _lut_file(number) if part.clip.lut else None),
         stabilize=transform(_moves_file(number)) if part.plan is not None else (),
-        fit=_filled(part.clip, size, fps, number),
+        fit=[*_focus(part, size, fps), *_filled(part.clip, size, fps, number)],
     )
 
 
@@ -364,6 +385,18 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
     return problems
 
 
+def _focus_problems(clip: Clip, file: Path | None, root: Path) -> list[str]:
+    try:
+        points = focus_points(clip.focus, root)
+        size = read_source(file).upright_size if file else None
+    except ValueError as error:
+        return [str(error)]
+    if size is None or not (wrong := outside(points, size)):
+        return []
+    place = f"{wrong[0].x:g}, {wrong[0].y:g}"
+    return [f"the focus point {place} lies outside the clip {clip.file}, which has {size[0]}x{size[1]} pixels"]
+
+
 def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
     """Return what stops a clip from filling its scene. Without ffmpeg only the presence of the files is checked."""
     problems: list[str] = []
@@ -383,6 +416,8 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
         if scene.clip.lut is not None and not (root / scene.clip.lut).is_file():
             found.append(f"missing LUT file: {scene.clip.lut} (put it in work/assets/luts)")
         found += scene.clip.problems(root, spec.size[1])
+        if scene.clip.focus is not None:
+            found += _focus_problems(scene.clip, file if can_read and file.is_file() else None, root)
         problems += [f"scene {index}: {problem}" for problem in found]
     return problems
 

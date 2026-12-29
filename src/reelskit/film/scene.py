@@ -15,6 +15,7 @@ from reelskit.film.layout import Position, TextBlock, grown, placed, require_kno
 from reelskit.film.look import LUT_SUFFIX, Grade
 from reelskit.film.speed import speed_of
 from reelskit.film.stabilize import strength
+from reelskit.film.window import points_of
 from reelskit.standards import (
     AI_LABEL_SIZE,
     AI_LABEL_Y,
@@ -100,6 +101,7 @@ class Clip(Fill):
     speed: object = 1
     lut: str | None = None
     grade: Grade | None = None
+    focus: object = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -116,6 +118,11 @@ class Clip(Fill):
         self.check_fill(self.fit)
         strength(self.stabilize)
         speed_of(self.speed)
+        if self.focus is not None:
+            if self.fit != "cover":
+                raise ValueError(f"focus: only for a clip with the fit cover, not {self.fit}")
+            if not isinstance(self.focus, str):
+                points_of(self.focus)
         if self.lut is not None and not self.lut.lower().endswith(LUT_SUFFIX):
             raise ValueError(f"lut must be a {LUT_SUFFIX} file, not {self.lut!r}")
 
