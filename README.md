@@ -140,6 +140,7 @@ reels render examples/animated-film
 | `reels doctor` | checks what your computer needs to render films, `--fix` offers to install it after a yes |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
+| `reels rename <old> <new>` | renames the folder of a project and the paths in `data/` and `film/` that point to it |
 | `reels search <text>` | finds a text in the captions, scripts and post texts of all your projects |
 | `reels init <name> --ask` | also asks six short questions and writes `brief.md` from the answers |
 | `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |

@@ -1285,6 +1285,8 @@ CATALOGUE = (
     ("calendar.saved", r"^saved a calendar with \d+ publishing dates: (?P<file>.+\.[iI][cC][sS])$"),
     ("calendar.empty", r"^no project has a publishing date, add one with reels status .+$"),
     ("calendar.skipped", r"^the calendar leaves out .+, .*$"),
+    ("project.renamed", r"^project renamed to .+$"),
+    ("project.renamed_results", r"^films in its results keep the old name, so check and render it again$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
 )
 

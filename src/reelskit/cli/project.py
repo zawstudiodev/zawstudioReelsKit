@@ -21,7 +21,7 @@ from reelskit.motion.spec import load_spec
 from reelskit.project import expiry, language, overview, series, templates, workspace
 from reelskit.project.brief import QUESTIONS, answer, load_answers
 from reelskit.project.config import check_project, film_length, warnings
-from reelskit.project.duplicate import copy_project
+from reelskit.project.duplicate import copy_project, rename_project
 from reelskit.project.from_photos import from_photos
 from reelskit.project.from_script import NO_FONT, from_script
 from reelskit.project.loudness_target import planned_target
@@ -228,6 +228,17 @@ def _copy(args: argparse.Namespace) -> int:
     return 0
 
 
+def _rename(args: argparse.Namespace) -> int:
+    """Take the source as a folder, or as the name of a project in the projects folder."""
+    source = args.project_dir
+    if not source.is_dir() and len(source.parts) == 1:
+        source = (args.projects_root or workspace.PROJECTS) / source
+    target = rename_project(source, args.slug)
+    console.success(f"project renamed to {path_from_run_folder(target)}")
+    console.show("films in its results keep the old name, so check and render it again")
+    return 0
+
+
 def examine(args: argparse.Namespace) -> ratio.Found:
     """Check a project, print everything except its problems and return them for every shape."""
     project: Path = args.project_dir
@@ -326,6 +337,12 @@ def register(commands: Commands) -> None:
     copy.add_argument("slug", help="folder name of the new project")
     copy.add_argument("--projects-root", type=Path, help="folder for the new project (default: work/projects)")
     copy.set_defaults(handler=_copy)
+
+    rename = commands.add_parser("rename", help="give a project another folder name and keep its paths correct")
+    rename.add_argument("project_dir", type=Path, help="project to rename, as a folder or a name")
+    rename.add_argument("slug", help="new folder name")
+    rename.add_argument("--projects-root", type=Path, help="folder that holds the name (default: work/projects)")
+    rename.set_defaults(handler=_rename)
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")
     what = check.add_mutually_exclusive_group(required=True)

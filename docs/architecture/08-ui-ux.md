@@ -866,6 +866,8 @@ A new command needs no code for this, because every message that it prints with 
 | `calendar.saved` | `saved a calendar with 2 publishing dates: work/calendar.ics` |
 | `calendar.empty` | `no project has a publishing date, add one with reels status NAME --publish-on YYYY-MM-DD` |
 | `calendar.skipped` | `the calendar leaves out my-film, status.json has a wrong date` |
+| `project.renamed` | `project renamed to work/projects/new-name` |
+| `project.renamed_results` | `films in its results keep the old name, so check and render it again` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |
 | `other` | every message without a code of its own |
 
