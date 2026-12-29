@@ -6,7 +6,7 @@ import os
 import re
 import threading
 import urllib.parse
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, BinaryIO, cast, override
@@ -47,7 +47,7 @@ def _bounds(header: str) -> tuple[int | None, int | None] | None:
     return first, last
 
 
-class _Handler(http.server.SimpleHTTPRequestHandler):
+class FileHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args: Any, access: Access, **options: Any) -> None:
         self._access = access
         super().__init__(*args, **options)
@@ -139,14 +139,15 @@ class _Server(LoopbackServer):
 class FilmServer:
     """Serves the files of one film at a time on a random loopback port. Another film keeps the same address."""
 
-    def __init__(self, root: Path, spec: MotionSpec) -> None:
+    def __init__(self, root: Path, spec: MotionSpec, handler: Callable[..., FileHandler] = FileHandler) -> None:
+        self._handler = handler
         self.show(root, spec)
         self._server = _Server(("127.0.0.1", 0), self._answer)
         self.address = f"http://127.0.0.1:{self._server.server_address[1]}"
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
 
-    def _answer(self, *request: Any) -> _Handler:
-        return _Handler(*request, access=self._access)
+    def _answer(self, *request: Any) -> FileHandler:
+        return self._handler(*request, access=self._access)
 
     def show(self, root: Path, spec: MotionSpec) -> None:
         self._access = film_access(root, spec.page, spec.allow_folders)

@@ -889,3 +889,23 @@ The project page in `site/` is static, without scripts or external fonts. There 
 4. **Nothing is lost quietly.** The page asks before it deletes a note and before it closes with unsaved notes.
 5. **Everyone can use it.** Every action works with the keyboard and has a visible focus and a label. Colors follow the light or dark setting of the system,
    and no message depends on color alone.
+
+### Preview page
+
+**Decision (2026-12-29):** a browser view of one project is allowed, to see a film while it is changed. It is not a
+dashboard: it shows no list of projects, no statistics and no settings, and every action stays possible without it.
+
+`reels preview <project>` prints an address on `127.0.0.1`. Its template is in `src/reelskit/preview/page/`.
+
+1. **A small bar.** Play, one frame back and forward, a time slider, the safe zones of the platform and `Save PNG`.
+2. **A saved change shows at once.** The page loads the film again and stays at the same second.
+3. **The film is drawn as the engine draws it.** An animated film runs live in the page. A text film is drawn frame by frame
+   with `reels cover`, so playing it is not smooth. `Save PNG` always uses `reels cover` and writes to `out/`.
+4. **Sound** comes from the finished film in `out/`, and for a text film without one from its `audio` track. It is as old as
+   the last render.
+5. **Only this computer.** Both servers listen on `127.0.0.1` and refuse another host name or origin. No request names a
+   file of the preview server. The film runs on an origin of its own and reads only what a render may read, so a foreign
+   page cannot write through the preview. Nothing is published or rendered without a click.
+
+The live page differs from a render: video clips of `clip()` stay empty, `film.audio()` returns silence, and there is no
+motion blur. Look at `reels frames` or a draft before you call a film finished.
