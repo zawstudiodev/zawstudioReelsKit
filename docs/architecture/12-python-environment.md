@@ -11,6 +11,7 @@ The `speech` extra does not install on 3.15 yet, because one of its dependencies
 | Animation and sound (`motion` extra) | `numpy`, `scipy`, `playwright` |
 | Second [scene detector](02-pipeline.md#scenes-of-your-recordings) (`scenes` extra) | `scenedetect` |
 | Captions from a recording (`speech` extra) | `faster-whisper` |
+| [Following a person](16-clips.md#follow-a-person-in-a-wide-clip) (`reframe` extra) | `opencv-python-headless` |
 | Lint and format | `ruff check .`, `ruff format --check .` |
 | Types | `mypy` in strict mode for `src` and `tests` |
 | All checks | `reels ci` |

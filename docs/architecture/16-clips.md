@@ -45,3 +45,27 @@ The value can also be the path of a JSON file, so a click log can be corrected b
 
 This is the format of ReelsKit. Logs of screen recorders are not read directly: convert them to it. There is no search
 for the cursor, no click ring, no larger cursor and no shadow. `clip()` of an animated film has no `focus`.
+
+## Follow a person in a wide clip
+
+A wide clip cut in the middle loses a person who moves to the side. With `"fit": "follow"` the window moves with them:
+
+```json
+"clip": {"file": "work/assets/video/talk.mp4", "fit": "follow", "reframe": "projects/demo/data/reframe.json"}
+```
+
+The path is a file that you can write and correct by hand. Each point is `[second of the video, x, y]`, the pixel in
+the middle of the window. The camera moves evenly between two points, so two points with the same `x` hold it still:
+
+```json
+{"clips": {"work/assets/video/talk.mp4": [[0, 640, 400], [3, 640, 400], [5, 1300, 400]]}}
+```
+
+`reels reframe work/assets/video/talk.mp4 --project projects/demo` writes the path and sets `fit` and `reframe` in
+`film.json`. It looks for faces 4 times a second with the Haar cascade of OpenCV (`reframe` extra), ignores small
+movements and smooths the rest. A saved path stays unless you add `--replace`. When the clip shows two people, the
+command stops and asks for `--person left` or `--person right`. The render reads only the file, so it is the same
+every time.
+
+The detector finds faces that look into the camera, not other objects, and can miss a face that turns away. Check the
+result, for example with `reels frames`.

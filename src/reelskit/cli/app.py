@@ -53,6 +53,7 @@ from reelskit.cli import (
     qr,
     quality,
     quiet,
+    reframe,
     render,
     results,
     review,
@@ -154,6 +155,7 @@ COMMAND_GROUPS = (
     mask,
     audiogram,
     match,
+    reframe,
 )
 
 

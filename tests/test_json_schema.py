@@ -137,7 +137,7 @@ VALUES: tuple[Any, ...] = (None, True, "", "x", "#123456", [], {}, -1, 0, 0.5, 5
 BRAND_NAMES = ("brand.paper", "brand.headline", "brand.fade")
 LEFT_TO_REELS_CHECK = re.compile(
     r"missing \w+ file|missing (file|composition)|unreadable|must be set together|edge at|covers? everything"
-    r"|allow_network item|allow_folders|start must be|lower than|ends (after|before)|leaves the frame"
+    r"|go together|allow_network item|allow_folders|start must be|lower than|ends (after|before)|leaves the frame"
     r"|to keep (the whole text|caption .+) in the frame|px high|the time of the (text|scene)|only one of them"
     r"|not used with|fades are longer|cannot be used together|needs (both|a composition|the provider)|no logo file"
     r"|unknown brand|is a \w+, but|has no value|words must hold|the word|has no words|used twice|first part"

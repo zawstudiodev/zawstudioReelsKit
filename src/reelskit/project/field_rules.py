@@ -349,6 +349,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "from_s": _about("Second of the video that the scene starts with.", minimum=0),
         "lut": _about(f"Color look as a .cube file, {_RUN_FOLDER}."),
         "grade": _about("Color corrections of the clip, such as the ones that reels match writes."),
+        "reframe": _about(f"File with the path for the fit follow, {_RUN_FOLDER}."),
         "focus": _about(
             "Camera over the clip: points [second of the video, x, y, zoom] or the path of a JSON click log.",
             type=["string", "array"],
@@ -366,7 +367,17 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "fit": _about(
             "How the video fills the frame.",
             _choice(
-                dict(zip(CLIP_FITS, ("fills the frame and cuts the rest", "shows the whole picture"), strict=True))
+                dict(
+                    zip(
+                        CLIP_FITS,
+                        (
+                            "fills the frame and cuts the rest",
+                            "shows the whole picture",
+                            "fills the frame and keeps the path of reframe in view",
+                        ),
+                        strict=True,
+                    )
+                )
             ),
         ),
         "volume": _about("Volume of its sound, from 0 (no sound) to 1 (full).", minimum=0, maximum=1),

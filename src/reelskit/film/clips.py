@@ -19,7 +19,7 @@ from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, FilmSpec
 from reelskit.film.speed import Speed, speed_of, tempo
 from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
-from reelskit.film.window import Point, focus_points, keys, outside, window_filters
+from reelskit.film.window import Point, focus_points, keys, outside, saved_path, window_filters
 from reelskit.sound.in_place import IN_PLACE
 
 COLOR_FILTERS = ("zscale", "tonemap")
@@ -115,6 +115,12 @@ def read_source(file: Path) -> Source:
     )
 
 
+def _camera(clip: Clip, root: Path) -> tuple[Point, ...]:
+    if clip.reframe is not None:
+        return saved_path(root / clip.reframe, clip.file)
+    return () if clip.focus is None else focus_points(clip.focus, root)
+
+
 def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
     """Read the video of every scene with a clip."""
     parts: list[tuple[Clip, range, int | None]] = [
@@ -133,7 +139,7 @@ def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
             read_source((root / clip.file).resolve()),
             frames,
             behind=of,
-            points=() if clip.focus is None else focus_points(clip.focus, root),
+            points=_camera(clip, root),
         )
         for clip, frames, of in parts
     ]
@@ -250,10 +256,10 @@ def video_colors(source: Source) -> list[str]:
 def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     """Scale to the whole frame and cut off the rest, or show the whole picture inside the frame."""
     width, height = size
-    side = "max" if fit == "cover" else "min"
+    side = "min" if fit == "contain" else "max"
     scaled = f"w={side}({width}\\,round({height}*dar)):h={side}({height}\\,round({width}/dar))"
     scale = f"scale={scaled}:flags=bicubic+accurate_rnd+full_chroma_int"
-    return [scale, f"crop={width}:{height}"] if fit == "cover" else [scale]
+    return [scale] if fit == "contain" else [scale, f"crop={width}:{height}"]
 
 
 def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[str]:
@@ -271,8 +277,9 @@ def _focus(part: Part, size: tuple[int, int], fps: int) -> list[str]:
     clip = part.clip
     place = (size[0], size[1] - (clip.y or 0))
     speed, length = speed_of(clip.speed), part.moving(fps) / fps
-    path = keys(part.points, part.source.upright_size, place, speed, clip.from_s, length)
-    return window_filters(path, fps)
+    follow = clip.reframe is not None
+    path = keys(part.points, part.source.upright_size, place, speed, clip.from_s, length, follow)
+    return window_filters(path, fps, follow)
 
 
 def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
@@ -387,7 +394,7 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
 
 def _focus_problems(clip: Clip, file: Path | None, root: Path) -> list[str]:
     try:
-        points = focus_points(clip.focus, root)
+        points = _camera(clip, root)
         size = read_source(file).upright_size if file else None
     except ValueError as error:
         return [str(error)]
@@ -416,7 +423,7 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
         if scene.clip.lut is not None and not (root / scene.clip.lut).is_file():
             found.append(f"missing LUT file: {scene.clip.lut} (put it in work/assets/luts)")
         found += scene.clip.problems(root, spec.size[1])
-        if scene.clip.focus is not None:
+        if scene.clip.focus is not None or scene.clip.reframe is not None:
             found += _focus_problems(scene.clip, file if can_read and file.is_file() else None, root)
         problems += [f"scene {index}: {problem}" for problem in found]
     return problems

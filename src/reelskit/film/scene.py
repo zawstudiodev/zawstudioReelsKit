@@ -27,7 +27,7 @@ from reelskit.standards import (
     MIN_TEXT_SIZE,
 )
 
-CLIP_FITS = ("cover", "contain")
+CLIP_FITS = ("cover", "contain", "follow")
 TRANSITIONS = ("fade", "slide", "wipe", "zoom", "push")
 
 
@@ -102,6 +102,7 @@ class Clip(Fill):
     lut: str | None = None
     grade: Grade | None = None
     focus: object = None
+    reframe: str | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -110,6 +111,8 @@ class Clip(Fill):
             raise ValueError("hold cannot be negative")
         if self.fit not in CLIP_FITS:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
+        if (self.fit == "follow") != (self.reframe is not None):
+            raise ValueError("the fit follow and reframe, the file with the path, go together")
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
         for name, value in (("fill_color", self.fill_color), ("fill_end_color", self.fill_end_color)):
