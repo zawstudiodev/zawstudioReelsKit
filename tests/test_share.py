@@ -1,5 +1,6 @@
 import contextlib
 import io
+import socket
 import tempfile
 import threading
 import unittest
@@ -40,6 +41,13 @@ class AddressTests(unittest.TestCase):
         for address in ("127.0.0.1", "0.0.0.0", "8.8.8.8", "169.254.1.1", "::", "example.com"):
             with self.subTest(address), self.assertRaises(ValueError):
                 share.lan_host(address)
+
+    def test_a_port_out_of_range_is_refused(self) -> None:
+        for port in ("70000", "-1", "web"):
+            error = io.StringIO()
+            with self.subTest(port), contextlib.redirect_stderr(error), self.assertRaises(SystemExit):
+                main(["share-local", "missing", "--lan", "--port", port])
+            self.assertIn("from 0 to 65535", error.getvalue())
 
     def test_the_flag_is_needed(self) -> None:
         error = io.StringIO()
@@ -83,6 +91,15 @@ class ServerTests(unittest.TestCase):
         for path in ("/", "/film.mp4", "/secret.txt", "/token.mp4/..%2Fsecret.txt", "/token.mp4?x=1"):
             with self.subTest(path):
                 self.assertEqual(self.get(path)[0], 404)
+
+    def test_a_path_that_leaves_the_folder_is_not_followed(self) -> None:
+        port = self.server.server_address[1]
+        for path in ("/../secret.txt", "/token.mp4/../secret.txt", "/%2e%2e/secret.txt", "/..\\secret.txt"):
+            with self.subTest(path), socket.create_connection(("127.0.0.1", port), timeout=5) as client:
+                client.sendall(f"GET {path} HTTP/1.0\r\n\r\n".encode())
+                answer = b"".join(iter(lambda: client.recv(4096), b""))
+                self.assertIn(b" 404 ", answer.split(b"\r\n")[0])
+                self.assertNotIn(b"\r\n\r\nsecret", answer)
 
     def test_stops_by_itself(self) -> None:
         self.worker.join(10)

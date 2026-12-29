@@ -102,7 +102,7 @@ def _text_layers(spec: FilmSpec, index: int, scene: Scene, drawn: bool = True, h
         for number, (line, y, pieces) in enumerate(zip(block.lines, tops, shown, strict=True)):
             drawtext = f"drawtext=fontfile={spec.fonts[font_file]}"
             x = f":x={block.drawn_left(spec.size)}"
-            start = f":x={round(block.left(widths[number], spec.size[0]))}" if typed else x
+            start = _typed_left(block, line, widths[number], spec.size[0]) if typed else x
             lowered = y_align = ""
             if typed or block.plate is not None:
                 lowered, y_align = f"+{round(block.size * BASELINE)}", ":y_align=baseline"
@@ -123,6 +123,14 @@ def _text_layers(spec: FilmSpec, index: int, scene: Scene, drawn: bool = True, h
                 )
             line_index += 1
     return plates + letters if drawn else plates
+
+
+def _typed_left(block: Scene, line: str, width: float, frame_width: int) -> str:
+    """Return the place of a line while it is typed: the edge where its writing starts does not move."""
+    left = block.left(width, frame_width)
+    if animation.typed_from_right(line):
+        return f":x={round(left + width)}-text_w"
+    return f":x={round(left)}"
 
 
 def _effects(block: Scene) -> str:

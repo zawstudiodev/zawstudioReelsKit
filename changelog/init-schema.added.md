@@ -1,0 +1,1 @@
+`reels init` adds `$schema` with the versioned address on the project page to `reel.json`, `motion.json` and `film.json` of a new project, so an editor can complete and check their fields once the page is published.

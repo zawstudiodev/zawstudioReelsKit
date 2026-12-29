@@ -41,6 +41,23 @@ class LintTests(unittest.TestCase):
             len(self.read("index.html", '<img src="//cdn.example.com/a.png">\n<video autoplay></video>')), 2
         )
 
+    def test_svg_animations_and_lazy_pictures(self) -> None:
+        text = '<animate attributeName="x"/>\n<set attributeName="y"/>\n<img loading="lazy" src="a.png">'
+        self.assertEqual(len(self.read("index.html", text)), 3)
+        self.assertEqual(len(self.read("art.svg", '<svg xmlns="http://www.w3.org/2000/svg"><animateMotion/></svg>')), 1)
+
+    def test_files_loaded_from_outside_the_page_folder_are_read(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "film").mkdir()
+            (root / "shared").mkdir()
+            (root / "film" / "index.html").write_text('<script src="../shared/a.js"></script>', encoding="utf-8")
+            (root / "shared" / "a.js").write_text("import './b.js';\n", encoding="utf-8")
+            (root / "shared" / "b.js").write_text("Date.now();\n", encoding="utf-8")
+            (root / "shared" / "unused.js").write_text("Date.now();\n", encoding="utf-8")
+            found = lint.findings(root / "film", root)
+            self.assertEqual([item.split(":")[0] for item in found], ["shared/b.js"])
+
     def test_safe_code_is_not_named(self) -> None:
         text = """
         // Math.random() in a comment

@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from reelskit.motion.camera import Camera
 from reelskit.motion.spec import MotionSpec
+from reelskit.standards import CLEAR_CHECK_MOMENTS
 
 STEP_S = 0.25
+PAINTED = "a canvas, a picture or a pseudo-element"
+_PNG_COLOR_TYPE = 25
+_PNG_RGB = 2
 
 SOLID_SCRIPT = """() => {
   const paint = Object.assign(document.createElement('canvas'), {width: 1, height: 1})
@@ -48,4 +52,19 @@ def solid_background(camera: Camera, spec: MotionSpec) -> tuple[str, float] | No
     for frame in [*range(0, spec.frames, step), spec.frames - 1]:
         if name := camera.ask(frame / spec.fps, SOLID_SCRIPT):
             return str(name), frame / spec.fps
+    return painted_background(camera, spec)
+
+
+def is_opaque(png: bytes) -> bool:
+    """Tell if a screenshot has no clear point. Chromium then saves it without an alpha channel."""
+    return png[_PNG_COLOR_TYPE] == _PNG_RGB
+
+
+def painted_background(camera: Camera, spec: MotionSpec) -> tuple[str, float] | None:
+    """Find a background that no element names: every one of a few pictures of the film is opaque."""
+    camera.clear_background()
+    last = spec.frames - 1
+    frames = sorted({round(last * number / (CLEAR_CHECK_MOMENTS - 1)) for number in range(CLEAR_CHECK_MOMENTS)})
+    if all(is_opaque(camera.shoot(frame / spec.fps)) for frame in frames):
+        return PAINTED, 0.0
     return None

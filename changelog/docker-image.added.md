@@ -1,0 +1,1 @@
+A `Dockerfile` builds an image with Python 3.14, FFmpeg, Chromium and the kit in fixed versions, which renders films as a normal user, and `reels doctor` prints the versions of Python, FFmpeg and the packages.

@@ -204,9 +204,9 @@ When the first and last sample of a frame are identical, nothing moves and the s
 
 ### Automatic quality
 
-`reels render <project> --quality auto` chooses the CRF for this film instead of taking a fixed number. It first renders short samples without loss, a tenth of the film and at least one second, encodes them with several CRF values and compares each with its original by XPSNR. It then renders the whole film with the standard motion blur and the highest tried CRF that keeps the weakest sample at 40 dB or more. The values are 12 to 28, a higher one gives a smaller file.
+`reels render <project> --quality auto` chooses the CRF for this film instead of taking a fixed number. It first renders short samples without loss, a tenth of the film and at least one second, with one shutter sample per frame, so an animated film has no motion blur in them. It encodes them with several CRF values and compares each with its original by XPSNR. It then renders the whole film with the standard motion blur and the highest tried CRF that keeps the weakest sample at 40 dB or more. The values are 12 to 28, a higher one gives a smaller file.
 
-The command prints the chosen CRF, the measured value, the weakest frame of the samples with its time, and the extra time. Only the samples are measured, so a hard moment between them can be weaker. Heavy grain can stay below 40 dB even at CRF 12, because the bitrate limit of the size holds the file back; a warning says so. The extra time is often below half of the render time of an animated film, but a short text film renders so fast that the choice can take longer than the render.
+The command prints the chosen CRF, the measured value, the weakest frame of the samples with its time, and the extra time. Only the samples are measured, so a hard moment between them can be weaker. Heavy grain can stay below 40 dB even at CRF 12, because the bitrate limit of the size holds the file back; a warning says so. The extra time depends on the film: a very short film renders so fast that the choice can take more than half of the render time.
 
 An ffmpeg without the `xpsnr` filter renders with `standard` quality and says so. `--quality auto` works only for the whole film in `reels render`, not in `reel.json`.
 
@@ -373,6 +373,10 @@ browser capture, so compare it only roughly.
 | `h264` | 1.7 MB | 91 s | 1 |
 | `hevc` | 1.5 MB | 76 s | 0.999 |
 | `av1` | 1.0 MB | 159 s | 0.999 |
+
+Playback of one rendered film, checked by a script on Windows on 2026-12-29: Microsoft Edge 159 played all three
+formats. The headless Chromium 161 of Playwright played H.264 and AV1, but not HEVC. Phones, Safari, Firefox and Google
+Chrome were not checked, so open an HEVC or AV1 film where your viewers will watch it before you rely on it.
 
 `reels check` and `reels render` warn when a chosen platform does not list the format. What the official pages listed
 on 2026-12-28:

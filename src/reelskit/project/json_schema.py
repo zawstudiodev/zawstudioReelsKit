@@ -17,11 +17,9 @@ from reelskit.motion.timeline import TimelineFile
 from reelskit.project.captions import CaptionFile, Speaker
 from reelskit.project.config import ReelConfig
 from reelskit.project.field_rules import FIELDS, OBJECTS, Schema
-from reelskit.schema import SCHEMA_FIELD
+from reelskit.schema import SCHEMA_FIELD, schema_address
 
 DIALECT = "http://json-schema.org/draft-07/schema#"
-VERSION = 1
-ADDRESS = f"https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v{VERSION}/"
 DOCS = "https://github.com/zawstudiodev/zawstudioReelsKit/blob/master/docs/architecture/02-pipeline.md"
 FILES: dict[str, type] = {
     "reel.json": ReelConfig,
@@ -32,16 +30,6 @@ FILES: dict[str, type] = {
 }
 _TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
 _REPLACES_THE_TYPE = {"anyOf", "enum", "type"}
-
-
-def schema_name(file: str) -> str:
-    """Return the file name of a schema. It differs from the data file, so saving it never replaces a film."""
-    return f"{file.removesuffix('.json')}.schema.json"
-
-
-def address(file: str) -> str:
-    """Return the name of a schema for ``$id``. It is also its place on the project page, once that is published."""
-    return ADDRESS + schema_name(file)
 
 
 def _type(kind: Any, shared: dict[str, Schema]) -> Schema:
@@ -121,7 +109,7 @@ def build_schema(file: str) -> Schema:
     }
     return {
         "$schema": DIALECT,
-        "$id": address(file),
+        "$id": schema_address(file),
         "title": f"{file} of ZAWStudio Reels Kit",
         "description": f"Every field is explained in {DOCS}",
         **content,

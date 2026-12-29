@@ -51,6 +51,16 @@ def _minutes(value: str) -> float:
     return minutes
 
 
+def _port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError:
+        port = -1
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(f"must be a port from 0 to 65535, not '{value}'")
+    return port
+
+
 def _share(args: argparse.Namespace) -> int:
     if not args.lan:
         raise ValueError("this opens your computer to the network, so add --lan to say that you want it")
@@ -87,5 +97,5 @@ def register(commands: Commands) -> None:
     local.add_argument("--lan", action="store_true", help="needed: serve the film to your home network")
     local.add_argument("--minutes", type=_minutes, default=SHARE_MINUTES, help="stop after this time (default: 15)")
     local.add_argument("--address", help="address of this computer in the home network, when there are several")
-    local.add_argument("--port", type=int, default=0, help="port (default: a free one)")
+    local.add_argument("--port", type=_port, default=0, help="port (default: a free one)")
     local.set_defaults(handler=_share)

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import importlib.metadata
 import importlib.util
 import json
+import platform
 import re
 import shutil
 import subprocess
@@ -80,7 +82,8 @@ OPTIONAL_FILTERS = {
 
 def check_python(system: str) -> Finding:
     result = ci.check_python()
-    return Finding("python", result.ok, result.message, PYTHON_FIX[system])
+    message = f"{platform.python_version()} {result.message.partition(' ')[2]}"
+    return Finding("python", result.ok, message, PYTHON_FIX[system])
 
 
 def _listed(kind: str) -> set[str]:
@@ -90,12 +93,20 @@ def _listed(kind: str) -> set[str]:
     return set(re.findall(r"^ \S+ +(\w+) ", result.stdout, re.MULTILINE))
 
 
+def _ffmpeg_version() -> str:
+    command = ["ffmpeg", "-version"]
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    found = re.match(r"ffmpeg version (\S+)", str(result.stdout))
+    return f"version {found[1]} " if found else ""
+
+
 def check_ffmpeg(system: str) -> Finding:
     if absent := [program for program in BINARIES if shutil.which(program) is None]:
         return Finding("ffmpeg", False, f"{' and '.join(absent)} not found in PATH", FFMPEG_FIX[system])
     available = _listed("filters") | _listed("encoders")
     missing = [name for name in (*FILTERS, *ENCODERS) if name not in available]
     message = f"this build has no {', '.join(missing)}" if missing else "found, with every needed filter and encoder"
+    message = _ffmpeg_version() + message
     return Finding("ffmpeg", not missing, message, FFMPEG_FIX[system])
 
 
@@ -142,9 +153,16 @@ def check_work_folder(root: Path) -> Finding:
         return Finding("work folder", False, f"cannot write to {folder}: {error.strerror}", advice)
 
 
+def _versioned(package: str) -> str:
+    try:
+        return f"{package} {importlib.metadata.version(package)}"
+    except importlib.metadata.PackageNotFoundError:
+        return package
+
+
 def check_packages() -> Finding:
     missing = [name for name in PACKAGES if importlib.util.find_spec(name) is None]
-    message = f"missing {', '.join(missing)}" if missing else "numpy, scipy and playwright are installed"
+    message = f"missing {', '.join(missing)}" if missing else f"installed: {', '.join(map(_versioned, PACKAGES))}"
     return Finding("packages", not missing, message, packages_fix())
 
 

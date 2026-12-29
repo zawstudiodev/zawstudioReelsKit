@@ -375,7 +375,7 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 
 The files `reel.json`, `motion.json`, `film.json`, `captions.json` and `timeline.json` have a [JSON Schema](https://json-schema.org/). With it an editor completes the names of the fields and their allowed values, explains each field and marks a wrong value while you type.
 
-Set it up once in the folder that you open in VS Code. It then works for all projects in this folder, old and new, without an extension and without the internet. First save the schemas:
+Set it up once in the folder that you open in VS Code. It then works without an extension and without the internet for all projects in this folder whose files name no schema. First save the schemas:
 
 ```bash
 reels schema --out schemas
@@ -396,7 +396,8 @@ Then connect them in `.vscode/settings.json`:
 ```
 
 Save the schemas again after an update of reels, because a new version can know more fields.
-A data file can also name its schema itself in the field `$schema`, for example with the relative path `../../../../schemas/film.schema.json`. The kit ignores this field.
+A data file can also name its schema itself in the field `$schema`. The kit ignores this field.
+`reels init` puts the address on the project page there, such as `https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v1/motion.schema.json`, so an editor with the internet needs no setup after the project page is published. An editor reads this field before the settings above. To work without the internet, replace the address with a relative path, such as `../../../../schemas/motion.schema.json`, or remove the line.
 
 The schemas use draft 7, the newest one with full [support in VS Code](https://code.visualstudio.com/docs/languages/json) (checked on 2026-12-25).
 
@@ -404,7 +405,7 @@ An editor checks one field at a time. Run `reels check` for the rest: rules betw
 What the schema marks as wrong, the kit refuses too. A test compares both.
 
 The schema is built from the Python classes of the files. A new field appears in it at once, and its description and limits belong in `src/reelskit/project/field_rules.py`.
-The workflow `pages.yml` can publish the schemas on the project page. The number in their address changes only when a file that was correct before would become wrong.
+The workflow `pages.yml` publishes the schemas on the project page when it is started by hand. The number in their address changes only when a file that was correct before would become wrong.
 
 ## A brief from six questions
 
@@ -570,7 +571,7 @@ Titles, captions and lower thirds of an animated film (`motion.json`) can be sav
 
 The alpha is **straight, not premultiplied**, in all three. When your editor asks how to read it, choose straight or unmatted. Motion blur is averaged premultiplied and then turned back, so edges in motion do not get dark borders.
 
-The page must leave the background clear: remove `background` from `html`, `body` and every element that fills the whole frame. The render looks at the page every quarter of a second and stops with the name of the first such element with a solid color or a solid gradient. It does not find a background that a canvas, a picture or a pseudo-element paints, so look at the result over a bright and a dark picture.
+The page must leave the background clear: remove `background` from `html`, `body` and every element that fills the whole frame. The render looks at the page every quarter of a second and stops with the name of the first such element with a solid color or a solid gradient. It also takes five pictures of the film and stops when all of them are fully opaque, which finds a background that a canvas, a picture or a pseudo-element paints. A background that covers only a part of the film passes, so look at the result over a bright and a dark picture.
 
 `--size`, `--fps`, `--quality`, `--from` and `--to` work as in other renders, and `--quality` changes only the motion blur. The checks of a finished film, `--stems`, `--max-size`, `--keep`, `--codec` and `--quality auto` are for MP4 files and are refused. A text film (`film.json`) always has a background.
 
@@ -929,7 +930,7 @@ A very long paragraph can be too tall for the frame, then `reels check` says so 
 
 ## Unsafe code in a film page
 
-Workers draw the frames of an animated film in any order, so a picture may depend only on the time of the film. `reels lint <folder>` reads the HTML, CSS and JavaScript files in the folder of the page and prints every unsafe line with what to use instead. `reels check` prints the same lines as `[WARN]`.
+Workers draw the frames of an animated film in any order, so a picture may depend only on the time of the film. `reels lint <folder>` reads the HTML, CSS, JavaScript and SVG files in the folder of the page, and the files of the project that they load from elsewhere, and prints every unsafe line with what to use instead. `reels check` prints the same lines as `[WARN]`.
 
 | It finds | Use instead |
 |---|---|
@@ -939,9 +940,11 @@ Workers draw the frames of an animated film in any order, so a picture may depen
 | a CSS `transition` with a duration | a CSS animation or `tween()` |
 | `.play()`, `autoplay` | `clip()` and `cue()` |
 | a GIF | a still picture or a video clip |
+| an SVG animation such as `<animate>` | an attribute set from the time that `update(t)` gets |
+| `loading="lazy"` | a picture that loads with the page |
 | a picture, font or script from the internet | a file in the project |
 
-To accept one line, write `reels-allow` in a comment on it or on the line above, for example `// reels-allow: only for the preview in a browser`. The check reads text and does not run the page: it can miss code that hides these names, and it does not read files outside the folder of the page.
+To accept one line, write `reels-allow` in a comment on it or on the line above, for example `// reels-allow: only for the preview in a browser`. The check reads text and does not run the page: it can miss code that hides these names, or a file whose path a script puts together.
 
 A render also freezes what it can: `Math.random()` starts from the same seed on every page, and `Date` shows 1 January 2026, 12:00 UTC. This makes values that a page draws once while it loads the same in every run. It does not help `Math.random()` inside `update(t)`, whose numbers depend on the order of the frames.
 
@@ -1152,7 +1155,7 @@ The pictures lie over the boxes and the logo and under the texts, in the order o
 | `pop` | grows from a smaller size, a little past its size, and settles | shrinks while it fades out |
 | `none` | there at once | stays until the end (default of `exit`) |
 
-`enter_s` and `exit_s` set the seconds, up to 10. Without them `fade`, `slide-up` and `pop` take `fade_s`, on the way out `fade_out_s` if it is set, and `typewriter` and `words` follow the length of the text. A plate fades with its text and keeps the size of the whole line. `reels check` warns when a text with an animation is complete on screen for less than 1 s.
+`enter_s` and `exit_s` set the seconds, up to 10. Without them `fade`, `slide-up` and `pop` take `fade_s`, on the way out `fade_out_s` if it is set, and `typewriter` and `words` follow the length of the text. A plate fades with its text and keeps the size of the whole line. `reels check` warns when a text with an animation, or with its own `fade_s` or `fade_out_s`, is complete on screen for less than 1 s. A Hebrew or Arabic line is typed from its right edge.
 
 ```json
 {"start": 0, "end": 4, "text": "Three steps\nto a better morning", "y": 800, "enter": "words", "exit": "slide-up"}

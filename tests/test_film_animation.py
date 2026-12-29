@@ -56,6 +56,18 @@ class AnimationTests(unittest.TestCase):
         self.assertIn("it needs 1 s", reading_notes(spec)[0])
         self.assertEqual(reading_notes(film_spec(duration_s=2, scenes=[scene(start=0, end=1)])), [])
 
+    def test_a_right_to_left_line_is_typed_from_its_right_edge(self) -> None:
+        hebrew = scene(start=0, end=4, text="\u05e9\u05dc\u05d5\u05dd", enter="typewriter")
+        self.assertIn("-text_w:", build_filter_graph(film_spec(duration_s=4, scenes=[hebrew])))
+        self.assertTrue(animation.typed_from_right('"\u0645\u0631" 3'))
+        self.assertFalse(animation.typed_from_right("3 ... "))
+
+    def test_an_own_fade_time_that_leaves_too_little_time_is_named(self) -> None:
+        for values in ({"fade_s": 0.8}, {"fade_out_s": 0.5}):
+            with self.subTest(values=values):
+                spec = film_spec(duration_s=1.2, scenes=[scene(start=0, end=1.2, **values)])
+                self.assertIn("it needs 1 s", reading_notes(spec)[0])
+
     def test_wrong_values_are_refused(self) -> None:
         for values in ({"enter": "spin"}, {"exit": "spin"}, {"enter_s": 0}, {"exit_s": 11}):
             with self.subTest(values=values), self.assertRaises(ValueError):

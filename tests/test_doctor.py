@@ -97,6 +97,16 @@ class SpeechTests(unittest.TestCase):
 
 
 class EnvironmentTests(unittest.TestCase):
+    def test_versions_of_python_ffmpeg_and_the_packages_are_printed(self) -> None:
+        answer = mock.Mock(stdout="ffmpeg version 7.1.2-0+deb13u1 Copyright\n")
+        listed = mock.patch("reelskit.doctor._listed", return_value={*doctor.FILTERS, *doctor.ENCODERS})
+        with mock.patch("subprocess.run", return_value=answer), mock.patch("shutil.which"), listed:
+            self.assertTrue(doctor.check_ffmpeg("linux").message.startswith("version 7.1.2-0+deb13u1 found"))
+        found = mock.patch("reelskit.doctor.importlib.util.find_spec")
+        with found, mock.patch("reelskit.doctor.importlib.metadata.version", return_value="9.9"):
+            self.assertIn("numpy 9.9, scipy 9.9, playwright 9.9", doctor.check_packages().message)
+        self.assertRegex(doctor.check_python("linux").message, r"^3\.\d+\.\d+\S* \(requires 3\.\d+\+\)$")
+
     def test_missing_packages_are_named_and_block_the_browser_check(self) -> None:
         with mock.patch("reelskit.doctor.importlib.util.find_spec", return_value=None):
             self.assertIn("numpy, scipy, playwright", doctor.check_packages().message)

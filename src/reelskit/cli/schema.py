@@ -6,7 +6,8 @@ from pathlib import Path
 
 from reelskit.cli import console
 from reelskit.cli.arguments import Commands
-from reelskit.project.json_schema import FILES, build_schema, schema_name
+from reelskit.project.json_schema import FILES, build_schema
+from reelskit.schema import schema_name
 
 
 def _save(files: list[str], folder: Path) -> None:

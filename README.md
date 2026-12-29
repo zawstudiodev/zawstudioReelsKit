@@ -109,6 +109,15 @@ reels render work/projects/summer-in-gdansk
 
 Then fill in `brief.md`, change the animation in `film/` and run `reels check work/projects/summer-in-gdansk` before the next render.
 
+### Docker
+
+The `Dockerfile` puts FFmpeg, Chromium and the kit in fixed versions into one image, so you install nothing else. See [Docker image](docs/architecture/15-docker.md).
+
+```bash
+docker build -t zawstudio-reels .
+docker run --rm --shm-size=1g -v "$PWD/work:/reels/work" zawstudio-reels reels render examples/animated-film
+```
+
 ## Examples
 
 Finished films show how scenes, sound and settings work together: a text film, an animated film with its own music and a logo that draws itself. Each renders with one command and is free to reuse. See [examples](examples/README.md).

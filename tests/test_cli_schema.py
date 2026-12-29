@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from reelskit.cli.app import main
-from reelskit.project.json_schema import FILES, build_schema, schema_name
+from reelskit.project.json_schema import FILES, build_schema
+from reelskit.schema import schema_address, schema_name
 from support import ROOT, touch
 
 PROJECT = Path("work", "projects", "my-film")
@@ -58,14 +59,14 @@ class SchemaCommandTests(unittest.TestCase):
         self.assertIn(f"saved the schema of captions.json: {Path('new', 'schemas', 'captions.schema.json')}", text)
         self.assertEqual([path.name for path in Path("new", "schemas").iterdir()], ["captions.schema.json"])
 
-    def test_a_new_project_names_no_schema_but_can_name_one(self) -> None:
+    def test_a_new_project_names_its_published_schemas_and_can_name_others(self) -> None:
         self.run_reels("init", "my-film")
         self.run_reels("check", str(PROJECT))
         for file in ("reel.json", "motion.json"):
             path = PROJECT / "data" / file
             document = json.loads(path.read_bytes())
-            self.assertNotIn("$schema", document)
-            named = {"$schema": f"../../../../schemas/{schema_name(file)}"} | document
+            self.assertEqual(document["$schema"], schema_address(file))
+            named = document | {"$schema": f"../../../../schemas/{schema_name(file)}"}
             path.write_text(json.dumps(named), encoding="utf-8")
         self.run_reels("check", str(PROJECT))
 

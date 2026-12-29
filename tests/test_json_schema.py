@@ -18,9 +18,9 @@ from reelskit.film.validation import validate_film
 from reelskit.motion.timeline import load_sequence
 from reelskit.project import theme
 from reelskit.project.config import check_project, default_config, margin_problems, validate_config
-from reelskit.project.json_schema import DOCS, FILES, address, build_schema
+from reelskit.project.json_schema import DOCS, FILES, build_schema
 from reelskit.project.used_assets import used_assets
-from reelskit.schema import SpecError
+from reelskit.schema import SpecError, schema_address
 from support import ROOT, touch
 
 TYPES: dict[str, Any] = {
@@ -320,11 +320,11 @@ class AgreementTests(unittest.TestCase):
         touch(self.root / "reel" / "data" / "reel.json", json.dumps(REEL).encode())
         for file, document in DOCUMENTS:
             with self.subTest(file):
-                known = {"$schema": address(file)} | document
+                known = {"$schema": schema_address(file)} | document
                 self.assertEqual(self._problems(file, known), [])
                 self.assertTrue(Validator(build_schema(file)).accepts(known))
                 (self.root / "reel" / "data" / "motion.json").unlink(missing_ok=True)
-        deeper = FILM | {"scenes": [SCENE | {"$schema": address("film.json")}]}
+        deeper = FILM | {"scenes": [SCENE | {"$schema": schema_address("film.json")}]}
         self.assertEqual(self._problems("film.json", deeper), ["film.json: scenes item 1: unknown fields: $schema"])
         self.assertFalse(Validator(build_schema("film.json")).accepts(deeper))
 
@@ -366,7 +366,11 @@ class ContentTests(unittest.TestCase):
         published = re.search(r"schema --out (site/\S+)", workflow)
         assert published is not None
         for file in FILES:
-            folder = address(file).removeprefix("https://zawstudiodev.github.io/zawstudioReelsKit/").rpartition("/")[0]
+            folder = (
+                schema_address(file)
+                .removeprefix("https://zawstudiodev.github.io/zawstudioReelsKit/")
+                .rpartition("/")[0]
+            )
             self.assertEqual(published[1], f"site/{folder}")
             self.assertRegex(folder, r"/v\d+$")
 

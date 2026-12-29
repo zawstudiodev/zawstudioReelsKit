@@ -16,7 +16,7 @@ from reelskit.project import theme
 from reelskit.project.captions import Caption, reading_speed
 from reelskit.project.config import default_config
 from reelskit.project.design_tokens import FONT
-from reelskit.project.scaffold import new_project, write_brief, write_json
+from reelskit.project.scaffold import new_project, write_brief, write_data
 from reelskit.project.workspace import ASSETS
 from reelskit.standards import (
     LAYOUT_SIZE,
@@ -146,8 +146,8 @@ def from_script(
     found = _read(script)
     written = film(found, root, platform)
     target = new_project(projects_root, slug)
-    write_json(target / "data" / "film.json", written)
+    write_data(target / "data" / "film.json", written)
     config = default_config(slug, content, platform) | {"duration_s": written["duration_s"]}
-    write_json(target / "data" / "reel.json", config)
+    write_data(target / "data" / "reel.json", config)
     write_brief(target, slug)
     return target

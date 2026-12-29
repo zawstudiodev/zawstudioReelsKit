@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import accumulate
@@ -56,13 +57,20 @@ def exit_length(block: Scene) -> float:
 
 def reading_note(block: Scene) -> str | None:
     """Say that an animated text is complete for too short a time. Fine print is not read."""
-    if block.fine_print or (block.enter == "fade" and block.exit == "none"):
+    plain = block.enter == "fade" and block.exit == "none" and block.fade_s == DEFAULT_FADE_S and not block.fade_out_s
+    if block.fine_print or plain or not any(line.strip() for line in block.lines):
         return None
     whole = block.end - block.start - enter_length(block) - exit_length(block)
     if whole >= MIN_READING_S - 1e-6:
         return None
     advice = "lengthen the scene, or set a shorter enter_s or exit_s"
     return f"the whole text is on screen for {max(whole, 0):.1f} s, it needs {MIN_READING_S:g} s, {advice}"
+
+
+def typed_from_right(line: str) -> bool:
+    """Tell if a line is written from right to left, so that typing has to keep its right edge in place."""
+    strong = (kind for kind in map(unicodedata.bidirectional, line) if kind in ("L", "R", "AL"))
+    return next(strong, "L") != "L"
 
 
 def is_typed(block: Scene) -> bool:

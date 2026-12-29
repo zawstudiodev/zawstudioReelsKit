@@ -18,5 +18,6 @@ One file per topic. Each one says what the part is, how it works in the code and
 | [12-python-environment.md](12-python-environment.md) | Python 3.14 and tooling | `pyproject.toml` |
 | [13-render-settings.md](13-render-settings.md) | fps, size and quality recommendations | `delivery/` |
 | [14-film-helpers.md](14-film-helpers.md) | devices, blocks, effects, charts, photos, templates | `motion/runtime/`, `blocks/`, `templates/` |
+| [15-docker.md](15-docker.md) | the Docker image, its versions and fonts | `Dockerfile`, `docker/` |
 
 Other documents: [research](../research.md), [skills](../skills.md), [roadmap](../roadmap.md).
