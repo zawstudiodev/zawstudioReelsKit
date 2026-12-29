@@ -1,1 +1,0 @@
-reels route and the new route() block of animated films draw a GPX or GeoJSON route with a moving marker and an optional outline as SVG, without a network, with a map credit that is always shown inside the safe area.
