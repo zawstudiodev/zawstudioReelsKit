@@ -1,6 +1,7 @@
-import { along, createFilm, cue, draw, ease, el, morph, svgFile, tween } from 'motion';
+import { along, captions, createFilm, cue, draw, ease, el, morph, svgFile, tween } from 'motion';
 
 const stage = document.getElementById('stage');
+const load = (file) => fetch(`../data/${file}`).then((response) => response.json());
 
 function logo() {
   const root = el(stage, 'section.scene');
@@ -23,4 +24,5 @@ function logo() {
   return { root, from: 0, to: 5, update };
 }
 
-createFilm({ duration: 5, scenes: [logo()] });
+const showCaptions = captions(stage, (await load('captions.json')).captions);
+createFilm({ duration: 5, scenes: [logo()], always: showCaptions });

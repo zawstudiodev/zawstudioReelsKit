@@ -19,6 +19,7 @@ from reelskit.film.enlargement import enlargement_notes
 from reelskit.film.providers import get_provider
 from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, reading_notes, validate_film
+from reelskit.motion import lint
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
 from reelskit.project import caption_marks, captions, cut_list, params, readability, sound_captions, speakers, theme
@@ -244,11 +245,18 @@ def _silent_notes(project_dir: Path, spec: film.FilmSpec | None, texts: Path) ->
         shown, sounds = spec.captions is not None, sound_captions.has_sound(spec)
     else:
         data = settings.read_json(engine) if engine.is_file() else {}
-        shown, sounds = texts.is_file(), bool(data.get("score"))
+        shown, sounds = texts.is_file(), bool(data.get("score")) or _page_asks_for_sounds(data.get("page"))
     if shown or not sounds:
         return []
     advice = "add them with `reels captions`, --suggest-sounds lists the sounds"
     return [f"the film has sound but no captions, {advice}"]
+
+
+def _page_asks_for_sounds(page: object) -> bool:
+    """Tell if the files of a film page call ``cue()``, without opening a browser."""
+    if not isinstance(page, str) or not (Path.cwd() / page).is_file():
+        return False
+    return lint.calls_cue((Path.cwd() / page).parent, Path.cwd())
 
 
 def _film_file_notes(project_dir: Path) -> list[str]:

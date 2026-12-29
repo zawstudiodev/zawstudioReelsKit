@@ -7,3 +7,4 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: #14120f; }
 #icon { stroke: #ffc93c; stroke-width: 20; fill: #ffc93c; }
 #path { stroke: #5a554c; stroke-width: 10; }
 #dot { fill: #f3ead7; }
+.caption { position: absolute; left: 130px; top: 1330px; width: 820px; color: #f6efdc; font-size: 48px; line-height: 1.2; text-align: center; }

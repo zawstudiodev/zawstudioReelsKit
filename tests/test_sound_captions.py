@@ -80,6 +80,14 @@ class ProjectTest(unittest.TestCase):
         self.write("captions.json", {"captions": [{"start": 0, "end": 2, "text": "[music]", "kind": "sound"}]})
         self.assertEqual(self.notes(), [])
 
+    def test_check_counts_the_cues_of_the_page_as_sound(self) -> None:
+        page = self.project / "page.html"
+        self.write("motion.json", {"page": str(page), "duration": 3})
+        page.write_text("<script>// cue(1, 'pop')</script>", encoding="utf-8")
+        self.assertEqual(self.notes(), [])
+        page.write_text("<script>cue(1, 'pop');</script>", encoding="utf-8")
+        self.assertEqual(len(self.notes()), 1)
+
     def test_suggestions_change_no_file(self) -> None:
         before = sorted(self.project.rglob("*"))
         output = io.StringIO()
