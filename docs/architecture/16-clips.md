@@ -69,3 +69,22 @@ every time.
 
 The detector finds faces that look into the camera, not other objects, and can miss a face that turns away. Check the
 result, for example with `reels frames`.
+
+## Light copies for previews
+
+A 4K clip is read again for every preview. For a clip whose shorter side has more than 1080 pixels, a draft render, a
+render of a part and the frame sheets of the text engine read a light copy from `work/.cache/proxies`. It is made on
+the first use and named by the SHA-256 of the clip, so a changed clip gets a new one. A render of the whole film in any
+other quality, a single still and a cover always read the clip itself. An HDR or wide-gamut clip gets no copy, and
+animated films do not use them.
+
+`reels proxies` shows the size of the copies and `reels proxies --clear` removes them.
+
+Measured once with a generated 4K, 60 fps, 92 MB H.264 clip in an 8 s film (Windows, other work on the computer):
+
+| Preview | Clip itself | First time, with the copy made | Later |
+|---|---|---|---|
+| draft render | 11.0 s | 14.4 s | 8.4 s |
+| 6 frames | 7.9 s | 5.8 s | 5.4 s |
+
+Much of the rest is drawing and encoding the film, which a light copy does not change.

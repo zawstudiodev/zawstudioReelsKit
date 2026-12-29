@@ -50,6 +50,7 @@ from reelskit.cli import (
     preview_image,
     project,
     prompter,
+    proxies,
     qr,
     quality,
     quiet,
@@ -156,6 +157,7 @@ COMMAND_GROUPS = (
     audiogram,
     match,
     reframe,
+    proxies,
 )
 
 

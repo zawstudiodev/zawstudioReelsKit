@@ -15,7 +15,7 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
-from reelskit.film import animation, background, clips, images, progress_bar, transitions
+from reelskit.film import animation, background, clips, images, progress_bar, proxy, transitions
 from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
@@ -461,8 +461,10 @@ def _work(spec: FilmSpec, frames: range) -> list[float]:
     return list(accumulate((1 + BOX_WORK * share for share in shares), initial=0.0))
 
 
-def _read_parts(spec: FilmSpec, root: Path) -> list[Part]:
-    return clips.steadied(clips.read_parts(spec, root), root, spec.fps)
+def _read_parts(spec: FilmSpec, root: Path, light: bool = False) -> list[Part]:
+    """``light`` is for previews, which read light copies of large clips."""
+    parts = clips.read_parts(spec, root)
+    return clips.steadied(proxy.lightened(parts, root) if light else parts, root, spec.fps)
 
 
 def render(
@@ -475,7 +477,7 @@ def render(
     on_sound: SoundReport | None = None,
 ) -> Path:
     spec = with_captions(spec, root)
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, light=span is not None or quality.name == "draft")
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
         if on_sound is not None:
             on_sound(track)
@@ -505,13 +507,15 @@ def _with_graph_file(command: list[str], folder: Path) -> list[str]:
     return [*before, "-/filter_complex", GRAPH_FILE, *after]
 
 
-def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path, letters: bool = True) -> list[Path]:
+def stills(
+    spec: FilmSpec, root: Path, frames: list[int], folder: Path, letters: bool = True, light: bool = False
+) -> list[Path]:
     """Save chosen frames, sorted and without duplicates, as PNG files of the layout size.
 
     Without ``letters`` the frames show only what lies behind the texts, with their plates and caption boxes.
     """
     spec, folder = with_captions(spec, root), folder.resolve()
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, light)
     command = build_stills_command(spec, frames, folder, parts, theme.load(root).watermark, letters)
     _run(spec, root, command, folder, parts)
     return sorted(folder.glob("*.png"))
