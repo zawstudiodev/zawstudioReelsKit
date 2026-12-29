@@ -8,6 +8,7 @@ description: >-
 # Quality review
 
 Goal: find the flaws before the viewer does. A render without errors is not yet a good film.
+For captions, contrast, flashes and texts for people who cannot hear or see well, use `reel-accessibility-review`.
 
 ## Steps
 
