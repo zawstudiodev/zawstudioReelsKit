@@ -2865,3 +2865,28 @@ A video belongs to a project when its title is the name of the project folder in
 `reels results` shows the views, the average watch time and the shares next to the length of the film, the time of its first text, the number of scenes and the tempo from `data/beats.json`. These facts come from the files of the project as they are now, so they can differ from the published film. A part that the files do not say shows as `-`; an animated film has no scene count or text time. The report never names a cause, and it says when fewer than 10 films have results.
 
 The numbers stay in `work/analytics/results.json`, which git ignores. Nothing is sent anywhere.
+
+## Series
+
+A series lives in `work/series/<name>/`: `series.json` and the folder `shared/`, whose files lie as in a project, under
+`assets/`, `data/` or `film/`.
+
+```json
+{
+  "theme": "Short tips",
+  "opening": "the number on a yellow card",
+  "ending": "the closing card",
+  "name": "{series}-{number:02}",
+  "episodes": [{ "number": 1, "title": "Light", "status": "planned", "planned": "2027-01-10" }]
+}
+```
+
+`theme`, `opening` and `ending` are notes for the author. `reels init --series <name>` takes the first episode without a
+project, or the next number, and copies the shared files. In shared text files `{{series}}`, `{{number}}`, `{{title}}`,
+`{{slug}}` and `{{project}}` (the folder from where reels runs) are filled in. The episode keeps the hashes of what was
+copied, so that `series update` can tell a file that was changed by hand. It lists the differences and writes only with
+`--yes`. An episode with the status `published`, or with a changed file, is written only when `--include` names it.
+
+`series check` compares the loudness of the finished films, the planned length, the hex colors and the font names of the
+film files, and names the episodes that differ from most. It does not look at pictures, so a color of a picture or a font
+set by a script can go unnoticed.

@@ -18,7 +18,7 @@ from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
-from reelskit.project import expiry, language, overview, templates, workspace
+from reelskit.project import expiry, language, overview, series, templates, workspace
 from reelskit.project.brief import QUESTIONS, answer, load_answers
 from reelskit.project.config import check_project, film_length, warnings
 from reelskit.project.duplicate import copy_project
@@ -145,16 +145,23 @@ def _brief_answers(args: argparse.Namespace) -> dict[str, str]:
 def _init(args: argparse.Namespace) -> int:
     given = [f"--{key}" for key in _ANSWER_OPTIONS if getattr(args, key) is not None]
     given += ["--ask"] * args.ask + ["--answers"] * (args.answers is not None)
+    if args.series and (args.from_script or args.from_photos):
+        raise ValueError("--series starts from the sample film or a template, not from a script or pictures")
     if given and (args.from_script or args.from_photos):
         raise ValueError(f"{', '.join(given)} writes the brief of a new sample film, not of a script or pictures")
     if args.from_script:
         return _from_script(args)
     if args.from_photos:
         return _from_photos(args)
-    if not args.slug:
-        raise ValueError("name the new project, for example `reels init my-first-film`")
     root: Path | None = args.projects_root
     home = root or workspace.PROJECTS
+    joined = series.load(series.home_of(home), args.series) if args.series else None
+    if joined:
+        episode = series.next_episode(joined)
+        joined.shared_files()
+        args.slug = args.slug or series.episode_name(joined, episode["number"])
+    if not args.slug:
+        raise ValueError("name the new project, for example `reels init my-first-film`")
     new_folder(home, args.slug)
     if args.template:
         templates.require(args.template)
@@ -164,6 +171,9 @@ def _init(args: argparse.Namespace) -> int:
         target = templates.create(home, args.slug, args.template, args.content, platform_name, answers)
     else:
         target = scaffold(home, args.slug, args.content, platform_name, answers)
+    if joined:
+        files = series.join(joined, episode, target)
+        console.show(f"Episode {episode['number']} of {joined.name}, with {len(files)} shared files")
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
@@ -297,6 +307,7 @@ def register(commands: Commands) -> None:
     template_help = "start from a template of `reels templates`, or from a folder of your own"
     source.add_argument("--template", metavar="TEMPLATE", help=template_help)
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
+    init.add_argument("--series", metavar="NAME", help="next episode of a series of `reels series`")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
     init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)
     init.add_argument("--ask", action="store_true", help="ask six short questions and write the answers to brief.md")

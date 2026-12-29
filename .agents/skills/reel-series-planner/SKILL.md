@@ -32,6 +32,7 @@ Plan first, record once, edit many times. A series is one viewer, a few topics a
 6. **Approval.** Show both tables and ask what to change. **Create no project before the user approves the plan.**
 7. **Projects.** After approval, for each film: `reels init <series>-01 --ask` with the goal, viewer, message and length from
    the plan, then `reel-brief` for what is missing. Save the approved plan in `work/projects/<series>-01/brief.md`.
+   For films that share files, numbers and dates use `reels series new <name>`, then `reels init --series <name>`.
 
 ## Rules
 

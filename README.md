@@ -178,6 +178,7 @@ reels render examples/animated-film
 | `reels notes <project>` | shows the notes that came back |
 | `reels prompter <project>` | shows the script as a teleprompter while you record |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
+| `reels series` | plans films with a shared look and keeps them alike |
 | `reels skills list` | lists the agent skills and where each is installed |
 | `reels skills sync --agent claude-code` | copies the skills for Claude Code (other [agents](docs/architecture/04-agents.md) read them directly); `--detect` finds the installed ones |
 | `reels assets add <file> --license <name>` | adds one shared file with its license |
