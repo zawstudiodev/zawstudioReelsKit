@@ -13,7 +13,16 @@ from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import Shadow, is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
 from reelskit.film.stabilize import strength
-from reelskit.standards import ANIMATIONS, DEFAULT_TRANSITION_S, MAX_ANIMATION_S, MAX_TRANSITION_S
+from reelskit.standards import (
+    AI_LABEL_SIZE,
+    AI_LABEL_Y,
+    ANIMATIONS,
+    DEFAULT_TRANSITION_S,
+    MAX_ANIMATION_S,
+    MAX_TEXT_SIZE,
+    MAX_TRANSITION_S,
+    MIN_TEXT_SIZE,
+)
 
 CLIP_FITS = ("cover", "contain")
 TRANSITIONS = ("fade", "slide", "wipe", "zoom", "push")
@@ -235,6 +244,25 @@ class CaptionPosition:
 
     size: int | None = None
     y: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AiLabel:
+    """Visible "made with AI" label. ``end`` None keeps it until the last frame."""
+
+    text: str
+    y: int = AI_LABEL_Y
+    size: int = AI_LABEL_SIZE
+    start: float = 0
+    end: float | None = None
+
+    def __post_init__(self) -> None:
+        if not self.text.strip():
+            raise ValueError("text cannot be empty")
+        if not MIN_TEXT_SIZE <= self.size <= MAX_TEXT_SIZE:
+            raise ValueError(f"size must be from {MIN_TEXT_SIZE} to {MAX_TEXT_SIZE} px")
+        if self.start < 0 or (self.end is not None and self.end <= self.start):
+            raise ValueError("start must be 0 or more and end must be after start")
 
 
 @dataclass(frozen=True, slots=True)

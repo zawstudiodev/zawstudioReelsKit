@@ -198,6 +198,7 @@ reels render examples/animated-film
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
+| `reels assets note ID --origin ai-generated --tool <name>` | notes how a shared file was made, so that `reels check` reminds you of the AI label |
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
 | `reels fonts add "Inter"` | downloads an open font with its license |
 | `reels fonts check <project>` | finds characters that the font of a film does not have |
@@ -208,6 +209,7 @@ reels render examples/animated-film
 | `reels import figma <link>` | turns a Figma frame, or a frame saved as SVG, into an animated film with layers |
 | `reels spell <project>` | finds spelling and typing mistakes in texts, captions and the post text |
 | `reels qr TEXT --out FILE` | makes a QR code without an online service, or an ending scene with it |
+| `reels sign FILM --cert FILE --key FILE` | adds Content Credentials (C2PA) with your own certificate, needs `c2patool` |
 | `reels phone FILE` | warns when a phone speaker will lose sound: only low tones, or channels that cancel |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
 | `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |

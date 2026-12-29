@@ -870,6 +870,8 @@ A new command needs no code for this, because every message that it prints with 
 | `project.renamed_results` | `films in its results keep the old name, so check and render it again` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |
 | `sound.phone_speaker` | `a phone speaker loses sound of film.mp4 at 0:01.000 to 0:02.000 (up to 24 dB): almost all of it is below 300 Hz, so add higher tones or an effect with them` |
+| `ai.label_needed` | `the film uses AI material (work/assets/photo/face.png). If it looks or sounds real, label it` |
+| `ai.label_missing` | `reel.json says that the AI label is in the film, but film.json has no "ai_label"` |
 | `other` | every message without a code of its own |
 
 ## Progress of a render

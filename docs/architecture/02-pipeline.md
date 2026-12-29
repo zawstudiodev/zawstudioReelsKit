@@ -2938,3 +2938,13 @@ A phone speaker is one small speaker. It plays both channels together and hardly
 - almost all of the sound is low: cutting below 300 Hz loses more than 10 dB.
 
 Quiet seconds (under -50 dB) are not judged. The exit code is 1 when something is lost. `reels render` prints the same warnings after a film, without failing. It is an estimate of a small speaker, not a model of one phone, so listen on a real phone too.
+
+## AI label and Content Credentials
+
+This is help with a chore, not legal advice. The kit does not know what the law or a platform asks of your film, and it cannot see whether a picture looks real. Read the current rules of the place where you publish.
+
+- `reels assets note ID --origin recorded|drawn|ai-generated|ai-edited --tool <name>` notes how a shared file was made. Without an origin, a noted tool, model, prompt or seed counts as AI.
+- `reels check` warns when a film uses such a file and `reel.json` has no decision, and proposes a text for the post (`pl` or `en`, by `language`). Save the decision as `"ai_label"`: `"in-film"`, `"in-post"` or `"not-needed"`. A film without AI material gets no message. Only files with an entry in a manifest are known.
+- A label in a text film: `"ai_label": {"text": "Made with AI", "start": 0, "end": 3, "y": 240}` in `film.json`. Without `end` it stays to the last frame. An animated film shows its own label in its page.
+- `reels sign FILM --cert chain.pem --key key.pem --project <project>` writes `<film>.signed.mp4` with [c2patool](https://github.com/contentauth/c2pa-rs), which you install yourself. You need your own certificate. The certificate and the key stay outside the folder where you run `reels`; only their paths go to a temporary file that is deleted after signing. No time stamp is asked from a server. Check the result with a C2PA tool that did not sign it, for example `c2patool <film>.signed.mp4` on another computer.
+

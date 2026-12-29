@@ -14,7 +14,7 @@ from reelskit.film.font import readable_font
 from reelskit.film.layout import TextBlock, place_problem
 from reelskit.film.progress_bar import Progress
 from reelskit.film.ratios import Change
-from reelskit.film.scene import Box, Captions, Logo, Scene
+from reelskit.film.scene import AiLabel, Box, Captions, Logo, Scene
 from reelskit.project import language, params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
@@ -92,6 +92,7 @@ class FilmSpec(TargetFields):
     logo: str | None = None
     audio: Audio | None = None
     captions: Captions | None = None
+    ai_label: AiLabel | None = None
     progress: Progress | None = None
     voice: Audio | None = None
     music: Audio | None = None
@@ -230,7 +231,10 @@ class FilmSpec(TargetFields):
         )
         progress = self.progress.grown(factor) if self.progress else None
         size = grow(self.size[0]), grow(self.size[1])
-        return replace(self, size=size, scenes=scenes, progress=progress)
+        label = self.ai_label
+        if label:
+            label = replace(label, y=grow(label.y), size=grow(label.size))
+        return replace(self, size=size, scenes=scenes, progress=progress, ai_label=label)
 
     @property
     def fonts(self) -> dict[str, str]:

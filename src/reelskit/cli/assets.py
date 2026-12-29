@@ -6,8 +6,8 @@ from pathlib import Path
 
 from reelskit.cli import asset_report, console, history
 from reelskit.cli.arguments import Commands
+from reelskit.project import ai_label, assets, origin, workspace
 from reelskit.project import asset_report as usage_search
-from reelskit.project import assets, origin, workspace
 
 
 def _folder_list(names: Sequence[str], link: str) -> str:
@@ -49,9 +49,10 @@ def _add(args: argparse.Namespace) -> int:
 
 
 def _note(args: argparse.Namespace) -> int:
-    values = {name: getattr(args, name).strip() for name in origin.FIELDS if getattr(args, name) is not None}
+    fields = ("origin", *origin.FIELDS)
+    values = {name: getattr(args, name).strip() for name in fields if getattr(args, name) is not None}
     if not values:
-        raise ValueError(f"nothing to note, add at least one of --{', --'.join(origin.FIELDS)}")
+        raise ValueError(f"nothing to note, add at least one of --{', --'.join(fields)}")
     record = assets.note_origin(Path.cwd() / workspace.ASSETS, args.id, values)
     console.wrote(workspace.ASSETS / assets.MANIFEST_NAME)
     console.success(f"noted {', '.join(values)} of {record.id}")
@@ -148,6 +149,7 @@ def register(commands: Commands) -> None:
         "created": "date of the making",
         "terms": "terms of the tool that allow the use, a name or a link",
     }
+    note.add_argument("--origin", choices=ai_label.ORIGINS, help="how the file came to be")
     for name in origin.FIELDS:
         note.add_argument(f"--{name}", metavar="TEXT", help=helps[name])
     note.set_defaults(handler=_note)

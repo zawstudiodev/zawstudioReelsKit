@@ -20,6 +20,7 @@ from reelskit.film.providers import PROVIDERS
 from reelskit.film.scene import (
     CLIP_FITS,
     TRANSITIONS,
+    AiLabel,
     Box,
     CaptionPosition,
     Captions,
@@ -33,6 +34,7 @@ from reelskit.film.scene import (
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
+from reelskit.project.ai_label import DECISIONS as AI_LABEL_DECISIONS
 from reelskit.project.captions import KINDS, SIDES, Caption, CaptionFile, Speaker, Word
 from reelskit.project.config import ReelConfig
 from reelskit.project.margins import Element
@@ -123,6 +125,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "content": _about("Kind of film. It decides the recommended frame rate.", _choice(_CONTENT)),
         "codec": _about("Video format of the film. h264 is the one for upload.", enum=list(CODECS), default="h264"),
         "platform": _about("Where the film goes. It decides the covered zones.", enum=list(PLATFORMS), default=None),
+        "ai_label": _about(
+            "Your decision about the AI label of this film: shown in the film, set on the post, or not needed.",
+            enum=[*AI_LABEL_DECISIONS, None],
+            default=None,
+        ),
         "quality": _about(
             "Effort of the render.", _choice({name: item.purpose for name, item in QUALITIES.items()}), default=None
         ),
@@ -197,6 +204,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "logo": _about(f"Picture of the logo, {_RUN_FOLDER}, or a brand logo such as brand.logo."),
         "audio": _about("Your own music or voice. Use voice and music for both together."),
         "captions": _about("Captions shown over the film."),
+        "ai_label": _about('Visible "made with AI" label, such as {"text": "Made with AI", "start": 0, "end": 3}.'),
         "voice": _about("Voice, with music under it."),
         "music": _about("Music under the voice."),
         "duck_db": _about(
@@ -277,6 +285,13 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "color": _about("Color as #RRGGBB or a brand color such as brand.paper.", _COLOR),
         "opacity": _about("1 is solid, 0.5 lets half of the picture through.", exclusiveMinimum=0, maximum=1),
         "padding": _about("Space around the letters in px.", minimum=0, maximum=MAX_PLATE_PADDING_PX),
+    },
+    AiLabel: {
+        "text": _about("Text of the label.", _NOT_EMPTY),
+        "y": _about("Top of the label in px of the layout."),
+        "size": _about("Size of the letters in px.", minimum=MIN_TEXT_SIZE, maximum=MAX_TEXT_SIZE),
+        "start": _about("Second at which the label appears.", minimum=0),
+        "end": _about("Second at which it goes away. Without it the label stays to the end."),
     },
     Progress: {
         "style": _about(

@@ -1289,6 +1289,8 @@ CATALOGUE = (
     ("project.renamed_results", r"^films in its results keep the old name, so check and render it again$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
     ("sound.phone_speaker", r"^a phone speaker loses sound of .+"),
+    ("ai.label_needed", r"^the film uses AI material "),
+    ("ai.label_missing", r"^reel\.json says that the AI label is in the film"),
 )
 
 

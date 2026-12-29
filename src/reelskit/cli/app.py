@@ -62,6 +62,7 @@ from reelskit.cli import (
     sfx,
     share,
     shots,
+    sign,
     spell,
     split,
     status,
@@ -144,6 +145,7 @@ COMMAND_GROUPS = (
     stock,
     schedule,
     phone,
+    sign,
 )
 
 
