@@ -2,8 +2,8 @@ import contextlib
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli.app import main
 from reelskit.project.cut_list import Cut, load, path_of, read_list, save

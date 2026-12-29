@@ -24,11 +24,14 @@ class Engine:
     def available(self) -> bool:
         return True
 
-    def render(self, *args: Any) -> None: ...
+    def render(self, *args: Any) -> None:
+        pass
 
-    def still(self, *args: Any) -> None: ...
+    def still(self, *args: Any) -> None:
+        pass
 
-    def stills(self, *args: Any) -> None: ...
+    def stills(self, *args: Any) -> None:
+        pass
 
 
 class Old:
@@ -45,6 +48,9 @@ class Raising:
     def check(self, project: Path) -> list[str]:
         raise KeyError("boom")
 
+
+# The entry points in these tests name the objects in strings.
+__all__ = ["engine", "old", "raising", "replacing"]
 
 engine, old, replacing, raising = Engine(), Old(), Replacing(), Raising()
 

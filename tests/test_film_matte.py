@@ -1,8 +1,8 @@
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli.matte import note_matte
 from reelskit.film.matte import key_matte, matte_file, rembg_masker, usable_model

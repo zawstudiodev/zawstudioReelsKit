@@ -31,13 +31,14 @@ class RenderProvider(Protocol):
         quality: Quality,
         span: Span | None = None,
         on_sound: SoundReport | None = None,
-    ) -> Path: ...
+    ) -> Path:
+        """Render the film to a file."""
 
-    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path: ...
+    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
+        """Save one frame."""
 
-    def stills(
-        self, spec: FilmSpec, root: Path, frames: list[int], folder: Path, light: bool = False
-    ) -> list[Path]: ...
+    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path, light: bool = False) -> list[Path]:
+        """Save several frames."""
 
 
 class FfmpegProvider:

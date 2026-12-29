@@ -5,10 +5,10 @@ import json
 import tempfile
 import threading
 import unittest
+import unittest.mock as mock
 import urllib.error
 import urllib.request
 from pathlib import Path
-from unittest import mock
 
 from reelskit.preview.server import PreviewServer
 from support import touch

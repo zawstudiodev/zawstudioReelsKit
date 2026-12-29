@@ -67,7 +67,7 @@ class _PageHandler(FileHandler):
     def parse_request(self) -> bool:
         if not super().parse_request():
             return False
-        own = f"127.0.0.1:{cast('LoopbackServer', self.server).server_port}"
+        own = f"127.0.0.1:{cast(LoopbackServer, self.server).server_port}"
         if self.headers.get("Host") != own or self.headers.get("Origin") not in (None, f"http://{own}"):
             self.send_error(HTTPStatus.FORBIDDEN, "another origin")
             return False

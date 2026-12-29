@@ -23,13 +23,15 @@ GROUPS = (PROVIDER_GROUP, CHECK_GROUP, COMMAND_GROUP)
 class Check(Protocol):
     api_version: int
 
-    def check(self, project: Path) -> list[str]: ...
+    def check(self, project: Path) -> list[str]:
+        """Return the warnings for the project."""
 
 
 class Command(Protocol):
     api_version: int
 
-    def register(self, commands: Any) -> None: ...
+    def register(self, commands: Any) -> None:
+        """Add the commands of the plugin."""
 
 
 @dataclass(frozen=True, slots=True)

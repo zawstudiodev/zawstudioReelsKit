@@ -21,7 +21,8 @@ class Speech(NamedTuple):
 class Voice(Protocol):
     model: str
 
-    def say(self, text: str) -> Speech: ...
+    def say(self, text: str) -> Speech:
+        """Speak the text."""
 
 
 class Kokoro:

@@ -1,10 +1,10 @@
 import json
 import tempfile
 import unittest
+import unittest.mock as mock
 from collections.abc import Sequence
 from itertools import pairwise
 from pathlib import Path
-from unittest import mock
 
 from reelskit.cli.reframe import use_path
 from reelskit.film.reframe import TwoPeopleError, camera_path, face_detector, subject

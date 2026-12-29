@@ -1,9 +1,9 @@
 import tempfile
 import unittest
+import unittest.mock as mock
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
-from unittest import mock
 
 from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.film import ffmpeg, proxy
