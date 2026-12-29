@@ -364,6 +364,12 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "hold": _about(
             "Seconds at the end of the scene that keep one picture, without the sound of the video.", minimum=0
         ),
+        "boomerang": _about(
+            "Seconds of the video that play forward, backward and again until the scene ends. Needs volume 0.",
+            type="number",
+            minimum=0.2,
+            maximum=3,
+        ),
         "fit": _about(
             "How the video fills the frame.",
             _choice(

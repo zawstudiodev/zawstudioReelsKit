@@ -282,6 +282,21 @@ def _focus(part: Part, size: tuple[int, int], fps: int) -> list[str]:
     return window_filters(path, fps, follow)
 
 
+def _boomerang(clip: Clip, fps: int, number: int) -> list[str]:
+    """Play the first pictures forward and backward. The two turning pictures are shown once."""
+    if clip.boomerang is None:
+        return []
+    frames = round(clip.boomerang * fps)
+    back = f"[bb{number}]trim=start_frame=1:end_frame={frames - 1},reverse,setpts=PTS-STARTPTS[br{number}]"
+    return [
+        f"trim=end_frame={frames}",
+        f"split[bf{number}][bb{number}];{back};[bf{number}][br{number}]concat=n=2:v=1",
+        f"loop=loop=-1:size={2 * frames - 2}",
+        f"settb=1/{fps}",
+        "setpts=N",
+    ]
+
+
 def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> ClipChain:
     return ClipChain(
         frame_rate=_frame_rate(part, fps),
@@ -289,6 +304,7 @@ def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> Clip
         look=look_filters(part.clip.grade, _lut_file(number) if part.clip.lut else None),
         stabilize=transform(_moves_file(number)) if part.plan is not None else (),
         fit=[*_focus(part, size, fps), *_filled(part.clip, size, fps, number)],
+        play=_boomerang(part.clip, fps, number),
     )
 
 
@@ -376,7 +392,8 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
     problems: list[str] = []
     length, left = scene.end - scene.start, max(source.duration - clip.from_s, 0)
     speed = speed_of(clip.speed)
-    needed = speed.source(length - clip.hold)
+    played = length - clip.hold
+    needed = speed.source(played if clip.boomerang is None else min(played, clip.boomerang))
     if round((needed - left) * fps / speed.points[-1][1], 6) > 1:
         uses = "" if speed.is_normal else f" and needs {needed:.2f} s of it"
         advice = "Shorten the scene, lower from_s, set a longer hold or use a longer clip"

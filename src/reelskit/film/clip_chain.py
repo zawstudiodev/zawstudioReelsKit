@@ -45,7 +45,8 @@ class ClipChain:
 
     ``frame_rate`` picks the picture of every film frame by its time stamp, so all later steps get a constant rate, also
     from a phone that records a changing one. ``colors`` gives BT.709, ``look`` corrects and styles them, ``stabilize``
-    moves each picture against the shake, and ``fit`` gives the size in the film.
+    moves each picture against the shake, and ``fit`` gives the size in the film. ``play`` changes
+    the order of the finished pictures.
     """
 
     frame_rate: Filters
@@ -53,6 +54,7 @@ class ClipChain:
     look: Filters = ()
     stabilize: Filters = ()
     fit: Filters = ()
+    play: Filters = ()
 
     def __str__(self) -> str:
         return ",".join(chain.from_iterable(astuple(self)))

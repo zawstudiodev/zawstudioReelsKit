@@ -122,3 +122,16 @@ models, checked 2026-12-29. They do not say which terms the training pictures ha
 | `bria-rmbg` | Bria's own license, [RMBG-2.0](https://huggingface.co/briaai/RMBG-2.0) is non-commercial | refused |
 
 Any other model is refused, because its license is not known.
+
+## Boomerang
+
+`"boomerang": 1.5` plays 1.5 seconds of the video from `from_s` forward, then backward, and again until the scene ends:
+
+```json
+"clip": { "file": "work/assets/video/jump.mp4", "from_s": 4, "boomerang": 1.5 }
+```
+
+The value is from 0.2 to 3 seconds. A constant `speed` changes how fast the video plays, and `boomerang` still counts
+seconds of the film. The clip has no sound, so keep its `volume` at 0. A speed ramp and `focus` do not go with it.
+ffmpeg keeps the pictures of the part in memory, about 400 MB for one second of a 1080x1920 film at 60 fps.
+An animated film does not have this field.

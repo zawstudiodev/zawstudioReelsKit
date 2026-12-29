@@ -22,8 +22,10 @@ from reelskit.standards import (
     ANIMATIONS,
     DEFAULT_TRANSITION_S,
     MAX_ANIMATION_S,
+    MAX_BOOMERANG_S,
     MAX_TEXT_SIZE,
     MAX_TRANSITION_S,
+    MIN_BOOMERANG_S,
     MIN_TEXT_SIZE,
 )
 
@@ -89,7 +91,8 @@ class Clip(Fill):
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
     ``stabilize`` is true, false or a strength, and ``speed`` a number or the points of a ramp. The last ``hold``
-    seconds of the scene keep one picture, without sound.
+    seconds of the scene keep one picture, without sound. ``boomerang`` seconds of the video play forward, backward
+    and again until the scene ends.
     """
 
     file: str
@@ -103,6 +106,7 @@ class Clip(Fill):
     grade: Grade | None = None
     focus: object = None
     reframe: str | None = None
+    boomerang: float | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -126,8 +130,18 @@ class Clip(Fill):
                 raise ValueError(f"focus: only for a clip with the fit cover, not {self.fit}")
             if not isinstance(self.focus, str):
                 points_of(self.focus)
+        if self.boomerang is not None:
+            self._check_boomerang(self.boomerang)
         if self.lut is not None and not self.lut.lower().endswith(LUT_SUFFIX):
             raise ValueError(f"lut must be a {LUT_SUFFIX} file, not {self.lut!r}")
+
+    def _check_boomerang(self, seconds: float) -> None:
+        if not MIN_BOOMERANG_S <= seconds <= MAX_BOOMERANG_S:
+            raise ValueError(f"boomerang must be from {MIN_BOOMERANG_S:g} to {MAX_BOOMERANG_S:g} seconds of the video")
+        if self.volume:
+            raise ValueError("boomerang: a clip that plays backward has no sound, set its volume to 0")
+        if isinstance(self.speed, list) or self.focus is not None:
+            raise ValueError("boomerang: does not go together with a speed ramp or focus")
 
 
 @dataclass(frozen=True, slots=True)
