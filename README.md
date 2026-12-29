@@ -147,6 +147,8 @@ reels render examples/animated-film
 | `reels init <name> --template quote` | starts from a template: `reels templates` lists them |
 | `reels list` | lists your projects with the last render, the last check and the size |
 | `reels status NAME approved` | records that a film is a draft, in review, approved or published |
+| `reels status NAME --publish-on 2027-01-15` | plans the publishing date of a film |
+| `reels calendar` | saves the publishing dates and statuses as `work/calendar.ics` for your calendar app |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |

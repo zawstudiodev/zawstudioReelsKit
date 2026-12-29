@@ -1279,6 +1279,12 @@ CATALOGUE = (
     ("stock.listed", r"^nothing was added, because this Pexels file is listed already: \S+$"),
     ("stock.file_type", r"^Pexels gave a (photo|video) of the unknown file type "),
     ("stock.failed", r"^(Pexels (answered|named|sent|gave no) |could not reach Pexels: ).*$"),
+    ("project.publish_on", r"^the publishing date of .+ is \d{4}-\d{2}-\d{2}$"),
+    ("project.publish_on_saved", r"^saved the publishing date \d{4}-\d{2}-\d{2}: (?P<file>.+status\.json)$"),
+    ("project.publish_on_removed", r"^removed the publishing date of .+$"),
+    ("calendar.saved", r"^saved a calendar with \d+ publishing dates: (?P<file>.+\.[iI][cC][sS])$"),
+    ("calendar.empty", r"^no project has a publishing date, add one with reels status .+$"),
+    ("calendar.skipped", r"^the calendar leaves out .+, .*$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
 )
 

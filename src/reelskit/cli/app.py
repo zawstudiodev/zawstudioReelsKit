@@ -53,6 +53,7 @@ from reelskit.cli import (
     results,
     review,
     route,
+    schedule,
     schema,
     search,
     series,
@@ -140,6 +141,7 @@ COMMAND_GROUPS = (
     plugins,
     setup,
     stock,
+    schedule,
 )
 
 

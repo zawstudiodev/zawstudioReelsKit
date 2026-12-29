@@ -170,7 +170,8 @@ reels check work/projects/my-film --json
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `schema` | `schemas` with `file` and `schema_file`; with the name of a file its `schema`; with `--out` only the saved `files` |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed`, and `owner_status`: `draft`, `review`, `approved`, `published` or null |
-| `status` | `owner_status` |
+| `status` | `owner_status`, `publish_on` |
+| `calendar` | `dates`, each with `name` and `publish_on` |
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read; `config set` gives only the saved `files` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
@@ -859,6 +860,12 @@ A new command needs no code for this, because every message that it prints with 
 | `stock.listed` | `nothing was added, because this Pexels file is listed already: https://www.pexels.com/photo/12/` |
 | `stock.file_type` | `Pexels gave a photo of the unknown file type '.tiff'` |
 | `stock.failed` | `Pexels answered with status 429, the limit of requests is used up, try later` |
+| `project.publish_on` | `the publishing date of my-film is 2027-01-15` |
+| `project.publish_on_saved` | `saved the publishing date 2027-01-15: work/projects/my-film/status.json` |
+| `project.publish_on_removed` | `removed the publishing date of my-film` |
+| `calendar.saved` | `saved a calendar with 2 publishing dates: work/calendar.ics` |
+| `calendar.empty` | `no project has a publishing date, add one with reels status NAME --publish-on YYYY-MM-DD` |
+| `calendar.skipped` | `the calendar leaves out my-film, status.json has a wrong date` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |
 | `other` | every message without a code of its own |
 
