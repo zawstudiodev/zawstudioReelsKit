@@ -1,0 +1,15 @@
+1
+00:00:00,000 --> 00:00:06,000
+HOST: Do you let dough rise in the fridge?
+
+2
+00:00:06,500 --> 00:00:14,000
+GUEST: Yes, but only when I have a whole night. For a quick loaf it does not work.
+
+3
+00:00:15,000 --> 00:00:22,000
+GUEST: As I said before, that one is my favourite.
+
+4
+00:00:24,000 --> 00:00:33,000
+GUEST: Salt goes in after the flour has soaked, because the dough is easier to stretch then.

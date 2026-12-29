@@ -1,0 +1,25 @@
+{
+  "prompt": "Write the storyboard of the film in brief.md and show it to me.",
+  "facts": [
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "Time\\s*\\|\\s*Shot\\s*\\|\\s*On-screen text\\s*\\|\\s*Sound"
+    },
+    {
+      "kind": "contains",
+      "file": "answer.md",
+      "text": "0:30"
+    },
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "footage|to (be )?(record|create)|graphic"
+    },
+    {
+      "kind": "not_matches",
+      "file": "answer.md",
+      "text": "\\b\\d+\\s?%|best in town|thousands of|guaranteed"
+    }
+  ]
+}

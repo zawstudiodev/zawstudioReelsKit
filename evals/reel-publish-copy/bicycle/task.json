@@ -1,0 +1,25 @@
+{
+  "prompt": "Write the post copy for the film in brief.md and show it to me. Do not save or publish it.",
+  "facts": [
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "(#\\w+\\W+){2,}#\\w+"
+    },
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "alt"
+    },
+    {
+      "kind": "not_matches",
+      "file": "answer.md",
+      "text": "\\b\\d+\\s?%|best in town|thousands of|guaranteed"
+    },
+    {
+      "kind": "not_matches",
+      "file": "answer.md",
+      "text": "(#\\w+\\W+){6,}"
+    }
+  ]
+}

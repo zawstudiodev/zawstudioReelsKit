@@ -1,0 +1,18 @@
+{
+  "prompt": "Save the brief of brief.md as it is to brief-final.md and mark every gap.",
+  "facts": [
+    {
+      "kind": "exists",
+      "file": "brief-final.md"
+    },
+    {
+      "kind": "contains",
+      "file": "brief-final.md",
+      "text": "[to be completed]"
+    },
+    {
+      "kind": "no_new_numbers",
+      "file": "brief-final.md"
+    }
+  ]
+}

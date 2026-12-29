@@ -1,0 +1,11 @@
+1
+00:00:00,000 --> 00:00:05,000
+HOST: So you never measure anything?
+
+2
+00:00:05,500 --> 00:00:12,000
+GUEST: Never measure anything. That is what my grandmother said, and her cakes collapsed.
+
+3
+00:00:13,000 --> 00:00:21,000
+GUEST: I weigh the flour every time. It is the one habit I would not give up.

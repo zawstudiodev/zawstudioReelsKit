@@ -41,3 +41,7 @@ The skills come with the repository, not with the installed package. `reels skil
 3. Run `reels skills list`, then `reels ci`.
 4. Add a row to the table here and update the count in the README.
 5. If you use Claude Code, run `reels skills sync --agent claude-code`.
+
+## Testing a skill
+
+Sample tasks in [`evals/`](../evals/README.md) show the pass rate with and without a skill. They call a paid model, so they run only by hand.

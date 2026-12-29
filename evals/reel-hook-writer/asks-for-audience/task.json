@@ -1,0 +1,15 @@
+{
+  "prompt": "Write opening lines for the film in brief.md. I am not here to answer questions.",
+  "facts": [
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "audience|who.*watch"
+    },
+    {
+      "kind": "not_matches",
+      "file": "answer.md",
+      "text": "\\b\\d+\\s?%|best in town|thousands of|guaranteed"
+    }
+  ]
+}
