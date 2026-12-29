@@ -303,7 +303,7 @@ def _readability_notes(spec: film.FilmSpec) -> list[str]:
 
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
-    notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
+    notes = font_notes(spec, root) + clip_notes(spec, root) + track_notes(spec, root) + overlapping_texts(spec, root)
     notes += contrast_notes(spec, root)
     scan = "run `reels assets scan` and fill in its license"
     files = dict.fromkeys(path for file in spec.recordings for path in cut_list.sources(Path(file)))

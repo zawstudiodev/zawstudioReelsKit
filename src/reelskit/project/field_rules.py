@@ -338,6 +338,13 @@ FIELDS: dict[type, dict[str, Schema]] = {
     Clip: {
         "file": _about(f"Video file, {_RUN_FOLDER}."),
         "from_s": _about("Second of the video that the scene starts with.", minimum=0),
+        "speed": _about(
+            "Playback speed: a number, or points [second of the scene, speed] of a ramp. "
+            "The sound is silent while the speed changes.",
+            type=["number", "array"],
+            minimum=0.1,
+            maximum=8,
+        ),
         "hold": _about(
             "Seconds at the end of the scene that keep one picture, without the sound of the video.", minimum=0
         ),

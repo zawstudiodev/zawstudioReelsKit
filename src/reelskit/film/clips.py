@@ -16,6 +16,7 @@ from reelskit.film.clip_fill import background, blur_size, on_background
 from reelskit.film.scene import Clip, Scene
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, FilmSpec
+from reelskit.film.speed import Speed, speed_of, tempo
 from reelskit.film.stabilize import FILTERS, Plan, Shot, steady, strength, transform, without_filters
 from reelskit.sound.in_place import IN_PLACE
 
@@ -25,8 +26,9 @@ SEEK_MARGIN_S = 1.0
 CLIP = "clip"
 FRAME_SHIFT = 0.2
 MEASURABLE_S = 0.5
+RATE_SLACK = 0.01
 _ENTRIES = (
-    f"stream=codec_type,width,height,{COLOR_ENTRIES},start_time,duration"
+    f"stream=codec_type,width,height,{COLOR_ENTRIES},start_time,duration,avg_frame_rate"
     ":stream_disposition=attached_pic:stream_side_data=rotation:format=start_time,duration"
 )
 
@@ -40,6 +42,7 @@ class Source(VideoColors):
     duration: float
     has_sound: bool = False
     turned: bool = False
+    rate: float = 0
 
     @property
     def upright_size(self) -> tuple[int, int]:
@@ -86,6 +89,11 @@ def _duration(file: Path, picture: dict[str, Any], container: dict[str, Any]) ->
     return float(container["duration"]) if "duration" in container else _last_moment(file) - start
 
 
+def _picture_rate(stream: dict[str, Any]) -> float:
+    above, _, below = str(stream.get("avg_frame_rate", "0/0")).partition("/")
+    return float(above) / float(below) if float(below or 0) else 0
+
+
 def read_source(file: Path) -> Source:
     answer = json.loads(_ask(file, "-show_entries", _ENTRIES, "-of", "json"))
     streams = answer["streams"]
@@ -100,6 +108,7 @@ def read_source(file: Path) -> Source:
         has_sound=any(item["codec_type"] == "audio" for item in streams),
         **stated_colors(picture),
         turned=is_turned(picture),
+        rate=_picture_rate(picture),
     )
 
 
@@ -142,13 +151,26 @@ def inputs(parts: Sequence[Part]) -> list[str]:
     return arguments
 
 
+def invented_frames(speed: Speed, rate: float, fps: int) -> float | None:
+    """Return the frame rate that the video needs for its slowest part, when it has too few frames of its own."""
+    needed = fps / speed.lowest
+    return needed if speed.lowest < 1 and 0 < rate < needed * (1 - RATE_SLACK) else None
+
+
 def _frame_rate(part: Part, fps: int) -> list[str]:
     """Pick the picture of every film frame.
 
     The shift by a fifth of a frame keeps the choice of pictures even where a file rounds its times, as MKV does.
+    A slow motion with too few frames gets frames in between before its times change.
     """
-    shift = FRAME_SHIFT / fps - (part.clip.from_s - _opened_at(part.clip))
-    return [f"setpts=PTS{shift:+.6f}/TB", f"fps={fps}:start_time=0"]
+    lead = part.clip.from_s - _opened_at(part.clip)
+    speed = speed_of(part.clip.speed)
+    if speed.is_normal:
+        return [f"setpts=PTS{FRAME_SHIFT / fps - lead:+.6f}/TB", f"fps={fps}:start_time=0"]
+    needed = invented_frames(speed, part.source.rate, fps)
+    between = [f"minterpolate=fps={needed:.4f}:mi_mode=mci"] if needed else []
+    curve = speed.expression(f"(T-{lead:.6f})", part.moving(fps) / fps)
+    return [*between, f"setpts='({curve}+{FRAME_SHIFT / fps:.6f})/TB'", f"fps={fps}:start_time=0"]
 
 
 def _run(arguments: list[str], folder: Path) -> None:
@@ -244,6 +266,24 @@ def layers(parts: Sequence[Part]) -> list[str]:
     return [f"[clip{index}]overlay=x=(W-w)/2:y={top}:eof_action=pass:format=rgb" for index, top in enumerate(tops)]
 
 
+def _at_speed(speed: Speed, length: float) -> str:
+    """Play each part of constant speed at its own tempo, in its place. The parts where the speed changes are silent."""
+    pieces = speed.pieces(length)
+    chains: list[str] = []
+    for piece in pieces:
+        early, faster = tempo(piece.first) if piece.is_constant else (0, ["volume=0"])
+        filters = [f"atrim=start={piece.start:.6f}:end={piece.start + piece.span:.6f}", "asetpts=PTS-STARTPTS", *faster]
+        filters += [f"adelay={early}S:all=1"] if early else []
+        filters += [f"apad=whole_dur={piece.length:.6f}", f"atrim=end={piece.length:.6f}"]
+        chains.append(",".join(filters))
+    if len(chains) == 1:
+        return chains[0]
+    split = "".join(f"[in{number}]" for number in range(len(chains)))
+    parts = [f"[in{number}]{chain}[out{number}]" for number, chain in enumerate(chains)]
+    joined = "".join(f"[out{number}]" for number in range(len(chains)))
+    return ";".join([f"asplit={len(chains)}{split}", *parts, f"{joined}concat=n={len(chains)}:v=0:a=1"])
+
+
 def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
     """Cut the sound of a clip, bring it to the target and move it to the start of its scene.
 
@@ -251,8 +291,11 @@ def _sound_track(part: Part, fps: int, lufs: float, out: Path) -> Track:
     """
     length = part.moving(fps) / fps
     whole = max(length, MEASURABLE_S)
-    filters = f"{IN_PLACE},aformat=channel_layouts=stereo,apad=whole_dur={whole:.6f}"
-    cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{length:.6f}", *video_input(part.source.file)]
+    speed = speed_of(part.clip.speed)
+    played = [] if speed.is_normal else [_at_speed(speed, length)]
+    used = length if speed.is_normal else speed.source(length)
+    filters = ",".join([IN_PLACE, "aformat=channel_layouts=stereo", *played, f"apad=whole_dur={whole:.6f}"])
+    cut = ["-ss", f"{part.clip.from_s:.6f}", "-t", f"{used:.6f}", *video_input(part.source.file)]
     save_sound([*cut, "-map", "0:a:0", "-af", filters], out)
     try:
         track = prepare(Audio(out.name, volume=part.clip.volume), out.parent, whole, lufs)
@@ -291,10 +334,14 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
     """Compare a scene with its video. One frame may be missing, because a file rarely ends at a full second."""
     problems: list[str] = []
     length, left = scene.end - scene.start, max(source.duration - clip.from_s, 0)
-    if round((length - clip.hold - left) * fps, 6) > 1:
+    speed = speed_of(clip.speed)
+    needed = speed.source(length - clip.hold)
+    if round((needed - left) * fps / speed.points[-1][1], 6) > 1:
+        uses = "" if speed.is_normal else f" and needs {needed:.2f} s of it"
+        advice = "Shorten the scene, lower from_s, set a longer hold or use a longer clip"
         problems.append(
             f"the clip {clip.file} is shorter than its scene: {left:.2f} s are left after from_s {clip.from_s:g}, "
-            f"the scene lasts {length:g} s. Shorten the scene, lower from_s, set a longer hold or use a longer clip"
+            f"the scene lasts {length:g} s{uses}. {advice}"
         )
     if clip.volume and not source.has_sound:
         problems.append(f"the clip {clip.file} has no sound, set its volume to 0")
@@ -325,9 +372,26 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
     return problems
 
 
-def clip_notes(spec: FilmSpec) -> list[str]:
-    """Say what ``clip_problems`` could not check."""
+def _speed_notes(spec: FilmSpec, root: Path) -> list[str]:
+    notes: list[str] = []
+    for index, scene in enumerate(spec.scenes, start=1):
+        if scene.clip is None or speed_of(scene.clip.speed).lowest >= 1 or not (root / scene.clip.file).is_file():
+            continue
+        try:
+            rate = read_source(root / scene.clip.file).rate
+        except ValueError:
+            continue
+        if invented_frames(speed_of(scene.clip.speed), rate, spec.fps):
+            notes.append(
+                f"scene {index}: the clip {scene.clip.file} has {rate:.4g} fps, so slow motion invents frames. "
+                f"Without them the lowest speed is {rate / spec.fps:.3g}"
+            )
+    return notes
+
+
+def clip_notes(spec: FilmSpec, root: Path | None = None) -> list[str]:
+    """Say what ``clip_problems`` could not check, and which slow motion needs more frames than its video has."""
     missing = _missing_programs() if any(scene.clip for scene in spec.scenes) else []
     if not missing:
-        return []
+        return _speed_notes(spec, root) if root else []
     return [f"{' and '.join(missing)} not found in PATH, so the length, sound and colors of the clips were not checked"]

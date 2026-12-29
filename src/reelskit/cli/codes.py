@@ -528,7 +528,8 @@ CATALOGUE = (
     (
         "clip.too_short",
         (
-            r"(, the scene lasts \S+ s\. Shorten the scene, lower from_s, set a longer hold or use a longer clip"
+            r"(, the scene lasts \S+ s( and needs \S+ s of it)?\. Shorten the scene, lower from_s, "
+            r"set a longer hold or use a longer clip"
             r"|, but the video ends at \S+ s|\. Set duration to \S+ or less, or a smaller from or speed)$"
         ),
     ),
@@ -573,6 +574,10 @@ CATALOGUE = (
         rf"^{_FILE}[\w ]+ not found in PATH, so the length, sound and colors of the clips were not checked$",
     ),
     (
+        "clip.invented_frames",
+        rf"^{_FILE}scene \d+: the clip .+ has \S+ fps, so slow motion invents frames\. Without them .+$",
+    ),
+    (
         "clip.setting",
         (
             rf"^({_FIELD})?(from_s cannot be negative|hold cannot be negative|fit must be .+, not .+"
@@ -580,7 +585,7 @@ CATALOGUE = (
             r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
             r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
             r"|the fill \w+ needs fill_.+"
-            r"|stabilize must be true, false or a number from 0 to 1)$"
+            r"|stabilize must be true, false or a number from 0 to 1|speed must be .+|the times of speed must be .+)$"
         ),
     ),
     ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),

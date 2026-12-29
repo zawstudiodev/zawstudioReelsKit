@@ -467,6 +467,7 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.not_loaded` | `cannot load work/projects/my-film/film/.shop.mp4 of clip(".shop.mp4"): names that start with a dot stay private` |
 | `clip.no_space` | `the pictures of the video clips can take 2.5 GB, but only 1.0 GB are free. Free some space or render a shorter part` |
 | `clip.not_checked` | `film.json: ffprobe not found in PATH, so the length, sound and colors of the clips were not checked` |
+| `clip.invented_frames` | `film.json: scene 1: the clip a.mp4 has 30 fps, so slow motion invents frames. Without them the lowest speed is 1` |
 | `clip.setting` | `film.json: scenes item 1: clip: volume must be from 0 (no sound) to 1 (full)` |
 | `clip.place` | `film.json: scene 1: the y of the clip is 1800, it must be from 0 to 1720 px` |
 | `clip.fill_image` | `cannot read the fill image wall.jpg, save it as PNG` |

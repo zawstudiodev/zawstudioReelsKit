@@ -12,6 +12,7 @@ from reelskit.film.background import Background
 from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import Shadow, is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
+from reelskit.film.speed import speed_of
 from reelskit.film.stabilize import strength
 from reelskit.standards import (
     AI_LABEL_SIZE,
@@ -85,7 +86,8 @@ class Image:
 class Clip(Fill):
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
-    ``stabilize`` is true, false or a strength. The last ``hold`` seconds of the scene keep one picture, without sound.
+    ``stabilize`` is true, false or a strength, and ``speed`` a number or the points of a ramp. The last ``hold``
+    seconds of the scene keep one picture, without sound.
     """
 
     file: str
@@ -94,6 +96,7 @@ class Clip(Fill):
     volume: float = 0
     stabilize: object = False
     hold: float = 0
+    speed: object = 1
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -109,6 +112,7 @@ class Clip(Fill):
                 raise ValueError(f"invalid {name}: {value}")
         self.check_fill(self.fit)
         strength(self.stabilize)
+        speed_of(self.speed)
 
 
 @dataclass(frozen=True, slots=True)
