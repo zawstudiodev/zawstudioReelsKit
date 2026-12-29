@@ -1154,7 +1154,7 @@ The pictures lie over the boxes and the logo and under the texts, in the order o
 | `pop` | grows from a smaller size, a little past its size, and settles | shrinks while it fades out |
 | `none` | there at once | stays until the end (default of `exit`) |
 
-`enter_s` and `exit_s` set the seconds, up to 10. Without them `fade`, `slide-up` and `pop` take `fade_s`, on the way out `fade_out_s` if it is set, and `typewriter` and `words` follow the length of the text. A plate fades with its text and keeps the size of the whole line. `reels check` warns when a text with an animation is complete on screen for less than 1 s.
+`enter_s` and `exit_s` set the seconds, up to 10. Without them `fade`, `slide-up` and `pop` take `fade_s`, on the way out `fade_out_s` if it is set, and `typewriter` and `words` follow the length of the text. A plate fades with its text and keeps the size of the whole line. `reels check` warns when a text with an animation, or with its own `fade_s` or `fade_out_s`, is complete on screen for less than 1 s. A Hebrew or Arabic line is typed from its right edge.
 
 ```json
 {"start": 0, "end": 4, "text": "Three steps\nto a better morning", "y": 800, "enter": "words", "exit": "slide-up"}
