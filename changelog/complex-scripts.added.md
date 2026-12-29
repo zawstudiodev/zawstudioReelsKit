@@ -1,1 +1,0 @@
-`split()` in `motion.js` keeps Arabic, Hebrew, Hindi and other joined or right-to-left text readable: it splits such text into words, sets the direction, mirrors `reveal()` and takes `lang`; right-to-left captions get their direction by themselves.

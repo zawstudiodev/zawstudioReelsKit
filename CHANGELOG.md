@@ -4,6 +4,53 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-29
+
+### Added
+
+- `reels describe` proposes pauses for audio description and writes a second version of a film with your recorded descriptions, without covering speech, and their text for the post.
+- Animated films can move with their own sound: `film.audio(t)` gives the level, bass, middle, high range and hits of each frame, measured before the render and saved as `audio-data.json`.
+- reels bench renders a built-in film with several numbers of browsers, prints frames per second and memory, recommends a number of workers, saves JSON and compares it with an earlier result.
+- reels code prepares lines of a real source file for the new code() block of animated films, which types the code, highlights lines and animates the change between two versions token by token.
+- `split()` in `motion.js` keeps Arabic, Hebrew, Hindi and other joined or right-to-left text readable: it splits such text into words, sets the direction, mirrors `reveal()` and takes `lang`; right-to-left captions get their direction by themselves.
+- `reels skills list` and `reels skills sync --detect` know Cursor, which reads `.agents/skills` directly.
+- A `Dockerfile` builds an image with Python 3.14, FFmpeg, Chromium and the kit in fixed versions, which renders films as a normal user, and `reels doctor` prints the versions of Python, FFmpeg and the packages.
+- `reels import figma` turns a Figma frame, or a frame saved as SVG, into an animated film with one element per layer and imports color and text styles to the theme.
+- `reels render --encoder` encodes H.264 with the graphics card. Whole drafts use it by default when it works, previews stay on the processor, `videotoolbox` is used only when you name it, and `reels doctor` shows the working encoders.
+- `reels init` adds `$schema` with the versioned address on the project page to `reel.json`, `motion.json` and `film.json` of a new project, so an editor can complete and check their fields once the page is published.
+- Animated films have six kinetic type presets for variable fonts: weightWave, stretch, slam, rollingLines, maskUp and wordSwap, and fit() measures their widest state.
+- `reels render --language` and `reels check --language` make and check one film in several languages from `data/texts.<language>.json` and `data/captions.<language>.json`, and `--second-language` shows the texts of two languages at once.
+- reels mcp starts a local MCP server over standard input and output, so an agent without a terminal can list and check projects, read captions, measure loudness and see a review sheet, with paths limited to work/.
+- Animated films can name `chapters` in `motion.json`, and `reels export` and `reels batch` accept `--no-metadata`.
+- `sound.midi.read()` reads a MIDI file as notes, beats and bars with its tempo changes, and `sound.midi.play()` plays it with the instruments of the kit.
+- reels fonts add downloads an open font with its license into the assets folder and reels fonts check finds characters that a film needs and its font does not have.
+- `reels render` sends a signed webhook to the addresses in `work/webhooks.json` when a render finishes or fails and when its checks are done.
+- `reels lint` also finds SVG animations and lazy pictures, and reads the files that a film page loads from outside its folder.
+- The kit and its tests run on Python 3.13, 3.14 and 3.15. Before, it needed 3.14. Captions from a recording (the `speech` extra) do not install on 3.15 yet.
+- `reels qr` makes a QR code as SVG or PNG without an online service and an ending scene with a logo, a sentence, the address and the code.
+- An optional remotion provider renders a Remotion composition named in film.json with the CLI installed in the project, through the same checks as other films. It stays off until REELS_REMOTION=on, because larger companies need a paid Remotion license.
+- `reels render` keeps finished parts of animated films in `work/.cache/render`, so a stopped render continues where it ended. `--no-cache` and `--cache-limit` control it.
+- rive() in motion.js plays a Rive file in an animated film, with state machine inputs set at given times. The Rive runtime is copied into the project and is not part of the kit.
+- reels route and the new route() block of animated films draw a GPX or GeoJSON route with a moving marker and an optional outline as SVG, without a network, with a map credit that is always shown inside the safe area.
+- scene3d() in motion.js shows a glTF or GLB model in an animated film with a turntable, push-in or orbit move, and reels assets has a new kind, model, that needs a license. three.js is copied into the project and is not part of the kit.
+- transition() in motion.js changes between two pictures or canvases with one of ten shader transitions written for the kit, such as zoom-blur, liquid, glitch and light-leak.
+- `reels spell` finds double spaces, repeated words, wrong quotation marks and, when Hunspell is installed, unknown words in scene texts, captions and the post text.
+- `reels render --part 2/5` draws one part of an animated film, and `reels join` checks the parts of several computers and makes the film from them.
+- `reels captions` and `reels check` warn about an emoji character in a caption of an animated film, because every system draws it differently; a `:name:` picture looks the same everywhere.
+- Film pages can use GSAP and anime.js timelines with fromTimeline(), with the library copied into the project, and reels lint leaves vendor folders out.
+- An animated film can move a virtual camera over layers with depth, with the ready moves pushIn, pullBack, whipPan and orbit.
+
+### Changed
+
+- Frame capture by beginFrame and by HTML-in-Canvas was measured against the screenshot with scripts/capture_bench.py; the screenshot stays, for the reasons in docs/architecture/03-providers.md.
+- `reels render --quality auto` draws its samples of an animated film without motion blur, so choosing the quality takes much less time.
+
+### Fixed
+
+- `reels share-local --port` with a number outside 0 to 65535 is refused with a message instead of a crash.
+- A typed Hebrew or Arabic line of a text film starts at its right edge, and `reels check` also warns about a short reading time when a text has its own `fade_s` or `fade_out_s`.
+- `reels render --transparent` also refuses a film whose background is painted by a canvas, a picture or a pseudo-element.
+
 ## [0.3.3] - 2026-12-28
 
 ### Added

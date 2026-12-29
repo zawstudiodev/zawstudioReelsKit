@@ -1,1 +1,0 @@
-reels mcp starts a local MCP server over standard input and output, so an agent without a terminal can list and check projects, read captions, measure loudness and see a review sheet, with paths limited to work/.

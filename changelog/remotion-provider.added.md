@@ -1,1 +1,0 @@
-An optional remotion provider renders a Remotion composition named in film.json with the CLI installed in the project, through the same checks as other films. It stays off until REELS_REMOTION=on, because larger companies need a paid Remotion license.
