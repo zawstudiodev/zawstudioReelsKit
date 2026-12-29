@@ -30,6 +30,7 @@ flowchart LR
 | `reels search <text>` | overview | finds a text in the captions, scripts and post texts of all projects, see [below](#search-in-captions) |
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
+| `reels phone <file>` | sound | warns when a phone speaker will lose sound, see [Phone speaker](#phone-speaker) |
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
@@ -2928,3 +2929,12 @@ copied, so that `series update` can tell a file that was changed by hand. It lis
 `series check` compares the loudness of the finished films, the planned length, the hex colors and the font names of the
 film files, and names the episodes that differ from most. It does not look at pictures, so a color of a picture or a font
 set by a script can go unnoticed.
+
+## Phone speaker
+
+A phone speaker is one small speaker. It plays both channels together and hardly any tone below about 300 Hz. `reels phone <file>` reads a film or recording second by second and warns in two cases:
+
+- the two channels cancel each other: playing them together loses more than 6 dB, for example when one channel is inverted;
+- almost all of the sound is low: cutting below 300 Hz loses more than 10 dB.
+
+Quiet seconds (under -50 dB) are not judged. The exit code is 1 when something is lost. `reels render` prints the same warnings after a film, without failing. It is an estimate of a small speaker, not a model of one phone, so listen on a real phone too.

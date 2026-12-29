@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import time
 from collections.abc import Callable, Sequence
@@ -19,6 +20,7 @@ from reelskit.cli import (
     json_data,
     notify,
     params,
+    phone,
     platforms,
     ratio,
     safe_area,
@@ -67,6 +69,7 @@ from reelskit.project.params import Chosen, Given
 from reelskit.project.results import claim_results, project_name, results_place
 from reelskit.project.scaffold import path_from_run_folder
 from reelskit.shell import open_file
+from reelskit.sound import phone as phone_sound
 from reelskit.sound.target import LoudnessTarget
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
@@ -456,7 +459,11 @@ def check_film(
     """Check what is the same on every platform. Return the exit code and the measured loudness."""
     _warn_about_parts(args, path, film, settings)
     check_after_render(args.project_dir, film, _output(args, args.chosen))
-    return (0, None) if target is None else _report_loudness(film, target)
+    if target is None:
+        return 0, None
+    with contextlib.suppress(OSError, RuntimeError, ValueError):
+        phone.warn(film, phone_sound.measure(film))
+    return _report_loudness(film, target)
 
 
 def _open_film(film: Path) -> None:

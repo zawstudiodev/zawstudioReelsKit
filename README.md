@@ -208,6 +208,7 @@ reels render examples/animated-film
 | `reels import figma <link>` | turns a Figma frame, or a frame saved as SVG, into an animated film with layers |
 | `reels spell <project>` | finds spelling and typing mistakes in texts, captions and the post text |
 | `reels qr TEXT --out FILE` | makes a QR code without an online service, or an ending scene with it |
+| `reels phone FILE` | warns when a phone speaker will lose sound: only low tones, or channels that cancel |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
 | `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |
 | `reels unpack FILE` | restores a pack and checks every path and checksum first |

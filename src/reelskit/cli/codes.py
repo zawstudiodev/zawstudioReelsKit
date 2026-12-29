@@ -1288,6 +1288,7 @@ CATALOGUE = (
     ("project.renamed", r"^project renamed to .+$"),
     ("project.renamed_results", r"^films in its results keep the old name, so check and render it again$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
+    ("sound.phone_speaker", r"^a phone speaker loses sound of .+"),
 )
 
 

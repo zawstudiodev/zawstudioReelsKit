@@ -43,6 +43,7 @@ from reelskit.cli import (
     pack,
     preview,
     plugins,
+    phone,
     preview_image,
     project,
     prompter,
@@ -142,6 +143,7 @@ COMMAND_GROUPS = (
     setup,
     stock,
     schedule,
+    phone,
 )
 
 
