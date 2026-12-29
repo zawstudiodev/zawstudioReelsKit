@@ -1,0 +1,14 @@
+{
+  "title": "Project template",
+  "author": "ZAWStudio",
+  "engine": "motion",
+  "length_s": 4,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/templates/project",
+  "preview": "project-template.webp",
+  "consent": true,
+  "licenses": {
+    "music": "none",
+    "fonts": "a font of the computer that renders, not in the repository",
+    "pictures": "drawn by the code, MIT"
+  }
+}

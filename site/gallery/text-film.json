@@ -1,0 +1,14 @@
+{
+  "title": "Text film",
+  "author": "ZAWStudio",
+  "engine": "ffmpeg",
+  "length_s": 10,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/text-film",
+  "preview": "text-film.webp",
+  "consent": true,
+  "licenses": {
+    "music": "none",
+    "fonts": "Archivo Black, SIL Open Font License 1.1",
+    "pictures": "drawn by the code, MIT"
+  }
+}
