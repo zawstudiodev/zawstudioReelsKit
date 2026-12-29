@@ -12,6 +12,8 @@ from typing import Any, cast, get_args, get_origin, get_type_hints
 NUMBER_LIMIT = 1e15
 OBSOLETE = "obsolete"
 SCHEMA_FIELD = "$schema"
+SCHEMA_VERSION = 1
+SCHEMA_ADDRESS = f"https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v{SCHEMA_VERSION}/"
 _EXPECTED = {str: "text", int: "a whole number", float: "a number", bool: "true or false"}
 
 
@@ -21,6 +23,16 @@ class SpecError(ValueError):
     def __init__(self, problems: list[str]) -> None:
         super().__init__("; ".join(problems))
         self.problems = problems
+
+
+def schema_name(file: str) -> str:
+    """Return the file name of a schema. It differs from the data file, so saving it never replaces a film."""
+    return f"{file.removesuffix('.json')}.schema.json"
+
+
+def schema_address(file: str) -> str:
+    """Return the name of a schema for ``$id``. It is also its place on the project page, once that is published."""
+    return SCHEMA_ADDRESS + schema_name(file)
 
 
 def read_object(path: Path) -> dict[str, Any]:

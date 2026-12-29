@@ -375,7 +375,7 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 
 The files `reel.json`, `motion.json`, `film.json`, `captions.json` and `timeline.json` have a [JSON Schema](https://json-schema.org/). With it an editor completes the names of the fields and their allowed values, explains each field and marks a wrong value while you type.
 
-Set it up once in the folder that you open in VS Code. It then works for all projects in this folder, old and new, without an extension and without the internet. First save the schemas:
+Set it up once in the folder that you open in VS Code. It then works without an extension and without the internet for all projects in this folder whose files name no schema. First save the schemas:
 
 ```bash
 reels schema --out schemas
@@ -396,7 +396,8 @@ Then connect them in `.vscode/settings.json`:
 ```
 
 Save the schemas again after an update of reels, because a new version can know more fields.
-A data file can also name its schema itself in the field `$schema`, for example with the relative path `../../../../schemas/film.schema.json`. The kit ignores this field.
+A data file can also name its schema itself in the field `$schema`. The kit ignores this field.
+`reels init` puts the address on the project page there, such as `https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v1/motion.schema.json`, so an editor with the internet needs no setup after the project page is published. An editor reads this field before the settings above. To work without the internet, replace the address with a relative path, such as `../../../../schemas/motion.schema.json`, or remove the line.
 
 The schemas use draft 7, the newest one with full [support in VS Code](https://code.visualstudio.com/docs/languages/json) (checked on 2026-12-25).
 
@@ -404,7 +405,7 @@ An editor checks one field at a time. Run `reels check` for the rest: rules betw
 What the schema marks as wrong, the kit refuses too. A test compares both.
 
 The schema is built from the Python classes of the files. A new field appears in it at once, and its description and limits belong in `src/reelskit/project/field_rules.py`.
-The workflow `pages.yml` can publish the schemas on the project page. The number in their address changes only when a file that was correct before would become wrong.
+The workflow `pages.yml` publishes the schemas on the project page when it is started by hand. The number in their address changes only when a file that was correct before would become wrong.
 
 ## A brief from six questions
 

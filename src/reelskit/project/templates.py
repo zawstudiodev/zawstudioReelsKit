@@ -112,10 +112,10 @@ def create(
     for block in template.blocks if template else ():
         blocks.add(blocks.find(block), target)
     page = f"{scaffold.path_from_run_folder(target)}/film/index.html"
-    scaffold.write_json(target / "data" / "motion.json", film | {"page": page})
+    scaffold.write_data(target / "data" / "motion.json", film | {"page": page})
     config = _config(source, slug, content, platform, film["duration"])
     if length := (answers or {}).get("length"):
         config["target_seconds"] = seconds(length)
-    scaffold.write_json(target / "data" / "reel.json", config)
+    scaffold.write_data(target / "data" / "reel.json", config)
     _write_brief(target, slug, answers)
     return target

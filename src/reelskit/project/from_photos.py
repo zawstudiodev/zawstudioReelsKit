@@ -12,7 +12,7 @@ from urllib.parse import quote
 from reelskit.delivery.profiles import AUTO
 from reelskit.project import assets
 from reelskit.project.config import default_config
-from reelskit.project.scaffold import new_project, path_from_run_folder, run_folder, write_brief, write_json
+from reelskit.project.scaffold import new_project, path_from_run_folder, run_folder, write_brief, write_data
 from reelskit.project.workspace import ASSETS
 from reelskit.standards import MAX_DURATION_S, SLIDE_S
 
@@ -80,8 +80,8 @@ def from_photos(folder: Path, projects_root: Path, slug: str, content: str = AUT
     addresses = [f"/{quote(Path(path).resolve().relative_to(base.resolve()).as_posix())}" for path in copies]
     duration = _write_page(project, addresses)
     motion = {"page": f"{path_from_run_folder(project)}/film/index.html", "duration": duration, "samples": 1}
-    write_json(project / "data" / "motion.json", motion)
+    write_data(project / "data" / "motion.json", motion)
     kind = CONTENT if content == AUTO else content
-    write_json(project / "data" / "reel.json", default_config(slug, kind, platform) | {"duration_s": duration})
+    write_data(project / "data" / "reel.json", default_config(slug, kind, platform) | {"duration_s": duration})
     write_brief(project, slug)
     return Slideshow(project, copies, tuple(left_out), duration)
