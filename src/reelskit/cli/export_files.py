@@ -17,7 +17,7 @@ from reelskit.delivery.post_text import POST_TEXT, post_file
 from reelskit.delivery.timing import require_moment
 from reelskit.film import sheet, stems
 from reelskit.film import spec as film
-from reelskit.project import captions
+from reelskit.project import captions, mask
 from reelskit.project.config import film_length
 from reelskit.project.params import Given
 from reelskit.project.results import results_place
@@ -133,7 +133,9 @@ def save_captions(sources: Sources, target: Target) -> Path | None:
         _name_leftover(out)
         return None
     with replacing(out) as unfinished:
-        unfinished.write_text(subrip(captions.load(sources.captions)), encoding="utf-8", newline="\n")
+        unfinished.write_text(
+            subrip(mask.captions_of(sources.captions, sources.path.parent)), encoding="utf-8", newline="\n"
+        )
     return out
 
 

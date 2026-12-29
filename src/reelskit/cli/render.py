@@ -339,6 +339,8 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
         _report_steady_scenes(spec, root)
         _warn_about_loud_clips(spec, root)
         length = round(spec.duration_s * spec.fps) / spec.fps
+        if args.stems and spec.mask:
+            console.warning("mask.json: the files of --stems are not masked")
         with stems.saving(args, out, args.stems_name or _output(args, args.chosen), length, recordings) as on_sound:
             return provider.render(spec, root, out, settings.size, settings.quality, span, on_sound)
 

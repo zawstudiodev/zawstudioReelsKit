@@ -1292,6 +1292,10 @@ CATALOGUE = (
     ("ai.label_needed", r"^the film uses AI material "),
     ("ai.label_missing", r"^reel\.json says that the AI label is in the film"),
     ("voice.too_long", r"^scene \d+: the voice takes "),
+    ("mask.inexact", r"^mask\.json: no exact time of a hidden word "),
+    ("mask.not_found", r"^mask\.json: not found in the captions"),
+    ("mask.scene_text", r"^mask\.json: a text of a scene holds a hidden word"),
+    ("mask.stems", r"^mask\.json: the files of --stems are not masked$"),
 )
 
 

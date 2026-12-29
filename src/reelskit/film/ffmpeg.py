@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from itertools import accumulate
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from reelskit.film.scene import Scene
 from reelskit.film.soundtrack import SoundReport, Track, mix, tone
 from reelskit.film.spec import FilmSpec
 from reelskit.film.tracks import film_mix
+from reelskit.project import mask as masking
 from reelskit.project import theme, watermark
 from reelskit.project.watermark import Watermark
 from reelskit.standards import DEFAULT_LINE_HEIGHT
@@ -390,6 +392,14 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
 
 @contextmanager
 def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
+    """Yield the sound of the film with its hidden words muted or bleeped."""
+    with _mixed(spec, root, parts) as track:
+        added = masking.sound_filters(spec.mask) if spec.mask else ""
+        yield replace(track, filters=f"{track.filters},{added}") if track and added else track
+
+
+@contextmanager
+def _mixed(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
     """Yield the own sound of the film mixed with the sound of the clips. A film without both gets the plain tone."""
     if spec.tracks:
         with work_folder("reels-tracks-") as folder:

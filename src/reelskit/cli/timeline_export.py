@@ -19,7 +19,7 @@ from reelskit.delivery.video_input import video_input
 from reelskit.film import spec as film_spec
 from reelskit.film import stems
 from reelskit.film.soundtrack import has_sound
-from reelskit.project import captions
+from reelskit.project import captions, mask
 from reelskit.project.beats import FILE_NAME as BEATS_FILE
 from reelskit.project.results import claim_results, finished_film
 from reelskit.project.subtitles import subrip
@@ -83,7 +83,8 @@ def _scenes(folder: Folder, film: Path, edges: Sequence[int], fps: float) -> lis
 
 def _sounds(folder: Folder, project: Path, film: Path, total: int, fps: float) -> list[tuple[str, otio.Media]]:
     """Take the stems of the render when they are up to date, and else the whole sound of the film."""
-    files = stems.stem_files(film)
+    masked = (project / "data" / mask.FILE_NAME).is_file()
+    files = {} if masked else stems.stem_files(film)
     found = []
     for role, track in SOUND_TRACKS.items():
         stem = files.get(role)
@@ -106,7 +107,7 @@ def _captions(folder: Folder, spec: film_spec.FilmSpec | None, engine: Path, fps
     file = Path(spec.captions.file) if spec and spec.captions else engine.with_name(captions.FILE_NAME)
     if not file.is_file():
         return []
-    found = captions.load(file)
+    found = mask.captions_of(file, engine.parent)
     folder.write(CAPTIONS_FILE, subrip(found))
     return [
         otio.Note(caption.text, round(caption.start * fps), max(1, round((caption.end - caption.start) * fps)))

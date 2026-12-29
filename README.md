@@ -211,6 +211,7 @@ reels render examples/animated-film
 | `reels qr TEXT --out FILE` | makes a QR code without an online service, or an ending scene with it |
 | `reels sign FILM --cert FILE --key FILE` | adds Content Credentials (C2PA) with your own certificate, needs `c2patool` |
 | `reels voice <project> --voice-model FOLDER` | reads `data/script.json` aloud with a local speech model, one WAV per scene |
+| `reels mask <project>` | lists the moments where `data/mask.json` hides words in captions and sound |
 | `reels phone FILE` | warns when a phone speaker will lose sound: only low tones, or channels that cancel |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
 | `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |

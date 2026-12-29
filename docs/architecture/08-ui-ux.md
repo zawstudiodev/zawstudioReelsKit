@@ -873,6 +873,10 @@ A new command needs no code for this, because every message that it prints with 
 | `ai.label_needed` | `the film uses AI material (work/assets/photo/face.png). If it looks or sounds real, label it` |
 | `ai.label_missing` | `reel.json says that the AI label is in the film, but film.json has no "ai_label"` |
 | `voice.too_long` | `scene 2: the voice takes 5.2 s and the scene 4 s; cut about 3 words or make the scene at least 5.4 s long` |
+| `mask.inexact` | `mask.json: no exact time of a hidden word at 0:02.000, so the sound of a longer part is covered` |
+| `mask.not_found` | `mask.json: not found in the captions, so their sound stays: anna` |
+| `mask.scene_text` | `mask.json: a text of a scene holds a hidden word, and only captions are masked` |
+| `mask.stems` | `mask.json: the files of --stems are not masked` |
 | `other` | every message without a code of its own |
 
 ## Progress of a render

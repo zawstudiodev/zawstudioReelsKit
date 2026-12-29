@@ -26,6 +26,7 @@ from reelskit.project import (
     caption_marks,
     captions,
     cut_list,
+    mask,
     params,
     readability,
     sound_captions,
@@ -309,6 +310,9 @@ def _film_notes(spec: film.FilmSpec) -> list[str]:
     unlicensed = [path.as_posix() for path in files if not has_license(root, path)]
     advice = {file: scan if Path(file).exists() else f"put it back, {scan}" for file in unlicensed}
     notes += _readability_notes(spec)
+    if spec.mask:
+        shown = [block.text for block in spec.blocks.values()]
+        notes += mask.notes(spec.mask, shown)
     return notes + [f"{file} has no license in an asset manifest, {steps}" for file, steps in advice.items()]
 
 
@@ -358,6 +362,20 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     )
 
 
+def _mask_problems(data: Path) -> list[str]:
+    """A mask that a film cannot follow must stop the render, or a hidden word would be shown."""
+    if not (data / mask.FILE_NAME).is_file():
+        return []
+    film_file = data / "film.json"
+    if (data / "motion.json").is_file() or (film_file.is_file() and read_object(film_file).get("composition")):
+        return ["mask.json works only with a text film (film.json without a composition): no word would be masked"]
+    try:
+        mask.load(data)
+    except SpecError as error:
+        return error.problems
+    return []
+
+
 def check_project(
     project_dir: Path, ratio: Ratio | None = None, given: params.Given = params.NOTHING, *, platform: str | None = None
 ) -> list[str]:
@@ -376,5 +394,6 @@ def check_project(
         return error.problems
     own = settings.own_ratio(config)
     problems = validate_config(config) or (margin_problems(config) if ratio in (None, own) else [])
+    problems += _mask_problems(path.parent)
     unused = [] if settings.engine_file(project_dir) else params.without_film(given)
     return problems + _engine_problems(path.parent, ratio or own, given, platform) + unused

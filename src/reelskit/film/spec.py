@@ -15,7 +15,8 @@ from reelskit.film.layout import TextBlock, place_problem
 from reelskit.film.progress_bar import Progress
 from reelskit.film.ratios import Change
 from reelskit.film.scene import AiLabel, Box, Captions, Logo, Scene
-from reelskit.project import language, params, theme
+from reelskit.project import language, mask, params, theme
+from reelskit.project.mask import Mask
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
 from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE
@@ -93,6 +94,7 @@ class FilmSpec(TargetFields):
     audio: Audio | None = None
     captions: Captions | None = None
     ai_label: AiLabel | None = None
+    mask: Mask | None = None
     progress: Progress | None = None
     voice: Audio | None = None
     music: Audio | None = None
@@ -260,4 +262,5 @@ def load_spec(
     values = language.texts(path.parent, chosen.values)
     data = language.captions(params.fill_texts(params.without_rules(data), values, path.name), path.parent)
     spec = FilmSpec.from_dict(theme.apply(data, Path.cwd()), platform, ratio or own_ratio(config))
-    return replace(spec, params=chosen.values)
+    spoken = Path(spec.captions.file) if spec.captions else None
+    return replace(spec, params=chosen.values, mask=mask.load(path.parent, spoken))

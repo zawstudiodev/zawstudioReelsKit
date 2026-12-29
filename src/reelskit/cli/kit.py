@@ -18,7 +18,7 @@ from reelskit.delivery.profiles import PLATFORMS
 from reelskit.delivery.runner import run_ffmpeg
 from reelskit.delivery.settings import own_ratio, read_json
 from reelskit.film import spec as film_spec
-from reelskit.project import captions, versions
+from reelskit.project import captions, mask, versions
 from reelskit.project import credits as film_credits
 from reelskit.project.config import film_length
 from reelskit.project.results import claim_results, finished_film
@@ -94,7 +94,7 @@ def _add_captions(kit: Kit, project: Path, engine: Path) -> None:
     spec = film_spec.load_spec(engine) if engine.name == "film.json" else None
     file = Path(spec.captions.file) if spec and spec.captions else engine.with_name(captions.FILE_NAME)
     if file.is_file():
-        kit.write("captions.srt", subrip(captions.load(file)))
+        kit.write("captions.srt", subrip(mask.captions_of(file, engine.parent)))
     else:
         kit.missed("no captions, add them when somebody speaks in the film")
 

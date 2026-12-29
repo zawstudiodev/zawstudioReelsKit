@@ -9,6 +9,7 @@ from reelskit.film.layout import BOX_PADDING_Y, TextBlock, line_widths
 from reelskit.film.scene import AiLabel, Captions, Scene
 from reelskit.film.spec import FilmSpec
 from reelskit.project import captions
+from reelskit.project import mask as masking
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import SpecError
 from reelskit.standards import (
@@ -57,7 +58,9 @@ def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
     if style := spec.captions:
         content = captions.load_file(root / style.file)
         speakers = captions.speakers_of(content.captions, content.speakers)
-        items = map(captions.unmarked, content.captions)
+        items = list(map(captions.unmarked, content.captions))
+        if spec.mask:
+            items = [masking.apply(caption, spec.mask) for caption in items]
         shown = tuple(_scene(style, caption, speakers.get(caption.speaker or "")) for caption in items)
     if spec.ai_label:
         shown += (_label(spec.ai_label, spec.duration_s),)

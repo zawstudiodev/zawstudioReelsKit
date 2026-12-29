@@ -2948,3 +2948,15 @@ This is help with a chore, not legal advice. The kit does not know what the law 
 - A label in a text film: `"ai_label": {"text": "Made with AI", "start": 0, "end": 3, "y": 240}` in `film.json`. Without `end` it stays to the last frame. An animated film shows its own label in its page.
 - `reels sign FILM --cert chain.pem --key key.pem --project <project>` writes `<film>.signed.mp4` with [c2patool](https://github.com/contentauth/c2pa-rs), which you install yourself. You need your own certificate. The certificate and the key stay outside the folder where you run `reels`; only their paths go to a temporary file that is deleted after signing. No time stamp is asked from a server. Check the result with a C2PA tool that did not sign it, for example `c2patool <film>.signed.mp4` on another computer.
 
+## Masked words
+
+`data/mask.json` of a text film hides a swear word, a surname or a phone number:
+
+```json
+{"words": ["surname", "600 100 200"], "captions": "stars", "sound": "bleep"}
+```
+
+`captions` is `stars` (default) or `first-letter`, `sound` is `mute` (default) or `bleep`. Upper and lower case do not matter, and a word must match as a whole: list its other forms too. Every render, preview and still masks the captions, `reels export`, `reels kit` and the timeline export write masked SRT files, and the sound of the film is silent at the word, with a short fade. `captions.json` and the recordings are never changed.
+
+The times come from the word times of the captions. A word without an exact time covers more (up to the whole caption) and gets a warning. `reels mask <project>` lists every masked moment: listen to each, because a speech model can set a time slightly wrong. The whole sound is muted at that moment, music too. Not masked: the recordings, `--stems` files, texts of scenes (warned), post texts, metadata, and what is written inside a video picture. An animated film or a composition cannot be masked, so `reels check` refuses a `mask.json` there.
+
