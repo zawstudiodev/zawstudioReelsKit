@@ -27,6 +27,7 @@ from reelskit.standards import (
     MAX_TRANSITION_S,
     MIN_BOOMERANG_S,
     MIN_TEXT_SIZE,
+    MIN_CROP_PX,
 )
 
 CLIP_FITS = ("cover", "contain", "follow")
@@ -92,7 +93,7 @@ class Clip(Fill):
 
     ``stabilize`` is true, false or a strength, and ``speed`` a number or the points of a ramp. The last ``hold``
     seconds of the scene keep one picture, without sound. ``boomerang`` seconds of the video play forward, backward
-    and again until the scene ends.
+    and again until the scene ends. ``crop`` is the x, y, width and height of the only part of the picture that is used.
     """
 
     file: str
@@ -107,6 +108,7 @@ class Clip(Fill):
     focus: object = None
     reframe: str | None = None
     boomerang: float | None = None
+    crop: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -130,10 +132,18 @@ class Clip(Fill):
                 raise ValueError(f"focus: only for a clip with the fit cover, not {self.fit}")
             if not isinstance(self.focus, str):
                 points_of(self.focus)
+        if self.crop is not None:
+            self._check_crop(self.crop)
         if self.boomerang is not None:
             self._check_boomerang(self.boomerang)
         if self.lut is not None and not self.lut.lower().endswith(LUT_SUFFIX):
             raise ValueError(f"lut must be a {LUT_SUFFIX} file, not {self.lut!r}")
+
+    def _check_crop(self, crop: tuple[int, ...]) -> None:
+        if len(crop) != 4 or min(crop[:2]) < 0 or min(crop[2:]) < MIN_CROP_PX:
+            raise ValueError(f"crop must be [x, y, width, height] with a width and height of {MIN_CROP_PX} px or more")
+        if self.focus is not None or self.reframe is not None:
+            raise ValueError("crop does not go together with focus or reframe")
 
     def _check_boomerang(self, seconds: float) -> None:
         if not MIN_BOOMERANG_S <= seconds <= MAX_BOOMERANG_S:

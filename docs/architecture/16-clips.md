@@ -135,3 +135,17 @@ The value is from 0.2 to 3 seconds. A constant `speed` changes how fast the vide
 seconds of the film. The clip has no sound, so keep its `volume` at 0. A speed ramp and `focus` do not go with it.
 ffmpeg keeps the pictures of the part in memory, about 400 MB for one second of a 1080x1920 film at 60 fps.
 An animated film does not have this field.
+
+## Black bars inside a clip
+
+A recording that was exported before with black bars keeps them as part of its picture, so `cover` fills the frame with
+black. `reels bars <clip>` finds them and prints the `crop` to add to the clip in `film.json`:
+
+```json
+"clip": { "file": "work/assets/video/old.mp4", "crop": [0, 138, 1920, 804] }
+```
+
+`crop` is x, y, width and height in pixels of the video as a player shows it. `fit`, `fill` and `speed` work on what is
+left. `focus` and `reframe` count pixels of the whole picture, so they do not go with `crop`. The command reports only
+black bars, not blurred or colored ones. It reads the whole video and writes nothing. In a film that is dark at its
+edges from start to end, look at the result before you use it. An animated film does not have this field.

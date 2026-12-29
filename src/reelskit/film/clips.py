@@ -262,6 +262,13 @@ def _fit(fit: str, size: tuple[int, int]) -> list[str]:
     return [scale] if fit == "contain" else [scale, f"crop={width}:{height}"]
 
 
+def _cropped(clip: Clip) -> list[str]:
+    if clip.crop is None:
+        return []
+    x, y, width, height = clip.crop
+    return [f"crop={width}:{height}:{x}:{y}"]
+
+
 def _filled(clip: Clip, size: tuple[int, int], fps: int, number: int) -> list[str]:
     """Scale the clip into the place below its ``y``, and put it on its background when it has a ``fill``."""
     picture = _fit(clip.fit, (size[0], size[1] - (clip.y or 0)))
@@ -303,7 +310,7 @@ def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> Clip
         colors=video_colors(part.source),
         look=look_filters(part.clip.grade, _lut_file(number) if part.clip.lut else None),
         stabilize=transform(_moves_file(number)) if part.plan is not None else (),
-        fit=[*_focus(part, size, fps), *_filled(part.clip, size, fps, number)],
+        fit=[*_cropped(part.clip), *_focus(part, size, fps), *_filled(part.clip, size, fps, number)],
         play=_boomerang(part.clip, fps, number),
     )
 
@@ -404,6 +411,11 @@ def _source_problems(scene: Scene, clip: Clip, source: Source, fps: int) -> list
     if clip.volume and not source.has_sound:
         problems.append(f"the clip {clip.file} has no sound, set its volume to 0")
     problems += color_problems(clip.file, source)
+    if clip.crop is not None:
+        x, y, width, height = clip.crop
+        across, down = source.upright_size
+        if x + width > across or y + height > down:
+            problems.append(f"the crop of {clip.file} reaches outside its {across}x{down} pixels")
     if strength(clip.stabilize) and (missing := _missing_filters(FILTERS)):
         problems.append(without_filters(f"the clip {clip.file}", missing))
     return problems

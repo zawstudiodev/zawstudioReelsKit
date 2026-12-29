@@ -31,7 +31,7 @@ def _factors(spec: FilmSpec, root: Path, size: Size) -> Iterator[tuple[str, floa
         if clip.fill_image is not None and (image := picture_size(root / clip.fill_image)):
             yield clip.fill_image, scale * max(width / image[0], height / image[1])
         if reads_video:
-            video = read_source(root / clip.file).upright_size
+            video = clip.crop[2:] if clip.crop else read_source(root / clip.file).upright_size
             fit = min if clip.fit == "contain" else max
             yield clip.file, scale * fit(width / video[0], (height - (clip.y or 0)) / video[1])
 

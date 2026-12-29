@@ -364,6 +364,10 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "hold": _about(
             "Seconds at the end of the scene that keep one picture, without the sound of the video.", minimum=0
         ),
+        "crop": _about(
+            "Only part of the picture that is used, as [x, y, width, height] in px of the video, "
+            "such as reels bars finds it."
+        ),
         "boomerang": _about(
             "Seconds of the video that play forward, backward and again until the scene ends. Needs volume 0.",
             type="number",

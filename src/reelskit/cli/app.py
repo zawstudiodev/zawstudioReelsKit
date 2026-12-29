@@ -11,6 +11,7 @@ from reelskit.cli import (
     assets,
     audio,
     audiogram,
+    bars,
     batch,
     beats,
     bench,
@@ -160,6 +161,7 @@ COMMAND_GROUPS = (
     matte,
     reframe,
     proxies,
+    bars,
 )
 
 
