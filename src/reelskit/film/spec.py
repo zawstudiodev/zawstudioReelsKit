@@ -19,7 +19,7 @@ from reelskit.project import language, mask, params, theme
 from reelskit.project.mask import Mask
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
-from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE
+from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE, MUSIC_FITS
 
 VOICE, MUSIC, EFFECT = TRACK_ROLES = ("voice", "music", "effect")
 COMPOSITION_DEFAULTS = {
@@ -40,12 +40,15 @@ class Audio:
     volume: float = 1
     fade_in_s: float = 0
     fade_out_s: float = 0
+    fit: str = ""
 
     def __post_init__(self) -> None:
         if not 0 < self.volume <= 1:
             raise ValueError("volume must be above 0 and at most 1")
         if min(self.start_s, self.fade_in_s, self.fade_out_s) < 0:
             raise ValueError("start_s, fade_in_s and fade_out_s cannot be negative")
+        if self.fit and self.fit not in MUSIC_FITS:
+            raise ValueError(f"fit must be {' or '.join(MUSIC_FITS)}, not '{self.fit}'")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -179,6 +182,8 @@ class FilmSpec(TargetFields):
     def fitted(self, platform: Platform) -> FilmSpec:
         """Make each text with ``fit`` smaller until its widest line fits the width of the frame."""
         problems: list[str] = []
+        if (self.voice and self.voice.fit) or any(track.fit for track in self.tracks):
+            problems.append("film.json: fit works only on music and audio, not on voice or tracks")
 
         def fit[Block: TextBlock](block: Block, name: str) -> Block:
             if not block.fit or block.size < MIN_TEXT_SIZE:

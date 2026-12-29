@@ -455,12 +455,23 @@ def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Setting
     return versions.run_engine(_finished(engine), project_name(args.project_dir), args, path, out, settings)
 
 
+def _show_fit(path: Path) -> None:
+    with contextlib.suppress(ImportError, OSError, RuntimeError, ValueError):
+        spec = film.load_spec(path)
+        if any(audio.fit for audio in spec.sounds.values()):
+            from reelskit.cli import fit
+
+            fit.show(spec, Path.cwd())
+
+
 def check_film(
     args: argparse.Namespace, path: Path, film: Path, settings: Settings, target: LoudnessTarget | None
 ) -> tuple[int, float | None]:
     """Check what is the same on every platform. Return the exit code and the measured loudness."""
     _warn_about_parts(args, path, film, settings)
     check_after_render(args.project_dir, film, _output(args, args.chosen))
+    if path.name == "film.json":
+        _show_fit(path)
     if target is None:
         return 0, None
     with contextlib.suppress(OSError, RuntimeError, ValueError):

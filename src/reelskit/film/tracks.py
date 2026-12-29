@@ -87,9 +87,9 @@ def _placed(spec: FilmSpec, root: Path, folder: Path) -> list[_Placed]:
     rest = cache(lambda audio: remaining(audio, root))
     placed: list[_Placed] = []
     for track in all_tracks(spec):
-        audio = Audio(track.file, track.start_s, fade_in_s=track.fade_in_s, fade_out_s=track.fade_out_s)
+        audio = Audio(track.file, track.start_s, fade_in_s=track.fade_in_s, fade_out_s=track.fade_out_s, fit=track.fit)
         start = start_of(track, spec)
-        key = audio, min(rest(audio), spec.duration_s - start)
+        key = audio, spec.duration_s - start if audio.fit else min(rest(audio), spec.duration_s - start)
         if key not in parts:
             parts[key] = _save_part(audio, root, key[1], folder / f"part{len(parts)}.wav")
         placed.append(_Placed(track, start, parts[key]))

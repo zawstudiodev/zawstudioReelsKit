@@ -57,6 +57,7 @@ from reelskit.standards import (
     MIN_LINE_HEIGHT,
     MIN_LUFS,
     MIN_TEXT_SIZE,
+    MUSIC_FITS,
     SAFE_MARGIN,
 )
 
@@ -368,6 +369,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "volume": _about("Volume, above 0 and at most 1 (full).", exclusiveMinimum=0, maximum=1),
         "fade_in_s": _about("Seconds from silence to full sound at the start.", minimum=0),
         "fade_out_s": _about("Seconds from full sound to silence at the end.", minimum=0),
+        "fit": _about("Make music last as long as the film. Not for a voice or tracks.", enum=["", *MUSIC_FITS]),
     },
     SoundTrack: {
         "role": _about("What the sound is. The music gets quieter under a voice.", enum=list(TRACK_ROLES)),

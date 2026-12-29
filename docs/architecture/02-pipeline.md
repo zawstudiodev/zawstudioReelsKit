@@ -1417,6 +1417,20 @@ The limit comes from a listening test with commentary in TV films, whose authors
 For recordings without a picture, WCAG 2.2 asks for 20 dB at its highest level, AAA
 ([success criterion 1.4.7](https://www.w3.org/WAI/WCAG22/Understanding/low-or-no-background-audio.html)). `"duck_db": 18` gives that. Both pages were checked on 2026-12-25.
 
+### Music as long as the film
+
+A track that is shorter than the film leaves silence, and a longer one stops in the middle of a phrase. `"fit"` on `music` or `audio` in `film.json` changes that:
+
+```json
+"music": { "file": "work/assets/music/theme.mp3", "fit": "loop" }
+```
+
+- **`loop`** repeats whole bars of a short track. It chooses two bar borders around which the track sounds alike and fades 0.1 s across each join. A track that is long enough plays as before.
+- **`ending`** ends the film with the last note of the track: its last bars are joined to the start of the track, which is repeated when it is too short. The music may start up to one bar into the file, so that the join lies on a bar border.
+- **Without a clear beat** the joins fade over 1.5 s and `reels render` warns.
+- **Listen to the joins.** `reels render` prints their times. The bars are estimated with four beats to a bar, so music in 3/4 can sound wrong.
+- **Limits.** It needs numpy (`reelskit[motion]`). It works for text films, not for `voice`, `tracks` or `motion.json`. `data/beats.json` and a timeline export still use the file as it is.
+
 ### Several sounds at their own times
 
 ```json
