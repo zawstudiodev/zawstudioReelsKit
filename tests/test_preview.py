@@ -8,6 +8,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 from reelskit.preview.server import PreviewServer
 from support import touch
@@ -42,6 +43,31 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual(self.status(f"{address}/state", {"Origin": "http://example.com"}), 403)
         self.assertEqual(self.status(f"{address}/state", {"Host": "example.com"}), 403)
         self.assertEqual(self.status(f"{address}/../../secret.txt"), 404)
+
+    def test_a_draft_frame_leaves_no_file_behind(self) -> None:
+        drawn: list[Path] = []
+
+        def draw(second: float, out: Path) -> Path:
+            touch(out, b"png")
+            drawn.append(out)
+            return out
+
+        with mock.patch.object(self.server.preview, "frame", draw):
+            self.assertEqual(self.server.preview.draft_frame(1), b"png")
+            self.server.preview.draft_frame(1)
+        self.assertNotEqual(drawn[0], drawn[1])
+        self.assertFalse(any(path.exists() for path in drawn))
+
+    def test_saving_a_frame_again_keeps_the_first_file(self) -> None:
+        def draw(second: float, out: Path) -> Path:
+            touch(out, b"png")
+            return out
+
+        with mock.patch.object(self.server.preview, "frame", draw):
+            first = Path(self.server.preview.save_frame(1))
+            second = Path(self.server.preview.save_frame(1))
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.is_file() and second.is_file())
 
     def test_only_the_preview_page_can_write(self) -> None:
         url = f"{self.server.address}/save"

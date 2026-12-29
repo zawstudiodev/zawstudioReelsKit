@@ -60,6 +60,7 @@ class Preview:
         self._lock = threading.Lock()
         self._history = timeline.History()
         self._writing = threading.Lock()
+        self._saving = threading.Lock()
 
     @property
     def animated(self) -> bool:
@@ -186,12 +187,13 @@ class Preview:
 
     def save_frame(self, second: float) -> str:
         folder = claim_results(self.project)
-        out = folder / f"preview-{second:.2f}.png"
-        number = 2
-        while out.exists():
-            out = folder / f"preview-{second:.2f}-{number}.png"
-            number += 1
-        return self.frame(second, out).as_posix()
+        with self._saving:
+            out = folder / f"preview-{second:.2f}.png"
+            number = 2
+            while out.exists():
+                out = folder / f"preview-{second:.2f}-{number}.png"
+                number += 1
+            return self.frame(second, out).as_posix()
 
     def close(self) -> None:
         if self.film:
