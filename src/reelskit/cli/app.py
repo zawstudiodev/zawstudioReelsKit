@@ -10,6 +10,7 @@ from reelskit.cli import (
     agents,
     assets,
     audio,
+    audiogram,
     batch,
     beats,
     bench,
@@ -150,6 +151,7 @@ COMMAND_GROUPS = (
     sign,
     voice_over,
     mask,
+    audiogram,
 )
 
 

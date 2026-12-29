@@ -266,6 +266,21 @@ class AiLabel:
 
 
 @dataclass(frozen=True, slots=True)
+class Waveform:
+    """A moving line of the ``voice`` or ``audio`` of a text film. Without ``y`` it lies in the middle."""
+
+    color: str = "#FFFFFF"
+    y: int | None = None
+    height: int = 360
+
+    def __post_init__(self) -> None:
+        if not is_hex_color(self.color):
+            raise ValueError(f"invalid color: {self.color}")
+        if self.height < 2 or (self.y is not None and self.y < 0):
+            raise ValueError("height must be 2 or more and y 0 or more")
+
+
+@dataclass(frozen=True, slots=True)
 class Captions:
     """Captions of a text film from a ``captions.json`` file. ``y`` is the top of the first line, as for a scene."""
 

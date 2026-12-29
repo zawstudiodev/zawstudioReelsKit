@@ -22,9 +22,9 @@ from reelskit.film.clips import Part
 from reelskit.film.ducking import VOICE_LUFS, film_sound
 from reelskit.film.font import readable_font
 from reelskit.film.layout import line_widths
-from reelskit.film.scene import Scene
+from reelskit.film.scene import Scene, Waveform
 from reelskit.film.soundtrack import SoundReport, Track, mix, tone
-from reelskit.film.spec import FilmSpec
+from reelskit.film.spec import Audio, FilmSpec
 from reelskit.film.tracks import film_mix
 from reelskit.project import mask as masking
 from reelskit.project import theme, watermark
@@ -34,6 +34,7 @@ from reelskit.work_folder import work_folder
 
 BOX_WORK = 2
 LOGO_FILE = "logo.png"
+WAVE_SOUND = "wave-sound"
 WATERMARK_FILE = "watermark.png"
 GRAPH_FILE = "graph.txt"
 MAX_GRAPH_LENGTH = 30_000 if os.name == "nt" else 120_000
@@ -41,6 +42,26 @@ MAX_GRAPH_LENGTH = 30_000 if os.name == "nt" else 120_000
 
 def _color(value: str) -> str:
     return "0x" + value.removeprefix("#")
+
+
+def _wave_sound(spec: FilmSpec) -> Audio:
+    sound = spec.voice or spec.audio
+    assert sound is not None
+    return sound
+
+
+def _waveform(spec: FilmSpec, look: Waveform) -> tuple[str, str]:
+    """Return the chain that draws the moving line and the filter that lays it over the picture."""
+    width, height = spec.size
+    wave_width = width * 4 // 5
+    drawn = (
+        f"amovie={WAVE_SOUND},atrim=start={_wave_sound(spec).start_s:g},asetpts=PTS-STARTPTS,"
+        f"apad=whole_dur={spec.duration_s:g},atrim=duration={spec.duration_s:g},aformat=channel_layouts=mono,"
+        f"showwaves=s={wave_width}x{look.height}:mode=cline:rate={spec.fps}:scale=sqrt:draw=full:colors={_color(look.color)},"
+        "format=rgba[wave]"
+    )
+    top = (height - look.height) // 2 if look.y is None else look.y
+    return drawn, f"[wave]overlay=x={(width - wave_width) // 2}:y={top}:eof_action=repeat:format=rgb"
 
 
 def _line_file(scene_index: int, line_index: int, end: int | None = None) -> str:
@@ -268,6 +289,9 @@ def _picture(
             spec.fonts[spec.font],
         )
         sources, layers = [*sources, *steps], [*layers, *drawing]
+    if spec.waveform is not None:
+        source, layer = _waveform(spec, spec.waveform)
+        sources, layers = [*sources, source], [*layers, layer]
     if mark is not None:
         source, layer = _mark_chains(spec, mark, f"{int(spec.logo is not None)}:v")
         sources, layers = [*sources, source], [*layers, layer]
@@ -398,6 +422,8 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
             for end in (piece.end for piece in pieces if piece.end is not None):
                 (folder / _line_file(scene_index, line_index, end)).write_text(line[:end], encoding="utf-8")
+    if spec.waveform is not None:
+        shutil.copyfile(root / _wave_sound(spec).file, folder / WAVE_SOUND)
     clips.save_moves(parts, folder)
 
 

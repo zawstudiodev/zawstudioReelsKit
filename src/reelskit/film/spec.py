@@ -14,7 +14,7 @@ from reelskit.film.font import readable_font
 from reelskit.film.layout import TextBlock, place_problem
 from reelskit.film.progress_bar import Progress
 from reelskit.film.ratios import Change
-from reelskit.film.scene import AiLabel, Box, Captions, Logo, Scene
+from reelskit.film.scene import AiLabel, Box, Captions, Logo, Scene, Waveform
 from reelskit.project import language, mask, params, theme
 from reelskit.project.mask import Mask
 from reelskit.schema import SpecError, build, read_object
@@ -99,6 +99,7 @@ class FilmSpec(TargetFields):
     ai_label: AiLabel | None = None
     mask: Mask | None = None
     progress: Progress | None = None
+    waveform: Waveform | None = None
     voice: Audio | None = None
     music: Audio | None = None
     duck_db: float | None = None
@@ -184,6 +185,11 @@ class FilmSpec(TargetFields):
         problems: list[str] = []
         if (self.voice and self.voice.fit) or any(track.fit for track in self.tracks):
             problems.append("film.json: fit works only on music and audio, not on voice or tracks")
+        if wave := self.waveform:
+            if self.provider != "ffmpeg" or not (self.voice or self.audio):
+                problems.append("film.json: waveform needs the ffmpeg provider and a voice or audio")
+            if (wave.y or 0) + wave.height > self.size[1]:
+                problems.append(f"film.json: waveform ends below the frame of {self.size[1]} px, lower y or height")
 
         def fit[Block: TextBlock](block: Block, name: str) -> Block:
             if not block.fit or block.size < MIN_TEXT_SIZE:
@@ -241,7 +247,10 @@ class FilmSpec(TargetFields):
         label = self.ai_label
         if label:
             label = replace(label, y=grow(label.y), size=grow(label.size))
-        return replace(self, size=size, scenes=scenes, progress=progress, ai_label=label)
+        wave = self.waveform
+        if wave:
+            wave = replace(wave, y=None if wave.y is None else grow(wave.y), height=grow(wave.height))
+        return replace(self, size=size, scenes=scenes, progress=progress, ai_label=label, waveform=wave)
 
     @property
     def fonts(self) -> dict[str, str]:

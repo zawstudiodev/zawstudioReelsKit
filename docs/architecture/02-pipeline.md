@@ -30,6 +30,7 @@ flowchart LR
 | `reels search <text>` | overview | finds a text in the captions, scripts and post texts of all projects, see [below](#search-in-captions) |
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
+| `reels audiogram <recording> <folder>` | sound | writes a film of a recording with a moving waveform and captions, see [Audiogram](#audiogram) |
 | `reels phone <file>` | sound | warns when a phone speaker will lose sound, see [Phone speaker](#phone-speaker) |
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
@@ -571,6 +572,19 @@ A mail, a chat or an upload form can refuse a large file. `--max-size` takes a s
 - A film that cannot fit even at 100 kbps of video stops with a message, and the file of the full quality stays.
 
 It works only for a whole film, not for a preview.
+
+## Audiogram
+
+```bash
+reels audiogram work/projects/talk/assets/talk.mp3 work/projects/talk --font brand.title --title "Episode 1"
+reels render work/projects/talk
+```
+
+`reels audiogram` writes `data/film.json` of an existing project: a title, a moving waveform of the recording and its captions. It renders nothing, so you can change the file first.
+
+- **Captions** come from `data/captions.json`, or from a file next to the recording such as `talk.srt`. Without them, make them with `reels captions <folder> --from-audio talk.mp3` and run the command again with `--replace`.
+- **The length** is the length of the recording. `reels check` names what does not fit, for example a film shorter than 3 s or longer than 180 s.
+- **The waveform** is the `waveform` field of any text film with a `voice` or `audio`: `{"color": "#FFFFFF", "y": 720, "height": 360}`. It needs the ffmpeg provider.
 
 ## 10 bits
 

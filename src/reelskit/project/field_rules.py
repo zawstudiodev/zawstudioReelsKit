@@ -30,6 +30,7 @@ from reelskit.film.scene import (
     Scene,
     ScenePosition,
     Transition,
+    Waveform,
 )
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
@@ -214,6 +215,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             maximum=MAX_DUCK_DB,
         ),
         "tracks": _about("Sounds that start at their own times: voices, music and effects."),
+        "waveform": _about("Moving line of the voice or audio."),
         "progress": _about('Progress of a list, such as {"style": "segments", "skip_first": 1}.'),
         "composition": _about(f"index.html of a HyperFrames project, {_RUN_FOLDER}.", _ending("html")),
     },
@@ -293,6 +295,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "size": _about("Size of the letters in px.", minimum=MIN_TEXT_SIZE, maximum=MAX_TEXT_SIZE),
         "start": _about("Second at which the label appears.", minimum=0),
         "end": _about("Second at which it goes away. Without it the label stays to the end."),
+    },
+    Waveform: {
+        "color": _about("Color of the line as #RRGGBB or a brand color.", _COLOR),
+        "y": _about("Top of the waveform in px. Without it the waveform is in the middle.", _DOWN),
+        "height": _about("Height of the waveform in px.", minimum=2),
     },
     Progress: {
         "style": _about(
