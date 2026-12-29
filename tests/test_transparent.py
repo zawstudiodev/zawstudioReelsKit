@@ -2,10 +2,12 @@ import argparse
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from reelskit.cli import transparent
-from reelskit.motion import render
+from reelskit.motion import backdrop, render
 from reelskit.motion.spec import MotionSpec
+from reelskit.standards import CLEAR_CHECK_MOMENTS
 from support import touch
 
 
@@ -41,6 +43,16 @@ class TransparentTests(unittest.TestCase):
         self.assertIn("premultiply=inplace=1,tmix=frames=4", clear)
         self.assertIn("unpremultiply=inplace=1", clear)
         self.assertTrue(clear.endswith("-c:v png -start_number 24 %06d.png"))
+
+    def test_a_film_with_five_opaque_pictures_is_covered(self) -> None:
+        spec = MotionSpec(page="index.html", duration=2)
+        camera = mock.Mock()
+        header = b"\x89PNG\r\n\x1a\n" + bytes(17)
+        camera.shoot.return_value = header + b"\x02"
+        self.assertEqual(backdrop.painted_background(camera, spec), (backdrop.PAINTED, 0.0))
+        self.assertEqual(camera.shoot.call_count, CLEAR_CHECK_MOMENTS)
+        camera.shoot.side_effect = [header + b"\x02", header + b"\x06"]
+        self.assertIsNone(backdrop.painted_background(camera, spec))
 
     def test_a_normal_render_keeps_its_chunks(self) -> None:
         spec = MotionSpec(page="index.html", duration=2, samples=4)

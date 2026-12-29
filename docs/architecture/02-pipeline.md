@@ -570,7 +570,7 @@ Titles, captions and lower thirds of an animated film (`motion.json`) can be sav
 
 The alpha is **straight, not premultiplied**, in all three. When your editor asks how to read it, choose straight or unmatted. Motion blur is averaged premultiplied and then turned back, so edges in motion do not get dark borders.
 
-The page must leave the background clear: remove `background` from `html`, `body` and every element that fills the whole frame. The render looks at the page every quarter of a second and stops with the name of the first such element with a solid color or a solid gradient. It does not find a background that a canvas, a picture or a pseudo-element paints, so look at the result over a bright and a dark picture.
+The page must leave the background clear: remove `background` from `html`, `body` and every element that fills the whole frame. The render looks at the page every quarter of a second and stops with the name of the first such element with a solid color or a solid gradient. It also takes five pictures of the film and stops when all of them are fully opaque, which finds a background that a canvas, a picture or a pseudo-element paints. A background that covers only a part of the film passes, so look at the result over a bright and a dark picture.
 
 `--size`, `--fps`, `--quality`, `--from` and `--to` work as in other renders, and `--quality` changes only the motion blur. The checks of a finished film, `--stems`, `--max-size`, `--keep`, `--codec` and `--quality auto` are for MP4 files and are refused. A text film (`film.json`) always has a background.
 
