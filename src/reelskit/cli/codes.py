@@ -1269,6 +1269,16 @@ CATALOGUE = (
     ("plugin.unknown", r"^no installed plugin package has the name .+$"),
     ("setup.ready", r"^the folder is ready: "),
     ("setup.next", r"^Next, open a terminal in .+ and run `reels init my-film`$"),
+    ("stock.terms", r"^Terms of Pexels, in short\. "),
+    ("stock.not_accepted", r"^the terms of Pexels were not accepted, so nothing was downloaded$"),
+    ("stock.count", r"^--count must be from \d+ to \d+, not -?\d+$"),
+    ("stock.nothing", r"^no stock files were found$"),
+    ("stock.sheet", r"^saved the contact sheet: (?P<file>.+\.html)$"),
+    ("stock.limit", r"^requests left this month: \d+$"),
+    ("stock.unknown_id", r"^the last search has no file \d+, add --kind photo or --kind video$"),
+    ("stock.listed", r"^nothing was added, because this Pexels file is listed already: \S+$"),
+    ("stock.file_type", r"^Pexels gave a (photo|video) of the unknown file type "),
+    ("stock.failed", r"^(Pexels (answered|named|sent|gave no) |could not reach Pexels: ).*$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
 )
 

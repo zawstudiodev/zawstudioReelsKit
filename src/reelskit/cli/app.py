@@ -63,6 +63,7 @@ from reelskit.cli import (
     spell,
     split,
     status,
+    stock,
     templates,
     theme,
     todo,
@@ -138,6 +139,7 @@ COMMAND_GROUPS = (
     quality,
     plugins,
     setup,
+    stock,
 )
 
 

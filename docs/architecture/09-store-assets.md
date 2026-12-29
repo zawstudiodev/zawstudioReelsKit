@@ -379,3 +379,19 @@ git ignores, and nothing sends it anywhere. Your picture file itself can still c
 `reels fonts add "Inter"` downloads a family from the Google Fonts repository on GitHub into `work/assets/fonts/inter/`, with the license text in the same folder. The manifest entry of each file has the license, the address it came from and, for a font, its version. The command then says whether the font has every Polish letter and which other languages it covers. It needs the network once. After that the film works offline: name the file in `@font-face` of the page or in `font` of `film.json`. A family that is already in the folder is left as it is.
 
 `reels fonts check <project>` reads the texts of `data/*.json` (not `reel.json` and `motion.json`) and of the pages in `film/`, and lists each character that no font of the film has. It uses the `@font-face` files of the page, or the `font` of `film.json`. Use `--font FILE` to try another font. A system font or a `.woff2` file cannot be read.
+
+## Stock files
+
+`reels stock` takes photos and videos from [Pexels](https://www.pexels.com/api/documentation/). Make a key on that
+page and set it in `REELS_PEXELS_TOKEN`. It is never written to a file.
+
+```sh
+reels stock search "coffee" --source pexels --kind video
+reels stock add 12345
+```
+
+- The first command shows the [terms](https://www.pexels.com/terms-of-service/) and asks you to accept them. `--yes` accepts without a question.
+- `search` saves a contact sheet to `work/stock/search.html`, with the credit for Pexels and each author.
+- `add` saves the file to `work/assets` with its author, page, license `Pexels License` and date in `manifest.json`. A file marked CC0 on its page gets the same entry, correct it by hand if you need that.
+- Requests are sent only by these two commands. Pexels allows 200 an hour and 20,000 a month by default, and the commands print how many are left this month.
+- Freesound is not supported: its free API is only for non-commercial use, see its [API terms](https://freesound.org/docs/api/terms_of_use.html).

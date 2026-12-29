@@ -131,6 +131,7 @@ reels render examples/animated-film
 | Command | What it does |
 |---|---|
 | `reels setup [folder]` | prepares a folder with `work/` and the agent skills, for an installed package without a clone |
+| `reels stock search <text>`, `reels stock add <id>` | finds free photos and videos on Pexels and adds them with author and license |
 | `reels plugins` | shows installed plugins, which run code and stay off until you turn them on |
 | `reels doctor` | checks what your computer needs to render films, `--fix` offers to install it after a yes |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |

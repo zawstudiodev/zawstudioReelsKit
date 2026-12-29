@@ -49,6 +49,7 @@ LICENSES = {
         License("public domain"),
         License("SIL Open Font License 1.1", "https://openfontlicense.org/open-font-license-official-text/"),
         License(OWN_WORK),
+        License("Pexels License", "https://www.pexels.com/terms-of-service/"),
         License(KIT_LICENSE, "https://opensource.org/license/mit"),
     )
 }
@@ -71,6 +72,7 @@ _OTHERS = {
     r"org/publicdomain/mark\b|\bpublic domain mark\b|\bpdm\b": "Public Domain Mark 1.0",
     r"^(?!.*\bno[nt](?:\W+\w+){0,2}\W+public\b).*\bpublic\W?domain\b": "public domain",
     r"\bofl\b|\bopen font licen[cs]e\b": "SIL Open Font License 1.1",
+    r"^pexels licen[cs]e$": "Pexels License",
     r"^(?:my |our )?own(?: work\b.*)?$": OWN_WORK,
     r"^mit \(zawstudio reels kit\)$": KIT_LICENSE,
 }

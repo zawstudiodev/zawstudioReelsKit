@@ -849,6 +849,16 @@ A new command needs no code for this, because every message that it prints with 
 | `plugin.unknown` | `` no installed plugin package has the name demo, look at `reels plugins` `` |
 | `setup.ready` | `the folder is ready: films/work and 42 new files of the kit` |
 | `setup.next` | `` Next, open a terminal in films and run `reels init my-film` `` |
+| `stock.terms` | `Terms of Pexels, in short. Read the full text before you use a file` |
+| `stock.not_accepted` | `the terms of Pexels were not accepted, so nothing was downloaded` |
+| `stock.count` | `--count must be from 1 to 80, not 100` |
+| `stock.nothing` | `no stock files were found` |
+| `stock.sheet` | `saved the contact sheet: work/stock/search.html` |
+| `stock.limit` | `requests left this month: 19990` |
+| `stock.unknown_id` | `the last search has no file 12, add --kind photo or --kind video` |
+| `stock.listed` | `nothing was added, because this Pexels file is listed already: https://www.pexels.com/photo/12/` |
+| `stock.file_type` | `Pexels gave a photo of the unknown file type '.tiff'` |
+| `stock.failed` | `Pexels answered with status 429, the limit of requests is used up, try later` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |
 | `other` | every message without a code of its own |
 
