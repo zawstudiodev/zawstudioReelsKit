@@ -907,5 +907,18 @@ dashboard: it shows no list of projects, no statistics and no settings, and ever
    file of the preview server. The film runs on an origin of its own and reads only what a render may read, so a foreign
    page cannot write through the preview. Nothing is published or rendered without a click.
 
+#### Timeline
+
+**Decision (2026-12-29):** the preview may change times, and nothing else, because a border is easier to place by eye than
+by a number. The project still has no dashboard, and the same change can always be made in the file or by the agent.
+
+- Tracks show the scenes of a text film or the chapters of an animated one, the captions, and, only to look at, the sound
+  cues of the page and the wave of the sound. Scenes that the code of a page makes are not on the timeline.
+- Dragging an edge changes `start` or `end`, snapped to a frame. Two blocks that touch move their shared border together.
+- Only the digits of that number change: the rest of the file stays byte for byte. A time outside the film, an end before
+  its start and a file that the kit cannot read afterwards are refused. Captions in SRT or VTT are not changed.
+- `Undo` takes back the changes of this session, the newest first, and leaves a file that was changed since.
+- Only the preview page can write: it sends a secret of its server, and the origin is checked.
+
 The live page differs from a render: video clips of `clip()` stay empty, `film.audio()` returns silence, and there is no
 motion blur. Look at `reels frames` or a draft before you call a film finished.

@@ -5,6 +5,7 @@ It serves fixed addresses, so no request can name a file.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import secrets
 import subprocess
@@ -25,7 +26,9 @@ from reelskit.film.spec import load_spec as load_film
 from reelskit.loopback import LoopbackServer
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.spec import load_spec as load_motion
+from reelskit.preview import timeline
 from reelskit.preview.film_page import PreviewFilm
+from reelskit.project.captions import load as load_captions
 from reelskit.project.results import claim_results, finished_film
 from reelskit.project.scaffold import run_folder
 from reelskit.standards import PREVIEW_FRAME_TIMEOUT_S, PREVIEW_MAX_BODY_BYTES
@@ -54,6 +57,8 @@ class Preview:
         self._temporary = contextlib.ExitStack()
         self._frames = self._temporary.enter_context(work_folder("reels-preview-"))
         self._lock = threading.Lock()
+        self._history = timeline.History()
+        self._writing = threading.Lock()
 
     @property
     def animated(self) -> bool:
@@ -98,13 +103,54 @@ class Preview:
         path = Path(audio.file) if audio else None
         return path if path and path.suffix.lower() in SOUND_TYPES and path.is_file() else None
 
+    def _track_files(self) -> dict[str, Path]:
+        """Return the file of every track that this film has."""
+        if self.animated:
+            captions = self.path.with_name("captions.json")
+            return {"chapters": self.path, "captions": captions}
+        named = self._spec.captions
+        captions = Path(named.file) if named else self.path.with_name("captions.json")
+        inside = captions.resolve().is_relative_to(self.project.resolve())
+        return {"scenes": self.path} | ({"captions": captions} if inside and captions.suffix == ".json" else {})
+
+    def edit(self, body: dict[str, Any]) -> None:
+        duration = self._spec.duration if self.animated else self._spec.duration_s
+        track, changes = timeline.parse(body, duration)
+        path = self._track_files().get(track)
+        if path is None:
+            raise ValueError(f"this film has no {track} to change")
+
+        def check() -> None:
+            if track == "captions":
+                load_captions(path)
+            elif self.animated:
+                load_motion(path)
+            else:
+                load_film(path)
+
+        with self._writing:
+            self._history.apply(path, track, changes, check)
+
+    def undo(self) -> None:
+        with self._writing:
+            self._history.undo()
+
     def state(self) -> dict[str, Any]:
         spec = self._spec
         width, height = (spec.width, spec.height) if self.animated else spec.size
         ratio = spec.ratio
         zones = target_platform(read_json(self.path.with_name("reel.json"))).zones_for(ratio)
         sound = self.sound()
+        tracks = {
+            track: [
+                {name: item.get(name) for name in ("start", "end", "text", "name") if name in item}
+                for item in timeline.items(path, track)
+            ]
+            for track, path in self._track_files().items()
+        }
         return {
+            "tracks": tracks,
+            "undo": len(self._history),
             "name": self.project.resolve().name,
             "version": self.version,
             "problem": self.problem,
@@ -197,7 +243,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not 0 < length <= PREVIEW_MAX_BODY_BYTES:
             raise ValueError("the request is empty or too long")
         body = json.loads(self.rfile.read(length))
-        if not isinstance(body, dict):
+        if not isinstance(body, dict) or not all(isinstance(item, dict) for item in body.get("changes", [])):
             raise ValueError("the request must be a JSON object")
         return body
 
@@ -211,6 +257,12 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/save":
                 self._answer({"saved": self.server.preview.save_frame(float(self._body()["t"]))})
+            elif self.path == "/edit":
+                self.server.preview.edit(self._body())
+                self._answer({})
+            elif self.path == "/undo":
+                self.server.preview.undo()
+                self._answer({})
             else:
                 self.send_error(HTTPStatus.NOT_FOUND)
         except (OSError, LookupError, TypeError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
@@ -223,6 +275,12 @@ class _Handler(BaseHTTPRequestHandler):
 
 class PreviewServer(LoopbackServer):
     daemon_threads = True
+
+    @override
+    def finish_request(self, request: Any, client_address: Any) -> None:
+        """Stay quiet when the browser leaves before the end of an answer."""
+        with contextlib.suppress(ConnectionError):
+            super().finish_request(request, client_address)
 
     def __init__(self, project: Path, port: int = 0) -> None:
         self.preview = Preview(project)

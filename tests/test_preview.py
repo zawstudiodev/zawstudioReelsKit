@@ -64,6 +64,26 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual(self.status(f"{film.origin}/secret.txt"), 403)
         self.assertEqual(self.status(film.url, {"Origin": self.server.address}), 403)
 
+    def test_dragged_time_changes_only_its_digits_and_can_be_undone(self) -> None:
+        captions = PROJECT / "data" / "captions.json"
+        before = b'{\r\n  "captions": [ {"start": 0.3,   "end": 2.4, "text": "start: 9"} ]\r\n}\r\n'
+        captions.write_bytes(before)
+        own = {"X-Reels-Token": self.server.token, "Origin": self.server.address}
+
+        def edit(field: str, value: float) -> int:
+            change = {"index": 0, "field": field, "value": value}
+            body = json.dumps({"track": "captions", "changes": [change]}).encode()
+            return self.status(f"{self.server.address}/edit", own, body)
+
+        self.assertEqual(edit("text", 1), 400)
+        self.assertEqual(edit("end", 0.1), 400)
+        self.assertEqual(edit("end", 99), 400)
+        self.assertEqual(captions.read_bytes(), before)
+        self.assertEqual(edit("start", 0.5), 200)
+        self.assertEqual(captions.read_bytes(), before.replace(b'"start": 0.3', b'"start": 0.5'))
+        self.assertEqual(self.status(f"{self.server.address}/undo", own, b"{}"), 200)
+        self.assertEqual(captions.read_bytes(), before)
+
 
 if __name__ == "__main__":
     unittest.main()
