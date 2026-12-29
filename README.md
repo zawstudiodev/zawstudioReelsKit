@@ -118,6 +118,10 @@ docker build -t zawstudio-reels .
 docker run --rm --shm-size=1g -v "$PWD/work:/reels/work" zawstudio-reels reels render examples/animated-film
 ```
 
+### GitHub Action
+
+A repository with film projects can check them in each pull request with the [GitHub Action](docs/architecture/16-github-action.md).
+
 ## Examples
 
 Finished films show how scenes, sound and settings work together: a text film, an animated film with its own music and a logo that draws itself. Each renders with one command and is free to reuse. See [examples](examples/README.md).
