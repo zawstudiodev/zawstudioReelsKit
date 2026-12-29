@@ -2,22 +2,29 @@ from __future__ import annotations
 
 import re
 import subprocess
+from dataclasses import replace
 from functools import cache
+from pathlib import Path
 
+from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import Quality, Size
-from reelskit.delivery.runner import require_ffmpeg
+from reelskit.delivery.runner import require_ffmpeg, run_ffmpeg
 
 KEYFRAME_INTERVAL_S = 2
 COLOR_TAGS = "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
 
 
-def video_filter(width: int, height: int, scaling: str = "") -> str:
+def _pixels(depth: int) -> str:
+    return "yuv420p10le" if depth == 10 else "yuv420p"
+
+
+def video_filter(width: int, height: int, scaling: str = "", depth: int = 8) -> str:
     """Resize, convert to limited range BT.709 and tag the frames, so that a hex color looks the same in every engine.
 
     The tags are set on the frames, because ffmpeg 8 ignores the encoder options for primaries and transfer.
     """
     flags = f":flags={scaling}" if scaling else ""
-    return f"scale={width}:{height}:out_color_matrix=bt709:out_range=tv{flags},format=yuv420p,{COLOR_TAGS}"
+    return f"scale={width}:{height}:out_color_matrix=bt709:out_range=tv{flags},format={_pixels(depth)},{COLOR_TAGS}"
 
 
 ENCODERS = {"h264": ("libx264",), "hevc": ("libx265",), "av1": ("libsvtav1", "libaom-av1")}
@@ -101,7 +108,7 @@ def video_arguments(fps: float, size: Size, quality: Quality) -> list[str]:
         *("-maxrate", f"{size.peak_mbps}M", "-bufsize", f"{size.peak_mbps * 2}M"),
         *(
             "-pix_fmt",
-            "nv12" if quality.encoder == "h264_qsv" else "yuv420p",
+            "nv12" if quality.encoder == "h264_qsv" else _pixels(quality.depth),
             "-g",
             str(round(fps * KEYFRAME_INTERVAL_S)),
             "-flags",
@@ -110,3 +117,16 @@ def video_arguments(fps: float, size: Size, quality: Quality) -> list[str]:
             str(fps),
         ),
     ]
+
+
+def save_8_bit(film: Path, fps: float, size: Size, quality: Quality) -> Path:
+    """Save an H.264 copy with 8 bits next to a 10-bit film, for the players that cannot show it."""
+    out = film.with_name(f"{film.stem}.8bit{film.suffix}")
+    plain = replace(quality, codec="h264", depth=8, encoder="")
+    with replacing(out) as target:
+        run_ffmpeg(
+            *("-i", film, "-map", "0:v:0", "-map", "0:a?", "-vf", f"format=yuv420p,{COLOR_TAGS}"),
+            *video_arguments(fps, size, plain),
+            *("-c:a", "copy", "-movflags", "+faststart", target),
+        )
+    return out

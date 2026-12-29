@@ -572,6 +572,18 @@ A mail, a chat or an upload form can refuse a large file. `--max-size` takes a s
 
 It works only for a whole film, not for a preview.
 
+## 10 bits
+
+```bash
+reels render work/projects/launch --codec hevc --depth 10
+```
+
+`--depth 10` saves the film as 10-bit HEVC or AV1 with the same BT.709 tags, and next to it `<name>.8bit.mp4` in H.264 for players that cannot show 10 bits. It helps against bands in dark gradients, because the change from RGB to the limited range of video loses no step and the encoder rounds four times finer. In a test, a dark gradient from #000000 to #202020 kept 106 brightness levels in the 10-bit file and 27 in the 8-bit one.
+
+- **The drawing stays 8-bit.** ffmpeg draws the film in RGB with 8 bits per channel, so a gradient has no more steps than before. Noise is still the better cure for many films.
+- **Text films only.** A film drawn by a browser (`motion.json`, HyperFrames, Remotion) is refused, because the kit captures the browser as pictures with 8 bits. `--max-size` is refused too.
+- **No HDR.** The kit does not make HLG or PQ films.
+
 ## A transparent overlay
 
 ```sh

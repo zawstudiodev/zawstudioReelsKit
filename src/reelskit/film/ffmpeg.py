@@ -276,13 +276,17 @@ def _picture(
 
 
 def build_filter_graph(
-    spec: FilmSpec, track: Track | None = None, parts: Sequence[Part] = (), mark: Watermark | None = None
+    spec: FilmSpec,
+    track: Track | None = None,
+    parts: Sequence[Part] = (),
+    mark: Watermark | None = None,
+    depth: int = 8,
 ) -> str:
     if track is None:
         sound = tone(spec.duration_s, spec.lufs)
     else:
         sound = [f"[{_picture_inputs(spec, mark) + len(parts)}:a:0]{track.filters}[aout]"]
-    finish = f"{video_filter(*spec.size)},{progress.FRAME_FILTER}"
+    finish = f"{video_filter(*spec.size, depth=depth)},{progress.FRAME_FILTER}"
     return ";".join([*_picture(spec, finish, parts, mark), *sound])
 
 
@@ -313,7 +317,14 @@ def build_command(
     command = _start_command(spec, parts, mark)
     if track is not None:
         command += sound_input(track.file)
-    command += ["-filter_complex", build_filter_graph(spec, track, parts, mark), "-map", "[vout]", "-map", "[aout]"]
+    command += [
+        "-filter_complex",
+        build_filter_graph(spec, track, parts, mark, quality.depth),
+        "-map",
+        "[vout]",
+        "-map",
+        "[aout]",
+    ]
     command += video_arguments(spec.fps, size, quality)
     command += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
     command += ["-ss", f"{span.start:.6f}", "-t", f"{span.duration:.6f}"] if span else ["-t", f"{spec.duration_s:g}"]
