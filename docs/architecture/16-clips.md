@@ -88,3 +88,37 @@ Measured once with a generated 4K, 60 fps, 92 MB H.264 clip in an 8 s film (Wind
 | 6 frames | 7.9 s | 5.8 s | 5.4 s |
 
 Much of the rest is drawing and encoding the film, which a light copy does not change.
+
+## Remove the background
+
+A person can stand in front of an animated scene. `reels matte` writes a mask video next to the clip, white where the
+picture stays: `me.mp4` gets `me.matte.mp4`. The clip itself is not changed.
+
+```sh
+reels matte work/assets/video/me.mp4 --key green
+reels matte work/assets/video/me.mp4 --model u2net_human_seg
+```
+
+`--key` removes a screen of one color and needs only ffmpeg. `--model` needs the `matte` extra
+([rembg](https://github.com/danielgatis/rembg), MIT) and downloads the model on its first use; the recording stays on
+your computer. In an animated film, place the person over anything that is already on the stage:
+
+```js
+clip(stage, 'me.mp4', { matte: 'me.matte.mp4' });
+```
+
+A clip with `matte` cannot use `stabilize`. The text engine (`film.json`) has no `matte`. A green screen can leave a
+green edge, because the colors of the picture are not corrected.
+
+When the clip has a manifest entry, the mask gets one too, with the license of the clip and, for a model, the fields
+`model`, `model_license` and `model_origin`. The licenses below are the ones of the repositories that published the
+models, checked 2026-12-29. They do not say which terms the training pictures have, so read them before commercial work.
+
+| Model | License | Use |
+|---|---|---|
+| `u2net_human_seg`, `u2net`, `u2netp` | Apache-2.0 ([U-2-Net](https://github.com/xuebinqin/U-2-Net)) | allowed |
+| `isnet-general-use` | Apache-2.0 ([DIS](https://github.com/xuebinqin/DIS)) | allowed |
+| `birefnet-portrait` | MIT ([BiRefNet](https://github.com/ZhengPeng7/BiRefNet)) | allowed |
+| `bria-rmbg` | Bria's own license, [RMBG-2.0](https://huggingface.co/briaai/RMBG-2.0) is non-commercial | refused |
+
+Any other model is refused, because its license is not known.

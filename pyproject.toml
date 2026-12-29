@@ -30,6 +30,7 @@ scenes = ["scenedetect>=0.7"]
 speech = ["faster-whisper>=1.2.1"]
 voice = ["kokoro-onnx>=0.7.0; python_version < '3.15'"]
 reframe = ["opencv-python-headless>=4.10,<5"]
+matte = ["rembg>=2.0.6", "onnxruntime>=1.20"]
 
 [project.scripts]
 reels = "reelskit.cli.app:main"
@@ -54,7 +55,7 @@ strict = true
 files = ["src", "tests", "scripts", "examples"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "playwright.*", "scenedetect.*", "faster_whisper.*", "cv2.*", "huggingface_hub.*"]
+module = ["scipy.*", "playwright.*", "scenedetect.*", "faster_whisper.*", "cv2.*", "rembg.*", "huggingface_hub.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

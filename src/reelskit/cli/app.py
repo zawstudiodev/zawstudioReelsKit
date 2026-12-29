@@ -40,6 +40,7 @@ from reelskit.cli import (
     loop,
     mask,
     match,
+    matte,
     mcp,
     openings,
     overview,
@@ -156,6 +157,7 @@ COMMAND_GROUPS = (
     mask,
     audiogram,
     match,
+    matte,
     reframe,
     proxies,
 )

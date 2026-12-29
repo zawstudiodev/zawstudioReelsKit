@@ -36,6 +36,7 @@ HD_LINES = 720
 EXACT = "flags=bicubic+accurate_rnd+bitexact"
 JPEG_SCALE = 2
 BYTES_PER_PIXEL = 1.0
+PNG_WEIGHT = 4
 EARLY_FRAMES = 0.1
 RUN_GAP_S = 1.0
 WAIT_S = 0.1
@@ -77,6 +78,11 @@ class Cut:
     pictures: tuple[int, ...]
     stabilize: float = 0.0
     lut: Path | None = None
+    matte: Path | None = None
+
+    @property
+    def suffix(self) -> str:
+        return "png" if self.matte else "jpg"
 
     def second(self, picture: int) -> float:
         return self.start + picture * self.speed / self.fps
@@ -117,19 +123,30 @@ def read_cut(clip: dict[str, Any], access: Access, fps: int) -> Cut:
         raise MotionError(f"{clip['name']}: there is no file {path}. {advice}") from None
     pictures = tuple(sorted(clip["pictures"]))
     cut = Cut(clip["name"], file, clip["from"], clip["speed"], fps, pictures, strength(clip["stabilize"]))
-    return replace(cut, lut=_lut(clip, access)) if clip.get("lut") else cut
+    if clip.get("lut"):
+        cut = replace(cut, lut=_lut(clip, access))
+    if not clip.get("matte"):
+        return cut
+    if cut.stabilize:
+        raise MotionError(f"{cut.name}: stabilize and matte cannot be used together")
+    return replace(cut, matte=_named(clip, "matte", access))
+
+
+def _named(clip: dict[str, Any], key: str, access: Access) -> Path:
+    path = unquote(clip[key]).lstrip("/")
+    try:
+        return access.find(clip[key])
+    except Refused as reason:
+        raise MotionError(f"cannot load {path} of {clip['name']}: {reason}") from None
+    except FileNotFoundError:
+        raise MotionError(f"{clip['name']}: there is no file {path}") from None
 
 
 def _lut(clip: dict[str, Any], access: Access) -> Path:
     path = unquote(clip["lut"]).lstrip("/")
     if not path.lower().endswith(LUT_SUFFIX):
         raise MotionError(f"{clip['name']}: lut must be a {LUT_SUFFIX} file, not {path}")
-    try:
-        return access.find(clip["lut"])
-    except Refused as reason:
-        raise MotionError(f"cannot load {path} of {clip['name']}: {reason}") from None
-    except FileNotFoundError:
-        raise MotionError(f"{clip['name']}: there is no file {path}") from None
+    return _named(clip, "lut", access)
 
 
 def _facts(answer: dict[str, Any]) -> Recording:
@@ -210,7 +227,9 @@ def _frame_rate(cut: Cut, recording: Recording, first: int) -> list[str]:
     ]
 
 
-def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: range, target: Path) -> list[str]:
+def cut_arguments(
+    cut: Cut, recording: Recording, size: tuple[int, int], run: range, target: Path, mask: Recording | None = None
+) -> list[str]:
     """Return the ffmpeg arguments that save one run of pictures.
 
     Without the exact flags the scaler rounds differently from run to run.
@@ -225,12 +244,24 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
         stabilize=transform(MOVES_FILE) if cut.stabilize else (),
         fit=[f"scale={size[0]}:{size[1]}{guess}:{EXACT}", "setsar=1"],
     )
+    pattern = f"{str(target).replace('%', '%%')}/%06d.{cut.suffix}"
+    save = ["-frames:v", str(len(run)), "-start_number", str(run.start), pattern]
+    if cut.matte is not None and mask is not None:
+        stencil = [*_frame_rate(cut, mask, run.start), f"scale={size[0]}:{size[1]}:{EXACT}", "setsar=1", "format=gray"]
+        graph = (
+            f"[0:V:0]{treatment},format=rgb24[picture];[1:V:0]{','.join(stencil)}[mask];"
+            "[picture][mask]alphamerge,format=rgba[out]"
+        )
+        return [
+            *_opening(cut, run.start),
+            *_opening(replace(cut, file=cut.matte), run.start),
+            *("-filter_complex", graph, "-map", "[out]", "-fps_mode", "passthrough", *save),
+        ]
     jpeg = f"scale=out_color_matrix=bt601:out_range=pc:{EXACT},format=yuvj444p"
-    pattern = f"{str(target).replace('%', '%%')}/%06d.jpg"
     return [
         *_opening(cut, run.start),
         *("-map", "0:V:0", "-vf", f"{treatment},{jpeg}", "-fps_mode", "passthrough"),
-        *("-frames:v", str(len(run)), "-q:v", str(JPEG_SCALE), "-start_number", str(run.start), pattern),
+        *("-q:v", str(JPEG_SCALE), *save),
     ]
 
 
@@ -299,7 +330,10 @@ class ClipPictures:
         for _, cut, recording in jobs:
             require_length(cut, recording)
         box = self.spec.width * self.scale, self.spec.height * self.scale
-        pixels = sum(len(cut.pictures) * math.prod(recording.cover(*box)) for _, cut, recording in jobs)
+        pixels = sum(
+            len(cut.pictures) * math.prod(recording.cover(*box)) * (PNG_WEIGHT if cut.matte else 1)
+            for _, cut, recording in jobs
+        )
         require_space(pixels * BYTES_PER_PIXEL, self.root)
         if not jobs:
             return ""
@@ -332,16 +366,17 @@ class ClipPictures:
         target.mkdir()
         if cut.lut is not None:
             shutil.copyfile(cut.lut, target / LUT_FILE)
+        mask = None if cut.matte is None else read_recording(replace(cut, file=cut.matte))
         try:
             for run in cut.runs():
                 if plan is not None:
                     plan.save(target / MOVES_FILE, run.start)
-                self.run(cut_arguments(cut, recording, size, run, target), target)
+                self.run(cut_arguments(cut, recording, size, run, target, mask), target)
         except MotionError as error:
             if recording.has_wide_colors and "zscale" in str(error):
                 raise MotionError(_color_problem(cut.name, str(error))) from None
             raise MotionError(f"cannot cut {cut.name} into pictures: {error}") from error
         for picture in cut.pictures:
-            if not (target / f"{picture:06d}.jpg").is_file():
+            if not (target / f"{picture:06d}.{cut.suffix}").is_file():
                 reason = "The picture ends there or the file is damaged"
                 raise MotionError(f"{cut.name} has no picture at {cut.second(picture):.2f} s. {reason}")
