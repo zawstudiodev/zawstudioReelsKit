@@ -11,6 +11,7 @@ The skills come with the repository, not with the installed package. `reels skil
 | Opening line | [`reel-hook-writer`](../.agents/skills/reel-hook-writer/SKILL.md) | three openings to choose from, the chosen one in `brief.md` |
 | Storyboard | [`reel-storyboard`](../.agents/skills/reel-storyboard/SKILL.md) | table of scenes with timing |
 | Frame layout | [`reel-safe-margins`](../.agents/skills/reel-safe-margins/SKILL.md) | elements without violations |
+| Podcast clips | [`reel-podcast-clips`](../.agents/skills/reel-podcast-clips/SKILL.md) | table of moments with times, titles and reasons, then the chosen clips |
 | Captions | [`reel-captions`](../.agents/skills/reel-captions/SKILL.md) | word times and caption blocks |
 | Loudness | [`reel-loudness`](../.agents/skills/reel-loudness/SKILL.md) | measured LUFS and true peak |
 | Promo film | [`reel-promo-film`](../.agents/skills/reel-promo-film/SKILL.md) | the whole process, from brand to MP4 |
