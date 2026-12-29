@@ -374,6 +374,10 @@ browser capture, so compare it only roughly.
 | `hevc` | 1.5 MB | 76 s | 0.999 |
 | `av1` | 1.0 MB | 159 s | 0.999 |
 
+Playback of one rendered film, checked by a script on Windows on 2026-12-29: Microsoft Edge 159 played all three
+formats. The headless Chromium 161 of Playwright played H.264 and AV1, but not HEVC. Phones, Safari, Firefox and Google
+Chrome were not checked, so open an HEVC or AV1 film where your viewers will watch it before you rely on it.
+
 `reels check` and `reels render` warn when a chosen platform does not list the format. What the official pages listed
 on 2026-12-28:
 
