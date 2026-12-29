@@ -26,8 +26,8 @@ from reelskit.standards import (
     MAX_TEXT_SIZE,
     MAX_TRANSITION_S,
     MIN_BOOMERANG_S,
-    MIN_TEXT_SIZE,
     MIN_CROP_PX,
+    MIN_TEXT_SIZE,
 )
 
 CLIP_FITS = ("cover", "contain", "follow")
