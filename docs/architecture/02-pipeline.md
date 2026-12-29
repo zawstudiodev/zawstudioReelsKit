@@ -929,7 +929,7 @@ A very long paragraph can be too tall for the frame, then `reels check` says so 
 
 ## Unsafe code in a film page
 
-Workers draw the frames of an animated film in any order, so a picture may depend only on the time of the film. `reels lint <folder>` reads the HTML, CSS and JavaScript files in the folder of the page and prints every unsafe line with what to use instead. `reels check` prints the same lines as `[WARN]`.
+Workers draw the frames of an animated film in any order, so a picture may depend only on the time of the film. `reels lint <folder>` reads the HTML, CSS, JavaScript and SVG files in the folder of the page, and the files of the project that they load from elsewhere, and prints every unsafe line with what to use instead. `reels check` prints the same lines as `[WARN]`.
 
 | It finds | Use instead |
 |---|---|
@@ -939,9 +939,11 @@ Workers draw the frames of an animated film in any order, so a picture may depen
 | a CSS `transition` with a duration | a CSS animation or `tween()` |
 | `.play()`, `autoplay` | `clip()` and `cue()` |
 | a GIF | a still picture or a video clip |
+| an SVG animation such as `<animate>` | an attribute set from the time that `update(t)` gets |
+| `loading="lazy"` | a picture that loads with the page |
 | a picture, font or script from the internet | a file in the project |
 
-To accept one line, write `reels-allow` in a comment on it or on the line above, for example `// reels-allow: only for the preview in a browser`. The check reads text and does not run the page: it can miss code that hides these names, and it does not read files outside the folder of the page.
+To accept one line, write `reels-allow` in a comment on it or on the line above, for example `// reels-allow: only for the preview in a browser`. The check reads text and does not run the page: it can miss code that hides these names, or a file whose path a script puts together.
 
 A render also freezes what it can: `Math.random()` starts from the same seed on every page, and `Date` shows 1 January 2026, 12:00 UTC. This makes values that a page draws once while it loads the same in every run. It does not help `Math.random()` inside `update(t)`, whose numbers depend on the order of the frames.
 

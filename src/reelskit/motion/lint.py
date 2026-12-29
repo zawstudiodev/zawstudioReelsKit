@@ -7,9 +7,9 @@ from pathlib import Path
 from reelskit.schema import SpecError
 
 ALLOW = "reels-allow"
-SUFFIXES = (".html", ".htm", ".css", ".js", ".mjs")
-_SCRIPT = (".html", ".htm", ".js", ".mjs")
-_STYLE = (".html", ".htm", ".css")
+SUFFIXES = (".html", ".htm", ".css", ".js", ".mjs", ".svg")
+_SCRIPT = (".html", ".htm", ".js", ".mjs", ".svg")
+_STYLE = (".html", ".htm", ".css", ".svg")
 _REMOTE = r"""["'(]\s*(?:https?:)?//(?!www\.w3\.org)[\w-]+\.[^"')\s]+"""
 
 
@@ -50,6 +50,18 @@ RULES = (
         "show a clip with clip() from motion.js and add sounds with cue()",
     ),
     _rule(
+        r"<(?:animate|animateTransform|animateMotion|set)(?=[\s/>])",
+        _SCRIPT,
+        "an SVG animation runs on the clock of the computer",
+        "set the attribute from the time that update(t) gets",
+    ),
+    _rule(
+        r"""\bloading\s*=\s*["']?lazy\b""",
+        _SCRIPT,
+        "a lazy picture can be missing in a frame",
+        "remove loading=lazy",
+    ),
+    _rule(
         r"""["'(][^"'()\n]+\.gif["')?#]""",
         (*_STYLE, *_SCRIPT),
         "an animated GIF runs on the clock of the computer",
@@ -70,7 +82,10 @@ _COMMENTS = {
     ".css": r"/\*.*?\*/",
     ".html": r"<!--.*?-->|/\*.*?\*/|(?<![:\"'(=\w])//[^\n]*",
 }
-_COMMENTS[".htm"] = _COMMENTS[".html"]
+_COMMENTS[".htm"] = _COMMENTS[".svg"] = _COMMENTS[".html"]
+_LOADED = re.compile(
+    r"""(?:\b(?:src|href)\s*=\s*|\bimport\s*\(?\s*|\bfrom\s+|@import\s+(?:url\()?\s*)["']([^"':?#]+\.(?:m?js|css|html?|svg))["']"""
+)
 
 
 def without_comments(text: str, suffix: str) -> str:
@@ -100,12 +115,30 @@ def file_findings(path: Path, name: str) -> list[str]:
     return found
 
 
+def _own(path: Path, folder: Path) -> bool:
+    libraries = {"node_modules", "vendor"} & set(path.relative_to(folder).parts)
+    return path.suffix.lower() in SUFFIXES and not libraries and path.is_file()
+
+
+def page_files(folder: Path, root: Path) -> list[Path]:
+    """Return the files of the folder of a page, and the files of the project that they load from outside of it."""
+    found = [path for path in sorted(folder.rglob("*")) if _own(path, folder)]
+    seen = {path.resolve() for path in found}
+    for path in found:
+        text = without_comments(path.read_text(encoding="utf-8", errors="replace"), path.suffix.lower())
+        for name in _LOADED.findall(text):
+            loaded = (root / name.lstrip("/") if name.startswith("/") else path.parent / name).resolve()
+            if loaded not in seen and loaded.is_relative_to(root.resolve()) and _own(loaded, root.resolve()):
+                seen.add(loaded)
+                found.append(loaded)
+    return found
+
+
 def findings(folder: Path, root: Path) -> list[str]:
-    """Return the unsafe lines of every page file in a folder, with paths from the folder where reels runs."""
+    """Return the unsafe lines of every page file, with paths from the folder where reels runs."""
     found = []
-    for path in sorted(folder.rglob("*")):
-        libraries = {"node_modules", "vendor"} & set(path.relative_to(folder).parts)
-        if path.suffix.lower() in SUFFIXES and not libraries and path.is_file():
-            name = path.relative_to(root) if path.is_relative_to(root) else path
-            found += file_findings(path, name.as_posix())
+    for path in page_files(folder, root):
+        base = root if path.is_relative_to(root) else root.resolve()
+        name = path.relative_to(base) if path.is_relative_to(base) else path
+        found += file_findings(path, name.as_posix())
     return found
