@@ -8,7 +8,7 @@ from dataclasses import asdict, replace
 from functools import partial
 from pathlib import Path
 
-from reelskit import progress
+from reelskit import plugins, progress
 from reelskit.cli import (
     animations,
     auto_quality,
@@ -327,6 +327,9 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     _warn_about_length(args.project_dir, spec.fps)
     if span is None:
         checks.warn_about_platform(spec, settings.platform)
+
+    if plugin := plugins.current().providers.get(provider.name):
+        console.show(f"the plugin {plugin.label} renders this film")
 
     def job() -> Path:
         _report_voice(spec, root)

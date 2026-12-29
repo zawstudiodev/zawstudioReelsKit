@@ -840,6 +840,13 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |
+| `plugin.none` | `no plugins are installed` |
+| `plugin.trust` | `A plugin runs code on this computer. Turn on the packages you trust in REELS_PLUGINS.` |
+| `plugin.renders` | `the plugin demo from reels-sample-plugin 1.0 renders this film` |
+| `plugin.checks` | `the plugin brief from reels-sample-plugin 1.0 checks this project` |
+| `plugin.problem` | `the plugin brief found a problem (brief.md is missing)` |
+| `plugin.failed` | `plugin demo from demo 1.0 failed to load, ImportError (no module)` |
+| `plugin.unknown` | `` no installed plugin package has the name demo, look at `reels plugins` `` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |
 | `other` | every message without a code of its own |
 

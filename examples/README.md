@@ -13,6 +13,8 @@ Finished films to learn from. Run the commands from the main folder of the repos
 | [gsap-film](gsap-film/brief.md) | `motion` | a GSAP timeline with split text, GSAP is copied in by you |
 | [anime-film](anime-film/brief.md) | `motion` | an anime.js timeline, anime.js is copied in by you |
 
+[plugin](plugin/README.md) is not a film: it is a sample package that adds a check and a command to `reels`.
+
 ```sh
 reels render examples/text-film
 reels render examples/animated-film

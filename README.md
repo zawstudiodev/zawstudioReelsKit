@@ -130,6 +130,7 @@ reels render examples/animated-film
 
 | Command | What it does |
 |---|---|
+| `reels plugins` | shows installed plugins, which run code and stay off until you turn them on |
 | `reels doctor` | checks what your computer needs to render films, `--fix` offers to install it after a yes |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |

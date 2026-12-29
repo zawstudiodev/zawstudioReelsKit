@@ -5,6 +5,7 @@ import sys
 from functools import partial
 
 from reelskit import __version__, defaults
+from reelskit import plugins as installed_plugins
 from reelskit.cli import (
     agents,
     assets,
@@ -41,6 +42,7 @@ from reelskit.cli import (
     overview,
     pack,
     preview,
+    plugins,
     preview_image,
     project,
     prompter,
@@ -133,6 +135,7 @@ COMMAND_GROUPS = (
     design_import,
     describe,
     quality,
+    plugins,
 )
 
 
@@ -146,8 +149,14 @@ def build_parser() -> argparse.ArgumentParser:
         prog="reels", description="Tools for vertical 9:16 reels (ZAWStudio Reels Kit)."
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    loaded = installed_plugins.load()
     for group in COMMAND_GROUPS:
         group.register(commands)
+    for item, plugin in loaded.commands:
+        try:
+            plugin.register(commands)
+        except Exception as error:
+            loaded.warnings.append(f"plugin {item.label} failed to load, {type(error).__name__} ({error})")
     completion.register(commands, parser)
     commands.add_parser("version", help="show the version").set_defaults(handler=_version)
     return parser
@@ -156,7 +165,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _run(argv: list[str]) -> int:
     args = build_parser().parse_args(argv)
     try:
-        for note in defaults.load().warnings:
+        for note in (*defaults.load().warnings, *installed_plugins.current().warnings):
             console.warning(note)
         with console.cue_warnings():
             code: int = args.handler(args)

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "reels-sample-plugin"
+version = "1.0.0"
+description = "Sample plugin of ZAWStudio Reels Kit: one check and one command."
+requires-python = ">=3.13"
+license = { text = "MIT" }
+dependencies = []
+
+[project.entry-points."reelskit.checks"]
+brief = "reels_sample_plugin:brief"
+
+[project.entry-points."reelskit.commands"]
+hello = "reels_sample_plugin:hello"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/reels_sample_plugin"]

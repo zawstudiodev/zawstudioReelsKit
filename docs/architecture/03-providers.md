@@ -2,6 +2,35 @@
 
 The project renders two kinds of films. `data/film.json` goes to a provider, `data/motion.json` goes to the `motion` engine.
 
+## Plugins
+
+Another installed package can add a render engine, a check or a command without a change in the core.
+**A plugin runs its own code on your computer, with your rights.** Install only packages that you trust.
+Plugins are off: kit code imports a package only when its name is in `REELS_PLUGINS`, a list with commas.
+
+```sh
+python -m pip install -e examples/plugin
+reels plugins
+REELS_PLUGINS=reels-sample-plugin reels check work/projects/my-film
+```
+
+`reels plugins` lists the installed plugins and whether each is on, without importing them.
+A package names its objects as Python entry points:
+
+| Group | The object has | Name of the entry point |
+|---|---|---|
+| `reelskit.providers` | `api_version` and the members of `RenderProvider` below | the provider name, equal to `name` |
+| `reelskit.checks` | `api_version` and `check(project: Path) -> list[str]`, the problems of a project | free |
+| `reelskit.commands` | `api_version` and `register(commands)`, called with the subparsers of `reels` | free |
+
+The interface version is `1` (`API_VERSION` in `src/reelskit/plugins.py`). A plugin with another number is not loaded.
+
+- A plugin cannot replace a built-in engine or command: it is left out with a warning. Plugin checks only add problems to the built-in ones.
+- `reels check` and `reels render` say which plugin takes part. A problem of a check reads `the plugin <name> found a problem (...)`.
+- A plugin that fails to load gives a warning and the command goes on. A check that raises an error fails `reels check`.
+
+The sample is in [examples/plugin](../../examples/plugin/README.md).
+
 ## Provider interface
 
 A provider turns a `FilmSpec` into an MP4. The interface is `RenderProvider` in `src/reelskit/film/providers.py`.

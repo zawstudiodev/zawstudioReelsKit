@@ -1260,6 +1260,13 @@ CATALOGUE = (
     ("doctor.engines", r"^ready engines: "),
     ("ci.result", r"^CI: "),
     ("ci.check", r"^(tests|compile|skills|projects|assets|privacy): "),
+    ("plugin.none", r"^no plugins are installed$"),
+    ("plugin.trust", r"^A plugin runs code on this computer\. "),
+    ("plugin.renders", r"^the plugin .+ renders this film$"),
+    ("plugin.checks", r"^the plugin .+ checks this project$"),
+    ("plugin.problem", r"^the plugin [\w.-]+ found a problem \(.*\)$"),
+    ("plugin.failed", r"^plugin .+ (failed to load|was not loaded), .*$"),
+    ("plugin.unknown", r"^no installed plugin package has the name .+$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
 )
 

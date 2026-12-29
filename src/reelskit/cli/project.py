@@ -6,7 +6,7 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 
-from reelskit import doctor
+from reelskit import doctor, plugins
 from reelskit.cli import console, history, json_data, json_output, params, platforms, quiet, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
@@ -233,6 +233,10 @@ def examine(args: argparse.Namespace) -> ratio.Found:
     project: Path = args.project_dir
     ratios, given = ratio.to_check(args), params.given(args)
     found = ratio.find_in(ratios, partial(check_project, project, given=given))
+    ran, extra = plugins.check_project(project)
+    for label in ran:
+        console.show(f"the plugin {label} checks this project")
+    found[next(iter(found))] += extra
     problems = ratio.messages(found)
     motion = project / "data" / "motion.json"
     if not problems and motion.is_file():
