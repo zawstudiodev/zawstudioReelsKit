@@ -3026,7 +3026,7 @@ A phone speaker is one small speaker. It plays both channels together and hardly
 - the two channels cancel each other: playing them together loses more than 6 dB, for example when one channel is inverted;
 - almost all of the sound is low: cutting below 300 Hz loses more than 10 dB.
 
-Quiet seconds (under -50 dB) are not judged. The exit code is 1 when something is lost. `reels render` prints the same warnings after a film, without failing. It is an estimate of a small speaker, not a model of one phone, so listen on a real phone too.
+Quiet seconds (under -50 dB) are not judged. The exit code is 1 when something is lost. `reels render` does not run this check, because sounds with low tones are common and intended. It is an estimate of a small speaker, not a model of one phone, so listen on a real phone too.
 
 ## AI label and Content Credentials
 

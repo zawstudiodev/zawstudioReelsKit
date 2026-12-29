@@ -29,7 +29,7 @@ class DepthTests(unittest.TestCase):
         try:
             arguments = video_arguments(30, SIZES["720p"], DEEP)
         except RuntimeError as error:
-            self.skipTest(str(error))
+            raise unittest.SkipTest(str(error)) from error
         source = "color=c=0x102030:s=128x128:r=30:d=0.5,format=rgb24"
         command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", source, "-vf", video_filter(128, 128, depth=10)]
         subprocess.run([*command, *arguments, "film.mp4"], check=True)

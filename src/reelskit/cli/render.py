@@ -20,7 +20,6 @@ from reelskit.cli import (
     json_data,
     notify,
     params,
-    phone,
     platforms,
     ratio,
     safe_area,
@@ -69,7 +68,6 @@ from reelskit.project.params import Chosen, Given
 from reelskit.project.results import claim_results, project_name, results_place
 from reelskit.project.scaffold import path_from_run_folder
 from reelskit.shell import open_file
-from reelskit.sound import phone as phone_sound
 from reelskit.sound.target import LoudnessTarget
 from reelskit.standards import FRAME_RATES, MIN_VOICE_OVER_MUSIC_DB, TARGET_LUFS
 
@@ -490,8 +488,6 @@ def check_film(
         _show_fit(path)
     if target is None:
         return 0, None
-    with contextlib.suppress(OSError, RuntimeError, ValueError):
-        phone.warn(film, phone_sound.measure(film))
     return _report_loudness(film, target)
 
 

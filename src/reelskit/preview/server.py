@@ -18,6 +18,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any, override
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.delivery.watching import Watcher
@@ -177,10 +178,19 @@ class Preview:
         return out
 
     def draft_frame(self, second: float) -> bytes:
-        return self.frame(second, self._frames / "frame.png").read_bytes()
+        out = self._frames / f"frame-{uuid4().hex}.png"
+        try:
+            return self.frame(second, out).read_bytes()
+        finally:
+            out.unlink(missing_ok=True)
 
     def save_frame(self, second: float) -> str:
-        out = claim_results(self.project) / f"preview-{second:.2f}.png"
+        folder = claim_results(self.project)
+        out = folder / f"preview-{second:.2f}.png"
+        number = 2
+        while out.exists():
+            out = folder / f"preview-{second:.2f}-{number}.png"
+            number += 1
         return self.frame(second, out).as_posix()
 
     def close(self) -> None:

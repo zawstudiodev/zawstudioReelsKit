@@ -37,7 +37,7 @@ class Item:
 
 
 def fetch(url: str, token: Token | None = None) -> tuple[bytes, Mapping[str, str]]:
-    """Read one https address. The key goes only to the address that is asked and never follows a redirect."""
+    """Read one https address. The key is not sent on when the answer redirects."""
     if not url.startswith("https://"):
         raise PexelsError("Pexels named an address that is not https")
     request = urllib.request.Request(url, headers={"User-Agent": f"reels/{__version__}"})
