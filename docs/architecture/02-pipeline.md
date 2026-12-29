@@ -189,7 +189,21 @@ searched.
 The status is saved in `status.json` of the project. It stays until you change it, also after the film changes.
 `reels list` has a **Status** column when a listed project has one, and `--status` filters by it. `--sort status` sorts by the technical state, not by this status.
 
-## Cleaning up
+## What is still missing
+
+`reels todo <project>` lists what to do before a project is ready to publish. It only reads, so it renders nothing and
+writes no file, unlike `reels kit`, which collects the files for an upload. The list names:
+
+- texts marked `[to be completed]` in the brief, the post texts, the alternative text and the data files,
+- a check that never ran, failed, or is older than the last change,
+- a film or a cover that is missing or older than its sources, and a length or shape that a platform does not take,
+- missing post text and alternative text, and a post text over the limits of a platform,
+- missing captions, files that cannot be found and files without a known license,
+- a status that is not `approved` or `published`.
+
+`--platform` and `--own` work as in `reels kit`. An empty list does not mean that the film is good: watch it, and check
+the music rights, the facts and the spelling yourself.
+
 
 Every command removes its temporary folders at the end, also after an error and after Ctrl+C.
 A command that is ended by force and a power cut leave them behind. `reels clean` lists them with their size and age and deletes nothing:

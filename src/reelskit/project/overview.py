@@ -277,6 +277,10 @@ def is_project(folder: Path) -> bool:
     return (folder / "data").is_dir() or (folder / "brief.md").is_file()
 
 
+def read_project(project: Path) -> Project:
+    return _read_project(project, _history(EventLog(Path.cwd() / workspace.EVENTS).read()))
+
+
 def read_projects(homes: Iterable[Path]) -> list[Project]:
     """Read every project in the given folders and the event log of the current folder, once."""
     folders = [folder for home in homes if home.is_dir() for folder in home.iterdir() if is_project(folder)]

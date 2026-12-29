@@ -179,6 +179,7 @@ reels render examples/animated-film
 | `reels prompter <project>` | shows the script as a teleprompter while you record |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
 | `reels openings <project>` | renders the first 3 seconds with each opening in `data/openings.json`, to compare hooks |
+| `reels todo <project>` | lists what a project still misses before it can be published, and changes nothing |
 | `reels series` | plans films with a shared look and keeps them alike |
 | `reels preview` | shows one film in the browser while you change it, only on this computer |
 | `reels skills list` | lists the agent skills and where each is installed |
