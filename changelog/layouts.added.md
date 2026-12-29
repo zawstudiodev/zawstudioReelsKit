@@ -1,0 +1,1 @@
+Animated films have named layouts for split screen and picture in picture: `layouts()` places clips, pictures or scenes and moves between `top-bottom`, `side-by-side`, `three-rows` and `picture-in-picture`.

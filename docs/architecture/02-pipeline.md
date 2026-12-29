@@ -2404,6 +2404,39 @@ createFilm({ duration: end, scenes: [], always: shown });
 It stands below the top 15 % of the frame, which the apps cover, at 150 px from the sides. Your own CSS for `.progress` moves or colors it.
 The kit does not check the texts of a page against it, so keep them below it.
 
+## Split screen and picture in picture
+
+`layouts(parent, plan, options)` places two or three pictures at once. `plan` is the name of a layout, or a list of
+`[second, name]` pairs that the film moves through:
+
+| Name | Slots |
+|---|---|
+| `top-bottom` | upper and lower half |
+| `side-by-side` | left and right half |
+| `three-rows` | top, middle and bottom |
+| `picture-in-picture` | the whole frame, and a small window on it |
+
+```js
+import { clip, createFilm, el, layouts } from 'motion';
+
+const frame = layouts(root, [[0, 'top-bottom'], [3, 'picture-in-picture']], { border: 6 });
+const play = clip(frame.slots[0].node, 'moment.mp4');
+el(frame.slots[1].text, 'p', 'My reaction');
+```
+
+Call `frame.update(t)` and `play(t)` in `update`. A slot holds a clip, a picture or your own animated scene. A clip
+or a picture of any size fills its slot and loses what does not fit. `slot.node` is the whole slot. `slot.text` is the
+part of it that no platform covers, so put texts there.
+
+The split layouts stand between the zones that the platforms cover, and `picture-in-picture` fills the frame with its
+small window between those zones. With `full: true` the split layouts fill the whole frame too. Then check that no face
+is under the interface. Other options are `gap`, `radius`, `border`, `borderColor`, `corner` (for example
+`'bottom-left'`), `small` (width of the small window as a part of the frame), `transition` (seconds of the change) and
+`zones` (other covered pixels, for a 1080x1920 frame).
+
+A clip of an animated film has no sound of its own, so only the tracks of `data/motion.json` are heard. Add the sound
+of the one slot that should be heard there. The example `examples/reaction-film` shows a reaction film.
+
 ## Before and after
 
 `compare(parent, before, after, options)` shows two pictures in one box. A divider moves from left to right and uncovers the second one:

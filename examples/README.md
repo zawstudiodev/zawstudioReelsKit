@@ -42,3 +42,4 @@ The scenes of the animated film follow the lengths in `data/timeline.json`. One 
 ## Licenses
 
 The graphics are drawn by the code and the sound is made by `film/score.py`, so both have the [MIT license](../LICENSE) of this repository. The Archivo Black font has the [SIL Open Font License](assets/fonts/OFL.txt). Every file in `assets/` is listed with its license in [manifest.json](assets/manifest.json).
+| [reaction-film](reaction-film/brief.md) | `motion` | a reaction film in split screen, picture in picture and side by side |
