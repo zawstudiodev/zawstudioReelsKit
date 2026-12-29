@@ -393,3 +393,87 @@ Add an entry to `CONTENT`, `RATIOS`, `SIZES`, `QUALITIES` or `PLATFORMS` in `del
 For a platform write the page into `sources` and the day on which you read it into `checked`. Leave a number out when the platform does not state it: `None` prints
 "not stated". `zones_basis` says whether the zones are published, measured on a picture or template of the platform, or not published.
 When you read the sources again, correct the numbers and set `checked` to the new day.
+
+## Continuing a render
+
+`reels render` keeps every finished part of a `motion.json` film, 24 frames long, in `work/.cache/render`. A render that stopped, after Ctrl+C or a power cut, draws only the parts that are missing and prints `reused 8 of 12 parts`.
+
+The key of a part holds the settings, the time range, the versions of the kit, Playwright and ffmpeg, and the content of every file that the page can read: the project, `work/assets/`, `allow_folders` and the animation library. Any change there draws the whole film again, also when it touches only the last scene, because one script can change every moment. Results in `out/` of the project are not part of the key, so a page must not read them.
+
+- `--no-cache` draws every frame and saves nothing.
+- `--cache-limit 500MB` changes the size limit, 2 GB by default. The parts that were used the longest ago leave first.
+- A film with `allow_network`, a preview of `film.json`, `--transparent` and both other engines do not use the cache.
+- A page that draws random numbers or the clock without a seed can differ between a kept and a new part.
+
+`work/` is ignored by git, so the cache is too.
+
+## Rendering on several computers
+
+A `motion.json` film can be drawn in parts. The kit only reads and writes local files, so you move the parts yourself.
+
+```bash
+reels render work/projects/demo --part 1/2    # on the first computer
+reels render work/projects/demo --part 2/2    # on the second one
+reels join work/projects/demo/out/parts       # where every part was copied
+```
+
+Each part is a video without sound and a JSON description. `reels join` adds the sound, encodes the film with the settings of the parts and runs the checks of `reels render`. It refuses parts of another project version, other settings or `--set` values, another kit or Playwright version and a damaged file, and it names the missing parts. Parts from different browser versions need `--allow-browser-mix`.
+
+Every computer needs the same files in the project, in `work/assets/` and in `allow_folders`, byte for byte, so set git to keep line endings, and the same fonts of the system. The joined film is the film of one computer when the page draws the same picture every time. A browser can make tiny differences at edges between two runs, also on one computer, which `reels verify` allows too.
+
+In a CI matrix each job draws one part and one more job joins them:
+
+```yaml
+jobs:
+  part:
+    strategy:
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - run: reels render work/projects/demo --part ${{ matrix.part }}/3 --out parts
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.part }}", path: parts }
+  join:
+    needs: part
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "part-*", merge-multiple: true, path: parts }
+      - run: reels join parts --project work/projects/demo
+```
+
+The project lives in `work/`, which git ignores, so a CI job has to fetch it from your own private storage. Uploading it anywhere is your decision.
+
+## Encoding with the graphics card
+
+`--encoder auto|cpu|nvenc|qsv|amf|videotoolbox` chooses who encodes H.264 in the final step.
+`auto` never takes `videotoolbox`, because it does not give the same file every time.
+
+- `auto`, the default, uses a card for a whole film at `--quality draft` only. `standard` and `master` keep `libx264`, which gives a better picture at the same size. A preview with `--from` or `--to` keeps it too: it is too short to gain time, and a draft of the card can look softer. `--encoder` with a name uses the card for a preview as well.
+- Every encoder is first tried with a short clip, because `ffmpeg` also lists encoders whose card or driver is missing. A named encoder that fails is replaced by `libx264` with a warning.
+- `hevc` and `av1` stay on the processor. `reels join` and the fitting of `--max-size` use `libx264`.
+- The colour filter is the same, so the BT.709 tags do not change.
+
+`reels doctor` shows the encoders that work. Only the encoding gets faster, the drawing of the frames does not.
+
+Encoding a 10 s test picture with draft settings on one Windows computer with an NVIDIA and an AMD chip (December 2026):
+
+| Size | `libx264` | `nvenc` | `amf` | File size with `libx264`, `nvenc`, `amf` |
+|---|---|---|---|---|
+| 1080p | 2.0 s | 2.0 s | 2.0 s | 3.6, 11.8, 10.1 MB |
+| 4K | 5.4 s | 2.7 s | 4.7 s | 27.5, 54.9, 59.6 MB |
+
+A card helps mainly at 4K and makes larger files. `qsv` and `videotoolbox` were not measured.
+
+## Measuring this computer
+
+`reels bench` draws a built-in film of 192 frames at 720p with 4, 8, 2 and 1 browsers, in `standard` and `draft`
+quality, and prints frames per second and the highest memory use. It recommends the fewest workers that reach 95% of
+the fastest speed. No run starts that is expected to pass `--budget` seconds (105), and the runs left out are named,
+so a slow computer gets fewer numbers. Choose your own with `--workers 2,6` and `--quality standard`.
+
+The result goes to `work/bench/<time>.json`. `reels bench --compare old.json` shows the change in percent for the
+pairs of quality and workers that both runs measured. One run of each pair is noisy: a difference of about 10% can
+appear without any change.
+
+Memory is the sum of this process and everything it started. Memory that processes share is counted in each, so the
+number is higher than what the computer really gives up.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import shutil
 import subprocess
@@ -10,11 +11,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from reelskit import ci
+from reelskit.delivery import hardware
+from reelskit.film import remotion
 from reelskit.film.hyperframes import INSTALL, PROGRAM
 from reelskit.film.stabilize import FILTERS as STABILIZE_FILTERS
 from reelskit.motion.camera import CHROMIUM_FIX, NOT_INSTALLED
 from reelskit.motion.render import PACKAGES, packages_fix
 from reelskit.project import workspace
+from reelskit.project.workspace import PROJECTS
 from reelskit.sound import speech_filter, speech_model
 
 PYTHON_FIX = {
@@ -120,6 +124,14 @@ def check_optional_filters(system: str) -> list[Finding]:
     ]
 
 
+def check_hardware_encoder() -> Finding:
+    """Try each encoder of a graphics card, because ffmpeg lists them also without the card."""
+    found = hardware.working()
+    message = f"{', '.join(found)} can encode drafts" if found else "no graphics card encoder works"
+    fix = "a current driver of the graphics card and a full build of ffmpeg, only to make drafts faster"
+    return Finding("hardware encoder", bool(found), message, fix, optional=True, allows="faster drafts")
+
+
 def check_work_folder(root: Path) -> Finding:
     folder = root / workspace.WORK
     try:
@@ -165,6 +177,40 @@ def check_hyperframes() -> Finding:
     return Finding(PROGRAM, ok, message, INSTALL, optional=True, allows="films made with HyperFrames")
 
 
+def uses_remotion(root: Path) -> bool:
+    for path in (root / PROJECTS).glob("*/data/film.json"):
+        try:
+            if json.loads(path.read_text(encoding="utf-8-sig")).get("provider") == remotion.PROVIDER:
+                return True
+        except (OSError, ValueError, AttributeError) as _:
+            continue
+    return False
+
+
+def check_remotion(root: Path) -> list[Finding]:
+    """Report on Remotion only when a project uses it."""
+    if not uses_remotion(root):
+        return []
+    projects = list((root / PROJECTS).glob("*/data/film.json"))
+    missing: list[str] = []
+    if shutil.which("node") is None:
+        missing.append("Node.js is not installed")
+    if not remotion.enabled():
+        missing.append(f"it is off until {remotion.SWITCH}=on, check the license first")
+    for path in projects:
+        try:
+            film = json.loads(path.read_text(encoding="utf-8-sig"))
+            if film.get("provider") == remotion.PROVIDER:
+                remotion.find_cli(root / str(film.get("composition")), root)
+        except (OSError, ValueError, AttributeError) as _:
+            continue
+        except RuntimeError as error:
+            missing.append(str(error))
+    message = "; ".join(dict.fromkeys(missing)) or "Node.js and the Remotion CLI of the projects were found"
+    fix = f"{remotion.INSTALL}, license: {remotion.LICENSE}"
+    return [Finding(remotion.PROVIDER, not missing, message, fix, optional=True, allows="films made with Remotion")]
+
+
 def check_speech() -> Finding:
     missing = ", ".join(speech_model.missing_packages())
     message = f"missing {missing} for captions from a recording" if missing else "faster-whisper is installed"
@@ -187,10 +233,12 @@ def examine(root: Path) -> list[Finding]:
         check_ffmpeg(system),
         check_stabilizing(system),
         *check_optional_filters(system),
+        check_hardware_encoder(),
         check_work_folder(root),
         check_packages(),
         check_chromium(system),
         check_hyperframes(),
+        *check_remotion(root),
         check_speech(),
         check_whisper_filter(),
     ]

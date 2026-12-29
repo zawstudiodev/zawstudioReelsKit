@@ -177,7 +177,7 @@ def _picture_start(film: Path) -> float:
     answer = json.loads(_run("ffprobe", "-select_streams", "v:0", *entries, *video_input(film)))
     try:
         return float(answer["streams"][0]["start_time"]) - float(answer["format"]["start_time"])
-    except LookupError, ValueError:
+    except (LookupError, ValueError):
         return 0.0
 
 

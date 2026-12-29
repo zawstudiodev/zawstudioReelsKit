@@ -104,7 +104,8 @@ def findings(folder: Path, root: Path) -> list[str]:
     """Return the unsafe lines of every page file in a folder, with paths from the folder where reels runs."""
     found = []
     for path in sorted(folder.rglob("*")):
-        if path.suffix.lower() in SUFFIXES and "node_modules" not in path.parts and path.is_file():
+        libraries = {"node_modules", "vendor"} & set(path.relative_to(folder).parts)
+        if path.suffix.lower() in SUFFIXES and not libraries and path.is_file():
             name = path.relative_to(root) if path.is_relative_to(root) else path
             found += file_findings(path, name.as_posix())
     return found

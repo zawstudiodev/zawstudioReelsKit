@@ -290,6 +290,7 @@ def register(commands: Commands) -> None:
     )
     export.add_argument("--cover-at", type=float, metavar="SECOND", help="moment of the film for the cover")
     render.add_settings(export)
+    render.add_metadata_option(export)
     export.add_argument("--keep", action="store_true", help="also save every rendered film as a version")
     params.add_options(export)
     export.add_argument("--dry-run", action="store_true", help="show the files and limits, and render nothing")

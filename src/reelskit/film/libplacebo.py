@@ -44,5 +44,5 @@ def is_usable() -> bool:
     command = ["ffmpeg", "-v", "error", *picture, "-frames:v", "1", "-vf", filters, "-f", "null", "-"]
     try:
         return subprocess.run(command, capture_output=True, check=False, timeout=CHECK_S).returncode == 0
-    except OSError, subprocess.TimeoutExpired:
+    except (OSError, subprocess.TimeoutExpired):
         return False

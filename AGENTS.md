@@ -26,7 +26,7 @@ Codex, Claude Code and other agents working in this repository read this file.
 
 ## Working with the code
 
-- Python **3.14** in the project `.venv`. Do not lower the version in `pyproject.toml`.
+- Python **3.13 to 3.15**, 3.14 for daily work in the project `.venv`. Do not use syntax or library calls newer than 3.13, and do not change the supported range without an issue.
 - One change per pull request, with a plain sentence as its title. Never commit to `master`, open a pull request.
 - Describe a pull request in four sections: `Type of change`, `What changed`, `Verification`, `Risk and security impact`.
 - Before a commit: `ruff check .`, `ruff format --check .`, `mypy` and `reels ci`.

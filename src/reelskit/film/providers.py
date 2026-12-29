@@ -6,7 +6,7 @@ from typing import Protocol
 
 from reelskit.delivery.profiles import Quality, Size
 from reelskit.delivery.timing import Span
-from reelskit.film import ffmpeg, hyperframes
+from reelskit.film import ffmpeg, hyperframes, remotion
 from reelskit.film.soundtrack import SoundReport
 from reelskit.film.spec import FilmSpec
 
@@ -92,8 +92,36 @@ class HyperframesProvider:
         return hyperframes.stills(spec, root, frames, folder)
 
 
+class RemotionProvider:
+    name = remotion.PROVIDER
+    setup = f"install Node.js and ffmpeg, check the license at {remotion.LICENSE} and set {remotion.SWITCH}=on"
+
+    def available(self) -> bool:
+        return remotion.enabled() and all(map(shutil.which, ("node", "ffmpeg", "ffprobe")))
+
+    def render(
+        self,
+        spec: FilmSpec,
+        root: Path,
+        out: Path,
+        size: Size,
+        quality: Quality,
+        span: Span | None = None,
+        on_sound: SoundReport | None = None,
+    ) -> Path:
+        if on_sound is not None:
+            raise ValueError("--stems does not work with a composition, because Remotion gives one finished sound")
+        return remotion.render(spec, root, out, size, quality, span)
+
+    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
+        return remotion.still(spec, root, frame, out, size)
+
+    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
+        return remotion.stills(spec, root, frames, folder)
+
+
 PROVIDERS: dict[str, RenderProvider] = {
-    provider.name: provider for provider in (FfmpegProvider(), HyperframesProvider())
+    provider.name: provider for provider in (FfmpegProvider(), HyperframesProvider(), RemotionProvider())
 }
 
 

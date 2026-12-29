@@ -1,0 +1,5 @@
+body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #14121f; }
+.scene { position: absolute; inset: 0; }
+.bar { position: absolute; bottom: 720px; width: 180px; height: 600px; border-radius: 24px; background: #ffd400; transform-origin: bottom; }
+.flash { position: absolute; left: 480px; top: 420px; width: 120px; height: 120px; border-radius: 50%; background: #4cc9f0; }
+.caption { position: absolute; left: 130px; top: 300px; width: 820px; font-size: 48px; line-height: 1.2; text-align: center; }

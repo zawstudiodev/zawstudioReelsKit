@@ -79,6 +79,7 @@ class Quality:
     blur_step_ms: float | None
     purpose: str
     codec: str = "h264"
+    encoder: str = ""
 
     def samples(self, fps: int, shutter: float) -> int:
         """Samples per frame that keep the same blur density at every frame rate."""

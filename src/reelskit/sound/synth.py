@@ -163,7 +163,8 @@ def bell(note: float, duration: float = 1.2, tau: float = 0.35) -> Audio:
     t = timebase(duration)
     f = midi(note)
     ring = np.sin(2 * np.pi * f * t + 2.2 * np.exp(-t / 0.12) * np.sin(2 * np.pi * f * 3.5 * t))
-    return ring * decay(duration, tau, 0.001) * 0.5
+    result: Audio = ring * decay(duration, tau, 0.001) * 0.5
+    return result
 
 
 def boom(duration: float = 1.8, start: float = 95, end: float = 34) -> Audio:

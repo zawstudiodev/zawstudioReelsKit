@@ -1,0 +1,7 @@
+{
+  "provider": "remotion",
+  "duration_s": 5,
+  "fps": 30,
+  "composition": "examples/remotion-film/index.jsx",
+  "remotion": { "id": "Title", "props": { "title": "ZAWStudio" } }
+}

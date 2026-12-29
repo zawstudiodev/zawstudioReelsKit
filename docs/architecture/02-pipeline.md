@@ -33,6 +33,11 @@ flowchart LR
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
+| `reels render <project> --language en` | render | renders one language of a film, see [below](#several-languages) |
+| `reels describe <project>` | deliver | adds audio description to a finished film, see [below](#audio-description) |
+| `reels import figma <link>` | create | imports a frame as an animated film, see [below](#design-from-figma) |
+| `reels spell <project>` | review | finds spelling and typing mistakes and changes nothing, see [below](#checking-spelling) |
+| `reels qr <text>` | delivery | makes a QR code as SVG or PNG, or an ending scene with it, see [below](#qr-code-and-ending-card) |
 | `reels clean` | overview | lists temporary folders that stopped commands left behind, with their size and age, and deletes them only with `--yes`, see [below](#cleaning-up) |
 | `reels config set <key> <value>` | settings | checks a setting and saves it in `reels.toml` of this folder |
 | `reels config [folder]` | settings | shows [your defaults](13-render-settings.md#your-own-defaults) from `reels.toml` and where each value comes from |
@@ -524,9 +529,9 @@ Every full `reels render` writes what you filled in `data/reel.json` into the MP
 
 - `title`, `author` (the MP4 `artist` tag), `description` and `date`, with the name of the project as the comment `reels project: <name>`;
 - `language` as the language of the sound track;
-- chapters from the scene `name` values of a text film (`film.json`) that is longer than one minute and has at least two named scenes. An animated film has no named scenes and gets no chapters.
+- chapters from the scene `name` values of a text film (`film.json`) that is longer than one minute and has at least two named scenes. An animated film has no scenes in its data, so it names its parts in `motion.json`: `"chapters": [{"start": 0, "name": "Intro"}, {"start": 30, "name": "Price"}]`.
 
-Nothing else is written: no user name and no path. When no field is filled and there are no chapters, the file is left as it is. `reels render --no-metadata` removes all tags and chapters. A preview gets none.
+Nothing else is written: no user name and no path. When no field is filled and there are no chapters, the file is left as it is. `reels render --no-metadata` removes all tags and chapters, and `reels export` and `reels batch` take the same option. A preview gets none.
 
 `reels info <file>` shows the format, length, size, picture, sound, language, tags, chapters and source project of any film file. It needs `ffprobe`. Players differ in which tags they show.
 
@@ -2115,7 +2120,7 @@ const show = captions(stage, file.captions, { style: 'pop', accent: '#FF3B30' })
   The transparent `text-shadow` of the styles makes this area larger. Set one in your own CSS too when it draws such an outline.
 - Without `style` nothing changes in the look: the captions have only the classes above, and `accent` sets the CSS variable `--caption-accent` for your own rules.
 - In `typewriter` every word has its full width from the first letter on, so no word moves while the text is typed. Connected letters, as in Arabic, join as they come.
-  For a text from right to left add `direction: rtl` to your CSS for `.caption`.
+  A caption whose first letter is Hebrew, Arabic or another right-to-left script gets `dir="rtl"` by itself.
 - A wrong style, a misspelled option or an option that is not in an object stops the film with a message that names the right ones,
   for example `captions(): there is no style 'neon', use minimal, karaoke, pop, box, typewriter`.
 - A text film draws whole captions with `color` and `box_color` of its [`captions`](#captions-of-a-text-film) and has no styles, because each of them except `minimal` changes with the words.
@@ -2138,6 +2143,8 @@ Two marks in the `text` of a caption highlight a word and add a picture:
   [asset manifest](09-store-assets.md). `captions(stage, list, { emoji: '../icons' })` reads them from another folder. A missing picture stops the film
   with its name.
 - With `words` from a recording you only add the marks to `text`.
+- An emoji character such as 🔥 in a caption of an animated film is drawn by the system, so it differs between Windows, macOS and Linux.
+  `reels captions` and `reels check` warn about it. Write `:fire:` with your own picture instead.
 
 `reels captions work/projects/launch --suggest-keywords` lists numbers, names in capitals and words with a capital inside a sentence. It changes
 nothing: you choose the words and put the stars in `data/captions.json`. After a change of a style, draw the picture again with `python scripts/caption_styles.py`. A live test compares
@@ -2434,6 +2441,23 @@ A cue after the end of the film gives a warning too.
 
 `reels frames` writes the cues [under its pictures](#review-sheet), and `reels wave` shows them in a row under the sound.
 
+## Music from a MIDI file
+
+A `score.py` can play a melody that you export from any music program:
+
+```python
+from pathlib import Path
+
+from reelskit.sound import midi
+
+
+def compose():
+    tune = midi.read(Path(__file__).with_name("tune.mid"))
+    return midi.play(tune)
+```
+
+`read` takes format 0 or 1 and follows every change of the tempo. It returns `notes` (time, length, pitch, strength, channel), `beats`, `bars` and `duration` in seconds, so scenes can follow them. A damaged file is refused with the byte where the problem is. `play` gives the channels a piano, a bass, a bell and a plucked string in turn and plays channel 9 as drums. Choose your own with `midi.play(tune, {0: instruments.choir})`. Instrument numbers, pedals, pitch bend and volume changes in the file are not used.
+
 ## Instruments and effects for score.py
 
 `reelskit.sound.instruments` and `reelskit.sound.processing` add sounds to the basic ones of `reelskit.sound.synth`. They are made only when a `score.py` calls them, so the sound of other films does not change.
@@ -2495,6 +2519,72 @@ It returns a function of the film time. `at` is the second of the film where the
 `tick` is the name of a [sound cue](#sound-cues) for each number. Without it the countdown is silent.
 Call `countdown()` while the page loads. The number is in the middle of the frame, in `--brand-accent` or white.
 Your own CSS for `.countdown` is stronger.
+
+## Code that types and changes
+
+`reels code` reads lines of a real source file and writes their colored tokens to a JSON file next to the page:
+
+```bash
+reels code app.py --lines 10-24 --before old/app.py --before-lines 10-20 --out work/projects/demo/film/code.json
+```
+
+The page loads the file and calls `code(parent, data, options)`. Put the function it returns into the `update`
+of a scene:
+
+```js
+import { code, createFilm, el } from 'motion';
+
+const data = await (await fetch('code.json')).json();
+const show = code(scene, data, {
+  y: 500,
+  type: { at: 0.2, duration: 3 },
+  highlight: [{ at: 3.5, until: 5, lines: [2, 3] }],
+  morph: { at: 5.5, duration: 1 },
+});
+```
+
+| Option | Effect |
+|---|---|
+| `x`, `y` | top left corner of the text, default 130 and 400 |
+| `type` | the text is typed from `at` for `duration` seconds |
+| `highlight` | between `at` and `until` these lines of the version on screen are marked and the rest is dim |
+| `morph` | the old version turns into the new one: tokens that stay move, the others fade out or in |
+| `theme` | colors `background`, `name`, `keyword`, `string`, `comment`, `number`, `call`, `punct`, `mark` and `font` |
+
+Every state depends only on the time, so the same frame is the same in two renders. The colors come from a
+small highlighter in the kit for Python, JavaScript and TypeScript, and JSON. Other files show strings and
+numbers only. It reads the text and does not parse it, so a rare construction, such as a regular expression
+with a quote in it, can get the wrong color. The colors are computed by `reels code`, not by the page.
+
+The text is as large as the longest line allows, between 34 and 48 pixels. `reels code` warns when a line has
+more than 40 characters, because it does not fit into the safe width of a phone screen at a readable size.
+Run `reels code` again after the source file changes.
+
+## Route on a map
+
+`reels route` turns a GPX track or route, or GeoJSON lines, into a JSON file next to the page. It needs no
+network and no map tiles:
+
+```bash
+reels route ride.gpx --outline country.geojson --credit "© OpenStreetMap contributors" --out work/projects/demo/film/route.json
+```
+
+```js
+import { createFilm, el, route } from 'motion';
+
+const data = await (await fetch('route.json')).json();
+const move = route(scene, data, { x: 130, y: 400, draw: { at: 0.5, duration: 4 } });
+```
+
+Put `move` into the `update` of a scene. The line grows and a marker moves along it from `at` for `duration`
+seconds. The map is 820 pixels wide and `--height` high (900), in the Web Mercator projection, with north at
+the top. `--outline` draws the shapes of a second GeoJSON file under the route, such as a country border.
+`theme` sets the colors `background`, `outline`, `route`, `marker` and `credit`.
+
+There is no street map: the kit draws only the lines from your files, so no frame can have a missing tile.
+`--credit` is required. The block always draws it under the map, has no option to hide it and stops when the
+map with its credit leaves the safe area. Keep it short, one line. Write the credit that the license of your
+route and outline asks for.
 
 ## Picture of the sound
 
@@ -2697,6 +2787,60 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 - `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
 - `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
 - Echo of a room is not reduced.
+
+## QR code and ending card
+
+`reels qr https://example.com/offer --out code.svg` draws the code on your computer. It holds exactly the text that you give, with no redirect and no counting of visitors. It is black on white with a quiet margin of four places, and it takes at most 106 bytes.
+
+`reels qr https://example.com --ending work/projects/my-film --sentence "See the offer" --logo work/assets/logo.png` saves `assets/qr.png` in the project and prints an ending: for a text film a scene to add to `film.json`, for an animated film a call of the `ending` block. It changes no data file. A place of the code is at least 8 px in the 1080 px wide film, and a longer address is refused.
+
+Test with a phone before you publish. `--read-back frame.png` reads the code from a frame, for example from `reels frames`, when the program `zbarimg` is installed. A sheet makes the code small, so save single frames with `--every`.
+
+## Checking spelling
+
+`reels spell work/projects/my-film` reads the scene texts of `film.json`, `captions*.json`, `texts*.json` and `publish*.md`. Each finding names the file, the place and a suggestion. The command changes nothing and returns 1 when it finds something. Text written inside the HTML or JavaScript of an animated film is not read.
+
+Without any dictionary it finds double spaces, repeated words and wrong quotation marks for the language.
+
+Words are checked when the program [Hunspell](https://hunspell.github.io/) is installed with a dictionary, such as `pl_PL` and `en_US`. The kit installs and ships neither. A file such as `captions.en.json` names its language. Other files use `--language`, then `language` in `reel.json`, then Polish when they have Polish letters and English otherwise. A file has one language.
+
+Write brand names and special words, one on each line, in `work/dictionary.txt`, which all projects share.
+
+## Design from Figma
+
+`reels import figma <link> --frame "Offer" --project work/projects/offer` reads one frame and writes a film page with one element for each layer, `data/figma-offer.json` with the name and position of each layer, and `data/motion.json` when the project has none. The layers fade in one after another for 8 seconds. Change `film/figma-offer.js` to animate them in another way. This command is the only one that talks to Figma. It needs a personal access token with the scope `file_content:read` in `REELS_FIGMA_TOKEN`.
+
+Vector layers become SVG files and pictures become PNG files. A text layer stays text when the font of its family and weight is in `work/assets/fonts` and it has one solid color and one style. Otherwise it is saved as a picture and the command says so. The files go to `work/assets/brand/figma/` with the link as their source in `manifest.json`. Check yourself that you may use them.
+
+Color and text styles of the file go to `work/assets/brand/theme.json`. A theme that is already there stays, and the styles go to `figma-theme.json` beside it. The command warns when the frame is not 1080 × 1920 and when text leaves the safe area. Blend modes, masks between layers and backgrounds that are not one color are not carried over.
+
+Without a token, export the frame from Figma as SVG, with "Include id attribute" on and "Outline text" off, and give the file: `reels import figma offer.svg --project work/projects/offer`. Each top layer of the frame becomes a layer. Pictures stay inside their SVG files, no theme is written, and only the start of each text is checked against the safe area.
+
+## Audio description
+
+A blind viewer does not know what the screen shows. `reels describe work/projects/my-film --propose` lists the pauses in speech of at least 1.2 seconds and about how many words fit each. Write short sentences into `data/description.json`:
+
+```json
+{"descriptions": [{"at": 0.5, "text": "A baker takes bread out of the oven.", "file": "data/description-1.wav"}]}
+```
+
+`at` is a second of the film and `file` is your recording of the sentence, from the folder of the project. The kit has no local voice-over, so it cannot read the text for you. `reels describe work/projects/my-film` then writes `out/<name>.described.mp4` beside the film, with the film lowered by 12 dB under each description, and `out/<name>.described.txt` with all sentences and their times for the post. The normal film stays as it is.
+
+Speech is taken from the `voice` of `film.json`, from the speech captions in `data/captions.json` and from `--speech <file>`, a recording of the voice that starts with the film. When there is none of these, add `--no-speech` if nobody speaks, or the command stops. A description that would cover speech, lasts longer than its pause or overlaps the one before is left out with a warning, and the command returns 1.
+
+## Several languages
+
+One project can give a film in each language. Keep the texts in `data/texts.<language>.json`, one key for each text:
+
+```json
+{"headline": "Fresh bread every morning", "price": "Only {amount} zł"}
+```
+
+Write `{headline}` in the scene texts of `film.json`. An animated film reads `film.params.headline` in its page. `{amount}` inside a text is a [parameter](#parameters) of the film. Captions of a text film go to `data/captions.<language>.json` beside the file that `captions` names. An animated film gets `film.params.language` and loads its own file.
+
+`reels render work/projects/my-film --language en` writes `out/<name>.en.mp4`. Without `--language` the films use `language` from `reel.json`. `reels check work/projects/my-film --language all` checks each language on its own: a missing translation or captions file is a `[FAIL]` with its name, and the text sizes and margins are checked with the texts of that language. Use `--deep` for the text of an animated film.
+
+`--second-language pl` puts each text of the second language on the next line, so give the texts room for two lines and use `white-space: pre-line` in a page. Captions stay in the first language.
 
 ## Watching on a phone
 

@@ -26,7 +26,7 @@ def _owner(folder: Path) -> Path | None:
     """Return the project that the folder belongs to. A missing or damaged note names nobody."""
     try:
         name = read_object(folder / OWNER_FILE).get("project")
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return None
     return Path(os.path.normpath(folder.resolve() / name)) if isinstance(name, str) else None
 

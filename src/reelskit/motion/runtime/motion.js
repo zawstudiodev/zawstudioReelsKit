@@ -4,14 +4,23 @@ import { readMarks, spoken, unstarred, write } from './caption-marks.js';
 import { checkOptions, styleCaptions } from './caption-styles.js';
 import { film } from './film.js';
 import { loaded } from './loading.js';
+import { splitsByWord, textDirection } from './scripts.js';
 
+export { camera, cameraView, coverScale, orbit, pullBack, pushIn, whipPan } from './camera.js';
 export { captionStyles } from './caption-styles.js';
 export { chart } from './chart.js';
+export { code } from './code.js';
+export { route } from './route.js';
 export { countdown } from './countdown.js';
 export * from './cues.js';
 export * from './easing.js';
 export * from './film.js';
+export { fromTimeline } from './from-timeline.js';
+export { fontAxes, maskUp, rollingLines, slam, stretch, variableFont, weightWave, wordSwap } from './kinetic.js';
+export { scene3d } from './scene3d.js';
+export { textDirection } from './scripts.js';
 export * from './timeline.js';
+export { transition, transitionTypes } from './transitions.js';
 
 export const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a, b, p) => a + (b - a) * p;
@@ -79,23 +88,44 @@ export function svg(parent, tag, attributes = {}) {
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-export function split(node) {
+export function split(node, { by, lang } = {}) {
   const text = node.textContent;
+  const unit = by ?? (splitsByWord(text) ? 'word' : 'grapheme');
+  if (unit !== 'word' && unit !== 'grapheme') throw new Error(`split(): by must be 'word' or 'grapheme', not ${unit}`);
+  if (textDirection(text) === 'rtl') node.dir = 'rtl';
+  if (lang) node.lang = lang;
   node.textContent = '';
-  return Array.from(graphemes.segment(text), ({ segment: character }) => {
+  const piece = (content) => {
     const mask = el(node, 'span.mask');
     const inner = el(mask, 'span.char');
-    inner.textContent = character === ' ' ? '\u00a0' : character;
+    inner.textContent = content;
     return inner;
-  });
+  };
+  if (unit === 'grapheme') {
+    return Array.from(graphemes.segment(text), ({ segment }) => piece(segment === ' ' ? '\u00a0' : segment));
+  }
+  const found = [];
+  for (const part of text.split(/(\s+)/)) {
+    if (part.trim()) found.push(piece(part));
+    else if (part) node.append(part);
+  }
+  return found;
+}
+
+function atWidest(node) {
+  const before = node.style.fontVariationSettings;
+  if (node.dataset.widest) node.style.fontVariationSettings = node.dataset.widest;
+  return () => (node.style.fontVariationSettings = before);
 }
 
 export function fit(node, width) {
+  const restore = atWidest(node);
   node.style.fontSize = '100px';
   node.style.fontSize = `${(100 * width) / node.offsetWidth}px`;
+  restore();
 }
 
-export function shrinkToFit(node, { min = 40 } = {}) {
+function shrink(node, min) {
   if (!node.clientWidth) throw new Error('shrinkToFit(): the element must be shown and have a width, use a block');
   if (!Number.isInteger(min) || min < 1) throw new Error(`shrinkToFit(): min must be a whole number of px, not ${min}`);
   const fits = () => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight + 1;
@@ -109,6 +139,15 @@ export function shrinkToFit(node, { min = 40 } = {}) {
     }
     node.style.fontSize = `${size}px`;
   } while (!fits());
+}
+
+export function shrinkToFit(node, { min = 40 } = {}) {
+  const restore = atWidest(node);
+  try {
+    shrink(node, min);
+  } finally {
+    restore();
+  }
 }
 
 export function pose(node, { x = 0, y = 0, z = 0, s = 1, sx = 1, sy = 1, rx = 0, ry = 0, rz = 0, skew = 0, o, blur }) {
@@ -134,7 +173,8 @@ export function reveal(chars, t, { at, stagger = 0.02, duration = 0.5, from = 11
   chars.forEach((node, i) => {
     const enter = tween(t, at + delays[i], duration);
     const leave = out === undefined ? 0 : tween(t, out + delays[i] * 0.5, 0.25, ease.in);
-    node.style.transform = `translateY(${from * (1 - enter) + outTo * leave}%) rotate(${rotate * (1 - enter)}deg)`;
+    const turn = rotate * (1 - enter) * (node.matches(':dir(rtl)') ? -1 : 1);
+    node.style.transform = `translateY(${from * (1 - enter) + outTo * leave}%) rotate(${turn}deg)`;
   });
 }
 
@@ -201,6 +241,7 @@ export function captions(parent, list, options = {}) {
     const node = el(parent, 'p.caption');
     if (caption.speaker) markSpeaker(node, caption.speaker, voices.get(caption.speaker));
     const { text, keys } = readMarks(caption.text);
+    if (textDirection(text) === 'rtl') node.dir = 'rtl';
     if (caption.kind === 'sound') {
       node.classList.add('sound');
       write(node, text, folder);
@@ -234,6 +275,7 @@ export { lottie } from './lottie.js';
 export { namePlate } from './name-plate.js';
 export { particles } from './particles.js';
 export { progress } from './progress.js';
+export { rive } from './rive.js';
 
 export function createFilm({ duration, scenes, always, ready }) {
   const moveAnimations = followTime(scenes);

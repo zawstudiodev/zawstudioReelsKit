@@ -409,7 +409,7 @@ def saved_speakers(path: Path) -> Mapping[str, Speaker]:
     """Return the speakers of the file that is saved now. A damaged file has none, its copy stays next to it."""
     try:
         return load_file(path).speakers
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
 
 

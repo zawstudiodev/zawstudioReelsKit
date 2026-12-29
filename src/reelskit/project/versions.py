@@ -148,7 +148,7 @@ def _length(film: Path) -> float | None:
 def _loudness(film: Path) -> float | None:
     try:
         return round(meter.measure(film).integrated, 1)
-    except NoSoundTrackError, meter.NoLoudnessError, RuntimeError:
+    except (NoSoundTrackError, meter.NoLoudnessError, RuntimeError):
         return None
 
 

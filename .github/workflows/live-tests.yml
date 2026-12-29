@@ -28,7 +28,7 @@ jobs:
     name: Real renders (${{ matrix.os }})
     if: github.event.action != 'labeled' || github.event.label.name == 'full-ci'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

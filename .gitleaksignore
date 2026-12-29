@@ -3,3 +3,5 @@
 # Made-up webhook token in two tests of `reels webhook`
 d2a3897f14759e3515e1bb5d8a5ba71ff3ec3b19:tests/test_cli.py:generic-api-key:168
 867a7cb2ca1e33e6bc6dd104d8f717101b49bd5e:tests/test_cli.py:generic-api-key:210
+# Made-up Figma token in the import tests
+747bcc840013dc872a30c8a5cc5f383f06e33b1c:tests/test_cli_import.py:generic-api-key:17

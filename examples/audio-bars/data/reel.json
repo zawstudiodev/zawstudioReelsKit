@@ -1,0 +1,12 @@
+{
+  "slug": "audio-bars",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 5,
+  "elements": [{ "name": "bars", "x": 190, "width": 700, "y": 500, "height": 700 }, { "name": "captions", "x": 130, "width": 820, "y": 300, "height": 150 }],
+  "lines": []
+}

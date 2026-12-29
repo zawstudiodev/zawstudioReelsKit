@@ -14,6 +14,6 @@ def is_lottie(file: Path) -> bool:
         return False
     try:
         content = json.loads(file.read_text(encoding="utf-8-sig"))
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return False
     return isinstance(content, dict) and content.keys() >= FIELDS

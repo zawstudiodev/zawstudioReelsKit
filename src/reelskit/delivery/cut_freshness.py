@@ -49,7 +49,7 @@ def notes(project_dir: Path) -> list[str]:
         return []
     try:
         older = _older_mark(clip, load(project_dir))
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return []
     folder = project_dir.as_posix()
     command = (

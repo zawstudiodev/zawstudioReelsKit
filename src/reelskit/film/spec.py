@@ -15,7 +15,7 @@ from reelskit.film.layout import TextBlock, place_problem
 from reelskit.film.progress_bar import Progress
 from reelskit.film.ratios import Change
 from reelskit.film.scene import Box, Captions, Logo, Scene
-from reelskit.project import params, theme
+from reelskit.project import language, params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
 from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE
@@ -69,6 +69,14 @@ class SoundTrack(Audio):
 
 
 @dataclass(frozen=True, slots=True)
+class Remotion:
+    """The composition of a Remotion film and the values that it gets."""
+
+    id: str
+    props: Mapping[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
 class FilmSpec(TargetFields):
     """Text film made of scenes, or a HyperFrames film whose picture and sound come from its ``composition``."""
 
@@ -89,6 +97,7 @@ class FilmSpec(TargetFields):
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
+    remotion: Remotion | None = None
     tracks: tuple[SoundTrack, ...] = ()
     params: Mapping[str, params.Value] = field(default_factory=dict)
 
@@ -244,6 +253,7 @@ def load_spec(
     platform = platform or PLATFORMS.get(default_for(config, "platform").value, PLATFORMS["all"])
     data = read_object(path)
     chosen = params.choose(data, path.name, given)
-    data = params.fill_texts(params.without_rules(data), chosen.values, path.name)
+    values = language.texts(path.parent, chosen.values)
+    data = language.captions(params.fill_texts(params.without_rules(data), values, path.name), path.parent)
     spec = FilmSpec.from_dict(theme.apply(data, Path.cwd()), platform, ratio or own_ratio(config))
     return replace(spec, params=chosen.values)

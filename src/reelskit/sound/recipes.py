@@ -110,7 +110,8 @@ def _paper(rng: np.random.Generator) -> Audio:
         crack = synth.decay(0.03, rng.uniform(0.002, 0.007), 0.0008) * rng.uniform(0.3, 1)
         start = int(at * SR)
         level[start : start + len(crack)] += crack[: len(level) - start]
-    return rustle * (level * np.sin(np.pi * np.linspace(0, 1, len(rustle)) ** 0.8))[:, None]
+    result: Audio = rustle * (level * np.sin(np.pi * np.linspace(0, 1, len(rustle)) ** 0.8))[:, None]
+    return result
 
 
 def _bells(notes: tuple[float, ...], gap: float, ring: float) -> Audio:

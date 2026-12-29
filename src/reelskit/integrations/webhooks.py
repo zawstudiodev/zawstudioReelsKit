@@ -19,7 +19,9 @@ TOLERANCE_S = 300
 MAX_BODY_BYTES = 64 * 1024
 REQUEST_LIMIT_S = 5.0
 CLOSE_LIMIT_S = 1.0
-ALLOWED_TYPES = frozenset({"project.created", "render.started", "render.finished", "asset.updated"})
+ALLOWED_TYPES = frozenset(
+    {"project.created", "render.started", "render.finished", "render.failed", "render.checked", "asset.updated"}
+)
 OUTSIDE_WINDOW = "the signature is outside the time window (possible replay)"
 
 
@@ -92,7 +94,7 @@ def verify(secret: bytes, body: bytes, header: str, now: int | None = None, tole
     try:
         timestamp = int(parts["t"])
         received = parts["v1"]
-    except KeyError, ValueError:
+    except (KeyError, ValueError):
         raise SignatureError("missing or malformed signature header") from None
     current = int(time.time()) if now is None else now
     if abs(current - timestamp) > tolerance:
@@ -106,7 +108,7 @@ def verify(secret: bytes, body: bytes, header: str, now: int | None = None, tole
 def parse_event(body: bytes) -> dict[str, Any]:
     try:
         event = json.loads(body)
-    except ValueError, RecursionError:
+    except (ValueError, RecursionError):
         raise WebhookError("the body is not valid JSON") from None
     if not isinstance(event, dict) or str(event.get("type")) not in ALLOWED_TYPES or "data" not in event:
         raise WebhookError("unknown event type or missing data field")

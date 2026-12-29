@@ -9,6 +9,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any, BinaryIO, cast
 from urllib.parse import quote
@@ -21,12 +22,14 @@ from reelskit.delivery.sheet import sheet_filter
 from reelskit.delivery.timing import Span
 from reelskit.film.soundtrack import SoundReport, Track
 from reelskit.film.stabilize import SteadyReport
+from reelskit.motion import audio_data
 from reelskit.motion.animations import AnimationReport, Animations, joined
 from reelskit.motion.camera import Camera, FilmBrowser, MotionError
 from reelskit.motion.caption_places import BlockedReport
 from reelskit.motion.clips import ClipPictures, shown_moments
 from reelskit.motion.cue_labels import strip_filter
 from reelskit.motion.cue_sound import save_cue_sound
+from reelskit.motion.render_cache import RenderCache
 from reelskit.motion.score import level_score, load_score
 from reelskit.motion.server import FilmServer, serve
 from reelskit.motion.spec import MotionSpec
@@ -57,6 +60,7 @@ FFMPEG = ["ffmpeg", "-v", "error", "-y"]
 
 type LengthReport = Callable[[float | None], None]
 type Inspection[T] = Callable[[Camera], T]
+type ReuseReport = Callable[[int, int], None]
 
 
 def _await_interrupt() -> None:
@@ -249,6 +253,9 @@ def _capture(
     inspect: Inspection[None] | None = None,
     on_animations: AnimationReport | None = None,
     clear: bool = False,
+    cache: RenderCache | None = None,
+    on_reuse: ReuseReport | None = None,
+    sound: Mapping[str, object] | None = None,
 ) -> list[Path]:
     """Render the frames with several browsers that pull small chunks from a shared queue.
 
@@ -259,9 +266,23 @@ def _capture(
 
     chunks = [frames[start : start + CHUNK_FRAMES] for start in range(0, len(frames), CHUNK_FRAMES)]
     targets = [folder / f"{chunk.start:06d}.mp4" for chunk in chunks]
+    if cache is not None:
+        cache.include({"scale": scale})
+    missing = [
+        (chunk, target)
+        for chunk, target in zip(chunks, targets, strict=True)
+        if cache is None or not cache.fetch(chunk, target)
+    ]
     jobs: queue.SimpleQueue[tuple[range, Path]] = queue.SimpleQueue()
-    for job in zip(chunks, targets, strict=True):
+    for job in missing:
         jobs.put(job)
+    first_drawn = missing[0][0].start if missing else None
+    if cache is not None:
+        drawn = {chunk.start for chunk, _ in missing}
+        for _ in (frame for chunk in chunks if chunk.start not in drawn for frame in chunk):
+            progress.advance()
+        if on_reuse is not None:
+            on_reuse(len(chunks) - len(missing), len(chunks))
     inspections: queue.SimpleQueue[Inspection[None]] = queue.SimpleQueue()
     if inspect is not None:
         inspections.put(inspect)
@@ -273,16 +294,22 @@ def _capture(
         try:
             with sync_playwright() as playwright, stop.reaching(asyncio.get_running_loop()):
                 camera = Camera(playwright, url, spec, scale, clips.prepare)
+                if sound is None:
+                    camera.listen = lambda cues: heard(spec, root, cues)
+                elif sound:
+                    camera.hear(sound)
                 if clear:
                     camera.clear_background()
                 with contextlib.suppress(queue.Empty):
                     while True:
                         chunk, target = jobs.get_nowait()
-                        if on_length is not None and chunk.start == frames.start:
+                        if on_length is not None and chunk.start == first_drawn:
                             on_length(camera.film_length())
-                        if chunk.start > frames.start:
+                        if chunk.start > 0:
                             _show_moment_before(camera, chunk.start, spec)
                         _encode_chunk(camera, chunk, spec, target, stop, clear)
+                        if cache is not None:
+                            cache.keep(chunk, target)
                 with contextlib.suppress(queue.Empty):
                     inspections.get_nowait()(camera)
                 animations.append(camera.animations())
@@ -293,7 +320,7 @@ def _capture(
             failures.append(error)
             stop.request()
 
-    times = shown_moments(spec, frames)
+    times = shown_moments(spec, range(max(frames.start - 1, 0), frames.stop))
     pictures = _clip_pictures(spec, root, scale, times, stop.check, out, on_steady)
     with serve(root, spec) as base, pictures as clips:
         url = _page_url(base, spec)
@@ -374,6 +401,13 @@ def compose_track(spec: MotionSpec, root: Path, target: Path, cues: Sequence[Cue
     return Track(composed if level is None else level_score(composed, spec.duration, level, target), "anull")
 
 
+def heard(spec: MotionSpec, root: Path, cues: Sequence[Cue] = ()) -> dict[str, object]:
+    """Measure the sound of a film for its page. A film without sound gets no values, so the page reads zeros."""
+    with work_folder() as folder:
+        track = compose_track(spec, root, folder / "score.wav", cues)
+        return {} if track is None else audio_data.measure_file(track.file, spec.fps, spec.duration)
+
+
 def render(
     spec: MotionSpec,
     root: Path,
@@ -388,6 +422,8 @@ def render(
     inspect: Inspection[None] | None = None,
     on_sound: SoundReport | None = None,
     on_animations: AnimationReport | None = None,
+    cache: RenderCache | None = None,
+    on_reuse: ReuseReport | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
@@ -397,20 +433,105 @@ def render(
         audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
         if on_sound is not None:
             on_sound(audio)
+        sound = {} if audio is None else audio_data.measure_file(audio.file, spec.fps, spec.duration)
+        if sound:
+            audio_data.save(sound, out.parent)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
-        segments = _capture(
-            spec, span.frames, root, folder, workers, size.scale, out, on_length, on_steady, inspect, on_animations
+        if cache is not None and sound:
+            cache.include(sound)
+        capture = partial(
+            _capture,
+            spec,
+            span.frames,
+            root,
+            folder,
+            workers,
+            size.scale,
+            out,
+            on_length,
+            on_steady,
+            inspect,
+            on_animations,
+            sound=sound,
         )
-        progress.start("joining", len(span.frames))
-        command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
-        if audio is not None:
-            command += ["-ss", f"{span.start:.6f}", "-i", str(audio.file)]
-            command += ["-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
-        picture = f"{video_filter(size.width, size.height)},{progress.FRAME_FILTER}"
-        command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
-        command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(target)]
-        _run(command)
+        segments = capture() if cache is None else capture(cache=cache, on_reuse=on_reuse)
+        if cache is not None:
+            cache.trim()
+        _finish(spec, span, folder, segments, audio, size, quality, target)
     return out
+
+
+def _finish(
+    spec: MotionSpec,
+    span: Span,
+    folder: Path,
+    segments: list[Path],
+    audio: Track | None,
+    size: Size,
+    quality: Quality,
+    target: Path,
+) -> None:
+    """Encode the segments of the frames, with the sound, to the final film."""
+    progress.start("joining", len(span.frames))
+    command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
+    if audio is not None:
+        command += ["-ss", f"{span.start:.6f}", "-i", str(audio.file)]
+        command += ["-c:a", "aac", "-b:a", "320k", "-ar", "48000"]
+    picture = f"{video_filter(size.width, size.height)},{progress.FRAME_FILTER}"
+    command += ["-vf", picture, *video_arguments(spec.fps, size, quality)]
+    command += ["-t", f"{span.duration:.6f}", "-movflags", "+faststart", str(target)]
+    _run(command)
+
+
+def render_segments(
+    spec: MotionSpec,
+    root: Path,
+    span: Span,
+    target: Path,
+    size: Size,
+    workers: int,
+    cache: RenderCache | None = None,
+) -> None:
+    """Draw the frames of one span into one video without sound, as they are before the final encode."""
+    _require_tools()
+    with work_folder() as folder:
+        sound = None
+        if cache is not None:
+            sound = heard(spec, root, read_cues(spec, root))
+            cache.include(sound)
+        progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)
+        segments = _capture(spec, span.frames, root, folder, workers, size.scale, target, cache=cache, sound=sound)
+        if cache is not None:
+            cache.trim()
+        command = [*FFMPEG, "-f", "concat", "-safe", "0", "-i", str(_segment_list(folder, segments))]
+        _run([*command, "-c", "copy", str(target)])
+
+
+def join_segments(
+    spec: MotionSpec, root: Path, segments: Sequence[Path], out: Path, size: Size, quality: Quality
+) -> Path:
+    """Join videos from ``render_segments`` that cover the whole film, with its soundtrack."""
+    _require_tools()
+    span = Span(0, spec.frames, spec.fps)
+    with replacing(out) as target, work_folder() as folder:
+        progress.start("sound")
+        audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
+        copies = [folder / f"{number:06d}.mp4" for number in range(len(segments))]
+        for source, copy in zip(segments, copies, strict=True):
+            shutil.copyfile(source, copy)
+        _finish(spec, span, folder, copies, audio, size, quality, target)
+    return out
+
+
+def browser_version() -> str:
+    _require_tools()
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        version: str = browser.version
+        browser.close()
+    return version
 
 
 def _join_clear(spec: MotionSpec, span: Span, folder: Path, audio: Track | None, size: Size, target: Path) -> None:
@@ -481,6 +602,7 @@ def stills(
     pictures = _clip_pictures(spec, root, size.scale, list(files))
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, size.scale, clips.prepare)
+        camera.listen = lambda cues: heard(spec, root, cues)
         for second, out in files.items():
             out.write_bytes(camera.photograph(second))
         animations = camera.animations()
@@ -499,6 +621,7 @@ def drawn_in(spec: MotionSpec, root: Path, orders: Sequence[Sequence[float]], sc
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         for order in orders:
             camera = Camera(playwright, _page_url(base, spec), spec, scale, clips.prepare)
+            camera.listen = lambda cues: heard(spec, root, cues)
             drawn.append({second: camera.photograph(second) for second in order})
             camera.close()
     return drawn
@@ -512,6 +635,7 @@ def shots(spec: MotionSpec, root: Path, times: list[float]) -> list[bytes]:
     pictures = _clip_pictures(spec, root, 1.0, times)
     with serve(root, spec) as base, pictures as clips, sync_playwright() as playwright:
         camera = Camera(playwright, _page_url(base, spec), spec, cut_clips=clips.prepare)
+        camera.listen = lambda cues: heard(spec, root, cues)
         found = [camera.shoot(time) for time in times]
         camera.close()
     return found
@@ -568,6 +692,7 @@ class Sheets:
         with _clip_pictures(spec, root, 1.0, times, check) as clips:
             camera = Camera(self._playwright, url, spec, cut_clips=clips.prepare, browser=browser)
             shots: list[bytes] = []
+            camera.listen = lambda cues: heard(spec, root, cues)
             try:
                 camera.mark_blocked_captions()
                 for time_s in times:

@@ -166,6 +166,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         ),
         "shutter": _about("Part of each frame with an open shutter. More of it blurs more.", minimum=0, maximum=1),
         "target_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS),
+        "chapters": _about("Named parts of a film longer than a minute, written into the film file."),
         "audio_lufs": _about("Older name of target_lufs.", _LOUDNESS),
         "allow_network": _about("Addresses outside the film that the page may use, such as https://example.com."),
         "allow_folders": _about(f"Folders outside the project that the page may read, each a {_RUN_FOLDER}."),

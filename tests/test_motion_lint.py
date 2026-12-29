@@ -58,6 +58,12 @@ class LintTests(unittest.TestCase):
         self.assertEqual([item.split(":")[1] for item in self.read("film.js", text)], ["4"])
         self.assertEqual(len(self.read("film.js", "x(); // reels-allow\nDate.now();\n")), 1)
 
+    def test_libraries_in_the_vendor_folder_are_not_read(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "vendor").mkdir()
+            (Path(folder) / "vendor" / "library.js").write_text("Date.now();\n", encoding="utf-8")
+            self.assertEqual(lint.findings(Path(folder), Path(folder)), [])
+
     def test_examples_and_the_sample_film_are_safe(self) -> None:
         for folder in (*ROOT.glob("examples/*/film"), ROOT / "templates/project/film"):
             with self.subTest(folder):

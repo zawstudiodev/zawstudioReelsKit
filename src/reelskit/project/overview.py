@@ -127,7 +127,7 @@ def _detail(properties: Mapping[Any, Any]) -> str:
 def _entry(event: str, moment: str, properties: Mapping[Any, Any]) -> _Entry | None:
     try:
         at = datetime.fromisoformat(moment).astimezone(UTC)
-    except ValueError, OverflowError, OSError:
+    except (ValueError, OverflowError, OSError):
         return None
     seconds = properties.get("seconds", 0)
     started = at.timestamp() - (seconds if isinstance(seconds, (int, float)) else 0)

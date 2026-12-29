@@ -173,7 +173,7 @@ class PausesCommandTests(unittest.TestCase):
         for option, value in (("--threshold", "0"), ("--threshold", "-35dB"), ("--margin", "nan")):
             errors = io.StringIO()
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(errors):
-                main(["cut", str(PROJECT), "--remove-silence", option, value])
+                main(["cut", str(PROJECT), "--remove-silence", f"{option}={value}"])
             self.assertIn(f"argument {option}: must be a number of", errors.getvalue())
 
 

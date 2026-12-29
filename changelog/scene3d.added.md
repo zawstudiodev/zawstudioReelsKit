@@ -1,0 +1,1 @@
+scene3d() in motion.js shows a glTF or GLB model in an animated film with a turntable, push-in or orbit move, and reels assets has a new kind, model, that needs a license. three.js is copied into the project and is not part of the kit.

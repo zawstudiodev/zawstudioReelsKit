@@ -37,7 +37,7 @@ from reelskit.cli.loudness import (
     warn_about_peak,
 )
 from reelskit.defaults import SETTINGS, choose
-from reelskit.delivery import cut_freshness, metadata, size_fit
+from reelskit.delivery import cut_freshness, hardware, metadata, size_fit
 from reelskit.delivery.encoding import require_encoder
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.interface import INTERFACES
@@ -55,10 +55,12 @@ from reelskit.film.providers import PROVIDERS, require_provider
 from reelskit.film.soundtrack import has_sound
 from reelskit.film.stabilize import Plan, strength
 from reelskit.film.tracks import voice_over_music
+from reelskit.integrations import outgoing
 from reelskit.integrations.events import Event, EventLog
 from reelskit.motion import render as motion_render
+from reelskit.motion import render_cache
 from reelskit.motion import spec as motion
-from reelskit.project import workspace
+from reelskit.project import language, workspace
 from reelskit.project.config import film_length, length_notes, target_notes
 from reelskit.project.loudness_target import after_volume, loudness_target, with_target
 from reelskit.project.params import Chosen, Given
@@ -162,10 +164,21 @@ def _logged(
     except BaseException as error:
         details |= {"seconds": round(time.monotonic() - started, 1), "reason": _failure_reason(error)}
         log.append(Event("render_failed", project, details))
+        if not isinstance(error, KeyboardInterrupt):
+            _send_webhooks(args, "failed", "failed", span, time.monotonic() - started)
         raise
-    log.append(Event("render_finished", project, details | {"seconds": round(time.monotonic() - started, 1)}))
+    seconds = time.monotonic() - started
+    log.append(Event("render_finished", project, details | {"seconds": round(seconds, 1)}))
+    _send_webhooks(args, "finished", "finished", span, seconds)
     console.success(f"rendered: {result}")
     return result
+
+
+def _send_webhooks(args: argparse.Namespace, event: str, status: str, span: Span | None, seconds: float) -> None:
+    """Tell the addresses of ``work/webhooks.json`` about a whole film. A preview tells nobody."""
+    if span is None:
+        length = film_length(args.project_dir)
+        outgoing.send(event, project_name(args.project_dir), status, length, seconds, console.warning)
 
 
 def _is_preview(args: argparse.Namespace) -> bool:
@@ -203,6 +216,12 @@ def load_motion(args: argparse.Namespace, path: Path, settings: Settings, given:
     return spec
 
 
+def _report_reuse(reused: int, total: int) -> None:
+    console.provide(reused_parts=reused, parts=total)
+    if reused:
+        console.success(f"reused {reused} of {total} parts")
+
+
 def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     root = Path.cwd()
     spec = load_motion(args, path, settings, params.given(args))
@@ -214,7 +233,10 @@ def _render_motion(args: argparse.Namespace, path: Path, out: Path, settings: Se
     warn = partial(_warn_about_length, args.project_dir, spec.fps)
     inspect = None if span else partial(safe_area.warn, spec, (settings.platform, *settings.others))
 
+    cache = None if args.no_cache else render_cache.open_cache(spec, root, args.cache_limit)
     render = partial(motion_render.render, spec, root, out, size=size, quality=quality, workers=workers, span=span)
+    if cache is not None:
+        render = partial(render, cache=cache, on_reuse=_report_reuse)
 
     def job() -> Path:
         with stems.saving(args, out, args.stems_name or _output(args, args.chosen), spec.frames / spec.fps) as on_sound:
@@ -323,6 +345,7 @@ def _output(args: argparse.Namespace, chosen: Chosen) -> Path:
     project: Path = args.project_dir
     folder = results_place(project) if args.out else claim_results(project)
     name = params.named(ratio.named(project, project_name(project), ratio.chosen(args)), chosen)
+    name = ".".join([name, *language.current()])
     full: Path = folder / f"{name}.mp4"
     if not _is_preview(args):
         return args.out or full
@@ -373,6 +396,9 @@ def _film_tags(args: argparse.Namespace, path: Path, settings: Settings) -> meta
     if path.name == "film.json":
         spec = film.load_spec(path, settings.ratio, params.given(args), platform=settings.platform)
         chapters = metadata.chapters_of([(scene.start, scene.name) for scene in spec.scenes], spec.duration_s)
+    else:
+        page = motion.load_spec(path, settings.ratio, params.given(args))
+        chapters = metadata.chapters_of([(chapter.start, chapter.name) for chapter in page.chapters], page.duration)
     return metadata.project_tags(read_json(path.with_name("reel.json")), chapters)
 
 
@@ -409,6 +435,14 @@ def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Setting
     """Render the film with its engine and return the loudness that it should have, or None when nobody measures it."""
     if settings.quality.codec != CODECS[0]:
         require_encoder(settings.quality.codec)
+    quality, note = hardware.choose_encoder(args.encoder, settings.quality, _is_preview(args))
+    if note:
+        console.warning(note)
+    if quality.encoder:
+        console.provide(encoder=quality.encoder)
+        if args.encoder != "auto":
+            console.success(f"encoding with {quality.encoder} of the graphics card")
+        settings = replace(settings, quality=quality)
     engine: versions.Engine = _render_motion if path.name == "motion.json" else _render_film
     return versions.run_engine(_finished(engine), project_name(args.project_dir), args, path, out, settings)
 
@@ -433,6 +467,15 @@ def _open_film(film: Path) -> None:
 
 @console.progress()
 def run(args: argparse.Namespace) -> int:
+    """Render the film of a project in the chosen languages."""
+    first, second = getattr(args, "language", None), getattr(args, "second_language", None)
+    if second and not first:
+        raise ValueError("--second-language needs --language for the first one")
+    with language.chosen(first, second):
+        return _run(args)
+
+
+def _run(args: argparse.Namespace) -> int:
     """Render the film of a project and check it. The exit code is 1 when a check fails."""
     project: Path = args.project_dir
     path = film_file(args)
@@ -467,6 +510,7 @@ def run(args: argparse.Namespace) -> int:
         progress.start("checks")
         size_code = report_file_size(out, settings.platform)
         code = max(size_code, check_film(args, path, out, settings, loudness)[0])
+        _send_webhooks(args, "check", "failed" if code else "passed", None, time.monotonic() - started)
     if args.open:
         _open_film(out)
     return code
@@ -474,6 +518,10 @@ def run(args: argparse.Namespace) -> int:
 
 def _render_command(args: argparse.Namespace) -> int:
     """Run ``reels render``. Other commands call ``run``, because they only make MP4 files."""
+    if args.part:
+        from reelskit.cli import split
+
+        return split.render_part(args)
     return _run_clear(args) if args.transparent else run(args)
 
 
@@ -638,8 +686,14 @@ def add_settings(parser: argparse.ArgumentParser, extra_qualities: tuple[str, ..
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
     parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None, codec=None)
-    parser.set_defaults(max_size=None, no_metadata=False)
+    parser.set_defaults(max_size=None, no_metadata=False, no_cache=False, cache_limit=None, encoder="auto")
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
+
+
+def add_metadata_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--no-metadata", action="store_true", help="write no title, tags or chapters into the film file"
+    )
 
 
 def add_sheet_options(parser: argparse.ArgumentParser, series: bool = False) -> None:
@@ -662,6 +716,8 @@ def register(commands: Commands) -> None:
     render = commands.add_parser("render", help="render data/motion.json or data/film.json to MP4")
     render.add_argument("project_dir", type=Path)
     add_settings(render, (auto_quality.AUTO,))
+    render.add_argument("--language", metavar="CODE", help="use data/texts.CODE.json and data/captions.CODE.json")
+    render.add_argument("--second-language", metavar="CODE", help="show the texts of this language under the first")
     render.add_argument("--codec", choices=CODECS, help="video format (default: codec in reel.json, or h264)")
     render.add_argument("--out", type=Path, help="output MP4 file, or with --transparent .mov, .webm or a folder")
     render.add_argument(
@@ -681,10 +737,18 @@ def register(commands: Commands) -> None:
     render.add_argument(
         "--max-size", type=_size_limit, metavar="SIZE", help="encode the film to fit in this size, such as 25MB"
     )
-    render.add_argument(
-        "--no-metadata", action="store_true", help="write no title, tags or chapters into the film file"
-    )
+    add_metadata_option(render)
     render.add_argument("--stems", action="store_true", help=stems.HELP)
+    render.add_argument(
+        "--encoder",
+        choices=hardware.CHOICES,
+        help="who encodes H.264 (default: auto, the graphics card for whole drafts when it works, else the processor)",
+    )
+    render.add_argument("--part", metavar="NUMBER/COUNT", help="draw only one part of motion.json, such as 2/5")
+    render.add_argument("--no-cache", action="store_true", help="draw every frame of motion.json again")
+    render.add_argument(
+        "--cache-limit", type=_size_limit, metavar="SIZE", help="size limit of work/.cache/render (default: 2GB)"
+    )
     render.add_argument("--open", action="store_true", help="open the finished film with the default video player")
     params.add_options(render)
     render.set_defaults(handler=notify.notified(_render_command))

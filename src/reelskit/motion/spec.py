@@ -8,10 +8,18 @@ from reelskit.delivery.profiles import VERTICAL, Ratio, ratio_of
 from reelskit.delivery.settings import own_ratio, read_json
 from reelskit.motion import access
 from reelskit.motion.network import address_problems
-from reelskit.project import params, theme
+from reelskit.project import language, params, theme
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
 from reelskit.standards import FRAME_RATES, LAYOUT_SIZE, MAX_DURATION_S, MIN_DURATION_S
+
+
+@dataclass(frozen=True, slots=True)
+class MotionChapter:
+    """A named part of an animated film, from ``start`` seconds to the next one."""
+
+    start: float
+    name: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +45,7 @@ class MotionSpec(TargetFields):
     allow_network: tuple[str, ...] = ()
     allow_folders: tuple[str, ...] = ()
     params: Mapping[str, params.Value] = field(default_factory=dict)
+    chapters: tuple[MotionChapter, ...] = ()
 
     @property
     def ratio(self) -> Ratio:
@@ -64,11 +73,18 @@ def load_spec(path: Path, ratio: Ratio | None = None, given: params.Given = para
         "fps must be greater than 0": spec.fps > 0,
         "samples must be 1 or more": spec.samples >= 1,
         "shutter must be from 0 to 1": 0 <= spec.shutter <= 1,
+        "each chapter needs a start from 0 and before the end, later than the one before it": all(
+            0 <= chapter.start < spec.duration for chapter in spec.chapters
+        )
+        and all(one.start < two.start for one, two in zip(spec.chapters, spec.chapters[1:], strict=False)),
     }
     if broken := [f"{path.name}: {rule}" for rule, met in rules.items() if not met]:
         raise SpecError(broken)
     shape = ratio or own_ratio(read_json(path.with_name("reel.json")))
-    return replace(spec, width=shape.width, height=shape.height, params=chosen.values)
+    values = language.texts(path.parent, chosen.values)
+    if codes := language.current():
+        values.setdefault("language", codes[0])
+    return replace(spec, width=shape.width, height=shape.height, params=values)
 
 
 def problems(spec: MotionSpec, root: Path) -> list[str]:
