@@ -722,6 +722,26 @@ await document.fonts.ready;
 shrinkToFit(title);
 ```
 
+### Compare openings
+
+`reels openings <project>` renders the first 3 seconds of one film several times, each with other values of its
+[parameters](#parameters). Put the part of the opening that changes, such as the first text or a color, in `params`
+and list from 2 to 6 openings in `data/openings.json`:
+
+```json
+{
+  "openings": [
+    { "name": "question", "params": { "title": "Still editing by hand?" } },
+    { "name": "result", "params": { "title": "One file, one film" } }
+  ]
+}
+```
+
+For every opening it saves `out/openings/<name>.mp4` in draft quality and `<name>.png`, a strip with a picture every
+0.25 s, and it prints the movement, the picture changes and the first sound, measured as by `reels hook`. It does not
+rank them: watch each one and choose. Then give the values of the chosen opening to `reels render` with `--set`, or
+make them the defaults. The full film and `out/hook.png` stay as they are.
+
 ## Parameters
 
 One film can exist in many versions: another product, price, date or language. Describe what changes in `params` of `data/motion.json` or `data/film.json`, and give the values to the command.
