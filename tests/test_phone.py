@@ -36,7 +36,9 @@ class PhoneRulesTests(unittest.TestCase):
 
     def test_only_low_tones_are_lost(self) -> None:
         losses = find_losses(tone(1) + tone(1, high_share=0.1))
-        self.assertEqual([(loss.kind, loss.start, loss.end, round(loss.decibels)) for loss in losses], [(LOW, 1, 2, 20)])
+        self.assertEqual(
+            [(loss.kind, loss.start, loss.end, round(loss.decibels)) for loss in losses], [(LOW, 1, 2, 20)]
+        )
 
     def test_silence_is_not_judged(self) -> None:
         self.assertEqual(find_losses(tone(2, 0.001, -0.001)), [])

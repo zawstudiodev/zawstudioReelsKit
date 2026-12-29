@@ -50,9 +50,9 @@ def _window_losses(samples: Sequence[float]) -> Iterator[tuple[str, float]]:
     if (cancelled := _level(stereo) - _level(mono)) > MAX_MONO_LOSS_DB:
         yield CANCELLED, cancelled
         return
-    high = (
-        sumprod(high_left, high_left) + sumprod(high_right, high_right) + 2 * sumprod(high_left, high_right)
-    ) / (4 * count)
+    high = (sumprod(high_left, high_left) + sumprod(high_right, high_right) + 2 * sumprod(high_left, high_right)) / (
+        4 * count
+    )
     if (low := _level(mono) - _level(high)) > MAX_PHONE_SPEAKER_LOSS_DB:
         yield LOW, low
 
