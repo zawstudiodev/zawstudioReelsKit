@@ -28,3 +28,39 @@ The kit is not on PyPI yet. `packaging/pypi/publish-pypi.yml` is ready but inact
    The sample film of `reels init` needs the `motion` extra, Chromium and ffmpeg: `reels doctor` names what is missing.
 
 CI installs the wheel in an empty folder on Linux, Windows and macOS (job `Installed package`).
+
+## Homebrew and Scoop
+
+`packaging/homebrew/zawstudio-reels.rb` and `packaging/scoop/zawstudio-reels.json` install the source of a release tag
+into an environment of their own, with ffmpeg and Python as dependencies. They are not published anywhere.
+After each release, write them again. The script downloads both archives of the tag and computes their checksums:
+
+```sh
+python scripts/package_manifests.py 1.2.3
+```
+
+Test before you publish, on each system:
+
+```sh
+# macOS: a local tap, then install, test, upgrade and remove
+brew tap-new local/reels && cp packaging/homebrew/zawstudio-reels.rb "$(brew --repository local/reels)/Formula/"
+brew install local/reels/zawstudio-reels && brew test zawstudio-reels && brew uninstall zawstudio-reels
+```
+
+```powershell
+# Windows with Scoop
+scoop install .\packaging\scoop\zawstudio-reels.json
+scoop uninstall zawstudio-reels
+```
+
+Removal deletes only the folder of the package. Your `work/` folder lies where you made it and stays.
+
+To publish, put the formula into a tap repository (`homebrew-<name>`, folder `Formula/`) and the manifest into a
+bucket repository. Then the install is one command: `brew install <owner>/<tap>/zawstudio-reels`, or
+`scoop bucket add <name> <address>` once and `scoop install zawstudio-reels`.
+
+## winget
+
+There is no winget manifest. winget installs only installers and portable programs, and the kit has no Windows
+installer or `.exe` yet. A manifest needs the address and checksum of such a file, so write it after a release has one.
+On Windows, use Scoop.
