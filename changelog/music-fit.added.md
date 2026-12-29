@@ -1,1 +1,1 @@
-- `"fit": "loop"` or `"ending"` on the `music` or `audio` of `film.json` makes a track last as long as the film: it repeats whole bars, or ends with the last note of the track. `reels render` prints the joins.
+`"fit": "loop"` or `"ending"` on the `music` or `audio` of `film.json` makes a track last as long as the film: it repeats whole bars, or ends with the last note of the track. `reels render` prints the joins.

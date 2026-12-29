@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
+
+from reelskit.work_folder import work_folder
 
 ALGORITHMS = ("es256", "es384", "es512", "ps256", "ps384", "ps512", "ed25519")
 AI_SOURCE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
@@ -49,8 +50,8 @@ def sign(tool: str, film: Path, certificate: Path, key: Path, algorithm: str, wi
     target = signed_name(film)
     if target.exists():
         raise ValueError(f"{target} exists, delete or rename it first")
-    with tempfile.TemporaryDirectory() as temporary:
-        description = Path(temporary) / "manifest.json"
+    with work_folder("reels-sign-") as temporary:
+        description = temporary / "manifest.json"
         description.write_text(json.dumps(manifest(certificate, key, algorithm, with_ai)), encoding="utf-8")
         command = [tool, str(film.resolve()), "--manifest", str(description), "--output", str(target.resolve())]
         result = subprocess.run(command, capture_output=True, timeout=TIMEOUT_S, check=False)

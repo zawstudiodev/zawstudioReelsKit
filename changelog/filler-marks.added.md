@@ -1,1 +1,1 @@
-- `reels cut <project> --find-fillers` marks filler words (Polish and English lists, extendable with `data/fillers.json`) and repeated takes in `data/cuts.json`. Nothing is cut until a mark has `"remove": true`.
+`reels cut <project> --find-fillers` marks filler words (Polish and English lists, extendable with `data/fillers.json`) and repeated takes in `data/cuts.json`. Nothing is cut until a mark has `"remove": true`.
