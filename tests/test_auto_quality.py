@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import contextlib
 import io
 import json
@@ -9,9 +10,13 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from reelskit.cli import app
+from reelskit.cli import app, auto_quality
 from reelskit.delivery import auto_quality as search
 from reelskit.delivery.profiles import SIZES
+from reelskit.delivery.settings import Settings
+from reelskit.delivery.timing import Span
+from reelskit.motion.spec import MotionSpec
+from reelskit.standards import AUTO_SHUTTER_SAMPLES
 
 
 class SamplesTest(unittest.TestCase):
@@ -51,6 +56,23 @@ class SearchTest(unittest.TestCase):
     def test_the_lowest_crf_is_taken_when_none_reaches_the_target(self) -> None:
         found, _ = self.chosen(5)
         self.assertEqual((found.crf, found.reached), (12, False))
+
+
+class SampleRenderTest(unittest.TestCase):
+    def test_samples_of_an_animated_film_are_drawn_without_motion_blur(self) -> None:
+        args = argparse.Namespace(project_dir=Path("film"), ratio=None)
+        settings = unittest.mock.Mock(spec=Settings, fps=30, size=SIZES["1080p"], ratio=None, platform=None)
+        page = MotionSpec(page="index.html", duration=4)
+        with (
+            unittest.mock.patch("reelskit.motion.spec.load_spec", return_value=page),
+            unittest.mock.patch.object(auto_quality, "loudness_target", return_value=None),
+            unittest.mock.patch.object(auto_quality, "with_target", lambda spec, target: spec),
+            unittest.mock.patch("reelskit.cli.params.given", return_value={}),
+            unittest.mock.patch("reelskit.motion.render.render") as render,
+        ):
+            _, _, draw = auto_quality._sample_renderer(args, Path("data/motion.json"), settings)
+            draw(Path("sample.mp4"), Span(0, 30, 30))
+        self.assertEqual(render.call_args.args[0].samples, AUTO_SHUTTER_SAMPLES)
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and search.measurable(), "needs ffmpeg with the xpsnr filter")

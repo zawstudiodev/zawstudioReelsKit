@@ -11,7 +11,6 @@ from pathlib import Path
 
 from reelskit.cli import console, params
 from reelskit.delivery import auto_quality
-from reelskit.delivery.profiles import QUALITIES
 from reelskit.delivery.settings import Settings
 from reelskit.delivery.timing import Span
 from reelskit.film import spec as film
@@ -19,7 +18,7 @@ from reelskit.film.providers import require_provider
 from reelskit.motion import render as motion_render
 from reelskit.motion import spec as motion
 from reelskit.project.loudness_target import loudness_target, with_target
-from reelskit.standards import XPSNR_TARGET_DB
+from reelskit.standards import AUTO_SHUTTER_SAMPLES, XPSNR_TARGET_DB
 from reelskit.work_folder import work_folder
 
 AUTO = "auto"
@@ -32,8 +31,7 @@ def _sample_renderer(
     root, size, target = Path.cwd(), settings.size, loudness_target(args.project_dir, settings.platform)
     if path.name == "motion.json":
         page = motion.load_spec(path, settings.ratio, params.given(args))
-        samples = QUALITIES["standard"].samples(settings.fps, page.shutter)
-        page = with_target(replace(page, fps=settings.fps, samples=samples), target)
+        page = with_target(replace(page, fps=settings.fps, samples=AUTO_SHUTTER_SAMPLES), target)
         draw = partial(motion_render.render, page, root, size=size, quality=auto_quality.SOURCE, workers=1)
         return page.duration, page.fps, lambda out, span: draw(out, span=span)
     text = film.load_spec(path, settings.ratio, params.given(args), platform=settings.platform)
