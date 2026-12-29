@@ -1957,6 +1957,22 @@ Read the list and change what you like. `reels cut` without --remove-silence mak
 After such a cut the picture of the person jumps. `reels cut <folder> --zoom-cuts` enlarges every second part 1.08 times where a recording jumps, so the jump looks like a change of the shot.
 Add `--zoom-cuts` to every `reels cut` of the project, because a cut without it has no zoom.
 
+### Filler words and repeated takes
+
+`reels cut <folder> --find-fillers` listens to the recordings of the list with a speech model on your computer and marks what you may want to cut. It cuts nothing. The marks are added to `data/cuts.json`:
+
+```json
+"marks": [
+    {"file": "video/talk.mp4", "from": 4.2, "to": 4.6, "reason": "filler", "text": "um,", "remove": false}
+]
+```
+
+- **You decide.** Read the list, set `"remove": true` for each mark that must go, and run `reels cut <folder>`. The parts in `cuts` stay as you wrote them. `--remove-silence` writes them again, then with the confirmed marks cut out.
+- **`filler`** is a word from the list of the language: `um`, `uh`, `uhm`, `erm`, `er`, `hmm` and `mm` in English, `yyy`, `eee`, `mmm`, `hmm`, `yhm` and `ym` in Polish. A longer form such as `ummm` counts too. Without `--language` both lists count.
+- **Your own words** go to `data/fillers.json`, for example `{"pl": ["no", "znaczy"], "en": ["you know"]}`. They are added to the list. Another language needs its own entry there and `--language`.
+- **`repeated take`** is a sentence of 3 or more words that is said again, or started again, within 30 s. All takes but the last one are marked.
+- **The model may leave fillers out** of what it writes, and its word times are not exact. Listen to the clip.
+
 ### Captions of a cut recording
 
 Put the captions of a recording next to it under the same name: `talk.srt` for `talk.mp4`, or `.vtt`, `.ass`, `.ssa` and `.captions.json`, which has the fields of `data/captions.json`.

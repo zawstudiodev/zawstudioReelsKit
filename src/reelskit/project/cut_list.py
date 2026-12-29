@@ -15,9 +15,11 @@ from typing import Any
 from reelskit.project.assets import find_record, safe_relative_path
 from reelskit.project.backup import write_file
 from reelskit.schema import build, read_object
+from reelskit.sound.fillers import REASONS
 from reelskit.standards import (
     CUT_FLIPS,
     CUT_ROTATIONS,
+    MARK_SHORTEST_S,
     MAX_CUT_SPEED,
     MAX_CUT_VOLUME_DB,
     MIN_CUT_SPEED,
@@ -77,8 +79,31 @@ class Cut:
 
 
 @dataclass(frozen=True, slots=True)
+class Mark:
+    """A moment that a person may cut out. It stays in the clip until ``remove`` is true."""
+
+    file: str
+    from_: float
+    to: float
+    reason: str
+    text: str = ""
+    remove: bool = False
+
+    def __post_init__(self) -> None:
+        if self.reason not in REASONS:
+            raise ValueError(f"reason must be {' or '.join(REASONS)}, not '{self.reason}'")
+        if not 0 <= self.from_ < self.to:
+            raise ValueError(f"to must be after from, and from 0 or more, not {self.from_:g} and {self.to:g}")
+
+    def to_dict(self) -> dict[str, Any]:
+        fields = {"file": self.file.replace("\\", "/"), "from": _plain(self.from_), "to": _plain(self.to)}
+        return fields | {"reason": self.reason, "text": self.text, "remove": self.remove}
+
+
+@dataclass(frozen=True, slots=True)
 class CutList:
     cuts: tuple[Cut, ...]
+    marks: tuple[Mark, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.cuts:
@@ -106,23 +131,53 @@ def clip_of(project_dir: Path) -> Path:
     return project_dir / "video" / CLIP_NAME
 
 
-def load(project_dir: Path) -> tuple[Cut, ...]:
+def read_list(project_dir: Path) -> CutList:
+    """Read the file as it is written, with the confirmed marks not yet cut out."""
     path = path_of(project_dir)
     if not path.is_file():
         raise FileNotFoundError(f"no {path}, write there which parts of a recording stay, for example {EXAMPLE}")
-    return build(CutList, read_object(path), path.name).cuts
+    return build(CutList, read_object(path), path.name)
 
 
-def to_text(cuts: Iterable[Cut]) -> str:
+def load(project_dir: Path) -> tuple[Cut, ...]:
+    """Return the parts of the clip: the list without the marks that a person confirmed."""
+    written = read_list(project_dir)
+    spans: dict[str, list[tuple[float, float]]] = {}
+    for mark in written.marks:
+        if mark.remove:
+            spans.setdefault(mark.file, []).append((mark.from_, mark.to))
+    if not spans:
+        return written.cuts
+    if kept := take_out(written.cuts, spans, MARK_SHORTEST_S):
+        return tuple(kept)
+    raise ValueError(f"the confirmed marks in {FILE_NAME} take out every part, so nothing would stay")
+
+
+def _lines(items: Iterable[Cut | Mark]) -> str:
+    return ",\n".join(f"    {json.dumps(item.to_dict(), ensure_ascii=False)}" for item in items)
+
+
+def to_text(cuts: Iterable[Cut], marks: Sequence[Mark] = ()) -> str:
     """Return the content of the file with one part in each line, so that a person can compare and change them."""
-    lines = ",\n".join(f"    {json.dumps(cut.to_dict(), ensure_ascii=False)}" for cut in cuts)
-    return f'{{\n  "cuts": [\n{lines}\n  ]\n}}\n'
+    marked = f',\n  "marks": [\n{_lines(marks)}\n  ]' if marks else ""
+    return f'{{\n  "cuts": [\n{_lines(cuts)}\n  ]{marked}\n}}\n'
 
 
-def save(project_dir: Path, cuts: Sequence[Cut]) -> Path | None:
-    """Write a list with times in milliseconds and return the copy of the old one, when there was another."""
+def _marks_of(project_dir: Path) -> tuple[Mark, ...]:
+    try:
+        return read_list(project_dir).marks
+    except (FileNotFoundError, ValueError):
+        return ()
+
+
+def save(project_dir: Path, cuts: Sequence[Cut], marks: Sequence[Mark] | None = None) -> Path | None:
+    """Write a list with times in milliseconds and return the copy of the old one, when there was another.
+
+    Without ``marks`` those of the old list stay.
+    """
     rounded = [replace(cut, from_=round(cut.from_, TIME_DIGITS), to=round(cut.to, TIME_DIGITS)) for cut in cuts]
-    return write_file(path_of(project_dir), to_text(CutList(tuple(rounded)).cuts).encode())
+    text = to_text(CutList(tuple(rounded)).cuts, _marks_of(project_dir) if marks is None else marks)
+    return write_file(path_of(project_dir), text.encode())
 
 
 def _without(cut: Cut, start: float, end: float) -> list[Cut]:

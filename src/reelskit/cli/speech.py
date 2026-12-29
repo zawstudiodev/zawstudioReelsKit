@@ -16,7 +16,7 @@ def _language(text: str) -> str:
     return text
 
 
-def add_options(command: argparse.ArgumentParser) -> None:
+def add_options(command: argparse._ActionsContainer) -> None:
     names = ", ".join(speech_model.MODELS)
     command.add_argument(
         "--model",
