@@ -1,0 +1,11 @@
+numpy==2.6.0
+scipy==1.18.1
+playwright==1.66.1
+greenlet==3.5.6
+pyee==16.1.2
+typing-extensions==4.16.0
+hatchling==1.33.0
+packaging==26.4
+pathspec==1.1.1
+pluggy==1.7.0
+trove-classifiers==2026.9.21.13
