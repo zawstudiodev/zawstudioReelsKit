@@ -27,7 +27,7 @@ flowchart LR
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
-| `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
+| `reels search <text>` | overview | finds a text in the captions, scripts and post texts of all projects, see [below](#search-in-captions) |
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
@@ -164,18 +164,22 @@ A name that does not fit in the window loses its middle: `a-very-long-...k-versi
 
 ## Search in captions
 
-`reels search "follow us"` shows in which film a sentence was used:
+`reels search "follow us"` shows in which film a sentence was used. The name of the section is from the time when only
+captions were searched.
 
 ```text
-Project      Time      Line
------------  --------  -------------------------
-summer-sale  0:12.400  Follow us for the next one
+Project      Where       Time      Line
+-----------  ----------  --------  -------------------------
+summer-sale  captions    0:12.400  Follow us for the next one
+summer-sale  publish.md            Follow us for more
 ```
 
-It reads `data/captions.json` of every project in `work/projects/`, or the file that `captions` in its `film.json` names.
-Upper and lower case count as the same, and so do line breaks and spaces. The text must stand in one caption, and texts
-that are written in `film.json` or in a film page are not searched. `--projects-root <folder>` searches another folder.
-A project with a damaged caption file is named with a `[WARN]` and the others are searched.
+For every project in `work/projects/` it reads the captions (`data/captions.json`, or the file that `captions` in its
+`film.json` names), the scene texts of `data/film.json`, `data/description.json`, `brief.md`, `publish.md`,
+`publish.<platform>.md` and `alt.md`. Upper and lower case count as the same, and so do line breaks and spaces. The text
+must stand in one caption, one scene or one line of a text file, and texts that are written in the code of a film page are
+not searched. `--projects-root <folder>` searches another folder. A damaged file is named with a `[WARN]` and the rest is
+searched.
 
 ## Status of a project
 

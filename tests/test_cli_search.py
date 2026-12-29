@@ -32,7 +32,7 @@ class SearchCommandTests(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             self.assertEqual(main(["search", "follow us"]), 0)
-        self.assertEqual(output.getvalue().splitlines()[-1].split(), ["sale", "0:12.400", "Follow", "us"])
+        self.assertEqual(output.getvalue().splitlines()[-1].split(), ["sale", "captions", "0:12.400", "Follow", "us"])
         (match,) = self.search("FOLLOW")["data"]["matches"]
         self.assertEqual((match["project"], match["start"], match["text"]), ("sale", 12.4, "Follow\nus"))
 
@@ -41,6 +41,18 @@ class SearchCommandTests(unittest.TestCase):
         self.add_captions("bad", "{")
         self.assertEqual(self.codes("hello"), ["search.unreadable", "search.nothing"])
         self.assertEqual(self.search("hello")["data"]["matches"], [])
+
+    def test_scripts_and_post_texts_are_searched(self) -> None:
+        home = workspace.PROJECTS / "sale"
+        touch(home / "data" / "film.json", b'{"scenes": [{"start": 1, "end": 2, "text": "Autumn light"}]}')
+        touch(home / "brief.md", b"# sale\nAutumn offer\n")
+        touch(home / "publish.instagram.md", b"Autumn is here\n")
+        touch(home / "alt.md", b"Leaves in autumn\n")
+        matches = self.search("autumn")["data"]["matches"]
+        self.assertEqual(
+            [(match["source"], match["start"]) for match in matches],
+            [("data/film.json", 1), ("brief.md", None), ("publish.instagram.md", None), ("alt.md", None)],
+        )
 
 
 if __name__ == "__main__":

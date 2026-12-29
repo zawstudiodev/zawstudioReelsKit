@@ -743,8 +743,8 @@ A new command needs no code for this, because every message that it prints with 
 | `completion.not_changed` | `Nothing was changed.` |
 | `completion.next_step` | `Open a new window to complete commands with Tab.` |
 | `completion.no_profile` | `cannot ask PowerShell for its profile, so nothing was changed` |
-| `search.unreadable` | `the captions of my-film are not searched: captions.json: invalid JSON` |
-| `search.nothing` | `No caption holds this text, searched 3 in work/projects.` |
+| `search.unreadable` | `not all texts of my-film are searched: captions.json: invalid JSON` |
+| `search.nothing` | `No caption, script or post text holds this text, searched 3 in work/projects.` |
 | `search.no_projects` | `No projects to search in work/projects.` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
 | `assets.added` | `added work/assets/music/song.wav with the id music-song` |
