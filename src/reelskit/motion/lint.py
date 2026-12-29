@@ -86,7 +86,6 @@ _COMMENTS[".htm"] = _COMMENTS[".svg"] = _COMMENTS[".html"]
 _LOADED = re.compile(
     r"""(?:\b(?:src|href)\s*=\s*|\bimport\s*\(?\s*|\bfrom\s+|@import\s+(?:url\()?\s*)["']([^"':?#]+\.(?:m?js|css|html?|svg))["']"""
 )
-_CUE = re.compile(r"(?<![\w.])(?<!function )cue\s*\(")
 
 
 def without_comments(text: str, suffix: str) -> str:
@@ -133,13 +132,6 @@ def page_files(folder: Path, root: Path) -> list[Path]:
                 seen.add(loaded)
                 found.append(loaded)
     return found
-
-
-def calls_cue(folder: Path, root: Path) -> bool:
-    return any(
-        _CUE.search(without_comments(path.read_text(encoding="utf-8", errors="replace"), path.suffix.lower()))
-        for path in page_files(folder, root)
-    )
 
 
 def findings(folder: Path, root: Path) -> list[str]:

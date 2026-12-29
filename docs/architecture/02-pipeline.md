@@ -2193,7 +2193,7 @@ A caption with `"kind": "sound"` describes a sound for viewers who cannot hear i
   A text film draws them at 80% of the caption size.
 - `reels captions work/projects/launch --suggest-sounds` lists the music, the sound tracks and the `cue()` sounds of the film page with their
   times. It changes no file. Hits inside a `score.py` that are not cues have no names, so it cannot list them.
-- `reels check` warns when a film has a sound and shows no captions. For an animated film a `score` counts, and a call of `cue()` in the files of its page.
+- `reels check` warns when a film has a sound and shows no captions.
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
 
