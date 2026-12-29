@@ -12,6 +12,7 @@ from reelskit.film.background import Background
 from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import Shadow, is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
+from reelskit.film.look import LUT_SUFFIX, Grade
 from reelskit.film.speed import speed_of
 from reelskit.film.stabilize import strength
 from reelskit.standards import (
@@ -97,6 +98,8 @@ class Clip(Fill):
     stabilize: object = False
     hold: float = 0
     speed: object = 1
+    lut: str | None = None
+    grade: Grade | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -113,6 +116,8 @@ class Clip(Fill):
         self.check_fill(self.fit)
         strength(self.stabilize)
         speed_of(self.speed)
+        if self.lut is not None and not self.lut.lower().endswith(LUT_SUFFIX):
+            raise ValueError(f"lut must be a {LUT_SUFFIX} file, not {self.lut!r}")
 
 
 @dataclass(frozen=True, slots=True)

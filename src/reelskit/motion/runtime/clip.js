@@ -8,7 +8,8 @@ let fps = 0;
 let folder = '';
 let frame = -1;
 
-function mistake(file, { at, from, duration, speed, stabilize }) {
+function mistake(file, { at, from, duration, speed, stabilize, lut }) {
+  if (lut !== '' && typeof lut !== 'string') return 'lut must be the path of a .cube file';
   if (typeof file !== 'string' || !file) return 'the second value must be the path of a video file';
   if (!Number.isFinite(at)) return 'at must be a number of seconds';
   if (!Number.isFinite(from) || from < 0) return 'from must be a number of seconds, 0 or more';
@@ -27,14 +28,14 @@ function choose(item, elapsed, length) {
   if (shown) item.wanted.add(item.picture);
 }
 
-export function clip(parent, file, { at = 0, from = 0, duration = Infinity, speed = 1, stabilize = false } = {}) {
-  const wrong = mistake(file, { at, from, duration, speed, stabilize });
+export function clip(parent, file, { at = 0, from = 0, duration = Infinity, speed = 1, stabilize = false, lut = '' } = {}) {
+  const wrong = mistake(file, { at, from, duration, speed, stabilize, lut });
   if (wrong) throw new Error(`clip("${file}"): ${wrong}`);
   if (!clips.length) document.head.insertAdjacentHTML('afterbegin', STYLE);
   const node = el(parent, 'img.clip');
   node.decoding = 'sync';
   node.style.display = 'none';
-  const item = { node, file, from, speed, stabilize, wanted: new Set(), frame, picture: -1, loaded: -1 };
+  const item = { node, file, from, speed, stabilize, lut, wanted: new Set(), frame, picture: -1, loaded: -1 };
   clips.push(item);
   return (t) => {
     if (item.frame !== frame) choose(item, (t - at) * fps + SLACK, duration * fps);
@@ -60,12 +61,13 @@ window.filmClips = {
     return clips.length > 0;
   },
   list: () =>
-    clips.map(({ file, from, speed, stabilize, wanted }) => ({
+    clips.map(({ file, from, speed, stabilize, lut, wanted }) => ({
       name: `clip("${file}")`,
       path: address(file),
       from,
       speed,
       stabilize,
+      lut: lut && address(lut),
       pictures: [...wanted],
     })),
   open(path) {

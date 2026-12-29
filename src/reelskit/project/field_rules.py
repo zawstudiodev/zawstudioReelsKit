@@ -15,6 +15,7 @@ from reelskit.film.background import Background
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
+from reelskit.film.look import Grade
 from reelskit.film.progress_bar import STYLES, Progress
 from reelskit.film.providers import PROVIDERS
 from reelskit.film.scene import (
@@ -203,6 +204,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "provider": _about("Program that draws the film.", enum=list(PROVIDERS)),
         "target_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS),
         "audio_lufs": _about("Older name of target_lufs.", _LOUDNESS),
+        "lut": _about(f"Color look as a .cube file for every clip without its own, {_RUN_FOLDER}."),
         "logo": _about(f"Picture of the logo, {_RUN_FOLDER}, or a brand logo such as brand.logo."),
         "audio": _about("Your own music or voice. Use voice and music for both together."),
         "captions": _about("Captions shown over the film."),
@@ -335,9 +337,18 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "radius": _about("Radius of its rounded corners in px.", minimum=0),
         "shadow": _about('Shadow behind it in the shape of the picture, such as {"x": 8, "y": 8}.'),
     },
+    Grade: {
+        "exposure": _about("Factor of all colors."),
+        "contrast": _about("Contrast around the pivot."),
+        "red": _about("Factor of red."),
+        "blue": _about("Factor of blue."),
+        "pivot": _about("Brightness from 0 to 255 that the contrast keeps."),
+    },
     Clip: {
         "file": _about(f"Video file, {_RUN_FOLDER}."),
         "from_s": _about("Second of the video that the scene starts with.", minimum=0),
+        "lut": _about(f"Color look as a .cube file, {_RUN_FOLDER}."),
+        "grade": _about("Color corrections of the clip, such as the ones that reels match writes."),
         "speed": _about(
             "Playback speed: a number, or points [second of the scene, speed] of a ramp. "
             "The sound is silent while the speed changes.",

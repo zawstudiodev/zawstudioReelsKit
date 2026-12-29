@@ -106,6 +106,7 @@ class FilmSpec(TargetFields):
     composition: str | None = None
     remotion: Remotion | None = None
     tracks: tuple[SoundTrack, ...] = ()
+    lut: str | None = None
     params: Mapping[str, params.Value] = field(default_factory=dict)
 
     @property
@@ -129,8 +130,9 @@ class FilmSpec(TargetFields):
     def recordings(self) -> list[str]:
         """Own video, picture and sound files that the film shows or plays."""
         clips = [scene.clip for scene in self.scenes if scene.clip]
-        shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
+        shown = [file for clip in clips for file in (clip.file, clip.fill_image, clip.lut) if file]
         behind = [look.file for look in self.backgrounds.values() if look.file]
+        behind += [self.lut] if self.lut else []
         placed_on = [image.file for scene in self.scenes for image in scene.images]
         return [*shown, *behind, *placed_on, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
 
@@ -170,7 +172,7 @@ class FilmSpec(TargetFields):
         spec = build(cls, COMPOSITION_DEFAULTS | data if data.get("composition") else data, "film.json")
         if spec.size == spec.ratio.layout:
             spec = spec.reshaped(Change(spec.ratio, ratio or spec.ratio, platform))
-        spec = spec.fitted(platform)
+        spec = spec.fitted(platform).graded()
         headroom = 0
         if spec.progress is not None:
             headroom = spec.progress.headroom if spec.progress.y is None else 0
@@ -179,6 +181,16 @@ class FilmSpec(TargetFields):
         if found := [f"film.json: {name}: {problem}" for name, problem in problems.items() if problem]:
             raise SpecError(found)
         return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio, headroom) for scene in spec.scenes))
+
+    def graded(self) -> FilmSpec:
+        """Give the LUT of the film to every clip of a scene that has none of its own."""
+        if self.lut is None:
+            return self
+        scenes = tuple(
+            replace(scene, clip=replace(scene.clip, lut=self.lut)) if scene.clip and not scene.clip.lut else scene
+            for scene in self.scenes
+        )
+        return replace(self, scenes=scenes)
 
     def fitted(self, platform: Platform) -> FilmSpec:
         """Make each text with ``fit`` smaller until its widest line fits the width of the frame."""

@@ -425,6 +425,7 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
     if spec.waveform is not None:
         shutil.copyfile(root / _wave_sound(spec).file, folder / WAVE_SOUND)
     clips.save_moves(parts, folder)
+    clips.save_luts(parts, root, folder)
 
 
 @contextmanager

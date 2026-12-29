@@ -13,6 +13,7 @@ from reelskit.delivery.video_input import is_turned, video_input
 from reelskit.film.background import FILM
 from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
 from reelskit.film.clip_fill import background, blur_size, on_background
+from reelskit.film.look import look_filters
 from reelskit.film.scene import Clip, Scene
 from reelskit.film.soundtrack import SAMPLE_RATE, Track, prepare, save_sound
 from reelskit.film.spec import Audio, FilmSpec
@@ -121,7 +122,7 @@ def read_parts(spec: FilmSpec, root: Path) -> list[Part]:
         if look.clip is not None:
             total = range(round(spec.duration_s * spec.fps))
             frames = total if number == FILM else spec.scenes[number].frames(spec.fps)
-            parts.append((Clip(look.clip, look.from_s), frames, number))
+            parts.append((Clip(look.clip, look.from_s, lut=spec.lut), frames, number))
     if parts and shutil.which("ffprobe") is None:
         raise RuntimeError("ffprobe was not found in PATH, a film with clips needs it")
     return [Part(clip, read_source((root / clip.file).resolve()), frames, behind=of) for clip, frames, of in parts]
@@ -197,6 +198,17 @@ def steadied(parts: Sequence[Part], root: Path, fps: int) -> list[Part]:
     return [_steadied(part, root, fps) for part in parts]
 
 
+def _lut_file(number: int) -> str:
+    return f"lut{number}.cube"
+
+
+def save_luts(parts: Sequence[Part], root: Path, folder: Path) -> None:
+    """Copy each LUT under a plain name into the folder where ffmpeg runs."""
+    for number, part in enumerate(parts):
+        if part.clip.lut is not None:
+            shutil.copyfile(root / part.clip.lut, folder / _lut_file(number))
+
+
 def _moves_file(number: int) -> str:
     return f"clip{number}.trf"
 
@@ -246,6 +258,7 @@ def _treatment(part: Part, size: tuple[int, int], fps: int, number: int) -> Clip
     return ClipChain(
         frame_rate=_frame_rate(part, fps),
         colors=video_colors(part.source),
+        look=look_filters(part.clip.grade, _lut_file(number) if part.clip.lut else None),
         stabilize=transform(_moves_file(number)) if part.plan is not None else (),
         fit=_filled(part.clip, size, fps, number),
     )
@@ -367,6 +380,8 @@ def clip_problems(spec: FilmSpec, root: Path) -> list[str]:
                 found = _source_problems(scene, scene.clip, read_source(file), spec.fps)
             except ValueError as error:
                 found = [str(error)]
+        if scene.clip.lut is not None and not (root / scene.clip.lut).is_file():
+            found.append(f"missing LUT file: {scene.clip.lut} (put it in work/assets/luts)")
         found += scene.clip.problems(root, spec.size[1])
         problems += [f"scene {index}: {problem}" for problem in found]
     return problems

@@ -39,6 +39,7 @@ from reelskit.cli import (
     lint,
     loop,
     mask,
+    match,
     mcp,
     openings,
     overview,
@@ -152,6 +153,7 @@ COMMAND_GROUPS = (
     voice_over,
     mask,
     audiogram,
+    match,
 )
 
 

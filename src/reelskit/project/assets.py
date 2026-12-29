@@ -15,14 +15,15 @@ from reelskit.delivery.output import replacing
 from reelskit.project import origin
 from reelskit.schema import SpecError, read_object
 
-KINDS = frozenset({"animation", "brand", "font", "model", "music", "photo", "video", "copy"})
-LICENSE_REQUIRED = frozenset({"animation", "font", "model", "music", "photo", "video"})
-FOLDERS = {"animation": "animations", "font": "fonts", "model": "models", "photo": "photos"}
+KINDS = frozenset({"animation", "brand", "font", "model", "music", "photo", "video", "copy", "lut"})
+LICENSE_REQUIRED = frozenset({"animation", "font", "lut", "model", "music", "photo", "video"})
+FOLDERS = {"animation": "animations", "font": "fonts", "lut": "luts", "model": "models", "photo": "photos"}
 MANIFEST_NAME = "manifest.json"
 IGNORED_FILES = frozenset({"thumbs.db", "desktop.ini", "theme.json"})
 FILE_TYPES = {
     ("animations",): frozenset({".lottie"}),
     ("fonts",): frozenset({".otf", ".ttf", ".woff", ".woff2"}),
+    ("luts",): frozenset({".cube"}),
     ("models",): frozenset({".glb", ".gltf"}),
     ("music",): frozenset({".aac", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}),
     ("photos", "brand"): frozenset({".avif", ".gif", ".heic", ".jpeg", ".jpg", ".png", ".svg", ".webp"}),

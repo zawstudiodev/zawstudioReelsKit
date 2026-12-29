@@ -7,7 +7,7 @@ import subprocess
 import threading
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
@@ -16,6 +16,7 @@ from urllib.parse import quote, unquote
 from reelskit.delivery.output import require_unused
 from reelskit.delivery.video_input import is_turned, video_input
 from reelskit.film.clip_chain import COLOR_ENTRIES, ClipChain, VideoColors, missing_tags, stated_colors, to_bt709
+from reelskit.film.look import LUT_SUFFIX, look_filters
 from reelskit.film.stabilize import (
     FILTERS,
     Plan,
@@ -39,6 +40,7 @@ EARLY_FRAMES = 0.1
 RUN_GAP_S = 1.0
 WAIT_S = 0.1
 MOVES_FILE = "moves.trf"
+LUT_FILE = "look.cube"
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +76,7 @@ class Cut:
     fps: int
     pictures: tuple[int, ...]
     stabilize: float = 0.0
+    lut: Path | None = None
 
     def second(self, picture: int) -> float:
         return self.start + picture * self.speed / self.fps
@@ -113,7 +116,20 @@ def read_cut(clip: dict[str, Any], access: Access, fps: int) -> Cut:
         advice = "Put the video there or correct the path, which starts at the folder of the film page"
         raise MotionError(f"{clip['name']}: there is no file {path}. {advice}") from None
     pictures = tuple(sorted(clip["pictures"]))
-    return Cut(clip["name"], file, clip["from"], clip["speed"], fps, pictures, strength(clip["stabilize"]))
+    cut = Cut(clip["name"], file, clip["from"], clip["speed"], fps, pictures, strength(clip["stabilize"]))
+    return replace(cut, lut=_lut(clip, access)) if clip.get("lut") else cut
+
+
+def _lut(clip: dict[str, Any], access: Access) -> Path:
+    path = unquote(clip["lut"]).lstrip("/")
+    if not path.lower().endswith(LUT_SUFFIX):
+        raise MotionError(f"{clip['name']}: lut must be a {LUT_SUFFIX} file, not {path}")
+    try:
+        return access.find(clip["lut"])
+    except Refused as reason:
+        raise MotionError(f"cannot load {path} of {clip['name']}: {reason}") from None
+    except FileNotFoundError:
+        raise MotionError(f"{clip['name']}: there is no file {path}") from None
 
 
 def _facts(answer: dict[str, Any]) -> Recording:
@@ -204,7 +220,8 @@ def cut_arguments(cut: Cut, recording: Recording, size: tuple[int, int], run: ra
     colors = [*missing_tags(recording, (recording.width, recording.height)), *to_bt709(recording)]
     treatment = ClipChain(
         frame_rate=_frame_rate(cut, recording, run.start),
-        colors=colors if recording.has_wide_colors else (),
+        colors=colors if recording.has_wide_colors or cut.lut else (),
+        look=look_filters(None, LUT_FILE if cut.lut else None),
         stabilize=transform(MOVES_FILE) if cut.stabilize else (),
         fit=[f"scale={size[0]}:{size[1]}{guess}:{EXACT}", "setsar=1"],
     )
@@ -313,6 +330,8 @@ class ClipPictures:
         self, cut: Cut, recording: Recording, size: tuple[int, int], target: Path, plan: Plan | None = None
     ) -> None:
         target.mkdir()
+        if cut.lut is not None:
+            shutil.copyfile(cut.lut, target / LUT_FILE)
         try:
             for run in cut.runs():
                 if plan is not None:
