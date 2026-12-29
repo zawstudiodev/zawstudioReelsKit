@@ -1,0 +1,1 @@
+`reels voice` reads `data/script.json` aloud with a local speech model (Kokoro, optional extra `voice`), one WAV per scene with caption times, warns when a scene is too short and marks the files as AI-made.

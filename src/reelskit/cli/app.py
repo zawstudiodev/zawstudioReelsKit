@@ -73,6 +73,7 @@ from reelskit.cli import (
     verify,
     versions,
     voice,
+    voice_over,
     watch,
     wave,
 )
@@ -146,6 +147,7 @@ COMMAND_GROUPS = (
     schedule,
     phone,
     sign,
+    voice_over,
 )
 
 

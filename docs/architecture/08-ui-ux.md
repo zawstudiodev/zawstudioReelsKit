@@ -872,6 +872,7 @@ A new command needs no code for this, because every message that it prints with 
 | `sound.phone_speaker` | `a phone speaker loses sound of film.mp4 at 0:01.000 to 0:02.000 (up to 24 dB): almost all of it is below 300 Hz, so add higher tones or an effect with them` |
 | `ai.label_needed` | `the film uses AI material (work/assets/photo/face.png). If it looks or sounds real, label it` |
 | `ai.label_missing` | `reel.json says that the AI label is in the film, but film.json has no "ai_label"` |
+| `voice.too_long` | `scene 2: the voice takes 5.2 s and the scene 4 s; cut about 3 words or make the scene at least 5.4 s long` |
 | `other` | every message without a code of its own |
 
 ## Progress of a render

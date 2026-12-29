@@ -1291,6 +1291,7 @@ CATALOGUE = (
     ("sound.phone_speaker", r"^a phone speaker loses sound of .+"),
     ("ai.label_needed", r"^the film uses AI material "),
     ("ai.label_missing", r"^reel\.json says that the AI label is in the film"),
+    ("voice.too_long", r"^scene \d+: the voice takes "),
 )
 
 
