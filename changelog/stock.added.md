@@ -1,1 +1,0 @@
-`reels stock search` and `reels stock add` find photos and videos on Pexels, show its terms before the first use and save each file with its author, link, license and date. The key comes from `REELS_PEXELS_TOKEN`.
