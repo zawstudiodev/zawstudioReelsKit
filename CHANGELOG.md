@@ -4,6 +4,45 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-30
+
+### Added
+
+- The `reel-accessibility-review` skill lists what stops a viewer from following a film, with a limit, a source, a command and a fix for each point. The captions of the `audio-bars` example are now readable: they were black on a dark background.
+- `reels check` reminds you to decide about the AI label when a film uses AI material (`reels assets note ID --origin`), `film.json` can show a visible label, and `reels sign` adds Content Credentials with your own certificate through `c2patool`. It is help and not legal advice.
+- `reels audiogram <recording> <project> --font FILE` makes a film of a sound recording with a title, a moving waveform and captions. Text films have a new `waveform` field.
+- `reels status NAME --publish-on DATE` plans when a film goes out, and `reels calendar` saves those dates with the statuses as an .ics file for a calendar app. Nothing is published.
+- New command `reels bars` finds black bars inside the picture of a clip, and the clip field `crop` of `film.json` cuts them off.
+- Own clips of a text film can loop as a boomerang: `"boomerang": 1.5` plays that much of the video forward and backward until the scene ends.
+- A clip can have `focus` points that move a zoomed window over a screen recording, given in `film.json` or in a JSON click log.
+- A `.cube` LUT can style one clip or all clips of a film, also in `clip()` of an animated film, and the new `reels match` command writes simple color corrections that bring one clip near to another.
+- `reels matte` makes a mask video of a green screen, or with a model (`matte` extra), and `clip()` of an animated film takes it as `matte` to put a person in front of a scene.
+- Draft renders, partial renders and frame sheets read light copies of clips above 1080p, and `reels proxies --clear` removes them.
+- Clips have `"fit": "follow"`: a narrow frame follows a person along a path that the new `reels reframe` command finds (`reframe` extra) or that you write by hand.
+- A clip of `film.json` takes `speed`, a number or the points of a ramp. The sound keeps its pitch at a constant speed and is silent during a ramp, and `reels check` warns when slow motion invents frames.
+- `reels cut <project> --find-fillers` marks filler words (Polish and English lists, extendable with `data/fillers.json`) and repeated takes in `data/cuts.json`. Nothing is cut until a mark has `"remove": true`.
+- The project site has a gallery of films with a short preview, engine, length and source. New entries come by pull request and are checked for licenses, consent and file size.
+- A GitHub Action checks a film project in a pull request, saves its review sheet and a draft film, and writes a short summary. It needs only read rights and publishes nothing.
+- Animated films have named layouts for split screen and picture in picture: `layouts()` places clips, pictures or scenes and moves between `top-bottom`, `side-by-side`, `three-rows` and `picture-in-picture`.
+- `data/mask.json` hides chosen words of a text film: stars or first letter in the captions, mute or bleep in the sound, with `reels mask` to list each moment.
+- `"fit": "loop"` or `"ending"` on the `music` or `audio` of `film.json` makes a track last as long as the film: it repeats whole bars, or ends with the last note of the track. `reels render` prints the joins.
+- `reels openings <project>` renders the first 3 seconds of a film with each set of parameter values in `data/openings.json`, so that hooks can be compared before the whole film is rendered.
+- Homebrew formula and Scoop manifest, ready for a maintainer to publish, with a script that writes them for a release. There is no winget manifest yet.
+- `reels phone FILE` warns when a phone speaker will lose sound, because it is only low tones or the two channels cancel each other.
+- Other installed packages can add render engines, checks and commands. A plugin runs code, so it stays off until its package is named in `REELS_PLUGINS`. `reels plugins` lists them.
+- The `reel-podcast-clips` skill turns a long conversation into short clips: transcript, a table of moments, a choice by a person, cut list, reframe, captions and cover.
+- `reels preview <project>` shows a film in the browser, only on this computer: play, step, safe zones, sound, reload after a saved change and saving the current frame as PNG.
+- `reels rename OLD NEW` gives a project another folder name and corrects the paths in its `data/` and `film/` files. Finished films keep their old name.
+- `reels search` now looks also in the scene texts, audio descriptions, briefs, post texts and alternative texts of all projects, and says where each line stands. Before, it searched only the captions.
+- `reels series` plans films with a shared look: `reels init --series tips` starts the next episode with its number and the shared files, `series plan` shows the episodes, `series check` reports differences in loudness, colors, fonts and length, and `series update` offers changed shared files, never to a published film without its name.
+- `reels setup [folder]` prepares a folder with `work/` and the agent skills. The package now holds the skills and also installs the command `reelskit`, ready for a release on PyPI.
+- Sample tasks in `evals/` check five skills with code: `python scripts/eval_skills.py` shows the calls and the cost first and runs your agent only when you name it.
+- `reels stock search` and `reels stock add` find photos and videos on Pexels, show its terms before the first use and save each file with its author, link, license and date. The key comes from `REELS_PEXELS_TOKEN`.
+- `reels render --depth 10` saves a text film as 10-bit HEVC or AV1 and an 8-bit H.264 copy next to it. HDR is not supported.
+- The preview page has a timeline: drag the edge of a scene, chapter or caption to change its time in the JSON file. Only the number changes, and the changes of the session can be undone.
+- `reels todo <project>` lists what a project still misses before it can be published: unfinished texts, the check, the film, the cover, post texts, captions, licenses and the approval. It changes nothing.
+- `reels voice` reads `data/script.json` aloud with a local speech model (Kokoro, optional extra `voice`), one WAV per scene with caption times, warns when a scene is too short and marks the files as AI-made.
+
 ## [0.3.4] - 2026-12-29
 
 ### Added

@@ -1,1 +1,0 @@
-`reels todo <project>` lists what a project still misses before it can be published: unfinished texts, the check, the film, the cover, post texts, captions, licenses and the approval. It changes nothing.

@@ -1,1 +1,0 @@
-`reels check` reminds you to decide about the AI label when a film uses AI material (`reels assets note ID --origin`), `film.json` can show a visible label, and `reels sign` adds Content Credentials with your own certificate through `c2patool`. It is help and not legal advice.
