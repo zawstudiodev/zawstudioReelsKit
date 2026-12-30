@@ -1,6 +1,7 @@
 *
 !Dockerfile
 !LICENSE
+!.agents
 !README.md
 !pyproject.toml
 !docker

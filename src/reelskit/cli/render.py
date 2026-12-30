@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import time
 from collections.abc import Callable, Sequence
@@ -8,7 +9,7 @@ from dataclasses import asdict, replace
 from functools import partial
 from pathlib import Path
 
-from reelskit import progress
+from reelskit import plugins, progress
 from reelskit.cli import (
     animations,
     auto_quality,
@@ -38,7 +39,7 @@ from reelskit.cli.loudness import (
 )
 from reelskit.defaults import SETTINGS, choose
 from reelskit.delivery import cut_freshness, hardware, metadata, size_fit
-from reelskit.delivery.encoding import require_encoder
+from reelskit.delivery.encoding import require_encoder, save_8_bit
 from reelskit.delivery.file_type import require_type
 from reelskit.delivery.interface import INTERFACES
 from reelskit.delivery.output import require_unused
@@ -328,11 +329,16 @@ def _render_film(args: argparse.Namespace, path: Path, out: Path, settings: Sett
     if span is None:
         checks.warn_about_platform(spec, settings.platform)
 
+    if plugin := plugins.current().providers.get(provider.name):
+        console.show(f"the plugin {plugin.label} renders this film")
+
     def job() -> Path:
         _report_voice(spec, root)
         _report_steady_scenes(spec, root)
         _warn_about_loud_clips(spec, root)
         length = round(spec.duration_s * spec.fps) / spec.fps
+        if args.stems and spec.mask:
+            console.warning("mask.json: the files of --stems are not masked")
         with stems.saving(args, out, args.stems_name or _output(args, args.chosen), length, recordings) as on_sound:
             return provider.render(spec, root, out, settings.size, settings.quality, span, on_sound)
 
@@ -426,13 +432,29 @@ def _finished(engine: versions.Engine) -> versions.Engine:
             if args.max_size is not None:
                 _fit(args, out, settings.quality)
             _write_tags(args, path, out, settings)
+        if settings.quality.depth == 10:
+            copy = save_8_bit(out, settings.fps, settings.size, settings.quality)
+            console.success(f"8-bit H.264 copy saved: {copy}")
         return target
 
     return render
 
 
+def _deep_quality(args: argparse.Namespace, path: Path, quality: Quality) -> Quality:
+    """Return the quality with 10 bits, which only a text film drawn by ffmpeg can fill."""
+    if quality.codec == CODECS[0]:
+        raise ValueError("--depth 10 needs --codec hevc or --codec av1")
+    if path.name != "film.json" or film.load_spec(path).provider != "ffmpeg":
+        raise ValueError("--depth 10 works only for a text film drawn by ffmpeg, a browser captures 8 bits")
+    if args.max_size is not None:
+        raise ValueError("--max-size encodes in 8 bits, it cannot be used with --depth 10")
+    return replace(quality, depth=10)
+
+
 def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Settings) -> LoudnessTarget | None:
     """Render the film with its engine and return the loudness that it should have, or None when nobody measures it."""
+    if args.depth == 10:
+        settings = replace(settings, quality=_deep_quality(args, path, settings.quality))
     if settings.quality.codec != CODECS[0]:
         require_encoder(settings.quality.codec)
     quality, note = hardware.choose_encoder(args.encoder, settings.quality, _is_preview(args))
@@ -447,13 +469,26 @@ def make_film(args: argparse.Namespace, path: Path, out: Path, settings: Setting
     return versions.run_engine(_finished(engine), project_name(args.project_dir), args, path, out, settings)
 
 
+def _show_fit(path: Path) -> None:
+    with contextlib.suppress(ImportError, OSError, RuntimeError, ValueError):
+        spec = film.load_spec(path)
+        if any(audio.fit for audio in spec.sounds.values()):
+            from reelskit.cli import fit
+
+            fit.show(spec, Path.cwd())
+
+
 def check_film(
     args: argparse.Namespace, path: Path, film: Path, settings: Settings, target: LoudnessTarget | None
 ) -> tuple[int, float | None]:
     """Check what is the same on every platform. Return the exit code and the measured loudness."""
     _warn_about_parts(args, path, film, settings)
     check_after_render(args.project_dir, film, _output(args, args.chosen))
-    return (0, None) if target is None else _report_loudness(film, target)
+    if path.name == "film.json":
+        _show_fit(path)
+    if target is None:
+        return 0, None
+    return _report_loudness(film, target)
 
 
 def _open_film(film: Path) -> None:
@@ -686,7 +721,7 @@ def add_settings(parser: argparse.ArgumentParser, extra_qualities: tuple[str, ..
     parser.add_argument("--workers", type=positive, help=workers)
     notify.add_option(parser)
     parser.set_defaults(stems=False, stems_name=None, saved_stems=None, open=False, platform=None, codec=None)
-    parser.set_defaults(max_size=None, no_metadata=False, no_cache=False, cache_limit=None, encoder="auto")
+    parser.set_defaults(max_size=None, no_metadata=False, no_cache=False, cache_limit=None, encoder="auto", depth=8)
     parser.set_defaults(given=None, values=None, params=None, chosen=Chosen())
 
 
@@ -719,6 +754,8 @@ def register(commands: Commands) -> None:
     render.add_argument("--language", metavar="CODE", help="use data/texts.CODE.json and data/captions.CODE.json")
     render.add_argument("--second-language", metavar="CODE", help="show the texts of this language under the first")
     render.add_argument("--codec", choices=CODECS, help="video format (default: codec in reel.json, or h264)")
+    depth = "bits per color channel; 10 needs --codec hevc or av1 and also saves an 8-bit H.264 copy"
+    render.add_argument("--depth", type=int, choices=(8, 10), default=8, help=depth)
     render.add_argument("--out", type=Path, help="output MP4 file, or with --transparent .mov, .webm or a folder")
     render.add_argument(
         "--transparent",

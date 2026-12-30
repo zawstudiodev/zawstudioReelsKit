@@ -1,0 +1,14 @@
+{
+  "title": "Logo that draws itself",
+  "author": "ZAWStudio",
+  "engine": "motion",
+  "length_s": 5,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/logo-draw",
+  "preview": "logo-draw.webp",
+  "consent": true,
+  "licenses": {
+    "music": "none",
+    "fonts": "a font of the computer that renders, not in the repository",
+    "pictures": "logo and icons drawn for the example, MIT"
+  }
+}

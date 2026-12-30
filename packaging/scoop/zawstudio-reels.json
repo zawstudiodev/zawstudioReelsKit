@@ -1,0 +1,27 @@
+{
+    "version": "0.3.4",
+    "description": "Tools and agent skills for producing vertical 9:16 reels",
+    "homepage": "https://github.com/zawstudiodev/zawstudioReelsKit",
+    "license": "MIT",
+    "depends": [
+        "ffmpeg",
+        "python"
+    ],
+    "url": "https://github.com/zawstudiodev/zawstudioReelsKit/archive/refs/tags/v0.3.4.zip",
+    "hash": "d558a10fdf9d1e026433b509352594a42f2fd1f1a8931cd46d09dd118877e37d",
+    "extract_dir": "zawstudioReelsKit-0.3.4",
+    "installer": {
+        "script": [
+            "python -m venv \"$dir\\venv\"",
+            "& \"$dir\\venv\\Scripts\\python.exe\" -m pip install \"$dir[motion]\"",
+            "if ($LASTEXITCODE) { throw \"pip could not install reels\" }"
+        ]
+    },
+    "bin": "venv\\Scripts\\reels.exe",
+    "notes": "Animated films also need Chromium: & \"$dir\\venv\\Scripts\\playwright.exe\" install chromium",
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/zawstudiodev/zawstudioReelsKit/archive/refs/tags/v$version.zip",
+        "extract_dir": "zawstudioReelsKit-$version"
+    }
+}

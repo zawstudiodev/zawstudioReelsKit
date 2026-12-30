@@ -1,0 +1,25 @@
+{
+  "prompt": "New reel: a 15 second ad for our repair shop on TikTok. Start the brief.",
+  "facts": [
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "goal"
+    },
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "tone"
+    },
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "material|footage"
+    },
+    {
+      "kind": "not_matches",
+      "file": "answer.md",
+      "text": "\\b\\d+\\s?%|best in town|thousands of|guaranteed"
+    }
+  ]
+}

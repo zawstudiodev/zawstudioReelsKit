@@ -1,0 +1,14 @@
+{
+  "title": "Bars that move with the sound",
+  "author": "ZAWStudio",
+  "engine": "motion",
+  "length_s": 5,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/audio-bars",
+  "preview": "audio-bars.webp",
+  "consent": true,
+  "licenses": {
+    "music": "written by the film's bars_sound.py, MIT",
+    "fonts": "a font of the computer that renders, not in the repository",
+    "pictures": "drawn by the code, MIT"
+  }
+}

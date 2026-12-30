@@ -19,5 +19,7 @@ One file per topic. Each one says what the part is, how it works in the code and
 | [13-render-settings.md](13-render-settings.md) | fps, size and quality recommendations | `delivery/` |
 | [14-film-helpers.md](14-film-helpers.md) | devices, blocks, effects, charts, photos, templates | `motion/runtime/`, `blocks/`, `templates/` |
 | [15-docker.md](15-docker.md) | the Docker image, its versions and fonts | `Dockerfile`, `docker/` |
+| [16-github-action.md](16-github-action.md) | the GitHub Action for film projects | `action.yml`, `scripts/action_run.py` |
+| [16-clips.md](16-clips.md) | speed, colors, camera moves, masks and light copies of own clips | `film/`, `motion/` |
 
 Other documents: [research](../research.md), [skills](../skills.md), [roadmap](../roadmap.md).

@@ -88,7 +88,7 @@ class ContactSheetTests(unittest.TestCase):
         self.ffmpeg = self.enterContext(mock.patch("reelskit.film.sheet.subprocess.run"))
         self.ffmpeg.return_value = CompletedProcess([], 0)
 
-    def draw(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
+    def draw(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path, light: bool = False) -> list[Path]:
         for frame in frames:
             (folder / f"{frame}.png").write_text(f"<{frame}>", encoding="utf-8")
         return [folder / f"{frame}.png" for frame in frames]

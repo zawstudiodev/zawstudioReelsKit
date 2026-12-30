@@ -38,6 +38,27 @@ el(root, 'div', 'Read me').style.color = '#000';
 el(root, 'div', 'Wiped away').style.cssText = 'color: #fff; clip-path: inset(0 97% 0 0)';
 createFilm({ duration: 3, scenes: [{ root, from: 0, to: 3, update: () => {} }] });
 """
+LAYOUTS = """import { createFilm, el, layouts } from 'motion';
+const root = el(document.getElementById('stage'), 'section.scene');
+const names = ['top-bottom', 'side-by-side', 'three-rows', 'picture-in-picture'];
+const frame = layouts(root, names.map((name, i) => [i, name]), { gap: 0, transition: 0.5 });
+const sizes = ['width="160" height="90"', 'width="90" height="160"', 'width="100" height="100"'];
+frame.slots.forEach((slot, i) => {
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" ${sizes[i]}></svg>`;
+  el(slot.node, 'img').src = `data:image/svg+xml,${encodeURIComponent(source)}`;
+});
+createFilm({ duration: 4, scenes: [], always: frame.update });
+"""
+READ_LAYOUTS = """(times) => times.map((t) => {
+  window.film.seek(t);
+  const box = (node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [x, y, width, height].map(Math.round);
+  };
+  return [...document.querySelectorAll('.layout-slot')]
+    .filter((node) => node.style.display !== 'none')
+    .map((node) => [box(node), box(node.querySelector('img')), box(node.querySelector('.layout-text'))]);
+})"""
 PATHS = """async () => {
   const { draw, morph, photoView } = await import('/@reelskit/motion.js');
   document.body.innerHTML = '<svg><path id="a" d="M0 0H90V90H0Z M30 30H60V60H30Z"/>'
@@ -113,6 +134,18 @@ class HelperTests(LiveTestCase):
         output = self.reels("frames", "work/projects/demo", "--at", "1")
         self.assertIn("source", output)
         self.assertIn("[WARN]", output)
+
+    def test_layouts_fill_their_slots_and_keep_text_clear(self) -> None:
+        page = self.open_film(LAYOUTS)
+        halves, sides, rows, small = page.evaluate(READ_LAYOUTS, [0.9, 1.9, 2.9, 3.9])
+        self.assertEqual([slot for slot, _, _ in halves], [[0, 288, 1080, 480], [0, 768, 1080, 480]])
+        self.assertEqual([slot for slot, _, _ in sides], [[0, 288, 540, 960], [540, 288, 540, 960]])
+        self.assertEqual([slot[3] for slot, _, _ in rows], [320, 320, 320])
+        self.assertEqual(small[0][0], [0, 0, 1080, 1920])
+        for slot, picture, text in (*halves, *sides, *rows, *small):
+            self.assertEqual(picture, slot)
+            self.assertGreaterEqual(text[1], 288)
+            self.assertLessEqual(text[1] + text[3], 1248)
 
     def test_paths_and_photo_moves(self) -> None:
         result = self.open_film(EFFECTS).evaluate(PATHS)

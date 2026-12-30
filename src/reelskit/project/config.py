@@ -21,7 +21,18 @@ from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, reading_notes, validate_film
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
-from reelskit.project import caption_marks, captions, cut_list, params, readability, sound_captions, speakers, theme
+from reelskit.project import (
+    ai_label,
+    caption_marks,
+    captions,
+    cut_list,
+    mask,
+    params,
+    readability,
+    sound_captions,
+    speakers,
+    theme,
+)
 from reelskit.project.assets import has_license
 from reelskit.project.captions import speed_for
 from reelskit.project.margins import Element, covered, violations
@@ -60,6 +71,7 @@ class ReelConfig:
     codec: object = "h264"
     keep_versions: bool = False
     loop: object = False
+    ai_label: object = None
     target_lufs: object = None
     target_seconds: object = None
     lines: tuple[str, ...] = ()
@@ -96,6 +108,7 @@ def validate_config(config: dict[str, Any]) -> list[str]:
     if target is not None and not (isinstance(target, (int, float)) and MIN_DURATION_S <= target <= MAX_DURATION_S):
         errors.append(f"target_seconds must be a number from {MIN_DURATION_S} to {MAX_DURATION_S}")
     errors += metadata.field_problems(config)
+    errors += ai_label.field_problems(config)
     errors = [f"reel.json: {error}" for error in errors]
     try:
         build(ReelConfig, config, "reel.json")
@@ -290,13 +303,16 @@ def _readability_notes(spec: film.FilmSpec) -> list[str]:
 
 def _film_notes(spec: film.FilmSpec) -> list[str]:
     root = Path.cwd()
-    notes = font_notes(spec, root) + clip_notes(spec) + track_notes(spec, root) + overlapping_texts(spec, root)
+    notes = font_notes(spec, root) + clip_notes(spec, root) + track_notes(spec, root) + overlapping_texts(spec, root)
     notes += contrast_notes(spec, root)
     scan = "run `reels assets scan` and fill in its license"
     files = dict.fromkeys(path for file in spec.recordings for path in cut_list.sources(Path(file)))
     unlicensed = [path.as_posix() for path in files if not has_license(root, path)]
     advice = {file: scan if Path(file).exists() else f"put it back, {scan}" for file in unlicensed}
     notes += _readability_notes(spec)
+    if spec.mask:
+        shown = [block.text for block in spec.blocks.values()]
+        notes += mask.notes(spec.mask, shown)
     return notes + [f"{file} has no license in an asset manifest, {steps}" for file, steps in advice.items()]
 
 
@@ -335,6 +351,7 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     notes += cut_sources.notes(project_dir) + cut_freshness.notes(project_dir)
     notes += _unused_loudness(project_dir) + _film_file_notes(project_dir) + theme.notes(project_dir, Path.cwd())
     notes += page_findings(project_dir) or []
+    notes += ai_label.notes(project_dir, Path.cwd())
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec) + _source_notes(project_dir, spec)]
     return (
@@ -343,6 +360,20 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
         + target_notes(project_dir)
         + _platform_notes(project_dir, ratio)
     )
+
+
+def _mask_problems(data: Path) -> list[str]:
+    """A mask that a film cannot follow must stop the render, or a hidden word would be shown."""
+    if not (data / mask.FILE_NAME).is_file():
+        return []
+    film_file = data / "film.json"
+    if (data / "motion.json").is_file() or (film_file.is_file() and read_object(film_file).get("composition")):
+        return ["mask.json works only with a text film (film.json without a composition): no word would be masked"]
+    try:
+        mask.load(data)
+    except SpecError as error:
+        return error.problems
+    return []
 
 
 def check_project(
@@ -363,5 +394,6 @@ def check_project(
         return error.problems
     own = settings.own_ratio(config)
     problems = validate_config(config) or (margin_problems(config) if ratio in (None, own) else [])
+    problems += _mask_problems(path.parent)
     unused = [] if settings.engine_file(project_dir) else params.without_film(given)
     return problems + _engine_problems(path.parent, ratio or own, given, platform) + unused

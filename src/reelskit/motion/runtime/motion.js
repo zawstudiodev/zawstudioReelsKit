@@ -270,6 +270,7 @@ export { along, draw, morph, svgFile } from './draw.js';
 export { look } from './look.js';
 export { photo, photoView } from './photo.js';
 export { glow, meshGradient, surface } from './surface.js';
+export { layouts } from './layout.js';
 export { device } from './device.js';
 export { lottie } from './lottie.js';
 export { namePlate } from './name-plate.js';

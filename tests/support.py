@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import struct
 import sys
 import unittest
 import unittest.mock as mock
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
@@ -169,3 +171,11 @@ def load_script(name: str) -> ModuleType:
 def quiet_camera() -> mock.Mock:
     """Return a camera of an animated film without blocked captions."""
     return mock.Mock(**{"blocked_captions.return_value": []})
+
+
+@contextlib.contextmanager
+def quiet() -> Iterator[io.StringIO]:
+    """Collect what a command prints."""
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        yield output

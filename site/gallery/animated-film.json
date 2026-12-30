@@ -1,0 +1,14 @@
+{
+  "title": "Animated film",
+  "author": "ZAWStudio",
+  "engine": "motion",
+  "length_s": 12,
+  "source": "https://github.com/zawstudiodev/zawstudioReelsKit/tree/master/examples/animated-film",
+  "preview": "animated-film.webp",
+  "consent": true,
+  "licenses": {
+    "music": "written by the film's score.py, MIT",
+    "fonts": "Archivo Black, SIL Open Font License 1.1",
+    "pictures": "drawn by the code, MIT"
+  }
+}

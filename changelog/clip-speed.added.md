@@ -1,0 +1,1 @@
+A clip of `film.json` takes `speed`, a number or the points of a ramp. The sound keeps its pitch at a constant speed and is silent during a ramp, and `reels check` warns when slow motion invents frames.

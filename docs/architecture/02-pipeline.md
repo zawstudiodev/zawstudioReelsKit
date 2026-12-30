@@ -27,9 +27,11 @@ flowchart LR
 | `reels check <folder> --ratio all` | configuration | checks the film in 9:16, 4:5, 1:1 and 16:9, see [Shape](13-render-settings.md#shape) |
 | `reels schema film.json` | configuration | prints the JSON Schema of a data file, so your editor [completes and checks its fields](#help-in-your-editor); without a name it lists the files, and `--out` saves the schemas |
 | `reels list` | overview | shows every project with its length, last render and last check, see [below](#list-of-projects) |
-| `reels search <text>` | overview | finds a text in the captions of all projects, see [below](#search-in-captions) |
+| `reels search <text>` | overview | finds a text in the captions, scripts and post texts of all projects, see [below](#search-in-captions) |
 | `reels status <name> [status]` | overview | shows or sets the [status of a project](#status-of-a-project): draft, review, approved or published |
 | `reels pack <project>` / `reels unpack <file>` | project | moves a project and the assets it uses to another computer, see [below](#moving-a-project) |
+| `reels audiogram <recording> <folder>` | sound | writes a film of a recording with a moving waveform and captions, see [Audiogram](#audiogram) |
+| `reels phone <file>` | sound | warns when a phone speaker will lose sound, see [Phone speaker](#phone-speaker) |
 | `reels voice-clean <file>` | sound | reduces the noise of a voice recording into a new file, see [below](#cleaning-a-voice-recording) |
 | `reels results` / `reels results import <file>` | analytics | shows the views of published films next to facts about them, see [below](#results-of-published-films) |
 | `reels share-local <project> --lan` | delivery | serves the newest film to a phone in the same network for a short time, see [below](#watching-on-a-phone) |
@@ -164,18 +166,22 @@ A name that does not fit in the window loses its middle: `a-very-long-...k-versi
 
 ## Search in captions
 
-`reels search "follow us"` shows in which film a sentence was used:
+`reels search "follow us"` shows in which film a sentence was used. The name of the section is from the time when only
+captions were searched.
 
 ```text
-Project      Time      Line
------------  --------  -------------------------
-summer-sale  0:12.400  Follow us for the next one
+Project      Where       Time      Line
+-----------  ----------  --------  -------------------------
+summer-sale  captions    0:12.400  Follow us for the next one
+summer-sale  publish.md            Follow us for more
 ```
 
-It reads `data/captions.json` of every project in `work/projects/`, or the file that `captions` in its `film.json` names.
-Upper and lower case count as the same, and so do line breaks and spaces. The text must stand in one caption, and texts
-that are written in `film.json` or in a film page are not searched. `--projects-root <folder>` searches another folder.
-A project with a damaged caption file is named with a `[WARN]` and the others are searched.
+For every project in `work/projects/` it reads the captions (`data/captions.json`, or the file that `captions` in its
+`film.json` names), the scene texts of `data/film.json`, `data/description.json`, `brief.md`, `publish.md`,
+`publish.<platform>.md` and `alt.md`. Upper and lower case count as the same, and so do line breaks and spaces. The text
+must stand in one caption, one scene or one line of a text file, and texts that are written in the code of a film page are
+not searched. `--projects-root <folder>` searches another folder. A damaged file is named with a `[WARN]` and the rest is
+searched.
 
 ## Status of a project
 
@@ -185,7 +191,21 @@ A project with a damaged caption file is named with a `[WARN]` and the others ar
 The status is saved in `status.json` of the project. It stays until you change it, also after the film changes.
 `reels list` has a **Status** column when a listed project has one, and `--status` filters by it. `--sort status` sorts by the technical state, not by this status.
 
-## Cleaning up
+## What is still missing
+
+`reels todo <project>` lists what to do before a project is ready to publish. It only reads, so it renders nothing and
+writes no file, unlike `reels kit`, which collects the files for an upload. The list names:
+
+- texts marked `[to be completed]` in the brief, the post texts, the alternative text and the data files,
+- a check that never ran, failed, or is older than the last change,
+- a film or a cover that is missing or older than its sources, and a length or shape that a platform does not take,
+- missing post text and alternative text, and a post text over the limits of a platform,
+- missing captions, files that cannot be found and files without a known license,
+- a status that is not `approved` or `published`.
+
+`--platform` and `--own` work as in `reels kit`. An empty list does not mean that the film is good: watch it, and check
+the music rights, the facts and the spelling yourself.
+
 
 Every command removes its temporary folders at the end, also after an error and after Ctrl+C.
 A command that is ended by force and a power cut leave them behind. `reels clean` lists them with their size and age and deletes nothing:
@@ -553,6 +573,31 @@ A mail, a chat or an upload form can refuse a large file. `--max-size` takes a s
 
 It works only for a whole film, not for a preview.
 
+## Audiogram
+
+```bash
+reels audiogram work/projects/talk/assets/talk.mp3 work/projects/talk --font brand.title --title "Episode 1"
+reels render work/projects/talk
+```
+
+`reels audiogram` writes `data/film.json` of an existing project: a title, a moving waveform of the recording and its captions. It renders nothing, so you can change the file first.
+
+- **Captions** come from `data/captions.json`, or from a file next to the recording such as `talk.srt`. Without them, make them with `reels captions <folder> --from-audio talk.mp3` and run the command again with `--replace`.
+- **The length** is the length of the recording. `reels check` names what does not fit, for example a film shorter than 3 s or longer than 180 s.
+- **The waveform** is the `waveform` field of any text film with a `voice` or `audio`: `{"color": "#FFFFFF", "y": 720, "height": 360}`. It needs the ffmpeg provider.
+
+## 10 bits
+
+```bash
+reels render work/projects/launch --codec hevc --depth 10
+```
+
+`--depth 10` saves the film as 10-bit HEVC or AV1 with the same BT.709 tags, and next to it `<name>.8bit.mp4` in H.264 for players that cannot show 10 bits. It helps against bands in dark gradients, because the change from RGB to the limited range of video loses no step and the encoder rounds four times finer. In a test, a dark gradient from #000000 to #202020 kept 106 brightness levels in the 10-bit file and 27 in the 8-bit one.
+
+- **The drawing stays 8-bit.** ffmpeg draws the film in RGB with 8 bits per channel, so a gradient has no more steps than before. Noise is still the better cure for many films.
+- **Text films only.** A film drawn by a browser (`motion.json`, HyperFrames, Remotion) is refused, because the kit captures the browser as pictures with 8 bits. `--max-size` is refused too.
+- **No HDR.** The kit does not make HLG or PQ films.
+
 ## A transparent overlay
 
 ```sh
@@ -717,6 +762,26 @@ title.textContent = film.params.title;
 await document.fonts.ready;
 shrinkToFit(title);
 ```
+
+### Compare openings
+
+`reels openings <project>` renders the first 3 seconds of one film several times, each with other values of its
+[parameters](#parameters). Put the part of the opening that changes, such as the first text or a color, in `params`
+and list from 2 to 6 openings in `data/openings.json`:
+
+```json
+{
+  "openings": [
+    { "name": "question", "params": { "title": "Still editing by hand?" } },
+    { "name": "result", "params": { "title": "One file, one film" } }
+  ]
+}
+```
+
+For every opening it saves `out/openings/<name>.mp4` in draft quality and `<name>.png`, a strip with a picture every
+0.25 s, and it prints the movement, the picture changes and the first sound, measured as by `reels hook`. It does not
+rank them: watch each one and choose. Then give the values of the chosen opening to `reels render` with `--set`, or
+make them the defaults. The full film and `out/hook.png` stay as they are.
 
 ## Parameters
 
@@ -1378,6 +1443,20 @@ The limit comes from a listening test with commentary in TV films, whose authors
 For recordings without a picture, WCAG 2.2 asks for 20 dB at its highest level, AAA
 ([success criterion 1.4.7](https://www.w3.org/WAI/WCAG22/Understanding/low-or-no-background-audio.html)). `"duck_db": 18` gives that. Both pages were checked on 2026-12-25.
 
+### Music as long as the film
+
+A track that is shorter than the film leaves silence, and a longer one stops in the middle of a phrase. `"fit"` on `music` or `audio` in `film.json` changes that:
+
+```json
+"music": { "file": "work/assets/music/theme.mp3", "fit": "loop" }
+```
+
+- **`loop`** repeats whole bars of a short track. It chooses two bar borders around which the track sounds alike and fades 0.1 s across each join. A track that is long enough plays as before.
+- **`ending`** ends the film with the last note of the track: its last bars are joined to the start of the track, which is repeated when it is too short. The music may start up to one bar into the file, so that the join lies on a bar border.
+- **Without a clear beat** the joins fade over 1.5 s and `reels render` warns.
+- **Listen to the joins.** `reels render` prints their times. The bars are estimated with four beats to a bar, so music in 3/4 can sound wrong.
+- **Limits.** It needs numpy (`reelskit[motion]`). It works for text films, not for `voice`, `tracks` or `motion.json`. `data/beats.json` and a timeline export still use the file as it is.
+
 ### Several sounds at their own times
 
 ```json
@@ -1918,6 +1997,22 @@ Read the list and change what you like. `reels cut` without --remove-silence mak
 After such a cut the picture of the person jumps. `reels cut <folder> --zoom-cuts` enlarges every second part 1.08 times where a recording jumps, so the jump looks like a change of the shot.
 Add `--zoom-cuts` to every `reels cut` of the project, because a cut without it has no zoom.
 
+### Filler words and repeated takes
+
+`reels cut <folder> --find-fillers` listens to the recordings of the list with a speech model on your computer and marks what you may want to cut. It cuts nothing. The marks are added to `data/cuts.json`:
+
+```json
+"marks": [
+    {"file": "video/talk.mp4", "from": 4.2, "to": 4.6, "reason": "filler", "text": "um,", "remove": false}
+]
+```
+
+- **You decide.** Read the list, set `"remove": true` for each mark that must go, and run `reels cut <folder>`. The parts in `cuts` stay as you wrote them. `--remove-silence` writes them again, then with the confirmed marks cut out.
+- **`filler`** is a word from the list of the language: `um`, `uh`, `uhm`, `erm`, `er`, `hmm` and `mm` in English, `yyy`, `eee`, `mmm`, `hmm`, `yhm` and `ym` in Polish. A longer form such as `ummm` counts too. Without `--language` both lists count.
+- **Your own words** go to `data/fillers.json`, for example `{"pl": ["no", "znaczy"], "en": ["you know"]}`. They are added to the list. Another language needs its own entry there and `--language`.
+- **`repeated take`** is a sentence of 3 or more words that is said again, or started again, within 30 s. All takes but the last one are marked.
+- **The model may leave fillers out** of what it writes, and its word times are not exact. Listen to the clip.
+
 ### Captions of a cut recording
 
 Put the captions of a recording next to it under the same name: `talk.srt` for `talk.mp4`, or `.vtt`, `.ass`, `.ssa` and `.captions.json`, which has the fields of `data/captions.json`.
@@ -2308,6 +2403,39 @@ createFilm({ duration: end, scenes: [], always: shown });
 `scenes` is the `parts` of `sequence()` or a list of `{ start, end }` in seconds. The options are `style` (`bar`, `segments`, `counter`), `skipFirst` and `skipLast`.
 It stands below the top 15 % of the frame, which the apps cover, at 150 px from the sides. Your own CSS for `.progress` moves or colors it.
 The kit does not check the texts of a page against it, so keep them below it.
+
+## Split screen and picture in picture
+
+`layouts(parent, plan, options)` places two or three pictures at once. `plan` is the name of a layout, or a list of
+`[second, name]` pairs that the film moves through:
+
+| Name | Slots |
+|---|---|
+| `top-bottom` | upper and lower half |
+| `side-by-side` | left and right half |
+| `three-rows` | top, middle and bottom |
+| `picture-in-picture` | the whole frame, and a small window on it |
+
+```js
+import { clip, createFilm, el, layouts } from 'motion';
+
+const frame = layouts(root, [[0, 'top-bottom'], [3, 'picture-in-picture']], { border: 6 });
+const play = clip(frame.slots[0].node, 'moment.mp4');
+el(frame.slots[1].text, 'p', 'My reaction');
+```
+
+Call `frame.update(t)` and `play(t)` in `update`. A slot holds a clip, a picture or your own animated scene. A clip
+or a picture of any size fills its slot and loses what does not fit. `slot.node` is the whole slot. `slot.text` is the
+part of it that no platform covers, so put texts there.
+
+The split layouts stand between the zones that the platforms cover, and `picture-in-picture` fills the frame with its
+small window between those zones. With `full: true` the split layouts fill the whole frame too. Then check that no face
+is under the interface. Other options are `gap`, `radius`, `border`, `borderColor`, `corner` (for example
+`'bottom-left'`), `small` (width of the small window as a part of the frame), `transition` (seconds of the change) and
+`zones` (other covered pixels, for a 1080x1920 frame).
+
+A clip of an animated film has no sound of its own, so only the tracks of `data/motion.json` are heard. Add the sound
+of the one slot that should be heard there. The example `examples/reaction-film` shows a reaction film.
 
 ## Before and after
 
@@ -2865,3 +2993,59 @@ A video belongs to a project when its title is the name of the project folder in
 `reels results` shows the views, the average watch time and the shares next to the length of the film, the time of its first text, the number of scenes and the tempo from `data/beats.json`. These facts come from the files of the project as they are now, so they can differ from the published film. A part that the files do not say shows as `-`; an animated film has no scene count or text time. The report never names a cause, and it says when fewer than 10 films have results.
 
 The numbers stay in `work/analytics/results.json`, which git ignores. Nothing is sent anywhere.
+
+## Series
+
+A series lives in `work/series/<name>/`: `series.json` and the folder `shared/`, whose files lie as in a project, under
+`assets/`, `data/` or `film/`.
+
+```json
+{
+  "theme": "Short tips",
+  "opening": "the number on a yellow card",
+  "ending": "the closing card",
+  "name": "{series}-{number:02}",
+  "episodes": [{ "number": 1, "title": "Light", "status": "planned", "planned": "2027-01-10" }]
+}
+```
+
+`theme`, `opening` and `ending` are notes for the author. `reels init --series <name>` takes the first episode without a
+project, or the next number, and copies the shared files. In shared text files `{{series}}`, `{{number}}`, `{{title}}`,
+`{{slug}}` and `{{project}}` (the folder from where reels runs) are filled in. The episode keeps the hashes of what was
+copied, so that `series update` can tell a file that was changed by hand. It lists the differences and writes only with
+`--yes`. An episode with the status `published`, or with a changed file, is written only when `--include` names it.
+
+`series check` compares the loudness of the finished films, the planned length, the hex colors and the font names of the
+film files, and names the episodes that differ from most. It does not look at pictures, so a color of a picture or a font
+set by a script can go unnoticed.
+
+## Phone speaker
+
+A phone speaker is one small speaker. It plays both channels together and hardly any tone below about 300 Hz. `reels phone <file>` reads a film or recording second by second and warns in two cases:
+
+- the two channels cancel each other: playing them together loses more than 6 dB, for example when one channel is inverted;
+- almost all of the sound is low: cutting below 300 Hz loses more than 10 dB.
+
+Quiet seconds (under -50 dB) are not judged. The exit code is 1 when something is lost. `reels render` does not run this check, because sounds with low tones are common and intended. It is an estimate of a small speaker, not a model of one phone, so listen on a real phone too.
+
+## AI label and Content Credentials
+
+This is help with a chore, not legal advice. The kit does not know what the law or a platform asks of your film, and it cannot see whether a picture looks real. Read the current rules of the place where you publish.
+
+- `reels assets note ID --origin recorded|drawn|ai-generated|ai-edited --tool <name>` notes how a shared file was made. Without an origin, a noted tool, model, prompt or seed counts as AI.
+- `reels check` warns when a film uses such a file and `reel.json` has no decision, and proposes a text for the post (`pl` or `en`, by `language`). Save the decision as `"ai_label"`: `"in-film"`, `"in-post"` or `"not-needed"`. A film without AI material gets no message. Only files with an entry in a manifest are known.
+- A label in a text film: `"ai_label": {"text": "Made with AI", "start": 0, "end": 3, "y": 240}` in `film.json`. Without `end` it stays to the last frame. An animated film shows its own label in its page.
+- `reels sign FILM --cert chain.pem --key key.pem --project <project>` writes `<film>.signed.mp4` with [c2patool](https://github.com/contentauth/c2pa-rs), which you install yourself. You need your own certificate. The certificate and the key stay outside the folder where you run `reels`; only their paths go to a temporary file that is deleted after signing. No time stamp is asked from a server. Check the result with a C2PA tool that did not sign it, for example `c2patool <film>.signed.mp4` on another computer.
+
+## Masked words
+
+`data/mask.json` of a text film hides a swear word, a surname or a phone number:
+
+```json
+{"words": ["surname", "600 100 200"], "captions": "stars", "sound": "bleep"}
+```
+
+`captions` is `stars` (default) or `first-letter`, `sound` is `mute` (default) or `bleep`. Upper and lower case do not matter, and a word must match as a whole: list its other forms too. Every render, preview and still masks the captions, `reels export`, `reels kit` and the timeline export write masked SRT files, and the sound of the film is silent at the word, with a short fade. `captions.json` and the recordings are never changed.
+
+The times come from the word times of the captions. A word without an exact time covers more (up to the whole caption) and gets a warning. `reels mask <project>` lists every masked moment: listen to each, because a speech model can set a time slightly wrong. The whole sound is muted at that moment, music too. Not masked: the recordings, `--stems` files, texts of scenes (warned), post texts, metadata, and what is written inside a video picture. An animated film or a composition cannot be masked, so `reels check` refuses a `mask.json` there.
+

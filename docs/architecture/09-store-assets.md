@@ -17,7 +17,7 @@ work/
     .cache/            pictures of video clips, only during a render
   assets/              files shared by all reels
     manifest.json      list with licenses and sums
-    animations/ brand/ fonts/ models/ music/ photos/ video/ copy/
+    animations/ brand/ fonts/ luts/ models/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
   analytics/           events.jsonl
   .cache/stabilize/    measured movement of shaky clips, can be deleted at any time
@@ -54,7 +54,7 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 | Field | Rule |
 |---|---|
 | `id` | unique; `scan` adds the file type or a number when two files share a name, and never changes an id you already have, also when the file moves |
-| `kind` | `animation`, `brand`, `font`, `model`, `music`, `photo`, `video` or `copy` |
+| `kind` | `animation`, `brand`, `font`, `lut`, `model`, `music`, `photo`, `video` or `copy` |
 | `path` | relative, without `..` or a drive |
 | `sha256` | sum of the file, compared on every check |
 | `license` | required for `animation`, `font`, `model`, `music`, `photo` and `video` |
@@ -77,7 +77,7 @@ the manifest already has the same path or content. Add `author` to the entry by 
 Or do it by hand:
 
 1. Put the file in the folder of its kind.
-2. Run `reels assets scan` to build the entries with their sums. It reads only the eight folders above. A file anywhere
+2. Run `reels assets scan` to build the entries with their sums. It reads only the folders of these kinds. A file anywhere
    else, such as `pictures/a.png` or `loose.png`, gets no entry, and a `[WARN]` line says where to move it.
 3. Fill in `license` and `source`, and add `author` when the license asks for a credit.
 4. Run `reels assets verify` or `reels ci`.
@@ -379,3 +379,19 @@ git ignores, and nothing sends it anywhere. Your picture file itself can still c
 `reels fonts add "Inter"` downloads a family from the Google Fonts repository on GitHub into `work/assets/fonts/inter/`, with the license text in the same folder. The manifest entry of each file has the license, the address it came from and, for a font, its version. The command then says whether the font has every Polish letter and which other languages it covers. It needs the network once. After that the film works offline: name the file in `@font-face` of the page or in `font` of `film.json`. A family that is already in the folder is left as it is.
 
 `reels fonts check <project>` reads the texts of `data/*.json` (not `reel.json` and `motion.json`) and of the pages in `film/`, and lists each character that no font of the film has. It uses the `@font-face` files of the page, or the `font` of `film.json`. Use `--font FILE` to try another font. A system font or a `.woff2` file cannot be read.
+
+## Stock files
+
+`reels stock` takes photos and videos from [Pexels](https://www.pexels.com/api/documentation/). Make a key on that
+page and set it in `REELS_PEXELS_TOKEN`. It is never written to a file.
+
+```sh
+reels stock search "coffee" --source pexels --kind video
+reels stock add 12345
+```
+
+- The first command shows the [terms](https://www.pexels.com/terms-of-service/) and asks you to accept them. `--yes` accepts without a question.
+- `search` saves a contact sheet to `work/stock/search.html`, with the credit for Pexels and each author.
+- `add` saves the file to `work/assets` with its author, page, license `Pexels License` and date in `manifest.json`. A file marked CC0 on its page gets the same entry, correct it by hand if you need that.
+- Requests are sent only by these two commands. Pexels allows 200 an hour and 20,000 a month by default, and the commands print how many are left this month.
+- Freesound is not supported: its free API is only for non-commercial use, see its [API terms](https://freesound.org/docs/api/terms_of_use.html).

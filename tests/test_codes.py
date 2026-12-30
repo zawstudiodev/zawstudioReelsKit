@@ -122,6 +122,11 @@ QUOTED = (
     ("batch.folder", "the films need a folder with the name of the table: {}. Rename reel.mp4.csv"),
     ("film.color", "film.json: scenes item 1: invalid color: {}"),
     ("film.color", "film.json: scenes item 1: clip: invalid fill_end_color: {}"),
+    (
+        "clip.invented_frames",
+        "film.json: scene 1: the clip a.mp4 has 30 fps, so slow motion invents frame"
+        "s. Without them the lowest speed is 1",
+    ),
     ("clip.setting", "film.json: scenes item 1: clip: unknown fill '{}', use one of: blur, color, gradient, image"),
     ("composition.provider", "film.json: composition needs the provider 'hyperframes', not '{}'"),
     ("scene.time", "film.json: scenes item 1: scene '{}': start must be lower than end"),

@@ -170,7 +170,8 @@ reels check work/projects/my-film --json
 | `check --beats` | also `beat_distances` with `second`, `change` and `late_s`, which is below 0 for a change before its beat |
 | `schema` | `schemas` with `file` and `schema_file`; with the name of a file its `schema`; with `--out` only the saved `files` |
 | `list` | `projects` with the facts of every project, full names and times, and a `status`: `damaged`, `failed`, `outdated`, `unchecked` or `passed`, and `owner_status`: `draft`, `review`, `approved`, `published` or null |
-| `status` | `owner_status` |
+| `status` | `owner_status`, `publish_on` |
+| `calendar` | `dates`, each with `name` and `publish_on` |
 | `clean` | `leftovers` with the `path`, `bytes`, `changed_at` and `state` of every temporary folder: `stopped`, `in use`, `other computer` or `no marker`; `projects` with `sources_bytes`, `results_bytes` and `previews`, the size of the `assets`, and `deleted` with `deleted_bytes` |
 | `config` | `settings` with the `value` and the `source` of every setting, and `config_files` with the files that were read; `config set` gives only the saved `files` |
 | `recommend` | `recommended` with `fps`, `size`, `width`, `height` and a reason for both, `settings` with what a render would use, and `platforms` that the notes are about |
@@ -466,6 +467,7 @@ A new command needs no code for this, because every message that it prints with 
 | `clip.not_loaded` | `cannot load work/projects/my-film/film/.shop.mp4 of clip(".shop.mp4"): names that start with a dot stay private` |
 | `clip.no_space` | `the pictures of the video clips can take 2.5 GB, but only 1.0 GB are free. Free some space or render a shorter part` |
 | `clip.not_checked` | `film.json: ffprobe not found in PATH, so the length, sound and colors of the clips were not checked` |
+| `clip.invented_frames` | `film.json: scene 1: the clip a.mp4 has 30 fps, so slow motion invents frames. Without them the lowest speed is 1` |
 | `clip.setting` | `film.json: scenes item 1: clip: volume must be from 0 (no sound) to 1 (full)` |
 | `clip.place` | `film.json: scene 1: the y of the clip is 1800, it must be from 0 to 1720 px` |
 | `clip.fill_image` | `cannot read the fill image wall.jpg, save it as PNG` |
@@ -743,8 +745,8 @@ A new command needs no code for this, because every message that it prints with 
 | `completion.not_changed` | `Nothing was changed.` |
 | `completion.next_step` | `Open a new window to complete commands with Tab.` |
 | `completion.no_profile` | `cannot ask PowerShell for its profile, so nothing was changed` |
-| `search.unreadable` | `the captions of my-film are not searched: captions.json: invalid JSON` |
-| `search.nothing` | `No caption holds this text, searched 3 in work/projects.` |
+| `search.unreadable` | `not all texts of my-film are searched: captions.json: invalid JSON` |
+| `search.nothing` | `No caption, script or post text holds this text, searched 3 in work/projects.` |
 | `search.no_projects` | `No projects to search in work/projects.` |
 | `assets.valid` | `assets: 4 entries match the manifest` |
 | `assets.added` | `added work/assets/music/song.wav with the id music-song` |
@@ -754,7 +756,7 @@ A new command needs no code for this, because every message that it prints with 
 | `assets.entry_removed` | `removed the old entry of music/song.wav (license: CC0), another entry has this file now` |
 | `assets.not_found` | `the scan did not find music/song.wav, and no new file has the same content. Its entry stays in manifest.json (license: CC0): put the file back or delete the entry` |
 | `assets.wrong_folder` | `skipped song.wav, move it to music/` |
-| `assets.no_entry` | `1 file has no entry, because the scan reads only animations/, brand/, copy/, fonts/, music/, photos/ and video/` |
+| `assets.no_entry` | `1 file has no entry, because the scan reads only animations/, brand/, copy/, fonts/, luts/, models/, music/, photos/ and video/` |
 | `assets.unknown_id` | `no asset has the id 'music-song', the ids are in manifest.json` |
 | `assets.shared_id` | `2 entries have the id 'music-song', give each one its own id first` |
 | `assets.linked` | `music/old/song.wav is behind a link that leads out of the assets folder, delete it yourself` |
@@ -840,7 +842,42 @@ A new command needs no code for this, because every message that it prints with 
 | `doctor.engines` | `ready engines: motion, ffmpeg` |
 | `ci.result` | `CI: all checks passed` |
 | `ci.check` | `tests: 505 tests passed` |
+| `plugin.none` | `no plugins are installed` |
+| `plugin.trust` | `A plugin runs code on this computer. Turn on the packages you trust in REELS_PLUGINS.` |
+| `plugin.renders` | `the plugin demo from reels-sample-plugin 1.0 renders this film` |
+| `plugin.checks` | `the plugin brief from reels-sample-plugin 1.0 checks this project` |
+| `plugin.problem` | `the plugin brief found a problem (brief.md is missing)` |
+| `plugin.failed` | `plugin demo from demo 1.0 failed to load, ImportError (no module)` |
+| `plugin.unknown` | `` no installed plugin package has the name demo, look at `reels plugins` `` |
+| `setup.ready` | `the folder is ready: films/work and 42 new files of the kit` |
+| `setup.next` | `` Next, open a terminal in films and run `reels init my-film` `` |
+| `stock.terms` | `Terms of Pexels, in short. Read the full text before you use a file` |
+| `stock.not_accepted` | `the terms of Pexels were not accepted, so nothing was downloaded` |
+| `stock.count` | `--count must be from 1 to 80, not 100` |
+| `stock.nothing` | `no stock files were found` |
+| `stock.sheet` | `saved the contact sheet: work/stock/search.html` |
+| `stock.limit` | `requests left this month: 19990` |
+| `stock.unknown_id` | `the last search has no file 12, add --kind photo or --kind video` |
+| `stock.listed` | `nothing was added, because this Pexels file is listed already: https://www.pexels.com/photo/12/` |
+| `stock.file_type` | `Pexels gave a photo of the unknown file type '.tiff'` |
+| `stock.failed` | `Pexels answered with status 429, the limit of requests is used up, try later` |
+| `project.publish_on` | `the publishing date of my-film is 2027-01-15` |
+| `project.publish_on_saved` | `saved the publishing date 2027-01-15: work/projects/my-film/status.json` |
+| `project.publish_on_removed` | `removed the publishing date of my-film` |
+| `calendar.saved` | `saved a calendar with 2 publishing dates: work/calendar.ics` |
+| `calendar.empty` | `no project has a publishing date, add one with reels status NAME --publish-on YYYY-MM-DD` |
+| `calendar.skipped` | `the calendar leaves out my-film, status.json has a wrong date` |
+| `project.renamed` | `project renamed to work/projects/new-name` |
+| `project.renamed_results` | `films in its results keep the old name, so check and render it again` |
 | `output.table` | `Name  Size\n----  ----\nA     1` |
+| `sound.phone_speaker` | `a phone speaker loses sound of film.mp4 at 0:01.000 to 0:02.000 (up to 24 dB): almost all of it is below 300 Hz, so add higher tones or an effect with them` |
+| `ai.label_needed` | `the film uses AI material (work/assets/photo/face.png). If it looks or sounds real, label it` |
+| `ai.label_missing` | `reel.json says that the AI label is in the film, but film.json has no "ai_label"` |
+| `voice.too_long` | `scene 2: the voice takes 5.2 s and the scene 4 s; cut about 3 words or make the scene at least 5.4 s long` |
+| `mask.inexact` | `mask.json: no exact time of a hidden word at 0:02.000, so the sound of a longer part is covered` |
+| `mask.not_found` | `mask.json: not found in the captions, so their sound stays: anna` |
+| `mask.scene_text` | `mask.json: a text of a scene holds a hidden word, and only captions are masked` |
+| `mask.stems` | `mask.json: the files of --stems are not masked` |
 | `other` | every message without a code of its own |
 
 ## Progress of a render
@@ -889,3 +926,36 @@ The project page in `site/` is static, without scripts or external fonts. There 
 4. **Nothing is lost quietly.** The page asks before it deletes a note and before it closes with unsaved notes.
 5. **Everyone can use it.** Every action works with the keyboard and has a visible focus and a label. Colors follow the light or dark setting of the system,
    and no message depends on color alone.
+
+### Preview page
+
+**Decision (2026-12-29):** a browser view of one project is allowed, to see a film while it is changed. It is not a
+dashboard: it shows no list of projects, no statistics and no settings, and every action stays possible without it.
+
+`reels preview <project>` prints an address on `127.0.0.1`. Its template is in `src/reelskit/preview/page/`.
+
+1. **A small bar.** Play, one frame back and forward, a time slider, the safe zones of the platform and `Save PNG`.
+2. **A saved change shows at once.** The page loads the film again and stays at the same second.
+3. **The film is drawn as the engine draws it.** An animated film runs live in the page. A text film is drawn frame by frame
+   with `reels cover`, so playing it is not smooth. `Save PNG` always uses `reels cover` and writes to `out/`.
+4. **Sound** comes from the finished film in `out/`, and for a text film without one from its `audio` track. It is as old as
+   the last render.
+5. **Only this computer.** Both servers listen on `127.0.0.1` and refuse another host name or origin. No request names a
+   file of the preview server. The film runs on an origin of its own and reads only what a render may read, so a foreign
+   page cannot write through the preview. Nothing is published or rendered without a click.
+
+#### Timeline
+
+**Decision (2026-12-29):** the preview may change times, and nothing else, because a border is easier to place by eye than
+by a number. The project still has no dashboard, and the same change can always be made in the file or by the agent.
+
+- Tracks show the scenes of a text film or the chapters of an animated one, the captions, and, only to look at, the sound
+  cues of the page and the wave of the sound. Scenes that the code of a page makes are not on the timeline.
+- Dragging an edge changes `start` or `end`, snapped to a frame. Two blocks that touch move their shared border together.
+- Only the digits of that number change: the rest of the file stays byte for byte. A time outside the film, an end before
+  its start and a file that the kit cannot read afterwards are refused. Captions in SRT or VTT are not changed.
+- `Undo` takes back the changes of this session, the newest first, and leaves a file that was changed since.
+- Only the preview page can write: it sends a secret of its server, and the origin is checked.
+
+The live page differs from a render: video clips of `clip()` stay empty, `film.audio()` returns silence, and there is no
+motion blur. Look at `reels frames` or a draft before you call a film finished.

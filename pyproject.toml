@@ -28,14 +28,18 @@ ci = ["actionlint-py>=1.7", "coverage>=7.10", "pip-audit>=2.9", "shellcheck-py>=
 motion = ["numpy>=2.3", "scipy>=1.17", "playwright>=1.55"]
 scenes = ["scenedetect>=0.7"]
 speech = ["faster-whisper>=1.2.1"]
+voice = ["kokoro-onnx>=0.7.0; python_version < '3.15'"]
+reframe = ["opencv-python-headless>=4.10,<5"]
+matte = ["rembg>=2.0.6", "onnxruntime>=1.20"]
 
 [project.scripts]
 reels = "reelskit.cli.app:main"
+reelskit = "reelskit.cli.app:main"
 
 [tool.hatch.build.targets.wheel]
-only-include = ["src/reelskit", "templates/project"]
+only-include = ["src/reelskit", "templates/project", ".agents/skills"]
 dev-mode-dirs = ["src"]
-sources = { "src" = "", "templates/project" = "reelskit/project/sample" }
+sources = { "src" = "", "templates/project" = "reelskit/project/sample", ".agents/skills" = "reelskit/agents/packed_skills" }
 
 [tool.ruff]
 line-length = 120
@@ -51,7 +55,7 @@ strict = true
 files = ["src", "tests", "scripts", "examples"]
 
 [[tool.mypy.overrides]]
-module = ["scipy.*", "playwright.*", "scenedetect.*", "faster_whisper.*", "huggingface_hub.*"]
+module = ["scipy.*", "playwright.*", "scenedetect.*", "faster_whisper.*", "cv2.*", "rembg.*", "huggingface_hub.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

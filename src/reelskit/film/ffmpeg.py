@@ -5,6 +5,7 @@ import shutil
 import subprocess
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from itertools import accumulate
 from pathlib import Path
 
@@ -14,17 +15,18 @@ from reelskit.delivery.output import replacing
 from reelskit.delivery.profiles import QUALITIES, SIZES, Quality, Size
 from reelskit.delivery.timing import Span
 from reelskit.delivery.video_input import sound_input
-from reelskit.film import animation, background, clips, images, progress_bar, transitions
+from reelskit.film import animation, background, clips, images, progress_bar, proxy, transitions
 from reelskit.film.captions import BASELINE, CaptionScene, caption_layers, with_captions
 from reelskit.film.clip_fill import image_file
 from reelskit.film.clips import Part
 from reelskit.film.ducking import VOICE_LUFS, film_sound
 from reelskit.film.font import readable_font
 from reelskit.film.layout import line_widths
-from reelskit.film.scene import Scene
+from reelskit.film.scene import Scene, Waveform
 from reelskit.film.soundtrack import SoundReport, Track, mix, tone
-from reelskit.film.spec import FilmSpec
+from reelskit.film.spec import Audio, FilmSpec
 from reelskit.film.tracks import film_mix
+from reelskit.project import mask as masking
 from reelskit.project import theme, watermark
 from reelskit.project.watermark import Watermark
 from reelskit.standards import DEFAULT_LINE_HEIGHT
@@ -32,6 +34,7 @@ from reelskit.work_folder import work_folder
 
 BOX_WORK = 2
 LOGO_FILE = "logo.png"
+WAVE_SOUND = "wave-sound"
 WATERMARK_FILE = "watermark.png"
 GRAPH_FILE = "graph.txt"
 MAX_GRAPH_LENGTH = 30_000 if os.name == "nt" else 120_000
@@ -39,6 +42,26 @@ MAX_GRAPH_LENGTH = 30_000 if os.name == "nt" else 120_000
 
 def _color(value: str) -> str:
     return "0x" + value.removeprefix("#")
+
+
+def _wave_sound(spec: FilmSpec) -> Audio:
+    sound = spec.voice or spec.audio
+    assert sound is not None
+    return sound
+
+
+def _waveform(spec: FilmSpec, look: Waveform) -> tuple[str, str]:
+    """Return the chain that draws the moving line and the filter that lays it over the picture."""
+    width, height = spec.size
+    wave_width = width * 4 // 5
+    drawn = (
+        f"amovie={WAVE_SOUND},atrim=start={_wave_sound(spec).start_s:g},asetpts=PTS-STARTPTS,"
+        f"apad=whole_dur={spec.duration_s:g},atrim=duration={spec.duration_s:g},aformat=channel_layouts=mono,"
+        f"showwaves=s={wave_width}x{look.height}:mode=cline:rate={spec.fps}:scale=sqrt:draw=full:colors={_color(look.color)},"
+        "format=rgba[wave]"
+    )
+    top = (height - look.height) // 2 if look.y is None else look.y
+    return drawn, f"[wave]overlay=x={(width - wave_width) // 2}:y={top}:eof_action=repeat:format=rgb"
 
 
 def _line_file(scene_index: int, line_index: int, end: int | None = None) -> str:
@@ -266,6 +289,9 @@ def _picture(
             spec.fonts[spec.font],
         )
         sources, layers = [*sources, *steps], [*layers, *drawing]
+    if spec.waveform is not None:
+        source, layer = _waveform(spec, spec.waveform)
+        sources, layers = [*sources, source], [*layers, layer]
     if mark is not None:
         source, layer = _mark_chains(spec, mark, f"{int(spec.logo is not None)}:v")
         sources, layers = [*sources, source], [*layers, layer]
@@ -274,13 +300,17 @@ def _picture(
 
 
 def build_filter_graph(
-    spec: FilmSpec, track: Track | None = None, parts: Sequence[Part] = (), mark: Watermark | None = None
+    spec: FilmSpec,
+    track: Track | None = None,
+    parts: Sequence[Part] = (),
+    mark: Watermark | None = None,
+    depth: int = 8,
 ) -> str:
     if track is None:
         sound = tone(spec.duration_s, spec.lufs)
     else:
         sound = [f"[{_picture_inputs(spec, mark) + len(parts)}:a:0]{track.filters}[aout]"]
-    finish = f"{video_filter(*spec.size)},{progress.FRAME_FILTER}"
+    finish = f"{video_filter(*spec.size, depth=depth)},{progress.FRAME_FILTER}"
     return ";".join([*_picture(spec, finish, parts, mark), *sound])
 
 
@@ -311,7 +341,14 @@ def build_command(
     command = _start_command(spec, parts, mark)
     if track is not None:
         command += sound_input(track.file)
-    command += ["-filter_complex", build_filter_graph(spec, track, parts, mark), "-map", "[vout]", "-map", "[aout]"]
+    command += [
+        "-filter_complex",
+        build_filter_graph(spec, track, parts, mark, quality.depth),
+        "-map",
+        "[vout]",
+        "-map",
+        "[aout]",
+    ]
     command += video_arguments(spec.fps, size, quality)
     command += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
     command += ["-ss", f"{span.start:.6f}", "-t", f"{span.duration:.6f}"] if span else ["-t", f"{spec.duration_s:g}"]
@@ -385,11 +422,22 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
             (folder / _line_file(scene_index, line_index)).write_text(line, encoding="utf-8")
             for end in (piece.end for piece in pieces if piece.end is not None):
                 (folder / _line_file(scene_index, line_index, end)).write_text(line[:end], encoding="utf-8")
+    if spec.waveform is not None:
+        shutil.copyfile(root / _wave_sound(spec).file, folder / WAVE_SOUND)
     clips.save_moves(parts, folder)
+    clips.save_luts(parts, root, folder)
 
 
 @contextmanager
 def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
+    """Yield the sound of the film with its hidden words muted or bleeped."""
+    with _mixed(spec, root, parts) as track:
+        added = masking.sound_filters(spec.mask) if spec.mask else ""
+        yield replace(track, filters=f"{track.filters},{added}") if track and added else track
+
+
+@contextmanager
+def _mixed(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
     """Yield the own sound of the film mixed with the sound of the clips. A film without both gets the plain tone."""
     if spec.tracks:
         with work_folder("reels-tracks-") as folder:
@@ -413,8 +461,10 @@ def _work(spec: FilmSpec, frames: range) -> list[float]:
     return list(accumulate((1 + BOX_WORK * share for share in shares), initial=0.0))
 
 
-def _read_parts(spec: FilmSpec, root: Path) -> list[Part]:
-    return clips.steadied(clips.read_parts(spec, root), root, spec.fps)
+def _read_parts(spec: FilmSpec, root: Path, light: bool = False) -> list[Part]:
+    """``light`` is for previews, which read light copies of large clips."""
+    parts = clips.read_parts(spec, root)
+    return clips.steadied(proxy.lightened(parts, root) if light else parts, root, spec.fps)
 
 
 def render(
@@ -427,7 +477,7 @@ def render(
     on_sound: SoundReport | None = None,
 ) -> Path:
     spec = with_captions(spec, root)
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, light=span is not None or quality.name == "draft")
     with soundtrack(spec, root, parts) as track, replacing(out) as target:
         if on_sound is not None:
             on_sound(track)
@@ -457,13 +507,15 @@ def _with_graph_file(command: list[str], folder: Path) -> list[str]:
     return [*before, "-/filter_complex", GRAPH_FILE, *after]
 
 
-def stills(spec: FilmSpec, root: Path, frames: list[int], folder: Path, letters: bool = True) -> list[Path]:
+def stills(
+    spec: FilmSpec, root: Path, frames: list[int], folder: Path, letters: bool = True, light: bool = False
+) -> list[Path]:
     """Save chosen frames, sorted and without duplicates, as PNG files of the layout size.
 
     Without ``letters`` the frames show only what lies behind the texts, with their plates and caption boxes.
     """
     spec, folder = with_captions(spec, root), folder.resolve()
-    parts = _read_parts(spec, root)
+    parts = _read_parts(spec, root, light)
     command = build_stills_command(spec, frames, folder, parts, theme.load(root).watermark, letters)
     _run(spec, root, command, folder, parts)
     return sorted(folder.glob("*.png"))

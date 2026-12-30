@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="token" content="{{token}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reels preview</title>
+<link rel="stylesheet" href="/preview.css">
+</head>
+<body>
+<p id="problem" role="alert"></p>
+<main id="screen">
+  <div id="frame">
+    <iframe id="film" title="film" sandbox="allow-scripts allow-same-origin" hidden></iframe>
+    <img id="still" alt="frame of the film" hidden>
+    <div id="zones" hidden><i></i><i></i><i></i><i></i></div>
+  </div>
+</main>
+<nav aria-label="player">
+  <button id="play" type="button">Play</button>
+  <button id="back" type="button" aria-label="one frame back">&lt;</button>
+  <button id="forward" type="button" aria-label="one frame forward">&gt;</button>
+  <input id="time" type="range" min="0" value="0" aria-label="time">
+  <output id="clock">0.00</output>
+  <label><input id="safe" type="checkbox"> safe zones</label>
+  <button id="save" type="button">Save PNG</button>
+  <span id="note" role="status"></span>
+</nav>
+<section id="timeline" aria-label="timeline">
+  <button id="undo" type="button" disabled>Undo</button>
+  <div id="tracks"></div>
+</section>
+<audio id="sound"></audio>
+<script type="module" src="/preview.js"></script>
+</body>
+</html>

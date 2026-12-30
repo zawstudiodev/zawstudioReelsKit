@@ -15,11 +15,13 @@ from reelskit.film.background import Background
 from reelskit.film.clip_fill import FILLS
 from reelskit.film.effects import Outline, Plate, Shadow
 from reelskit.film.layout import ALIGNMENTS, PLACES, Position, TextBlock
+from reelskit.film.look import Grade
 from reelskit.film.progress_bar import STYLES, Progress
 from reelskit.film.providers import PROVIDERS
 from reelskit.film.scene import (
     CLIP_FITS,
     TRANSITIONS,
+    AiLabel,
     Box,
     CaptionPosition,
     Captions,
@@ -29,10 +31,12 @@ from reelskit.film.scene import (
     Scene,
     ScenePosition,
     Transition,
+    Waveform,
 )
 from reelskit.film.spec import TRACK_ROLES, Audio, FilmSpec, SoundTrack
 from reelskit.motion.spec import MotionSpec
 from reelskit.motion.timeline import TimelineFile
+from reelskit.project.ai_label import DECISIONS as AI_LABEL_DECISIONS
 from reelskit.project.captions import KINDS, SIDES, Caption, CaptionFile, Speaker, Word
 from reelskit.project.config import ReelConfig
 from reelskit.project.margins import Element
@@ -55,6 +59,7 @@ from reelskit.standards import (
     MIN_LINE_HEIGHT,
     MIN_LUFS,
     MIN_TEXT_SIZE,
+    MUSIC_FITS,
     SAFE_MARGIN,
 )
 
@@ -123,6 +128,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "content": _about("Kind of film. It decides the recommended frame rate.", _choice(_CONTENT)),
         "codec": _about("Video format of the film. h264 is the one for upload.", enum=list(CODECS), default="h264"),
         "platform": _about("Where the film goes. It decides the covered zones.", enum=list(PLATFORMS), default=None),
+        "ai_label": _about(
+            "Your decision about the AI label of this film: shown in the film, set on the post, or not needed.",
+            enum=[*AI_LABEL_DECISIONS, None],
+            default=None,
+        ),
         "quality": _about(
             "Effort of the render.", _choice({name: item.purpose for name, item in QUALITIES.items()}), default=None
         ),
@@ -194,9 +204,11 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "provider": _about("Program that draws the film.", enum=list(PROVIDERS)),
         "target_lufs": _about("Loudness target of the film in LUFS.", _LOUDNESS),
         "audio_lufs": _about("Older name of target_lufs.", _LOUDNESS),
+        "lut": _about(f"Color look as a .cube file for every clip without its own, {_RUN_FOLDER}."),
         "logo": _about(f"Picture of the logo, {_RUN_FOLDER}, or a brand logo such as brand.logo."),
         "audio": _about("Your own music or voice. Use voice and music for both together."),
         "captions": _about("Captions shown over the film."),
+        "ai_label": _about('Visible "made with AI" label, such as {"text": "Made with AI", "start": 0, "end": 3}.'),
         "voice": _about("Voice, with music under it."),
         "music": _about("Music under the voice."),
         "duck_db": _about(
@@ -205,6 +217,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
             maximum=MAX_DUCK_DB,
         ),
         "tracks": _about("Sounds that start at their own times: voices, music and effects."),
+        "waveform": _about("Moving line of the voice or audio."),
         "progress": _about('Progress of a list, such as {"style": "segments", "skip_first": 1}.'),
         "composition": _about(f"index.html of a HyperFrames project, {_RUN_FOLDER}.", _ending("html")),
     },
@@ -278,6 +291,18 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "opacity": _about("1 is solid, 0.5 lets half of the picture through.", exclusiveMinimum=0, maximum=1),
         "padding": _about("Space around the letters in px.", minimum=0, maximum=MAX_PLATE_PADDING_PX),
     },
+    AiLabel: {
+        "text": _about("Text of the label.", _NOT_EMPTY),
+        "y": _about("Top of the label in px of the layout."),
+        "size": _about("Size of the letters in px.", minimum=MIN_TEXT_SIZE, maximum=MAX_TEXT_SIZE),
+        "start": _about("Second at which the label appears.", minimum=0),
+        "end": _about("Second at which it goes away. Without it the label stays to the end."),
+    },
+    Waveform: {
+        "color": _about("Color of the line as #RRGGBB or a brand color.", _COLOR),
+        "y": _about("Top of the waveform in px. Without it the waveform is in the middle.", _DOWN),
+        "height": _about("Height of the waveform in px.", minimum=2),
+    },
     Progress: {
         "style": _about(
             "bar fills from the first counted scene to the last, segments has one part per scene, counter shows 3/5.",
@@ -312,16 +337,57 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "radius": _about("Radius of its rounded corners in px.", minimum=0),
         "shadow": _about('Shadow behind it in the shape of the picture, such as {"x": 8, "y": 8}.'),
     },
+    Grade: {
+        "exposure": _about("Factor of all colors."),
+        "contrast": _about("Contrast around the pivot."),
+        "red": _about("Factor of red."),
+        "blue": _about("Factor of blue."),
+        "pivot": _about("Brightness from 0 to 255 that the contrast keeps."),
+    },
     Clip: {
         "file": _about(f"Video file, {_RUN_FOLDER}."),
         "from_s": _about("Second of the video that the scene starts with.", minimum=0),
+        "lut": _about(f"Color look as a .cube file, {_RUN_FOLDER}."),
+        "grade": _about("Color corrections of the clip, such as the ones that reels match writes."),
+        "reframe": _about(f"File with the path for the fit follow, {_RUN_FOLDER}."),
+        "focus": _about(
+            "Camera over the clip: points [second of the video, x, y, zoom] or the path of a JSON click log.",
+            type=["string", "array"],
+        ),
+        "speed": _about(
+            "Playback speed: a number, or points [second of the scene, speed] of a ramp. "
+            "The sound is silent while the speed changes.",
+            type=["number", "array"],
+            minimum=0.1,
+            maximum=8,
+        ),
         "hold": _about(
             "Seconds at the end of the scene that keep one picture, without the sound of the video.", minimum=0
+        ),
+        "crop": _about(
+            "Only part of the picture that is used, as [x, y, width, height] in px of the video, "
+            "such as reels bars finds it."
+        ),
+        "boomerang": _about(
+            "Seconds of the video that play forward, backward and again until the scene ends. Needs volume 0.",
+            type="number",
+            minimum=0.2,
+            maximum=3,
         ),
         "fit": _about(
             "How the video fills the frame.",
             _choice(
-                dict(zip(CLIP_FITS, ("fills the frame and cuts the rest", "shows the whole picture"), strict=True))
+                dict(
+                    zip(
+                        CLIP_FITS,
+                        (
+                            "fills the frame and cuts the rest",
+                            "shows the whole picture",
+                            "fills the frame and keeps the path of reframe in view",
+                        ),
+                        strict=True,
+                    )
+                )
             ),
         ),
         "volume": _about("Volume of its sound, from 0 (no sound) to 1 (full).", minimum=0, maximum=1),
@@ -353,6 +419,7 @@ FIELDS: dict[type, dict[str, Schema]] = {
         "volume": _about("Volume, above 0 and at most 1 (full).", exclusiveMinimum=0, maximum=1),
         "fade_in_s": _about("Seconds from silence to full sound at the start.", minimum=0),
         "fade_out_s": _about("Seconds from full sound to silence at the end.", minimum=0),
+        "fit": _about("Make music last as long as the film. Not for a voice or tracks.", enum=["", *MUSIC_FITS]),
     },
     SoundTrack: {
         "role": _about("What the sound is. The music gets quieter under a voice.", enum=list(TRACK_ROLES)),

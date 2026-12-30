@@ -14,11 +14,12 @@ from reelskit.film.font import readable_font
 from reelskit.film.layout import TextBlock, place_problem
 from reelskit.film.progress_bar import Progress
 from reelskit.film.ratios import Change
-from reelskit.film.scene import Box, Captions, Logo, Scene
-from reelskit.project import language, params, theme
+from reelskit.film.scene import AiLabel, Box, Captions, Logo, Scene, Waveform
+from reelskit.project import language, mask, params, theme
+from reelskit.project.mask import Mask
 from reelskit.schema import SpecError, build, read_object
 from reelskit.sound.target import TargetFields
-from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE
+from reelskit.standards import LAYOUT_SIZE, MIN_FIT_TEXT_SIZE, MIN_TEXT_SIZE, MUSIC_FITS
 
 VOICE, MUSIC, EFFECT = TRACK_ROLES = ("voice", "music", "effect")
 COMPOSITION_DEFAULTS = {
@@ -39,12 +40,15 @@ class Audio:
     volume: float = 1
     fade_in_s: float = 0
     fade_out_s: float = 0
+    fit: str = ""
 
     def __post_init__(self) -> None:
         if not 0 < self.volume <= 1:
             raise ValueError("volume must be above 0 and at most 1")
         if min(self.start_s, self.fade_in_s, self.fade_out_s) < 0:
             raise ValueError("start_s, fade_in_s and fade_out_s cannot be negative")
+        if self.fit and self.fit not in MUSIC_FITS:
+            raise ValueError(f"fit must be {' or '.join(MUSIC_FITS)}, not '{self.fit}'")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -92,13 +96,17 @@ class FilmSpec(TargetFields):
     logo: str | None = None
     audio: Audio | None = None
     captions: Captions | None = None
+    ai_label: AiLabel | None = None
+    mask: Mask | None = None
     progress: Progress | None = None
+    waveform: Waveform | None = None
     voice: Audio | None = None
     music: Audio | None = None
     duck_db: float | None = None
     composition: str | None = None
     remotion: Remotion | None = None
     tracks: tuple[SoundTrack, ...] = ()
+    lut: str | None = None
     params: Mapping[str, params.Value] = field(default_factory=dict)
 
     @property
@@ -122,8 +130,9 @@ class FilmSpec(TargetFields):
     def recordings(self) -> list[str]:
         """Own video, picture and sound files that the film shows or plays."""
         clips = [scene.clip for scene in self.scenes if scene.clip]
-        shown = [file for clip in clips for file in (clip.file, clip.fill_image) if file]
+        shown = [file for clip in clips for file in (clip.file, clip.fill_image, clip.lut) if file]
         behind = [look.file for look in self.backgrounds.values() if look.file]
+        behind += [self.lut] if self.lut else []
         placed_on = [image.file for scene in self.scenes for image in scene.images]
         return [*shown, *behind, *placed_on, *(sound.file for sound in (*self.sounds.values(), *self.tracks))]
 
@@ -163,7 +172,7 @@ class FilmSpec(TargetFields):
         spec = build(cls, COMPOSITION_DEFAULTS | data if data.get("composition") else data, "film.json")
         if spec.size == spec.ratio.layout:
             spec = spec.reshaped(Change(spec.ratio, ratio or spec.ratio, platform))
-        spec = spec.fitted(platform)
+        spec = spec.fitted(platform).graded()
         headroom = 0
         if spec.progress is not None:
             headroom = spec.progress.headroom if spec.progress.y is None else 0
@@ -173,9 +182,26 @@ class FilmSpec(TargetFields):
             raise SpecError(found)
         return replace(spec, scenes=tuple(scene.placed(platform, spec.ratio, headroom) for scene in spec.scenes))
 
+    def graded(self) -> FilmSpec:
+        """Give the LUT of the film to every clip of a scene that has none of its own."""
+        if self.lut is None:
+            return self
+        scenes = tuple(
+            replace(scene, clip=replace(scene.clip, lut=self.lut)) if scene.clip and not scene.clip.lut else scene
+            for scene in self.scenes
+        )
+        return replace(self, scenes=scenes)
+
     def fitted(self, platform: Platform) -> FilmSpec:
         """Make each text with ``fit`` smaller until its widest line fits the width of the frame."""
         problems: list[str] = []
+        if (self.voice and self.voice.fit) or any(track.fit for track in self.tracks):
+            problems.append("film.json: fit works only on music and audio, not on voice or tracks")
+        if wave := self.waveform:
+            if self.provider != "ffmpeg" or not (self.voice or self.audio):
+                problems.append("film.json: waveform needs the ffmpeg provider and a voice or audio")
+            if (wave.y or 0) + wave.height > self.size[1]:
+                problems.append(f"film.json: waveform ends below the frame of {self.size[1]} px, lower y or height")
 
         def fit[Block: TextBlock](block: Block, name: str) -> Block:
             if not block.fit or block.size < MIN_TEXT_SIZE:
@@ -230,7 +256,13 @@ class FilmSpec(TargetFields):
         )
         progress = self.progress.grown(factor) if self.progress else None
         size = grow(self.size[0]), grow(self.size[1])
-        return replace(self, size=size, scenes=scenes, progress=progress)
+        label = self.ai_label
+        if label:
+            label = replace(label, y=grow(label.y), size=grow(label.size))
+        wave = self.waveform
+        if wave:
+            wave = replace(wave, y=None if wave.y is None else grow(wave.y), height=grow(wave.height))
+        return replace(self, size=size, scenes=scenes, progress=progress, ai_label=label, waveform=wave)
 
     @property
     def fonts(self) -> dict[str, str]:
@@ -256,4 +288,5 @@ def load_spec(
     values = language.texts(path.parent, chosen.values)
     data = language.captions(params.fill_texts(params.without_rules(data), values, path.name), path.parent)
     spec = FilmSpec.from_dict(theme.apply(data, Path.cwd()), platform, ratio or own_ratio(config))
-    return replace(spec, params=chosen.values)
+    spoken = Path(spec.captions.file) if spec.captions else None
+    return replace(spec, params=chosen.values, mask=mask.load(path.parent, spoken))

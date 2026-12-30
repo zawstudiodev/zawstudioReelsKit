@@ -67,7 +67,7 @@ def save_frames(spec: FilmSpec, root: Path, files: Mapping[int, Path]) -> None:
     with work_folder("reels-sheet-") as temporary:
         folder = temporary / "frames"
         folder.mkdir()
-        drawn = provider.stills(spec, root, frames, folder)
+        drawn = provider.stills(spec, root, frames, folder, light=True)
         if len(drawn) != len(frames):
             raise RuntimeError(f"{provider.name} drew {len(drawn)} of {len(frames)} frames")
         for frame, picture in zip(frames, drawn, strict=True):
@@ -81,7 +81,7 @@ def contact_sheet(spec: FilmSpec, root: Path, frames: list[int], out: Path, zone
     with work_folder("reels-sheet-") as temporary:
         folder = temporary / "frames"
         folder.mkdir()
-        files = provider.stills(spec, root, unique, folder)
+        files = provider.stills(spec, root, unique, folder, light=True)
         if len(files) != len(unique):
             raise RuntimeError(f"{provider.name} drew {len(files)} of {len(unique)} frames")
         pictures = {frame: file.read_bytes() for frame, file in zip(unique, files, strict=True)}

@@ -34,7 +34,7 @@
 - A review page on which your client writes notes
 - Saved versions of a film, and credits with licenses
 - Optional rendering of [HyperFrames](docs/architecture/03-providers.md#hyperframes-optional-tested) projects
-- 20 [agent skills](docs/skills.md) for Codex and Claude Code
+- 22 [agent skills](docs/skills.md) for Codex and Claude Code
 - JSON output of every command, signed webhooks and a local event log
 
 Nothing is ever published for you. Your projects and films stay in the private `work/` folder, which git ignores.
@@ -118,6 +118,10 @@ docker build -t zawstudio-reels .
 docker run --rm --shm-size=1g -v "$PWD/work:/reels/work" zawstudio-reels reels render examples/animated-film
 ```
 
+### GitHub Action
+
+A repository with film projects can check them in each pull request with the [GitHub Action](docs/architecture/16-github-action.md).
+
 ## Examples
 
 Finished films show how scenes, sound and settings work together: a text film, an animated film with its own music and a logo that draws itself. Each renders with one command and is free to reuse. See [examples](examples/README.md).
@@ -130,16 +134,22 @@ reels render examples/animated-film
 
 | Command | What it does |
 |---|---|
+| `reels setup [folder]` | prepares a folder with `work/` and the agent skills, for an installed package without a clone |
+| `reels stock search <text>`, `reels stock add <id>` | finds free photos and videos on Pexels and adds them with author and license |
+| `reels plugins` | shows installed plugins, which run code and stay off until you turn them on |
 | `reels doctor` | checks what your computer needs to render films, `--fix` offers to install it after a yes |
 | `reels init <name>` | creates a new project with a sample film in `work/projects/` |
 | `reels copy <old> <new>` | starts a new project from another one, without its renders and results |
-| `reels search <text>` | finds a text in the captions of all your projects |
+| `reels rename <old> <new>` | renames the folder of a project and the paths in `data/` and `film/` that point to it |
+| `reels search <text>` | finds a text in the captions, scripts and post texts of all your projects |
 | `reels init <name> --ask` | also asks six short questions and writes `brief.md` from the answers |
 | `reels init --from-script script.md` | creates a text film with one scene per heading or paragraph of the script |
 | `reels init --from-photos FOLDER` | creates a slideshow of the pictures of a folder, in the order of their names |
 | `reels init <name> --template quote` | starts from a template: `reels templates` lists them |
 | `reels list` | lists your projects with the last render, the last check and the size |
 | `reels status NAME approved` | records that a film is a draft, in review, approved or published |
+| `reels status NAME --publish-on 2027-01-15` | plans the publishing date of a film |
+| `reels calendar` | saves the publishing dates and statuses as `work/calendar.ics` for your calendar app |
 | `reels check <project>` | checks the settings, the safe margins and the places that apps cover |
 | `reels check --all` | checks every project, one line for each, for example after an update |
 | `reels check <project> --deep` | also opens an animated film and measures where its texts are |
@@ -178,12 +188,17 @@ reels render examples/animated-film
 | `reels notes <project>` | shows the notes that came back |
 | `reels prompter <project>` | shows the script as a teleprompter while you record |
 | `reels credits <project>` | writes the credits and licenses of the files in a film |
+| `reels openings <project>` | renders the first 3 seconds with each opening in `data/openings.json`, to compare hooks |
+| `reels todo <project>` | lists what a project still misses before it can be published, and changes nothing |
+| `reels series` | plans films with a shared look and keeps them alike |
+| `reels preview` | shows one film in the browser while you change it, only on this computer |
 | `reels skills list` | lists the agent skills and where each is installed |
 | `reels skills sync --agent claude-code` | copies the skills for Claude Code (other [agents](docs/architecture/04-agents.md) read them directly); `--detect` finds the installed ones |
 | `reels assets add <file> --license <name>` | adds one shared file with its license |
 | `reels assets scan` | records shared files from `work/assets/` |
 | `reels assets verify` | finds missing or changed shared files |
 | `reels assets report` | finds equal, similar and unused shared files |
+| `reels assets note ID --origin ai-generated --tool <name>` | notes how a shared file was made, so that `reels check` reminds you of the AI label |
 | `reels assets remove ID` | deletes a shared file that no film uses, and its entry |
 | `reels fonts add "Inter"` | downloads an open font with its license |
 | `reels fonts check <project>` | finds characters that the font of a film does not have |
@@ -194,6 +209,11 @@ reels render examples/animated-film
 | `reels import figma <link>` | turns a Figma frame, or a frame saved as SVG, into an animated film with layers |
 | `reels spell <project>` | finds spelling and typing mistakes in texts, captions and the post text |
 | `reels qr TEXT --out FILE` | makes a QR code without an online service, or an ending scene with it |
+| `reels sign FILM --cert FILE --key FILE` | adds Content Credentials (C2PA) with your own certificate, needs `c2patool` |
+| `reels voice <project> --voice-model FOLDER` | reads `data/script.json` aloud with a local speech model, one WAV per scene |
+| `reels mask <project>` | lists the moments where `data/mask.json` hides words in captions and sound |
+| `reels audiogram RECORDING <project> --font FILE` | a film of a sound recording with a moving waveform and captions |
+| `reels phone FILE` | warns when a phone speaker will lose sound: only low tones, or channels that cancel |
 | `reels voice-clean FILE` | reduces the noise of a voice recording and keeps the original |
 | `reels results import FILE` | reads the views that a platform exported; `reels results` shows them next to facts about each film |
 | `reels unpack FILE` | restores a pack and checks every path and checksum first |

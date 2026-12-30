@@ -6,12 +6,20 @@ from pathlib import Path
 from reelskit.delivery.profiles import Platform, Ratio
 from reelskit.film.font import Font, readable_font
 from reelskit.film.layout import BOX_PADDING_Y, TextBlock, line_widths
-from reelskit.film.scene import Captions, Scene
+from reelskit.film.scene import AiLabel, Captions, Scene
 from reelskit.film.spec import FilmSpec
 from reelskit.project import captions
+from reelskit.project import mask as masking
 from reelskit.project.margins import Element, covered, violations
 from reelskit.schema import SpecError
-from reelskit.standards import DEFAULT_LINE_HEIGHT, MAX_TEXT_SIZE, MIN_TEXT_SIZE, SOUND_CAPTION_SCALE
+from reelskit.standards import (
+    AI_LABEL_BOX,
+    AI_LABEL_COLOR,
+    DEFAULT_LINE_HEIGHT,
+    MAX_TEXT_SIZE,
+    MIN_TEXT_SIZE,
+    SOUND_CAPTION_SCALE,
+)
 
 BASELINE = 0.95
 BOX_PADDING_X = 0.35
@@ -46,14 +54,50 @@ def _scene(style: Captions, caption: captions.Caption, speaker: captions.Speaker
 
 def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
     """Add the captions as the last scenes, which paints them above everything else."""
-    style = spec.captions
-    if style is None:
+    shown: tuple[CaptionScene, ...] = ()
+    if style := spec.captions:
+        content = captions.load_file(root / style.file)
+        speakers = captions.speakers_of(content.captions, content.speakers)
+        items = list(map(captions.unmarked, content.captions))
+        if spec.mask:
+            items = [masking.apply(caption, spec.mask) for caption in items]
+        shown = tuple(_scene(style, caption, speakers.get(caption.speaker or "")) for caption in items)
+    if spec.ai_label:
+        shown += (_label(spec.ai_label, spec.duration_s),)
+    if not shown:
         return spec
-    content = captions.load_file(root / style.file)
-    speakers = captions.speakers_of(content.captions, content.speakers)
-    items = map(captions.unmarked, content.captions)
-    shown = tuple(_scene(style, caption, speakers.get(caption.speaker or "")) for caption in items)
-    return replace(spec, scenes=spec.scenes + shown, captions=None)
+    return replace(spec, scenes=spec.scenes + shown, captions=None, ai_label=None)
+
+
+def _label(label: AiLabel, duration: float) -> CaptionScene:
+    return CaptionScene(
+        start=label.start,
+        end=duration if label.end is None else label.end,
+        text=label.text.strip(),
+        size=label.size,
+        color=AI_LABEL_COLOR,
+        align="center",
+        y=label.y,
+        font=None,
+        box_color=AI_LABEL_BOX,
+    )
+
+
+def label_problems(spec: FilmSpec, root: Path, platform: Platform | None = None) -> list[str]:
+    label = spec.ai_label
+    if label is None:
+        return []
+    if spec.composition is not None:
+        return ["ai_label: a HyperFrames film shows only its composition, write the label there"]
+    if label.start >= spec.duration_s or (label.end or 0) > spec.duration_s:
+        return [f"ai_label: it must start and end within the {spec.duration_s:g} s of the film"]
+    font = readable_font(root / spec.font)
+    block = TextBlock(text=label.text.strip(), size=label.size, y=label.y)
+    side, above = round(label.size * BOX_PADDING_X), round(label.size * BOX_PADDING_Y)
+    width = max(line_widths(block, font)) + 2 * side
+    place = block.left(width, spec.ratio.width), width, block.top - above, block.height + 2 * above
+    found = violations([Element("ai_label", *place)], ratio=spec.ratio, platform=platform)
+    return found[:1]
 
 
 def caption_layers(

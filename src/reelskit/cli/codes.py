@@ -528,7 +528,8 @@ CATALOGUE = (
     (
         "clip.too_short",
         (
-            r"(, the scene lasts \S+ s\. Shorten the scene, lower from_s, set a longer hold or use a longer clip"
+            r"(, the scene lasts \S+ s( and needs \S+ s of it)?\. Shorten the scene, lower from_s, "
+            r"set a longer hold or use a longer clip"
             r"|, but the video ends at \S+ s|\. Set duration to \S+ or less, or a smaller from or speed)$"
         ),
     ),
@@ -573,6 +574,10 @@ CATALOGUE = (
         rf"^{_FILE}[\w ]+ not found in PATH, so the length, sound and colors of the clips were not checked$",
     ),
     (
+        "clip.invented_frames",
+        rf"^{_FILE}scene \d+: the clip .+ has \S+ fps, so slow motion invents frames\. Without them .+$",
+    ),
+    (
         "clip.setting",
         (
             rf"^({_FIELD})?(from_s cannot be negative|hold cannot be negative|fit must be .+, not .+"
@@ -580,7 +585,7 @@ CATALOGUE = (
             r"|volume must be from 0 \(no sound\) to 1 \(full\)|unknown fill '.*', use one of: .+"
             r"|(fill\w*|y)(, \w+)*: (only for a clip with the fit contain, not \w+|not used with(out a| the) fill.*)"
             r"|the fill \w+ needs fill_.+"
-            r"|stabilize must be true, false or a number from 0 to 1)$"
+            r"|stabilize must be true, false or a number from 0 to 1|speed must be .+|the times of speed must be .+)$"
         ),
     ),
     ("clip.place", rf"^{_FILE}(scene \d+: )?the y of the clip is -?\d+, it must be from 0 to \d+ px$"),
@@ -1117,8 +1122,8 @@ CATALOGUE = (
     ("completion.not_changed", r"^Nothing was changed\.$"),
     ("completion.next_step", r"^Open a new window to complete commands with Tab\.$"),
     ("completion.no_profile", r"^cannot ask PowerShell for its profile, so nothing was changed$"),
-    ("search.unreadable", r"^the captions of .+ are not searched: "),
-    ("search.nothing", r"^No caption holds this text, searched \d+ in "),
+    ("search.unreadable", r"^not all texts of .+ are searched: "),
+    ("search.nothing", r"^No caption, script or post text holds this text, searched \d+ in "),
     ("search.no_projects", r"^No projects to search in "),
     ("assets.valid", r"^assets: \d+ entries match the manifest$"),
     ("assets.added", r"^added .+ with the id "),
@@ -1260,7 +1265,42 @@ CATALOGUE = (
     ("doctor.engines", r"^ready engines: "),
     ("ci.result", r"^CI: "),
     ("ci.check", r"^(tests|compile|skills|projects|assets|privacy): "),
+    ("plugin.none", r"^no plugins are installed$"),
+    ("plugin.trust", r"^A plugin runs code on this computer\. "),
+    ("plugin.renders", r"^the plugin .+ renders this film$"),
+    ("plugin.checks", r"^the plugin .+ checks this project$"),
+    ("plugin.problem", r"^the plugin [\w.-]+ found a problem \(.*\)$"),
+    ("plugin.failed", r"^plugin .+ (failed to load|was not loaded), .*$"),
+    ("plugin.unknown", r"^no installed plugin package has the name .+$"),
+    ("setup.ready", r"^the folder is ready: "),
+    ("setup.next", r"^Next, open a terminal in .+ and run `reels init my-film`$"),
+    ("stock.terms", r"^Terms of Pexels, in short\. "),
+    ("stock.not_accepted", r"^the terms of Pexels were not accepted, so nothing was downloaded$"),
+    ("stock.count", r"^--count must be from \d+ to \d+, not -?\d+$"),
+    ("stock.nothing", r"^no stock files were found$"),
+    ("stock.sheet", r"^saved the contact sheet: (?P<file>.+\.html)$"),
+    ("stock.limit", r"^requests left this month: \d+$"),
+    ("stock.unknown_id", r"^the last search has no file \d+, add --kind photo or --kind video$"),
+    ("stock.listed", r"^nothing was added, because this Pexels file is listed already: \S+$"),
+    ("stock.file_type", r"^Pexels gave a (photo|video) of the unknown file type "),
+    ("stock.failed", r"^(Pexels (answered|named|sent|gave no) |could not reach Pexels: ).*$"),
+    ("project.publish_on", r"^the publishing date of .+ is \d{4}-\d{2}-\d{2}$"),
+    ("project.publish_on_saved", r"^saved the publishing date \d{4}-\d{2}-\d{2}: (?P<file>.+status\.json)$"),
+    ("project.publish_on_removed", r"^removed the publishing date of .+$"),
+    ("calendar.saved", r"^saved a calendar with \d+ publishing dates: (?P<file>.+\.[iI][cC][sS])$"),
+    ("calendar.empty", r"^no project has a publishing date, add one with reels status .+$"),
+    ("calendar.skipped", r"^the calendar leaves out .+, .*$"),
+    ("project.renamed", r"^project renamed to .+$"),
+    ("project.renamed_results", r"^films in its results keep the old name, so check and render it again$"),
     ("output.table", r"^[^\n]+\n-+(  -+)*(\n|$)"),
+    ("sound.phone_speaker", r"^a phone speaker loses sound of .+"),
+    ("ai.label_needed", r"^the film uses AI material "),
+    ("ai.label_missing", r"^reel\.json says that the AI label is in the film"),
+    ("voice.too_long", r"^scene \d+: the voice takes "),
+    ("mask.inexact", r"^mask\.json: no exact time of a hidden word "),
+    ("mask.not_found", r"^mask\.json: not found in the captions"),
+    ("mask.scene_text", r"^mask\.json: a text of a scene holds a hidden word"),
+    ("mask.stems", r"^mask\.json: the files of --stems are not masked$"),
 )
 
 

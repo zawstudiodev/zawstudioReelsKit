@@ -50,10 +50,10 @@ class FilmSpecTests(unittest.TestCase):
     def test_wrong_clip_values_are_named(self) -> None:
         for field, value, message in (
             ("from_s", -1, "from_s cannot be negative"),
-            ("fit", "fill", "fit must be cover or contain, not 'fill'"),
+            ("fit", "fill", "fit must be cover or contain or follow, not 'fill'"),
             ("volume", 1.1, "volume must be from 0"),
             ("volume", -0.1, "volume must be from 0"),
-            ("speed", 2, "unknown fields: speed"),
+            ("zoom", 2, "unknown fields: zoom"),
         ):
             with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, message):
                 film_spec(scenes=[scene(clip={"file": "clip.mp4", field: value})])

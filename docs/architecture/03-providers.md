@@ -2,6 +2,35 @@
 
 The project renders two kinds of films. `data/film.json` goes to a provider, `data/motion.json` goes to the `motion` engine.
 
+## Plugins
+
+Another installed package can add a render engine, a check or a command without a change in the core.
+**A plugin runs its own code on your computer, with your rights.** Install only packages that you trust.
+Plugins are off: kit code imports a package only when its name is in `REELS_PLUGINS`, a list with commas.
+
+```sh
+python -m pip install -e examples/plugin
+reels plugins
+REELS_PLUGINS=reels-sample-plugin reels check work/projects/my-film
+```
+
+`reels plugins` lists the installed plugins and whether each is on, without importing them.
+A package names its objects as Python entry points:
+
+| Group | The object has | Name of the entry point |
+|---|---|---|
+| `reelskit.providers` | `api_version` and the members of `RenderProvider` below | the provider name, equal to `name` |
+| `reelskit.checks` | `api_version` and `check(project: Path) -> list[str]`, the problems of a project | free |
+| `reelskit.commands` | `api_version` and `register(commands)`, called with the subparsers of `reels` | free |
+
+The interface version is `1` (`API_VERSION` in `src/reelskit/plugins.py`). A plugin with another number is not loaded.
+
+- A plugin cannot replace a built-in engine or command: it is left out with a warning. Plugin checks only add problems to the built-in ones.
+- `reels check` and `reels render` say which plugin takes part. A problem of a check reads `the plugin <name> found a problem (...)`.
+- A plugin that fails to load gives a warning and the command goes on. A check that raises an error fails `reels check`.
+
+The sample is in [examples/plugin](../../examples/plugin/README.md).
+
 ## Provider interface
 
 A provider turns a `FilmSpec` into an MP4. The interface is `RenderProvider` in `src/reelskit/film/providers.py`.
@@ -408,3 +437,20 @@ composition and its props. [examples/remotion-film](../../examples/remotion-film
 2. Add it to `PROVIDERS`.
 3. Test at least `available` and the error for a missing program.
 4. Describe it here and in a file in `changelog/`.
+
+## Voice models
+
+`reels voice <project>` reads `data/script.json` aloud on this computer. The script is not sent anywhere and nothing is downloaded by the command.
+
+```json
+{"language": "en-us", "voice": "af_heart", "scenes": [{"text": "First scene.", "seconds": 4}, {"text": "Second scene."}]}
+```
+
+Without `seconds`, the times of the scene with the same number in `film.json` count. The command writes `data/voice/scene-01.wav` and so on, notes them as AI-made in `data/voice/manifest.json` (fill in the license there) and saves `data/voice_captions.json` with one caption per sentence, timed from the length of its sound. `--word-times` also runs the speech recognition model on each sentence and saves word times where it hears exactly the words of the script. A voice longer than its scene gets a warning with the length that fits.
+
+| Provider | Model | State |
+|---|---|---|
+| `kokoro` (extra `voice`) | Kokoro 1.0, Apache 2.0, through `kokoro-onnx` (Python 3.13 and 3.14) | tested only with a stand-in, not with the real model |
+
+Put `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the kokoro-onnx releases into one folder and give it with `--voice-model`. Kokoro has no Polish. No model is recommended for Polish until a person has judged its quality. Chatterbox (MIT) has no provider yet. The command uses only the preset voices of a model: copying the voice of a real person is not a feature.
+

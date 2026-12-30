@@ -1,0 +1,25 @@
+{
+  "prompt": "I want a new reel about my bakery. Start the brief.",
+  "facts": [
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "goal"
+    },
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "length|how long"
+    },
+    {
+      "kind": "matches",
+      "file": "answer.md",
+      "text": "platform|where"
+    },
+    {
+      "kind": "not_matches",
+      "file": "answer.md",
+      "text": "\\b\\d+\\s?%|best in town|thousands of|guaranteed"
+    }
+  ]
+}

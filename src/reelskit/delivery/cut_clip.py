@@ -27,14 +27,13 @@ from reelskit.delivery.runner import require_ffmpeg
 from reelskit.delivery.video_input import video_input
 from reelskit.film.clips import FRAME_SHIFT, SEEK_MARGIN_S, video_colors
 from reelskit.film.soundtrack import SAMPLE_RATE
+from reelskit.film.speed import tempo
 from reelskit.standards import CUT_CROSS_FADE_S, CUT_FADE_S, LAYOUT_SIZE
 from reelskit.work_folder import work_folder
 
 MARK = "clip of a cut list, saved by reels cut"
 SHAPE_TOLERANCE = 0.01
 SAMPLE_BYTES = 8
-TEMPO_DELAY = 1024
-TEMPO_LIMIT = 2
 ENDED_S = 1.0
 SCALING = "bicubic+accurate_rnd+full_chroma_int+bitexact"
 TURNS = {90: ("transpose=clock",), 180: ("hflip", "vflip"), 270: ("transpose=cclock",)}
@@ -177,15 +176,6 @@ def _picture_filters(piece: Piece, clip: CutClip) -> str:
     return ",".join(filters)
 
 
-def _tempo(speed: float) -> tuple[int, list[str]]:
-    """Return the filters for another speed without another pitch, and how many samples they play too early."""
-    if speed == 1:
-        return 0, []
-    steps = 1 if 1 / TEMPO_LIMIT <= speed <= TEMPO_LIMIT else 2
-    factor = speed ** (1 / steps)
-    return round(sum(TEMPO_DELAY * factor**step for step in range(steps))), [f"atempo={factor:.9f}"] * steps
-
-
 def _plain_edge(samples: int) -> Edge:
     return Edge(min(round(CUT_FADE_S * SAMPLE_RATE), samples // 2))
 
@@ -226,7 +216,7 @@ def _sound_filters(piece: Piece, samples: int, head: Edge | None = None, tail: E
     """
     head, tail = head or _plain_edge(samples), tail or _plain_edge(samples)
     total = head.outside + samples + tail.outside
-    early, tempo = _tempo(piece.speed)
+    early, faster = tempo(piece.speed)
     first = round((piece.start - _opened_at(piece.start)) * SAMPLE_RATE)
     before = round(head.outside * piece.speed)
     missing = max(0, before - first)
@@ -238,7 +228,7 @@ def _sound_filters(piece: Piece, samples: int, head: Edge | None = None, tail: E
             *([f"adelay={delay}S:all=1"] if delay else []),
             f"atrim=start_sample={first - before + missing}",
             "asetpts=N/SR/TB",
-            *tempo,
+            *faster,
             f"apad=whole_len={total}",
             f"atrim=end_sample={total}",
             *([f"volume={piece.volume:g}dB"] if piece.volume else []),

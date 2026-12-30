@@ -10,7 +10,7 @@ from reelskit.cli.arguments import Commands
 
 
 def _list(_: argparse.Namespace) -> int:
-    root = require_repository("reels skills list", Path.cwd())
+    root = require_repository("reels skills list", Path.cwd(), setup_is_enough=True)
     skills, problems = discover(root)
     folders = {skill.name: copy_state(skill, root) for skill in skills}
     rows = [(skill.name, ", ".join(folders[skill.name]), skill.description[:70]) for skill in skills]
@@ -22,7 +22,7 @@ def _list(_: argparse.Namespace) -> int:
 
 
 def _sync(args: argparse.Namespace) -> int:
-    root = require_repository("reels skills sync", Path.cwd())
+    root = require_repository("reels skills sync", Path.cwd(), setup_is_enough=True)
     agents = detect(Path.home()) if args.detect else [args.agent or "claude-code"]
     if not agents:
         console.warning("found no agent on this computer, name one with --agent")

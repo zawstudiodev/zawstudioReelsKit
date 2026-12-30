@@ -1,0 +1,12 @@
+{
+  "slug": "reaction-film",
+  "format": "9:16",
+  "content": "brand",
+  "platform": "all",
+  "resolution": "auto",
+  "fps": "auto",
+  "quality": "standard",
+  "duration_s": 6,
+  "elements": [{ "name": "reaction", "x": 130, "width": 820, "y": 300, "height": 940 }],
+  "lines": []
+}

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from reelskit.delivery.profiles import RATIOS, Platform, Ratio
 from reelskit.film import animation, images, remotion, transitions
-from reelskit.film.captions import caption_blocks, caption_problems, covered_captions
+from reelskit.film.captions import caption_blocks, caption_problems, covered_captions, label_problems
 from reelskit.film.clips import clip_problems
 from reelskit.film.effects import is_hex_color
 from reelskit.film.font import Font, FontError, describe, load_font, readable_font
@@ -258,6 +258,7 @@ def validate_film(spec: FilmSpec, root: Path, platform: Platform | None = None) 
     problems += violations(elements, ratio=spec.ratio, platform=platform)
     problems += transitions.problems(spec.scenes)
     problems += _progress_problems(spec, root, platform)
+    problems += label_problems(spec, root, platform)
     return problems + caption_problems(spec, root, platform)
 
 

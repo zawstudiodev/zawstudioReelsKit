@@ -5,7 +5,7 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
-from reelskit.cli import console, pauses
+from reelskit.cli import console, fillers, pauses
 from reelskit.cli.arguments import Commands
 from reelskit.delivery.cut_clip import MARK, CutClip, has_one_shape, plan, save
 from reelskit.delivery.cut_freshness import list_mark
@@ -106,6 +106,9 @@ def _cut(args: argparse.Namespace) -> int:
     project: Path = args.project_dir
     if not (project / "data").is_dir():
         raise FileNotFoundError(f"no such project: {project}")
+    fillers.require_fitting_options(args)
+    if args.find_fillers:
+        return fillers.find(project, args)
     pauses.require_fitting_options(args)
     if args.remove_silence:
         return _remove_silence(project, args)
@@ -159,4 +162,5 @@ def register(commands: Commands) -> None:
     seconds = pauses.number(0, MAX_CUT_CROSS_FADE_S, "seconds")
     cut.add_argument("--cross-fade", type=seconds, metavar="SECONDS", help=f"{fade}; {off}")
     pauses.add_options(cut)
+    fillers.add_options(cut)
     cut.set_defaults(handler=_cut)

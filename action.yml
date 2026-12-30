@@ -1,0 +1,80 @@
+name: Check a film project with ZAWStudio Reels Kit
+description: Check the margins of a film project, and save its review sheet and a draft film. It publishes nothing.
+
+inputs:
+  project:
+    description: Folder of the project, relative to the repository
+    required: true
+  command:
+    description: check, sheet (check and review sheet), draft (check and draft film) or all
+    default: all
+  quality:
+    description: Quality of the film, draft or standard
+    default: draft
+  version:
+    description: Released kit version such as 1.2.3. Empty means the kit at the ref of this action
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Require Linux
+      if: runner.os != 'Linux'
+      shell: bash
+      run: |
+        echo "::error title=reels::this action runs only on Linux runners"
+        exit 1
+
+    - id: python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.14"
+        update-environment: false
+
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/pip
+          ~/.cache/ms-playwright
+        key: reels-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ hashFiles(format('{0}/pyproject.toml', github.action_path)) }}
+
+    - name: Install ffmpeg, fonts, the kit and Chromium
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        VERSION: ${{ inputs.version }}
+        KIT: ${{ github.action_path }}
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg fonts-dejavu fonts-noto-color-emoji
+        "${PYTHON}" -m venv "${RUNNER_TEMP}/reels-venv"
+        if [ -z "${VERSION}" ]; then
+          source="${KIT}[motion]"
+        elif [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          source="zawstudioReelsKit[motion] @ git+https://github.com/zawstudiodev/zawstudioReelsKit@v${VERSION}"
+        else
+          echo "::error title=reels::version must look like 1.2.3"
+          exit 1
+        fi
+        "${RUNNER_TEMP}/reels-venv/bin/python" -m pip install --quiet --disable-pip-version-check "${source}"
+        "${RUNNER_TEMP}/reels-venv/bin/playwright" install --with-deps chromium
+
+    - name: Check and render the project
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        COMMAND: ${{ inputs.command }}
+        QUALITY: ${{ inputs.quality }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        KIT: ${{ github.action_path }}
+      run: |
+        PATH="${RUNNER_TEMP}/reels-venv/bin:${PATH}" "${RUNNER_TEMP}/reels-venv/bin/python" -I "${KIT}/scripts/action_run.py" \
+          "${PROJECT}" --command "${COMMAND}" --quality "${QUALITY}" --base "${BASE}" --out "${RUNNER_TEMP}/reels-run"
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
+      with:
+        name: reels-${{ github.job }}-${{ strategy.job-index }}
+        path: ${{ runner.temp }}/reels-run
+        if-no-files-found: ignore
+        retention-days: 7

@@ -20,7 +20,7 @@ from support import ROOT
 PROJECTS = {"work/projects/summer-sale", "work/projects/two words", "work/projects/a[1]"}
 ODD_WORDS = ["it's", "$HOME", "back\\slash", "[x]"]
 CASES: dict[tuple[str, ...], set[str]] = {
-    ("ren",): {"render"},
+    ("ren",): {"rename", "render"},
     ("render", "--q"): {"--quality", "--quiet"},
     ("render", "work/projects/summer-sale", "--quality", ""): {"draft", "standard", "master", "auto"},
     ("render", ""): PROJECTS,

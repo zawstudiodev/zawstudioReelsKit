@@ -41,6 +41,7 @@ class ExportCase(unittest.TestCase):
         self.resize = self.replace("reelskit.cli.export", "resize", self.make_small)
         self.cover = self.replace("reelskit.cli.cover", "draw", self.draw_cover)
         self.loudness = self.replace("reelskit.cli.loudness", "measure", lambda _: self.sound)
+        self.replace("reelskit.sound.phone", "measure", lambda _: [])
         self.replace("reelskit.cli.render", "has_sound", lambda _: True)
         self.replace("reelskit.cli.render", "unexpected_parts", lambda *_: [])
         self.replace("reelskit.cli.export", "require_ffmpeg", lambda: None)

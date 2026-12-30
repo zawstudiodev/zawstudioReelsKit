@@ -31,11 +31,14 @@ class RenderProvider(Protocol):
         quality: Quality,
         span: Span | None = None,
         on_sound: SoundReport | None = None,
-    ) -> Path: ...
+    ) -> Path:
+        """Render the film to a file."""
 
-    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path: ...
+    def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
+        """Save one frame."""
 
-    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]: ...
+    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path, light: bool = False) -> list[Path]:
+        """Save several frames."""
 
 
 class FfmpegProvider:
@@ -60,8 +63,8 @@ class FfmpegProvider:
     def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
         return ffmpeg.still(spec, root, frame, out, size)
 
-    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
-        return ffmpeg.stills(spec, root, frames, folder)
+    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path, light: bool = False) -> list[Path]:
+        return ffmpeg.stills(spec, root, frames, folder, light=light)
 
 
 class HyperframesProvider:
@@ -88,7 +91,7 @@ class HyperframesProvider:
     def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
         return hyperframes.still(spec, root, frame, out, size)
 
-    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
+    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path, light: bool = False) -> list[Path]:
         return hyperframes.stills(spec, root, frames, folder)
 
 
@@ -116,7 +119,7 @@ class RemotionProvider:
     def still(self, spec: FilmSpec, root: Path, frame: Span, out: Path, size: Size) -> Path:
         return remotion.still(spec, root, frame, out, size)
 
-    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path) -> list[Path]:
+    def stills(self, spec: FilmSpec, root: Path, frames: list[int], folder: Path, light: bool = False) -> list[Path]:
         return remotion.stills(spec, root, frames, folder)
 
 

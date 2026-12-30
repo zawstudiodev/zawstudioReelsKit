@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import zlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from math import inf, isinf, log10
@@ -102,11 +103,28 @@ def cut(audio: Audio, length: float, duration: float) -> list[str]:
     return [*filters, "aformat=channel_layouts=stereo"]
 
 
+def _fitted(audio: Audio, file: Path, duration: float) -> list[str]:
+    """Return the filters that make a track last as long as ``duration`` and fade its edges."""
+    try:
+        from reelskit.sound import fit
+    except ImportError:
+        raise RuntimeError('"fit" needs numpy, install it with `pip install "reelskit[motion]"`') from None
+    plan = fit.plan(file, audio.start_s, duration, audio.fit)
+    name = f"fit{zlib.crc32(f'{file}{audio.fit}{duration}'.encode()):x}"
+    filters = [f"atrim=start={audio.start_s:g}", "asetpts=PTS-STARTPTS", plan.graph(name)]
+    if audio.fade_in_s:
+        filters.append(f"afade=t=in:d={audio.fade_in_s:g}")
+    if audio.fade_out_s:
+        filters.append(f"afade=t=out:st={max(duration - audio.fade_out_s, 0):g}:d={audio.fade_out_s:g}")
+    return [*filters, "aformat=channel_layouts=stereo"]
+
+
 def chosen_part(audio: Audio, root: Path, duration: float) -> tuple[Path, list[str]]:
     """Return the file of a track with the filters of ``cut``."""
     progress.start("sound")
     file = (root / audio.file).resolve()
-    return file, [*in_place(file), *cut(audio, _length(file), duration)]
+    chosen = _fitted(audio, file, duration) if audio.fit else cut(audio, _length(file), duration)
+    return file, [*in_place(file), *chosen]
 
 
 def prepare(audio: Audio, root: Path, duration: float, lufs: float) -> Track:

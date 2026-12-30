@@ -6,7 +6,7 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 
-from reelskit import doctor
+from reelskit import doctor, plugins
 from reelskit.cli import console, history, json_data, json_output, params, platforms, quiet, ratio, safe_area
 from reelskit.cli.arguments import Commands
 from reelskit.cli.beats import show_distances
@@ -18,10 +18,10 @@ from reelskit.delivery.platform_limits import film_conflicts
 from reelskit.delivery.profiles import AUTO, CONTENT, PLATFORMS, RATIOS, VERTICAL
 from reelskit.delivery.settings import engine_file, read_json, target_platform
 from reelskit.motion.spec import load_spec
-from reelskit.project import expiry, language, overview, templates, workspace
+from reelskit.project import expiry, language, overview, series, templates, workspace
 from reelskit.project.brief import QUESTIONS, answer, load_answers
 from reelskit.project.config import check_project, film_length, warnings
-from reelskit.project.duplicate import copy_project
+from reelskit.project.duplicate import copy_project, rename_project
 from reelskit.project.from_photos import from_photos
 from reelskit.project.from_script import NO_FONT, from_script
 from reelskit.project.loudness_target import planned_target
@@ -145,16 +145,23 @@ def _brief_answers(args: argparse.Namespace) -> dict[str, str]:
 def _init(args: argparse.Namespace) -> int:
     given = [f"--{key}" for key in _ANSWER_OPTIONS if getattr(args, key) is not None]
     given += ["--ask"] * args.ask + ["--answers"] * (args.answers is not None)
+    if args.series and (args.from_script or args.from_photos):
+        raise ValueError("--series starts from the sample film or a template, not from a script or pictures")
     if given and (args.from_script or args.from_photos):
         raise ValueError(f"{', '.join(given)} writes the brief of a new sample film, not of a script or pictures")
     if args.from_script:
         return _from_script(args)
     if args.from_photos:
         return _from_photos(args)
-    if not args.slug:
-        raise ValueError("name the new project, for example `reels init my-first-film`")
     root: Path | None = args.projects_root
     home = root or workspace.PROJECTS
+    joined = series.load(series.home_of(home), args.series) if args.series else None
+    if joined:
+        episode = series.next_episode(joined)
+        joined.shared_files()
+        args.slug = args.slug or series.episode_name(joined, episode["number"])
+    if not args.slug:
+        raise ValueError("name the new project, for example `reels init my-first-film`")
     new_folder(home, args.slug)
     if args.template:
         templates.require(args.template)
@@ -164,6 +171,9 @@ def _init(args: argparse.Namespace) -> int:
         target = templates.create(home, args.slug, args.template, args.content, platform_name, answers)
     else:
         target = scaffold(home, args.slug, args.content, platform_name, answers)
+    if joined:
+        files = series.join(joined, episode, target)
+        console.show(f"Episode {episode['number']} of {joined.name}, with {len(files)} shared files")
     if root is None:
         workspace.prepare(Path.cwd())
     console.success(f"project created: {target}")
@@ -218,11 +228,26 @@ def _copy(args: argparse.Namespace) -> int:
     return 0
 
 
+def _rename(args: argparse.Namespace) -> int:
+    """Take the source as a folder, or as the name of a project in the projects folder."""
+    source = args.project_dir
+    if not source.is_dir() and len(source.parts) == 1:
+        source = (args.projects_root or workspace.PROJECTS) / source
+    target = rename_project(source, args.slug)
+    console.success(f"project renamed to {path_from_run_folder(target)}")
+    console.show("films in its results keep the old name, so check and render it again")
+    return 0
+
+
 def examine(args: argparse.Namespace) -> ratio.Found:
     """Check a project, print everything except its problems and return them for every shape."""
     project: Path = args.project_dir
     ratios, given = ratio.to_check(args), params.given(args)
     found = ratio.find_in(ratios, partial(check_project, project, given=given))
+    ran, extra = plugins.check_project(project)
+    for label in ran:
+        console.show(f"the plugin {label} checks this project")
+    found[next(iter(found))] += extra
     problems = ratio.messages(found)
     motion = project / "data" / "motion.json"
     if not problems and motion.is_file():
@@ -297,6 +322,7 @@ def register(commands: Commands) -> None:
     template_help = "start from a template of `reels templates`, or from a folder of your own"
     source.add_argument("--template", metavar="TEMPLATE", help=template_help)
     init.add_argument("--projects-root", type=Path, help="folder with projects (default: work/projects)")
+    init.add_argument("--series", metavar="NAME", help="next episode of a series of `reels series`")
     init.add_argument("--content", choices=(AUTO, *CONTENT), default=AUTO, help="kind of film, see `reels profiles`")
     init.add_argument("--platform", choices=tuple(PLATFORMS), help=platforms.CHOICE_HELP)
     init.add_argument("--ask", action="store_true", help="ask six short questions and write the answers to brief.md")
@@ -311,6 +337,12 @@ def register(commands: Commands) -> None:
     copy.add_argument("slug", help="folder name of the new project")
     copy.add_argument("--projects-root", type=Path, help="folder for the new project (default: work/projects)")
     copy.set_defaults(handler=_copy)
+
+    rename = commands.add_parser("rename", help="give a project another folder name and keep its paths correct")
+    rename.add_argument("project_dir", type=Path, help="project to rename, as a folder or a name")
+    rename.add_argument("slug", help="new folder name")
+    rename.add_argument("--projects-root", type=Path, help="folder that holds the name (default: work/projects)")
+    rename.set_defaults(handler=_rename)
 
     check = commands.add_parser("check", help="check the configuration and margins of a project")
     what = check.add_mutually_exclusive_group(required=True)

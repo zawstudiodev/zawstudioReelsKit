@@ -12,10 +12,25 @@ from reelskit.film.background import Background
 from reelskit.film.clip_fill import Fill
 from reelskit.film.effects import Shadow, is_hex_color
 from reelskit.film.layout import Position, TextBlock, grown, placed, require_known
+from reelskit.film.look import LUT_SUFFIX, Grade
+from reelskit.film.speed import speed_of
 from reelskit.film.stabilize import strength
-from reelskit.standards import ANIMATIONS, DEFAULT_TRANSITION_S, MAX_ANIMATION_S, MAX_TRANSITION_S
+from reelskit.film.window import points_of
+from reelskit.standards import (
+    AI_LABEL_SIZE,
+    AI_LABEL_Y,
+    ANIMATIONS,
+    DEFAULT_TRANSITION_S,
+    MAX_ANIMATION_S,
+    MAX_BOOMERANG_S,
+    MAX_TEXT_SIZE,
+    MAX_TRANSITION_S,
+    MIN_BOOMERANG_S,
+    MIN_CROP_PX,
+    MIN_TEXT_SIZE,
+)
 
-CLIP_FITS = ("cover", "contain")
+CLIP_FITS = ("cover", "contain", "follow")
 TRANSITIONS = ("fade", "slide", "wipe", "zoom", "push")
 
 
@@ -76,7 +91,9 @@ class Image:
 class Clip(Fill):
     """Own video behind the texts. ``volume`` is applied after the loudness target, and 0 leaves its sound out.
 
-    ``stabilize`` is true, false or a strength. The last ``hold`` seconds of the scene keep one picture, without sound.
+    ``stabilize`` is true, false or a strength, and ``speed`` a number or the points of a ramp. The last ``hold``
+    seconds of the scene keep one picture, without sound. ``boomerang`` seconds of the video play forward, backward
+    and again until the scene ends. ``crop`` is the x, y, width and height of the only part of the picture that is used.
     """
 
     file: str
@@ -85,6 +102,13 @@ class Clip(Fill):
     volume: float = 0
     stabilize: object = False
     hold: float = 0
+    speed: object = 1
+    lut: str | None = None
+    grade: Grade | None = None
+    focus: object = None
+    reframe: str | None = None
+    boomerang: float | None = None
+    crop: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.from_s < 0:
@@ -93,6 +117,8 @@ class Clip(Fill):
             raise ValueError("hold cannot be negative")
         if self.fit not in CLIP_FITS:
             raise ValueError(f"fit must be {' or '.join(CLIP_FITS)}, not {self.fit!r}")
+        if (self.fit == "follow") != (self.reframe is not None):
+            raise ValueError("the fit follow and reframe, the file with the path, go together")
         if not 0 <= self.volume <= 1:
             raise ValueError("volume must be from 0 (no sound) to 1 (full)")
         for name, value in (("fill_color", self.fill_color), ("fill_end_color", self.fill_end_color)):
@@ -100,6 +126,32 @@ class Clip(Fill):
                 raise ValueError(f"invalid {name}: {value}")
         self.check_fill(self.fit)
         strength(self.stabilize)
+        speed_of(self.speed)
+        if self.focus is not None:
+            if self.fit != "cover":
+                raise ValueError(f"focus: only for a clip with the fit cover, not {self.fit}")
+            if not isinstance(self.focus, str):
+                points_of(self.focus)
+        if self.crop is not None:
+            self._check_crop(self.crop)
+        if self.boomerang is not None:
+            self._check_boomerang(self.boomerang)
+        if self.lut is not None and not self.lut.lower().endswith(LUT_SUFFIX):
+            raise ValueError(f"lut must be a {LUT_SUFFIX} file, not {self.lut!r}")
+
+    def _check_crop(self, crop: tuple[int, ...]) -> None:
+        if len(crop) != 4 or min(crop[:2]) < 0 or min(crop[2:]) < MIN_CROP_PX:
+            raise ValueError(f"crop must be [x, y, width, height] with a width and height of {MIN_CROP_PX} px or more")
+        if self.focus is not None or self.reframe is not None:
+            raise ValueError("crop does not go together with focus or reframe")
+
+    def _check_boomerang(self, seconds: float) -> None:
+        if not MIN_BOOMERANG_S <= seconds <= MAX_BOOMERANG_S:
+            raise ValueError(f"boomerang must be from {MIN_BOOMERANG_S:g} to {MAX_BOOMERANG_S:g} seconds of the video")
+        if self.volume:
+            raise ValueError("boomerang: a clip that plays backward has no sound, set its volume to 0")
+        if isinstance(self.speed, list) or self.focus is not None:
+            raise ValueError("boomerang: does not go together with a speed ramp or focus")
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +287,40 @@ class CaptionPosition:
 
     size: int | None = None
     y: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AiLabel:
+    """Visible "made with AI" label. ``end`` None keeps it until the last frame."""
+
+    text: str
+    y: int = AI_LABEL_Y
+    size: int = AI_LABEL_SIZE
+    start: float = 0
+    end: float | None = None
+
+    def __post_init__(self) -> None:
+        if not self.text.strip():
+            raise ValueError("text cannot be empty")
+        if not MIN_TEXT_SIZE <= self.size <= MAX_TEXT_SIZE:
+            raise ValueError(f"size must be from {MIN_TEXT_SIZE} to {MAX_TEXT_SIZE} px")
+        if self.start < 0 or (self.end is not None and self.end <= self.start):
+            raise ValueError("start must be 0 or more and end must be after start")
+
+
+@dataclass(frozen=True, slots=True)
+class Waveform:
+    """A moving line of the ``voice`` or ``audio`` of a text film. Without ``y`` it lies in the middle."""
+
+    color: str = "#FFFFFF"
+    y: int | None = None
+    height: int = 360
+
+    def __post_init__(self) -> None:
+        if not is_hex_color(self.color):
+            raise ValueError(f"invalid color: {self.color}")
+        if self.height < 2 or (self.y is not None and self.y < 0):
+            raise ValueError("height must be 2 or more and y 0 or more")
 
 
 @dataclass(frozen=True, slots=True)
