@@ -27,7 +27,12 @@ The kit is not on PyPI yet. `packaging/pypi/publish-pypi.yml` is ready but inact
 
    The sample film of `reels init` needs the `motion` extra, Chromium and ffmpeg: `reels doctor` names what is missing.
 
-CI installs the wheel in an empty folder on Linux, Windows and macOS (job `Installed package`).
+CI installs the wheel in an empty folder on Linux, Windows and macOS (job `Installed package`). There
+`scripts/outside_clone.py` runs every command: each one has to work or to say what it needs. On Linux the job also
+renders a first film with the installed wheel.
+
+The sample film needs a browser, so after the install of the package with the `motion` extra one more step installs
+Chromium. `reels doctor` prints its command.
 
 ## Homebrew and Scoop
 

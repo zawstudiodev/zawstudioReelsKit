@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import posixpath
+import shutil
 import sys
 import warnings
 from collections.abc import Callable, Mapping, Sequence
@@ -91,13 +92,22 @@ def _refusal(response: Any) -> str:
     return f"cannot load {path} (status {response.status}): {response.status_text}"
 
 
+def chromium_fix(system: str) -> str:
+    """Return the command that installs Chromium. A tool such as pipx does not put ``playwright`` on the PATH."""
+    fix = CHROMIUM_FIX.get(system, CHROMIUM_FIX["linux"])
+    if shutil.which("playwright"):
+        return fix
+    python = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+    return f"{python} -m {fix}"
+
+
 def _launch(playwright: Any, guard: NetworkGuard) -> Any:
     """Start the browser or name the command that repairs it on this system."""
     arguments = _BROWSER_ARGS + (_WINDOWS_GPU_ARGS if sys.platform == "win32" else []) + guard.browser_arguments
     try:
         return playwright.chromium.launch(args=arguments)
     except Exception as error:
-        fix = CHROMIUM_FIX.get(sys.platform, CHROMIUM_FIX["linux"])
+        fix = chromium_fix(sys.platform)
         if NOT_INSTALLED in str(error):
             raise MotionError(f"Chromium is not installed. Run: {fix}") from error
         raise MotionError(f"Chromium is installed but does not start. Run: {fix}\n{str(error)[-1500:]}") from error
