@@ -2483,7 +2483,17 @@ class MotionFilmTests(LiveTestCase):
         films = {}
         for name, options in (("blurred", ("--workers", "1")), ("split", ("--workers", "3"))):
             films[name] = self.root / f"{name}.mp4"
-            self.reels("render", self.project, "--size", "720p", "--skip-loudness", *options, "--out", films[name])
+            self.reels(
+                "render",
+                self.project,
+                "--size",
+                "720p",
+                "--skip-loudness",
+                "--no-cache",
+                *options,
+                "--out",
+                films[name],
+            )
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 5, "fps": 60, "samples": 1})
         films["sharp"] = self.root / "sharp.mp4"
         self.reels("render", self.project, "--size", "720p", "--skip-loudness", "--out", films["sharp"])
