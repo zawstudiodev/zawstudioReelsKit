@@ -47,7 +47,7 @@ class TimelineBrowserTests(LiveTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
-    def open(self) -> Page:
+    def open(self, *, film_ready: bool = True) -> Page:
         self.enterContext(contextlib.chdir(self.root))
         server = PreviewServer(Path("work/projects/dragged"))
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -58,14 +58,17 @@ class TimelineBrowserTests(LiveTestCase):
         browser = playwright.chromium.launch()
         self.addCleanup(browser.close)
         page = browser.new_page()
+        page.add_init_script("addEventListener('message', (e) => { if (e.data.ready) window.filmReady = true; })")
         page.goto(server.address)
         page.wait_for_selector('.edge[title="captions 1: end"]')
+        if film_ready:
+            page.wait_for_function("() => window.filmReady")
         return page
 
     def test_drag_survives_a_film_that_gets_ready_while_the_button_is_down(self) -> None:
         self.write("work/projects/dragged/film/film.js", SLOW_FILM)
         self.git("commit", "-qam", "slow film")
-        page = self.open()
+        page = self.open(film_ready=False)
 
         self.drag(page, "captions 2: end", -0.5, held_ms=2500)
 
