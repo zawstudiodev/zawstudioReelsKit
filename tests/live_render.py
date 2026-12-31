@@ -2445,6 +2445,69 @@ class ReviewPageTests(LiveTestCase):
         self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1), "rgb24"), 4)
 
 
+TITLE_OVERLAY = """
+import { createFilm, el } from 'motion';
+
+const stage = document.getElementById('stage');
+const bar = el(stage, 'div.bar');
+el(stage, 'div.shadow');
+createFilm({ duration: 3, scenes: [], always: (t) => { bar.style.transform = `translateX(${(t % 1) * 900}px)`; } });
+"""
+TITLE_STYLE = """
+body { margin: 0; }
+.bar { position: absolute; left: 0; top: 600px; width: 180px; height: 240px; background: #fff; }
+.shadow { position: absolute; left: 340px; top: 1200px; width: 400px; height: 200px; background: #fff;
+  box-shadow: 0 0 80px #000; }
+"""
+
+
+class TransparentOverlayTests(LiveTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "motion")
+        self.project = self.root / "work/projects/motion"
+        self.write("work/projects/motion/film/style.css", TITLE_STYLE)
+        self.write("work/projects/motion/film/film.js", TITLE_OVERLAY)
+        spec = {"page": "work/projects/motion/film/index.html", "duration": 3, "samples": 8}
+        self.write("work/projects/motion/data/motion.json", spec)
+
+    def frame(self, file: Path, number: int) -> bytes:
+        decoder = ("-c:v", "libvpx-vp9") if file.suffix == ".webm" else ()
+        command = ["ffmpeg", "-v", "error", *decoder, "-i", str(file), "-vf", f"select=eq(n\\,{number}),format=rgba"]
+        command += ["-frames:v", "1", "-f", "rawvideo", "-"]
+        return subprocess.run(command, capture_output=True, check=True).stdout
+
+    def test_blurred_edges_and_soft_shadows_stay_clean_in_every_format(self) -> None:
+        width = 720
+        for name in ("title.mov", "title.webm", "frames"):
+            with self.subTest(name=name):
+                out = self.root / name
+                output = self.reels(
+                    "render", self.project, "--transparent", "--size", "720p", "--to", "0.6", "--out", out
+                )
+                self.assertIn("straight (not premultiplied) alpha", output)
+                picture = self.frame(out / "frame_000015.png" if not out.suffix else out, 0 if not out.suffix else 15)
+                self.assertEqual(len(picture), 720 * 1280 * 4)
+                pixels = [picture[start : start + 4] for start in range(0, len(picture), 4)]
+                self.assertEqual(pixels[0][3], 0, "the background is not clear")
+                edge = [pixel for pixel in pixels[480 * width : 480 * width + width] if 25 < pixel[3] < 230]
+                self.assertGreater(len(edge), 10, "no motion blur")
+                darkest = min(min(pixel[:3]) for pixel in edge)
+                self.assertGreater(darkest, 225, "dark edges around the moving shape")
+                below = [pixels[row * width + 360] for row in range(950, 1010)]
+                alphas = [pixel[3] for pixel in below]
+                self.assertGreater(len(set(alphas)), 8, "the shadow has no soft edge")
+                self.assertTrue(all(max(pixel[:3]) < 30 for pixel in below if pixel[3] > 40))
+
+    def test_a_solid_background_is_refused_and_its_element_named(self) -> None:
+        self.write(
+            "work/projects/motion/film/style.css",
+            TITLE_STYLE + "#stage { position: fixed; inset: 0; background: #123456; }",
+        )
+        output = self.reels("render", self.project, "--transparent", code=2)
+        self.assertIn("<main> (main#stage)", output)
+
+
 class MotionFilmTests(LiveTestCase):
     def setUp(self) -> None:
         super().setUp()
