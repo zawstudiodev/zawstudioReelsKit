@@ -120,6 +120,7 @@ def _read_aloud(
         result.append(item)
     if made:
         voice_over.mark(folder, made, voice.model)
+    voice_over.forget(folder, "description-", {Path(item.file).name for item in result if item.file})
     return tuple(result)
 
 

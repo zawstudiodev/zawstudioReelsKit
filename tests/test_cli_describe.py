@@ -112,6 +112,14 @@ class DescribeTests(unittest.TestCase):
         self.assertEqual([file.name for file in folder.glob("*.wav")], ["description-02.wav"])
         self.assertIn("ai-generated", (folder / "manifest.json").read_text("utf-8"))
 
+        items = [{"at": 3, "text": "Still black."}]
+        (self.project / "data" / "description.json").write_text(json.dumps({"descriptions": items}), "utf-8")
+        with patch.dict(tts.PROVIDERS, {"kokoro": Voice}):
+            code, output = self.describe("--no-speech", "--voice-model", "models")
+        self.assertEqual(code, 0, output)
+        self.assertEqual([file.name for file in folder.glob("*.wav")], ["description-01.wav"])
+        self.assertNotIn("description-02", (folder / "manifest.json").read_text("utf-8"))
+
     def test_unknown_speech_is_not_guessed(self) -> None:
         code, output = self.describe("--propose")
         self.assertNotEqual(code, 0)
