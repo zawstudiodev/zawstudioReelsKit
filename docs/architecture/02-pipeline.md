@@ -604,13 +604,13 @@ reels render work/projects/launch --codec hevc --depth 10
 
 ### HDR after upload
 
-This matters only for an HDR file that another tool made, because the films of the kit are standard color (SDR). Only what the platforms say themselves is listed (checked 2026-12-31).
+This matters only for an HDR file that another tool made, because the films of the kit are standard color (SDR). Only what the platforms say themselves is listed, with the day when each row was checked.
 
-| Platform | HDR after upload | Source |
-|---|---|---|
-| YouTube | kept: PQ or HLG with Rec. 2020 and 10 or 12 bits, other screens get SDR | [Upload HDR videos](https://support.google.com/youtube/answer/7126552) |
-| Instagram and Facebook Reels | kept: a video in HDR from the camera roll of a phone plays in HDR, other devices get SDR. Dolby Vision data of iPhone videos is kept in the Instagram app for iOS | [HDR video for Reels](https://engineering.fb.com/2023/07/17/video-engineering/hdr-video-reels-meta/) (2023), [Dolby Vision](https://engineering.fb.com/2025/11/17/ios/enhancing-hdr-on-instagram-for-ios-with-dolby-vision/) (2025) |
-| TikTok, LinkedIn, X, Pinterest, Snapchat, Threads | not known, no statement of the platform was found | |
+| Platform | HDR after upload | Source | Checked |
+|---|---|---|---|
+| YouTube | kept: PQ or HLG with Rec. 2020 and 10 or 12 bits, other screens get SDR | [Upload HDR videos](https://support.google.com/youtube/answer/7126552) | 2026-12-31 |
+| Instagram and Facebook Reels | kept: a video in HDR from the camera roll of a phone plays in HDR, other devices get SDR. Dolby Vision data of iPhone videos is kept in the Instagram app for iOS | [HDR video for Reels](https://engineering.fb.com/2023/07/17/video-engineering/hdr-video-reels-meta/) (2023), [Dolby Vision](https://engineering.fb.com/2025/11/17/ios/enhancing-hdr-on-instagram-for-ios-with-dolby-vision/) (2025) | 2026-12-31 |
+| TikTok, LinkedIn, X, Pinterest, Snapchat, Threads | not known, no statement of the platform was found | | 2026-12-31 |
 
 Upload one short HDR test and watch it on an HDR phone before you count on it.
 

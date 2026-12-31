@@ -25,6 +25,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Any, override
 
+import test_depth
 from live_support import (
     DASH_LIST,
     STOPPED_COMMAND,
@@ -4060,6 +4061,10 @@ class FootageTests(LiveTestCase):
         self.assertIn("Settings: 24 fps (recommended)", output)
         self.assertEqual(probe(project / "out/clip.preview.mp4")["video"]["nb_frames"], "12")
         self.assertNotIn("[WARN]", self.reels("cover", project, "--at", "1", "--size", "720p"))
+
+
+class DepthRenderTests(test_depth.DepthTests):
+    """The depth tests need ffmpeg, which CI installs only for the live tests."""
 
 
 if __name__ == "__main__":
