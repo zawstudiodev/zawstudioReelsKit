@@ -13,6 +13,8 @@ let busy = false;
 let wanted = false;
 let cues = [];
 let wave = [];
+let dragging = false;
+let stale = false;
 
 const end = () => Math.max(0, state.duration - 1 / state.fps);
 
@@ -66,6 +68,11 @@ function handle(node, track, index, field) {
       return Math.round(Math.min(Math.max(snapped, 0), state.duration) * 1000) / 1000;
     };
     edge.setPointerCapture(down.pointerId);
+    dragging = true;
+    edge.onlostpointercapture = () => {
+      dragging = false;
+      if (stale) timeline();
+    };
     edge.onpointermove = (event) => show(at(event));
     edge.onpointerup = (event) => {
       edge.onpointermove = null;
@@ -81,6 +88,8 @@ function handle(node, track, index, field) {
 }
 
 function timeline() {
+  stale = dragging;
+  if (dragging) return;
   $('tracks').replaceChildren();
   $('undo').disabled = !state.undo;
   for (const [track, list] of Object.entries(state.tracks)) {

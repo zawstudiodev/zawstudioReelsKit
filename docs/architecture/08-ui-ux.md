@@ -953,6 +953,8 @@ by a number. The project still has no dashboard, and the same change can always 
 - Only the digits of that number change: the rest of the file stays byte for byte. A time outside the film, an end before
   its start and a file that the kit cannot read afterwards are refused. Captions in SRT or VTT are not changed.
 - `Undo` takes back the changes of this session, the newest first, and leaves a file that was changed since.
+- The timeline waits with drawing itself again until the edge that is being dragged is let go. `tests/live_preview_timeline.py`
+  drags edges with the mouse in Chromium and reads `git diff` of the project.
 - Only the preview page can write: it sends a secret of its server, and the origin is checked.
 
 The live page differs from a render: video clips of `clip()` stay empty, `film.audio()` returns silence, and there is no
