@@ -166,6 +166,12 @@ Tested scripts, each with one sample line in Chromium and system fonts, by `test
 | Devanagari | Hindi | left to right | yes | yes |
 | Latin | English | left to right | not compared, it is split by character | yes |
 
+"Split layout equals a normal web page" is checked by the test: after `split()` by word, the place and width of every
+word differ by at most 2 px from the same line without it. The lines were also compared once as pictures: Chromium on
+Windows 11, 56 px text, a 1000 x 120 px screenshot of the line without and with `split()`, compared with the `psnr`
+filter of FFmpeg. It gave 45.5 dB for Arabic, 45.4 dB for Hebrew and 38.5 dB for Hindi, and the two pictures of each
+line looked the same when viewed side by side. This was not judged by a native reader.
+
 A word of Latin letters or digits inside a right-to-left caption fills from the left. Other scripts are not tested. Latin and Cyrillic are split by character
 as before.
 `reels check` names letters that the fonts of a page do not have. Use an animated film for these scripts: the text films of `film.json` estimate the width
