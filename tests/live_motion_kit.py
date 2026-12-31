@@ -308,6 +308,13 @@ class DirectionTests(unittest.TestCase):
             self.assertEqual((fills["ZAWStudio"], fills["2026"]), ("left", "left"))
             self.assertEqual(fills[SCRIPT_LINES["he"].split()[0]], "right")
 
+    def test_a_hebrew_word_in_a_latin_line_fills_from_the_right(self) -> None:
+        with easing_curves.library_page() as page:
+            hebrew = SCRIPT_LINES["he"].split()[0]
+            found: Any = page.evaluate(ANIMATE, f"Welcome {hebrew} 2026")
+            fills = {item["text"]: item["from"] for item in found["fills"]}
+            self.assertEqual((fills["Welcome"], fills[hebrew], fills["2026"]), ("left", "right", "left"))
+
 
 class ScriptTests(unittest.TestCase):
     def test_split_lines_look_like_the_same_lines_of_a_web_page(self) -> None:

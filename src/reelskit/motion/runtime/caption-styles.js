@@ -11,10 +11,10 @@ function sing({ word, from, to }, t) {
   word.style.setProperty('--sung', part);
 }
 
-function readForward({ word }) {
+function readByScript({ word }) {
   const text = word.textContent;
   word.dataset.text = text;
-  word.classList.toggle('forward', /[\p{L}\p{N}]/u.test(text) && textDirection(text) === 'ltr');
+  if (/[\p{L}\p{N}]/u.test(text)) word.classList.add(textDirection(text) === 'rtl' ? 'backward' : 'forward');
 }
 
 function popUp({ word, from }, t) {
@@ -45,7 +45,7 @@ function type({ from, to, letters, typed }, t) {
 
 export const captionStyles = {
   minimal: {},
-  karaoke: { prepare: readForward, draw: sing },
+  karaoke: { prepare: readByScript, draw: sing },
   pop: { draw: popUp },
   box: {},
   typewriter: { prepare: cutIntoLetters, draw: type },
@@ -70,7 +70,7 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
   content: attr(data-text); position: absolute; inset: 0; color: var(--caption-accent);
   clip-path: inset(-1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em) -1em -0.1em);
 }
-:where(.caption-karaoke .word:dir(rtl))::after {
+:where(.caption-karaoke .word:dir(rtl), .caption-karaoke .word.backward)::after {
   clip-path: inset(-1em -0.1em -1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em));
 }
 :where(.caption-karaoke .word.forward)::after {
