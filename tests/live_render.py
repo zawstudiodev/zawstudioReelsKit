@@ -2496,7 +2496,9 @@ class MotionFilmTests(LiveTestCase):
         self.assertEqual([seen for *_, seen in shown(after, "tax")], [1, 1])
         films = []
         for workers in ("1", "2"):
-            self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--workers", workers)
+            self.reels(
+                "render", self.project, "--quality", "draft", "--size", "720p", "--no-cache", "--workers", workers
+            )
             made = run("ffmpeg", "-v", "error", "-i", self.project / "out/motion.mp4", "-an", "-f", "framemd5", "-")
             self.assertEqual(made.returncode, 0, made.stderr)
             films.append(made.stdout)
