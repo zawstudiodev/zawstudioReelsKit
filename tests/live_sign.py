@@ -15,7 +15,10 @@ extendedKeyUsage=emailProtection
 subjectKeyIdentifier=hash
 authorityKeyIdentifier=keyid,issuer
 """
-AUTHORITY = ("-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign")
+AUTHORITY_EXTENSIONS = """basicConstraints=critical,CA:TRUE
+keyUsage=critical,keyCertSign,cRLSign
+subjectKeyIdentifier=hash
+"""
 
 
 @unittest.skipUnless(shutil.which("c2patool") and shutil.which("openssl"), "needs c2patool and openssl")
@@ -33,9 +36,9 @@ class LiveSignTest(LiveTestCase):
     def certificate(self) -> None:
         for name in ("ca", "leaf"):
             self.openssl("genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", f"{name}.key")
-        self.openssl(
-            "req", "-x509", "-new", "-key", "ca.key", "-subj", "/CN=Test CA/O=Test", *AUTHORITY, "-out", "ca.pem"
-        )
+        (self.keys / "ca.cnf").write_text(AUTHORITY_EXTENSIONS, encoding="utf-8")
+        self.openssl("req", "-new", "-key", "ca.key", "-subj", "/CN=Test CA/O=Test", "-out", "ca.csr")
+        self.openssl("x509", "-req", "-in", "ca.csr", "-signkey", "ca.key", "-extfile", "ca.cnf", "-out", "ca.pem")
         self.openssl("req", "-new", "-key", "leaf.key", "-subj", "/CN=Test Signer/O=Test", "-out", "leaf.csr")
         (self.keys / "ext.cnf").write_text(EXTENSIONS, encoding="utf-8")
         signing = ("-CA", "ca.pem", "-CAkey", "ca.key", "-CAcreateserial", "-extfile", "ext.cnf")
