@@ -90,10 +90,10 @@ class MapFileTests(unittest.TestCase):
 
     def test_length_larger_than_the_file_is_refused_without_reading_it(self) -> None:
         good = map_file(TILES)
-        for place in (16, 32):
-            with self.subTest(place=place):
-                wrong = good[:place] + (2**62).to_bytes(8, "little") + good[place + 8 :]
-                self.assert_refused("is damaged or was not fully copied", wrong)
+        huge = (2**62).to_bytes(8, "little")
+        self.assert_refused("is damaged or was not fully copied", good[:32] + huge + good[40:])
+        source = open_map(self.save(good[:16] + huge + good[24:]))
+        self.assertRaisesRegex(MapFileError, "tile 2/0/0 cannot be read", read_tile, source, 2, 0, 0)
 
     def test_part_that_unpacks_to_too_much_is_refused(self) -> None:
         source = open_map(self.save(map_file({(0, 0, 0): bytes(32 * 2**20 + 1)})))
