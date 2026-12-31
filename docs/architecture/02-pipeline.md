@@ -592,11 +592,27 @@ reels render work/projects/talk
 reels render work/projects/launch --codec hevc --depth 10
 ```
 
-`--depth 10` saves the film as 10-bit HEVC or AV1 with the same BT.709 tags, and next to it `<name>.8bit.mp4` in H.264 for players that cannot show 10 bits. It helps against bands in dark gradients, because the change from RGB to the limited range of video loses no step and the encoder rounds four times finer. In a test, a dark gradient from #000000 to #202020 kept 106 brightness levels in the 10-bit file and 27 in the 8-bit one.
+`--depth 10` saves the film as 10-bit HEVC or AV1 with the same BT.709 tags, and next to it `<name>.8bit.mp4` in H.264 for players that cannot show 10 bits. It helps against bands in dark gradients, because the change from RGB to the limited range of video loses no step and the encoder rounds four times finer. In a test, a dark gradient from #000000 to #202020 kept 102 brightness levels in the 10-bit file and 28 in the 8-bit one, and the widest band was half as high.
 
-- **The drawing stays 8-bit.** ffmpeg draws the film in RGB with 8 bits per channel, so a gradient has no more steps than before. Noise is still the better cure for many films.
+![A dark gradient saved with 8 bits on the left and with 10 bits on the right](../assets/depth-bands.png)
+
+*Left 8 bits, right 10 bits: HEVC from the same gradient, stored brightness made six times stronger so that the bands show. In the film itself the difference is smaller. `python scripts/depth_picture.py` draws the picture again.*
+
+- **The drawing stays 8-bit.** ffmpeg draws the film in RGB with 8 bits per channel, so the source of a gradient has no more steps than before, and the finer steps above come from the encoder. Noise is still the better cure for many films.
 - **Text films only.** A film drawn by a browser (`motion.json`, HyperFrames, Remotion) is refused, because the kit captures the browser as pictures with 8 bits. `--max-size` is refused too.
 - **No HDR.** The kit does not make HLG or PQ films.
+
+### HDR after upload
+
+This matters only for an HDR file that another tool made, because the films of the kit are standard color (SDR). Only what the platforms say themselves is listed (checked 2026-12-31).
+
+| Platform | HDR after upload | Source |
+|---|---|---|
+| YouTube | kept: PQ or HLG with Rec. 2020 and 10 or 12 bits, other screens get SDR | [Upload HDR videos](https://support.google.com/youtube/answer/7126552) |
+| Instagram and Facebook Reels | kept: a video in HDR from the camera roll of a phone plays in HDR, other devices get SDR. Dolby Vision data of iPhone videos is kept in the Instagram app for iOS | [HDR video for Reels](https://engineering.fb.com/2023/07/17/video-engineering/hdr-video-reels-meta/) (2023), [Dolby Vision](https://engineering.fb.com/2025/11/17/ios/enhancing-hdr-on-instagram-for-ios-with-dolby-vision/) (2025) |
+| TikTok, LinkedIn, X, Pinterest, Snapchat, Threads | not known, no statement of the platform was found | |
+
+Upload one short HDR test and watch it on an HDR phone before you count on it.
 
 ## A transparent overlay
 
