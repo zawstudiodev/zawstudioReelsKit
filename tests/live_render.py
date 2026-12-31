@@ -1889,6 +1889,25 @@ class ClipTests(LiveTestCase):
         pictures = [picture[-8:] for picture in raw_pictures(file, (8, 4))]
         return [sum((value > 128) << bit for bit, value in enumerate(bars)) for bars in pictures]
 
+    def test_a_window_on_a_wide_clip_keeps_the_shapes_and_every_render_is_the_same(self) -> None:
+        square = "drawbox=x=100:y=130:w=100:h=100:color=white:t=fill"
+        clip = self.video("wide.mp4", square, source="color=black:s=640x360:r=30:d=3")
+        self.write("work/projects/clips/data/reframe.json", {"clips": {clip: [[0, 150, 180], [3, 150, 180]]}})
+        follow = {"file": clip, "fit": "follow", "reframe": "work/projects/clips/data/reframe.json"}
+        for name, own in (("follow", follow), ("focus", {"file": clip, "focus": [[0, 150, 180, 1]]})):
+            with self.subTest(name):
+                self.film({"start": 0, "end": 3, "clip": own})
+                out = self.render()[1]
+                first = out.read_bytes()
+                picture = raw_picture(out, 1, (720, 1280))
+                white = [divmod(place, 720) for place, value in enumerate(picture) if value > 128]
+                rows, columns = [row for row, _ in white], [column for _, column in white]
+                width, height = max(columns) - min(columns) + 1, max(rows) - min(rows) + 1
+                self.assertAlmostEqual(width, 356, delta=4)
+                self.assertAlmostEqual(height, 356, delta=4)
+                self.assertAlmostEqual((min(columns) + max(columns)) / 2, 360, delta=4)
+                self.assertEqual(self.render()[1].read_bytes(), first)
+
     def test_held_clip_keeps_one_picture_until_the_end_of_its_scene(self) -> None:
         clip = self.video("held.mp4", self.NUMBERS, source="color=black:s=144x256:r=30:d=4")
         self.film({"start": 0, "end": 3, "clip": {"file": clip, "hold": 0.5}})
