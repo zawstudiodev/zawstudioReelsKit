@@ -80,7 +80,7 @@ jobs:
           for kind in tar.gz zip; do
             git archive --format="${kind}" --prefix="zawstudioReelsKit-${version}/" -o "${trial}/v${version}.${kind}" HEAD
           done
-          python3 -m http.server --bind 127.0.0.1 --directory "${trial}" 8000 &
+          python3 -m http.server --bind 127.0.0.1 --directory "${trial}" 8000 > "${trial}/http.log" 2>&1 &
           sleep 3
           python3 scripts/package_manifests.py "${version}" --from http://127.0.0.1:8000 --out "${trial}"
 
