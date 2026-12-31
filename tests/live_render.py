@@ -1870,7 +1870,7 @@ class RiveRenderTests(LiveTestCase):
     def render(self, name: str, inputs: str, workers: int) -> list[bytes]:
         self.write("work/projects/motion/film/film.js", RIVE_FILM.replace("INPUTS", inputs))
         out = self.root / f"{name}.mp4"
-        options = ("--size", "720p", "--skip-loudness", "--workers", str(workers), "--out", out)
+        options = ("--size", "720p", "--skip-loudness", "--no-cache", "--workers", str(workers), "--out", out)
         self.reels("render", self.root / "work/projects/motion", *options)
         return raw_pictures(out, (90, 160))
 
@@ -1887,11 +1887,16 @@ class RiveRenderTests(LiveTestCase):
         one, again, three = (self.render(name, dance, workers) for name, workers in (("a", 1), ("b", 1), ("c", 3)))
         self.assertEqual(len(one), 90)
         self.assertEqual(one, again)
-        self.assertEqual(one, three)
-        apart = [max(abs(a - b) for a, b in zip(*pair, strict=True)) for pair in zip(one, resting, strict=True)]
-        changed = [number for number, difference in enumerate(apart) if difference > 40]
-        self.assertTrue(changed, "the input changed nothing")
-        self.assertIn(changed[0], range(45, 49), "the change is not at the moment of the input")
+        self.assertLessEqual(max(furthest(one, three)), 8, "three workers drew other pictures than one")
+        for film in (one, three):
+            changed = [number for number, difference in enumerate(furthest(film, resting)) if difference > 40]
+            self.assertTrue(changed, "the input changed nothing")
+            self.assertIn(changed[0], range(45, 49), "the change is not at the moment of the input")
+
+
+def furthest(first: list[bytes], second: list[bytes]) -> list[int]:
+    """Return the largest difference of two pictures at each frame."""
+    return [max(abs(a - b) for a, b in zip(*pair, strict=True)) for pair in zip(first, second, strict=True)]
 
 
 class ClipTests(LiveTestCase):

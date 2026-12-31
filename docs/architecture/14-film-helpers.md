@@ -256,6 +256,7 @@ createFilm({ duration: 4, always: [stars] });
 
 - The player advances in fixed steps of 1/120 s from the start. A step back starts it again. So every worker of the render gets the same states.
 - Each worker plays the file from the start up to its own part, so a long film with a complex file takes longer to begin each part.
+- Renders with the same number of workers gave the same pictures with a test file, while one and three workers gave pictures that differ on some edges. `reels verify` also failed on that file.
 - The kit does not contain the Rive runtime (MIT). Copy `canvas_advanced_single.mjs` from the npm package `@rive-app/canvas-advanced-single` (checked with 2.61.0) to `film/vendor/rive/` of the project.
 - Use only a `.riv` file that you have the right to use.
 
