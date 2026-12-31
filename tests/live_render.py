@@ -2486,7 +2486,11 @@ class TransparentOverlayTests(LiveTestCase):
                     "render", self.project, "--transparent", "--size", "720p", "--to", "0.6", "--out", out
                 )
                 self.assertIn("straight (not premultiplied) alpha", output)
-                picture = self.frame(out / "frame_000015.png" if not out.suffix else out, 0 if not out.suffix else 15)
+                if out.suffix:
+                    file, number = out, 15
+                else:
+                    file, number = out / "frame_000015.png", 0
+                picture = self.frame(file, number)
                 self.assertEqual(len(picture), 720 * 1280 * 4)
                 pixels = [picture[start : start + 4] for start in range(0, len(picture), 4)]
                 self.assertEqual(pixels[0][3], 0, "the background is not clear")
