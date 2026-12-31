@@ -6,7 +6,7 @@ import argparse
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from functools import partial
+from functools import cache, partial
 from pathlib import Path
 
 from reelskit.cli import console, params
@@ -25,15 +25,19 @@ AUTO = "auto"
 
 
 def _sample_renderer(
-    args: argparse.Namespace, path: Path, settings: Settings
+    args: argparse.Namespace, path: Path, settings: Settings, folder: Path
 ) -> tuple[float, int, Callable[[Path, Span], object]]:
-    """Return the length and frame rate of the film, and a render of one part of it into a file."""
+    """Return the length and frame rate of the film, and a render of one part of it into a file.
+
+    The soundtrack of an animated film is composed once into ``folder`` for all parts.
+    """
     root, size, target = Path.cwd(), settings.size, loudness_target(args.project_dir, settings.platform)
     if path.name == "motion.json":
         page = motion.load_spec(path, settings.ratio, params.given(args))
         page = with_target(replace(page, fps=settings.fps, samples=AUTO_SHUTTER_SAMPLES), target)
         draw = partial(motion_render.render, page, root, size=size, quality=auto_quality.SOURCE, workers=1)
-        return page.duration, page.fps, lambda out, span: draw(out, span=span)
+        sound = cache(partial(motion_render.prepare_sound, page, root, folder))
+        return page.duration, page.fps, lambda out, span: draw(out, span=span, prepared=sound())
     text = film.load_spec(path, settings.ratio, params.given(args), platform=settings.platform)
     text = with_target(replace(text, fps=settings.fps, provider=args.provider or text.provider), target)
     provider = require_provider(text.provider)
@@ -50,8 +54,8 @@ def choose(args: argparse.Namespace, path: Path, settings: Settings) -> tuple[Se
         console.warning("this ffmpeg has no xpsnr filter, so the film is rendered with standard quality")
         return settings, 0.0
     started = time.monotonic()
-    duration, fps, render = _sample_renderer(args, path, settings)
     with work_folder() as folder:
+        duration, fps, render = _sample_renderer(args, path, settings, folder)
         samples = []
         for number, span in enumerate(auto_quality.sample_spans(duration, fps)):
             file = folder / f"sample-{number}.mp4"
