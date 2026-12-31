@@ -2288,7 +2288,12 @@ A caption with `"kind": "sound"` describes a sound for viewers who cannot hear i
   A text film draws them at 80% of the caption size.
 - `reels captions work/projects/launch --suggest-sounds` lists the music, the sound tracks and the `cue()` sounds of the film page with their
   times. It changes no file. Hits inside a `score.py` that are not cues have no names, so it cannot list them.
-- Every style outlines the white letters of a sound in a dark color, so they stay readable on a light picture. A text film takes its color and `box_color` from the captions, which `reels contrast` checks.\n- `reels check` warns when a film has a sound and shows no captions. An animated film has a sound when `motion.json` names a `score`, or when its page or a script beside it calls `cue()`.
+- In an animated film with a caption `style`, the letters of a sound have a dark outline. The outline of `minimal` is
+  thinner than that of the other styles, and `box` shows the current word on a plate instead. Without a `style`, the CSS
+  of the page decides. A text film takes its color and `box_color` from the captions, which `reels contrast` checks.
+- `reels check` warns when a film has sound that it can see in the files and shows no captions. In a text film these are
+  the audio, music, voice, tracks and clips. In an animated film these are a `score` in `motion.json` and `cue()` calls
+  in the page or a script beside it. It does not see the sound of a composition or the `tick` sounds of `countdown()`.
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
 
