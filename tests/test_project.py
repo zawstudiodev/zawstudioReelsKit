@@ -490,10 +490,10 @@ class ConfigTests(unittest.TestCase):
                 [scene(start=3.5, end=9, size=100, y=899)],
                 ["1 and scene 2: the texts overlap from 3.5 to 4 s"],
             ),
-            "smaller text inside": ([scene(end=1, size=40, y=850)], ["1 and scene 2: the texts overlap from 0 to 1 s"]),
+            "smaller text inside": ([scene(end=2, size=40, y=850)], ["1 and scene 2: the texts overlap from 0 to 2 s"]),
             "second line": ([scene(size=100, y=700, text="A\nB")], ["1 and scene 2: the texts overlap from 0 to 2 s"]),
             "not only neighbours": (
-                [scene(size=50, y=900), scene(start=1, size=60, y=880)],
+                [scene(size=50, y=900), scene(start=1, end=3, size=60, y=880)],
                 ["1 and scene 3", "2 and scene 3"],
             ),
             "right below": ([scene(end=4, size=100, y=900)], []),
@@ -513,7 +513,7 @@ class ConfigTests(unittest.TestCase):
         for name, (others, expected) in cases.items():
             with self.subTest(name):
                 self.assertEqual(self.film_problems(film | {"scenes": [first, *others]}), [])
-                notes = [note for note in warnings(self.project) if "it needs 1 s" not in note]
+                notes = warnings(self.project)
                 self.assertEqual(len(notes), len(expected), notes)
                 for note, part in zip(notes, expected, strict=True):
                     self.assertTrue(note.startswith("film.json: scene ") and part in note, note)
