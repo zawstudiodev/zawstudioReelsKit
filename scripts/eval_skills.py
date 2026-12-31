@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import shlex
 import shutil
 import subprocess
@@ -28,7 +29,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("skill", nargs="?", help="folder name of one skill (default: all with tasks)")
     parser.add_argument("--agent", help='command that reads a task on standard input, for example "claude -p"')
     parser.add_argument("--runs", type=int, default=EVAL_RUNS, help=f"runs of each task (default: {EVAL_RUNS})")
-    parser.add_argument("--cost-per-run", type=float, help="what one run costs you, to show the total before the start")
+    parser.add_argument("--cost-per-run", type=float, help="what one run costs you, needed with --agent")
     parser.add_argument("--yes", action="store_true", help="start without a question")
     parser.add_argument("--check", type=Path, metavar="FOLDER", help="check the result of one task, without a model")
     parser.add_argument("--task", help="name of the task for --check")
@@ -36,6 +37,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.runs < 1:
             raise ValueError("--runs must be 1 or more")
+        if args.cost_per_run is not None and not 0 <= args.cost_per_run < math.inf:
+            raise ValueError("--cost-per-run must be 0 or more")
+        if args.agent and not args.check and args.cost_per_run is None:
+            raise ValueError("give --cost-per-run, so the cost is shown before the start (0 for a free model)")
         tasks = evals.load(ROOT, args.skill)
         if args.check:
             chosen = [task for task in tasks if task.name == args.task]

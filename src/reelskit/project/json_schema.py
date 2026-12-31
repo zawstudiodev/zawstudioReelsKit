@@ -5,8 +5,10 @@ It uses draft 7, the newest one that VS Code supports in full.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import MISSING, Field, fields, is_dataclass
+from pathlib import Path
 from types import NoneType, UnionType
 from typing import Any, cast, get_args, get_origin, get_type_hints
 
@@ -17,7 +19,7 @@ from reelskit.motion.timeline import TimelineFile
 from reelskit.project.captions import CaptionFile, Speaker
 from reelskit.project.config import ReelConfig
 from reelskit.project.field_rules import FIELDS, OBJECTS, Schema
-from reelskit.schema import SCHEMA_FIELD, schema_address
+from reelskit.schema import SCHEMA_FIELD, schema_address, schema_name
 
 DIALECT = "http://json-schema.org/draft-07/schema#"
 DOCS = "https://github.com/zawstudiodev/zawstudioReelsKit/blob/master/docs/architecture/02-pipeline.md"
@@ -116,3 +118,11 @@ def build_schema(file: str) -> Schema:
         "properties": address_field | content["properties"],
         "definitions": shared,
     }
+
+
+def save_schema(file: str, folder: Path) -> Path:
+    """Write the schema of one data file into the folder and return its path."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / schema_name(file)
+    path.write_text(json.dumps(build_schema(file), indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    return path

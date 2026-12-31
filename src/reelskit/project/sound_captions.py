@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -13,6 +14,7 @@ from reelskit.sound.cues import Cue
 from reelskit.standards import SOUND_REPEAT_S
 
 MUSIC_TEXT = "[music]"
+CUE_CALL = re.compile(r"(?<![\w$])cue\(")
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +29,14 @@ def has_sound(spec: MotionSpec | FilmSpec) -> bool:
         return spec.score is not None
     named = (spec.audio, spec.music, spec.voice, *spec.tracks)
     return any(named) or any(scene.clip is not None and scene.clip.volume > 0 for scene in spec.scenes)
+
+
+def page_calls_cue(page: Path) -> bool:
+    """Tell without a browser if a film page asks for sounds: it or a script beside it calls ``cue()``."""
+    if not page.is_file():
+        return False
+    scripts = [page, *page.parent.rglob("*.js"), *page.parent.rglob("*.mjs")]
+    return any(CUE_CALL.search(file.read_text("utf-8", errors="replace")) for file in scripts)
 
 
 def from_cues(cues: Sequence[Cue]) -> list[Suggestion]:

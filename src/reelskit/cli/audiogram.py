@@ -15,7 +15,7 @@ from reelskit.film.soundtrack import remaining
 from reelskit.film.spec import Audio, load_spec
 from reelskit.project import captions, cut_captions
 from reelskit.project.backup import write_file
-from reelskit.schema import SCHEMA_FIELD, schema_address
+from reelskit.project.scaffold import named_data
 
 FPS = 30
 BACKGROUND = "#0B0B0F"
@@ -56,7 +56,6 @@ def _audiogram(args: argparse.Namespace) -> int:
     duration = round(ceil(seconds * FPS) / FPS, 3)
     title = args.recording.stem if args.title is None else args.title
     content: dict[str, Any] = {
-        SCHEMA_FIELD: schema_address(film.name),
         "duration_s": duration,
         "fps": FPS,
         "size": [1080, 1920],
@@ -69,7 +68,8 @@ def _audiogram(args: argparse.Namespace) -> int:
     words = _captions(project, args.recording)
     if words:
         content["captions"] = {"file": Path(os.path.abspath(words)).relative_to(Path.cwd()).as_posix(), "y": CAPTIONS_Y}
-    backup = write_file(film, (json.dumps(content, indent=2, ensure_ascii=False) + "\n").encode())
+    written = json.dumps(named_data(film, content), indent=2, ensure_ascii=False) + "\n"
+    backup = write_file(film, written.encode())
     if backup:
         console.success(f"copy of the old film saved: {backup}")
     load_spec(film)

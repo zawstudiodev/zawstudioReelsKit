@@ -471,7 +471,7 @@ def _speed_notes(spec: FilmSpec, root: Path) -> list[str]:
         if invented_frames(speed_of(scene.clip.speed), rate, spec.fps):
             notes.append(
                 f"scene {index}: the clip {scene.clip.file} has {rate:.4g} fps, so slow motion invents frames. "
-                f"Without them the lowest speed is {rate / spec.fps:.3g}"
+                f"Without them the lowest speed is {min(spec.fps / rate, 1):.3g}"
             )
     return notes
 

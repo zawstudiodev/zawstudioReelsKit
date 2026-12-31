@@ -374,9 +374,12 @@ browser capture, so compare it only roughly.
 | `hevc` | 1.5 MB | 76 s | 0.999 |
 | `av1` | 1.0 MB | 159 s | 0.999 |
 
-Playback of one rendered film, checked by a script on Windows on 2026-12-29: Microsoft Edge 159 played all three
-formats. The headless Chromium 161 of Playwright played H.264 and AV1, but not HEVC. Phones, Safari, Firefox and Google
-Chrome were not checked, so open an HEVC or AV1 film where your viewers will watch it before you rely on it.
+Playback of rendered films was checked by scripts on Windows. On 2026-12-29 Microsoft Edge 159 played all three
+formats, and the headless Chromium 161 of Playwright played H.264 and AV1, but not HEVC. On 2026-12-31, with the sample
+film at 720p, the Firefox 162 of Playwright played H.264 and AV1 and gave a decode error for HEVC, and the WebKit 27.2 of
+Playwright played H.264 and HEVC and gave a decode error for AV1. Edge and Chromium gave the same result as before. The
+WebKit of Playwright is not Safari. Phones, Safari, the release builds of Firefox and Google Chrome were not checked, so
+open an HEVC or AV1 film where your viewers will watch it before you rely on it.
 
 `reels check` and `reels render` warn when a chosen platform does not list the format. What the official pages listed
 on 2026-12-28:

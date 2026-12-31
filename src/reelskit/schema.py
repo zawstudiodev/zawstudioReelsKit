@@ -12,6 +12,7 @@ from typing import Any, cast, get_args, get_origin, get_type_hints
 NUMBER_LIMIT = 1e15
 OBSOLETE = "obsolete"
 SCHEMA_FIELD = "$schema"
+SCHEMA_FOLDER = "schemas"
 SCHEMA_VERSION = 1
 SCHEMA_ADDRESS = f"https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v{SCHEMA_VERSION}/"
 _EXPECTED = {str: "text", int: "a whole number", float: "a number", bool: "true or false"}

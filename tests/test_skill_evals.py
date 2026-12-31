@@ -1,13 +1,20 @@
+import contextlib
+import io
 import json
 import sys
 import tempfile
 import unittest
+import unittest.mock as mock
 from pathlib import Path
 
 from reelskit.agents import evals
 from reelskit.agents.skills import discover
 from reelskit.standards import EVAL_CHARS_PER_TOKEN, EVAL_RUNS, EVAL_TIMEOUT_S
 from support import ROOT, touch
+
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import eval_skills
 
 AGENT = """import pathlib
 skill = pathlib.Path(".agents/skills/demo/SKILL.md")
@@ -56,6 +63,28 @@ class EvalTests(unittest.TestCase):
         self.assertIn("Calls of the agent command: 6", text)
         self.assertIn("about 3.00", text)
         self.assertIn("not known", evals.plan(self.root, evals.load(self.root), 3, None))
+
+    def script(self, *arguments: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = eval_skills.main(list(arguments))
+        return code, out.getvalue()
+
+    def test_no_run_starts_without_a_shown_cost(self) -> None:
+        with mock.patch.object(evals, "pass_rate") as run:
+            code, text = self.script("--agent", "agent", "--yes")
+            self.assertEqual(code, 2)
+            self.assertIn("--cost-per-run", text)
+            for cost in ("-1", "nan", "inf"):
+                self.assertEqual(self.script("--agent", "agent", "--yes", "--cost-per-run", cost)[0], 2)
+        run.assert_not_called()
+
+    def test_the_total_is_printed_before_the_question(self) -> None:
+        with mock.patch("builtins.input", return_value="n") as asked:
+            code, text = self.script("reel-brief", "--agent", "agent", "--cost-per-run", "0.5")
+        asked.assert_called_once()
+        self.assertEqual(code, 0)
+        self.assertLess(text.index("Cost: about 9.00"), text.index("Nothing was run."))
 
     def test_limits_of_a_run(self) -> None:
         self.assertEqual((EVAL_RUNS, EVAL_TIMEOUT_S, EVAL_CHARS_PER_TOKEN), (3, 900, 4))
