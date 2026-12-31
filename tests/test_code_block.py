@@ -4,6 +4,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,7 +61,7 @@ class CodeBlockTest(unittest.TestCase):
                 self.assertEqual("".join(value for value, _ in code_tokens.tokenize(text, language)), text)
 
     def test_without_the_extra_the_words_have_one_color_and_the_change_still_works(self) -> None:
-        with mock.patch("importlib.import_module", side_effect=ImportError):
+        with mock.patch.dict(sys.modules, {"pygments.lexers": None}):
             code, output = self.run_code("--before", str(self.folder / "old.py"))
             self.assertEqual("".join(value for value, _ in code_tokens.tokenize(NEW, "python")), NEW)
         self.assertEqual(code, 0)
@@ -76,6 +77,11 @@ class CodeBlockTest(unittest.TestCase):
             code_tokens.read_tokens(self.folder / "new.py", (3, 4), "python")
         with self.assertRaisesRegex(ValueError, "--lines"):
             code_tokens.parse_lines("4-2")
+
+    @unittest.skipUnless(HIGHLIGHTER, "needs the code extra")
+    def test_chosen_lines_keep_their_colors(self) -> None:
+        tokens = code_tokens.read_tokens(self.folder / "new.py", (2, 3), "python")
+        self.assertEqual(tokens[0], [0, 0, "# say it", "comment"])
 
     def test_a_long_line_is_warned_about_and_the_text_stays_readable(self) -> None:
         (self.folder / "new.py").write_text("x = " + "1" * MAX_CODE_LINE_CHARS, encoding="utf-8")
