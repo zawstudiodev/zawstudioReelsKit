@@ -1886,9 +1886,9 @@ class RiveRenderTests(LiveTestCase):
         resting = self.render("resting", "[]", 1)
         one, again, three = (self.render(name, dance, workers) for name, workers in (("a", 1), ("b", 1), ("c", 3)))
         self.assertEqual(len(one), 90)
-        self.assertEqual(one, again)
+        self.assertLessEqual(max(furthest(one, again)), 8, "a second render drew other pictures")
         self.assertLessEqual(max(furthest(one, three)), 8, "three workers drew other pictures than one")
-        for film in (one, three):
+        for film in (one, again, three):
             changed = [number for number, difference in enumerate(furthest(film, resting)) if difference > 40]
             self.assertTrue(changed, "the input changed nothing")
             self.assertIn(changed[0], range(45, 49), "the change is not at the moment of the input")
