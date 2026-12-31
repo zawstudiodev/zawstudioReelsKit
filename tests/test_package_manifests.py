@@ -21,6 +21,13 @@ class PackageManifestTests(unittest.TestCase):
         self.assertEqual((content["version"], content["hash"]), ("1.2.3", "b" * 64))
         self.assertEqual(content["depends"], ["ffmpeg", "python"])
 
+    def test_archives_of_a_trial_can_come_from_this_computer(self) -> None:
+        with work_folder() as root:
+            formula, manifest = package_manifests.write("1.2.3", "a" * 64, "b" * 64, root, "http://127.0.0.1:8000")
+            self.assertIn('url "http://127.0.0.1:8000/v1.2.3.tar.gz"', formula.read_text(encoding="utf-8"))
+            content = json.loads(manifest.read_text(encoding="utf-8"))
+        self.assertEqual(content["url"], "http://127.0.0.1:8000/v1.2.3.zip")
+
     def test_wrong_version_writes_nothing(self) -> None:
         with work_folder() as root:
             with self.assertRaises(ValueError):

@@ -1,0 +1,103 @@
+name: Package managers
+
+on:
+  pull_request:
+    paths:
+      - packaging/**
+      - scripts/package_manifests.py
+      - pyproject.toml
+      - .github/workflows/packages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scoop:
+    name: Install and remove with Scoop
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Install reels from an archive of this commit, then remove it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $version = python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"
+          $trial = New-Item -ItemType Directory "$env:RUNNER_TEMP\trial"
+          foreach ($kind in 'tar.gz', 'zip') {
+            git archive --format=$kind --prefix="zawstudioReelsKit-$version/" -o "$trial\v$version.$kind" HEAD
+          }
+          Start-Process python -ArgumentList '-m', 'http.server', '--bind', '127.0.0.1', '--directory', "$trial", '8000'
+          Start-Sleep -Seconds 3
+          python scripts/package_manifests.py $version --from http://127.0.0.1:8000 --out "$trial"
+
+          $installer = 'https://raw.githubusercontent.com/ScoopInstaller/Install/e983215f03f87e63e341337fe106fb5fc9c35bd1/install.ps1'
+          Invoke-WebRequest $installer -OutFile "$env:RUNNER_TEMP\scoop.ps1"
+          & "$env:RUNNER_TEMP\scoop.ps1" -RunAsAdmin
+          $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+          scoop install "$trial\packaging\scoop\zawstudio-reels.json"
+
+          $reels = "$env:USERPROFILE\scoop\shims\reels.exe"
+          Set-Location (New-Item -ItemType Directory "$env:RUNNER_TEMP\films")
+          & $reels version
+          & $reels init my-film
+          & $reels check work/projects/my-film
+          $before = Get-ChildItem work -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
+          scoop uninstall zawstudio-reels
+          if (Test-Path $reels) { throw 'reels is still installed' }
+          $after = Get-ChildItem work -Recurse -File | Get-FileHash | ForEach-Object { "$($_.Hash) $($_.Path)" }
+          if (Compare-Object $before $after) { throw 'the removal changed work/' }
+
+  homebrew:
+    name: Install and remove with Homebrew
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install reels from an archive of this commit, then remove it
+        env:
+          HOMEBREW_NO_ENV_HINTS: "1"
+        run: |
+          version="$(python3 -c "import re; print(re.search(r'(?m)^version = \"(.+)\"', open('pyproject.toml').read())[1])")"
+          trial="${RUNNER_TEMP}/trial"
+          mkdir "${trial}"
+          for kind in tar.gz zip; do
+            git archive --format="${kind}" --prefix="zawstudioReelsKit-${version}/" -o "${trial}/v${version}.${kind}" HEAD
+          done
+          python3 -m http.server --bind 127.0.0.1 --directory "${trial}" 8000 > "${trial}/http.log" 2>&1 &
+          sleep 3
+          python3 scripts/package_manifests.py "${version}" --from http://127.0.0.1:8000 --out "${trial}"
+
+          brew tap-new --no-git local/reels
+          cp "${trial}/packaging/homebrew/zawstudio-reels.rb" "$(brew --repository local/reels)/Formula/"
+          brew install local/reels/zawstudio-reels
+          brew test local/reels/zawstudio-reels
+
+          mkdir "${RUNNER_TEMP}/films"
+          cd "${RUNNER_TEMP}/films"
+          reels version
+          reels init my-film
+          reels check work/projects/my-film
+          find work -type f -exec shasum -a 256 {} + | sort > "${RUNNER_TEMP}/before"
+          brew uninstall zawstudio-reels
+          if [ -e "$(brew --prefix)/bin/reels" ]; then
+            echo "reels is still installed"
+            exit 1
+          fi
+          find work -type f -exec shasum -a 256 {} + | sort | diff "${RUNNER_TEMP}/before" -
