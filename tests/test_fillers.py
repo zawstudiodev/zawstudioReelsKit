@@ -43,13 +43,31 @@ class CommandTests(unittest.TestCase):
         touch(self.project / "video" / "talk.mp4")
         save(self.project, [Cut("video/talk.mp4", 0, 10)])
 
-    def run_find(self) -> None:
+    def run_find(self, *options: str, said: str = "So um we start", code: int = 0) -> None:
         with (
             mock.patch("reelskit.cli.fillers.speech.prepare", return_value=True),
-            mock.patch("reelskit.cli.fillers.find_words", return_value=words("So um we start")),
+            mock.patch("reelskit.cli.fillers.find_words", return_value=words(said)),
             quiet(),
         ):
-            self.assertEqual(0, main(["cut", str(self.project), "--find-fillers"]))
+            self.assertEqual(code, main(["cut", str(self.project), "--find-fillers", *options]))
+
+    def own_words(self, lists: dict[str, object]) -> None:
+        path = self.project / "data" / "fillers.json"
+        path.write_text(json.dumps(lists), encoding="utf-8")
+
+    def test_own_words_of_the_project_extend_the_lists(self) -> None:
+        self.own_words({"pl": ["znaczy"], "en": ["you know"]})
+        self.run_find(said="znaczy um yyy you know we start")
+        found = [mark.text for mark in read_list(self.project).marks]
+        self.assertEqual(["znaczy", "um", "yyy", "you know"], found)
+        self.run_find("--language", "pl-PL", said="znaczy um yyy you know we start")
+        self.assertEqual(["znaczy", "yyy"], [mark.text for mark in read_list(self.project).marks])
+
+    def test_another_language_needs_its_own_list(self) -> None:
+        self.run_find("--language", "de", said="also ähm wir", code=2)
+        self.own_words({"de": ["ähm"]})
+        self.run_find("--language", "de", said="also ähm wir")
+        self.assertEqual(["ähm"], [mark.text for mark in read_list(self.project).marks])
 
     def test_marks_cut_only_after_a_person_confirms(self) -> None:
         self.run_find()
