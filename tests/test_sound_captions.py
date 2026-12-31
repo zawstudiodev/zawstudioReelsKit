@@ -80,6 +80,17 @@ class ProjectTest(unittest.TestCase):
         self.write("captions.json", {"captions": [{"start": 0, "end": 2, "text": "[music]", "kind": "sound"}]})
         self.assertEqual(self.notes(), [])
 
+    def test_check_warns_when_the_only_sounds_are_cues_of_the_page(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        self.write("motion.json", {"page": "film/film.html", "duration": 3})
+        (self.project / "film").mkdir()
+        (self.project / "film" / "film.html").write_text("<script type=module src=film.js></script>", "utf-8")
+        script = self.project / "film" / "film.js"
+        script.write_text("rescue(1);\n", "utf-8")
+        self.assertEqual(self.notes(), [])
+        script.write_text("cue(0.5, 'pop');\n", "utf-8")
+        self.assertEqual(len(self.notes()), 1)
+
     def test_suggestions_change_no_file(self) -> None:
         before = sorted(self.project.rglob("*"))
         output = io.StringIO()

@@ -257,7 +257,9 @@ def _silent_notes(project_dir: Path, spec: film.FilmSpec | None, texts: Path) ->
         shown, sounds = spec.captions is not None, sound_captions.has_sound(spec)
     else:
         data = settings.read_json(engine) if engine.is_file() else {}
-        shown, sounds = texts.is_file(), bool(data.get("score"))
+        page = data.get("page")
+        cues = isinstance(page, str) and sound_captions.page_calls_cue(Path.cwd() / page)
+        shown, sounds = texts.is_file(), bool(data.get("score")) or cues
     if shown or not sounds:
         return []
     advice = "add them with `reels captions`, --suggest-sounds lists the sounds"

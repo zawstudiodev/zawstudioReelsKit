@@ -1,6 +1,7 @@
-import { along, createFilm, cue, draw, ease, el, morph, svgFile, tween } from 'motion';
+import { along, captions, createFilm, cue, draw, ease, el, morph, svgFile, tween } from 'motion';
 
 const stage = document.getElementById('stage');
+const { captions: sounds } = await fetch('../data/captions.json').then((response) => response.json());
 
 function logo() {
   const root = el(stage, 'section.scene');
@@ -9,7 +10,9 @@ function logo() {
   cue(0.1, 'whoosh', { strength: 0.6 });
   cue(2, 'pop');
   cue(3, 'click');
+  const showSounds = captions(root, sounds, { style: 'minimal' });
   const update = (t) => {
+    showSounds(t);
     if (!file.node.firstChild) return;
     parts ??= Object.fromEntries(['outline', 'icon', 'pause', 'path', 'dot'].map((id) => [id, file.find(id)]));
     draw(parts.outline, tween(t, 0.1, 1.9, ease.inOut));
