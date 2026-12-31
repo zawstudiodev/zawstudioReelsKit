@@ -30,6 +30,10 @@ Replace `<commit SHA of the kit>` with the full SHA of a commit that has `action
 - The review sheet and the draft film are files of the run, kept for 7 days.
 - The summary of the run shows the checks, the length, the loudness and the numbers of the changed scenes.
   Scenes are compared in `data/film.json` or `data/timeline.json` with the base of the pull request, so check out with `fetch-depth: 0`.
+- The files of the run are named after the job and the folder of the project, so one job can check several projects.
 - Only Linux runners work. pip packages and Chromium are cached. ffmpeg and the fonts come from the runner's apt on each run.
 - `contents: read` is all the action needs. Keep fonts and other assets of the film in the repository.
 - A render runs the code of the project, such as `score.py` and the script of its page. Do not give such a job secrets.
+
+The workflow [`action.yml`](../../.github/workflows/action.yml) of this repository runs the action on a new project
+and on one with a title outside the margins, which must fail.
