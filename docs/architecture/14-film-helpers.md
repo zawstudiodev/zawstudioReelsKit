@@ -157,7 +157,17 @@ Arabic, Hebrew, Indic, Thai or another script that joins its letters or runs fro
 lose their joined shape and order. A text whose first letter runs from right to left gets `dir="rtl"`, so the first word starts on the right,
 `reveal()` mirrors its `rotate` and captions fill in karaoke from the right. `lang` picks the letter forms of a language.
 
-Tested against a normal web page: one line each of Arabic, Hebrew and Hindi, with system fonts. Latin and Cyrillic are split by character as before.
+Tested scripts, each with one sample line in Chromium and system fonts, by `tests/live_motion_kit.py`:
+
+| Script | Sample | Direction | Split layout equals a normal web page | `reveal()` and karaoke captions |
+|---|---|---|---|---|
+| Arabic | Arabic | right to left | yes | yes |
+| Hebrew | Hebrew | right to left | yes | yes |
+| Devanagari | Hindi | left to right | yes | yes |
+| Latin | English | left to right | not compared, it is split by character | yes |
+
+A word of Latin letters or digits inside a right-to-left caption fills from the left. Other scripts are not tested. Latin and Cyrillic are split by character
+as before.
 `reels check` names letters that the fonts of a page do not have. Use an animated film for these scripts: the text films of `film.json` estimate the width
 of a line from the number of characters.
 

@@ -1,5 +1,6 @@
 import { positionNames } from './caption-places.js';
 import { el, lerp, spring } from './motion.js';
+import { textDirection } from './scripts.js';
 
 const LETTER_S = 0.05;
 const BLINK_S = 1;
@@ -8,6 +9,12 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 function sing({ word, from, to }, t) {
   const part = t >= to ? 1 : t <= from ? 0 : (t - from) / (to - from);
   word.style.setProperty('--sung', part);
+}
+
+function readForward({ word }) {
+  const text = word.textContent;
+  word.dataset.text = text;
+  word.classList.toggle('forward', /[\p{L}\p{N}]/u.test(text) && textDirection(text) === 'ltr');
 }
 
 function popUp({ word, from }, t) {
@@ -38,7 +45,7 @@ function type({ from, to, letters, typed }, t) {
 
 export const captionStyles = {
   minimal: {},
-  karaoke: { prepare: ({ word }) => (word.dataset.text = word.textContent), draw: sing },
+  karaoke: { prepare: readForward, draw: sing },
   pop: { draw: popUp },
   box: {},
   typewriter: { prepare: cutIntoLetters, draw: type },
@@ -65,6 +72,9 @@ ${every} :where(.word) { position: relative; display: inline-block; max-width: 1
 }
 :where(.caption-karaoke .word:dir(rtl))::after {
   clip-path: inset(-1em -0.1em -1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em));
+}
+:where(.caption-karaoke .word.forward)::after {
+  clip-path: inset(-1em calc((100% + 0.2em) * (1 - var(--sung, 0)) - 0.1em) -1em -0.1em);
 }
 :where(.caption-minimal, .caption-karaoke, .caption-typewriter) :where(.word.key) { color: var(--caption-accent) }
 :where(.caption-pop, .caption-box) :where(.word.key:not(.now)) { color: var(--caption-accent) }

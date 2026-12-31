@@ -255,6 +255,60 @@ class CameraTests(unittest.TestCase):
                     self.assertTrue(found["still"])
 
 
+ANIMATE = """async (text) => {
+  const kit = await import('/src/reelskit/motion/runtime/motion.js');
+  document.body.innerHTML = '';
+  const line = document.body.appendChild(document.createElement('p'));
+  line.style.cssText = 'font-size: 56px; width: 900px';
+  line.textContent = text;
+  const words = kit.split(line, { by: 'word' });
+  kit.reveal(words, 0.1, { at: 0, stagger: 0.2, rotate: 6 });
+  const moved = words.map((node) => node.style.transform);
+  const lefts = words.map((node) => node.parentElement.getBoundingClientRect().x);
+  document.body.innerHTML = '';
+  const draw = kit.captions(document.body, [{ start: 0, end: 4, text }], { style: 'karaoke' });
+  draw(2);
+  const fills = [...document.querySelectorAll('.word')].map((word) => {
+    word.style.setProperty('--sung', 0.5);
+    const inset = getComputedStyle(word, '::after').clipPath.slice('inset('.length, -1);
+    const sides = [''];
+    let open = 0;
+    for (const sign of inset) {
+      open += (sign === '(') - (sign === ')');
+      if (sign === ' ' && !open) sides.push('');
+      else sides[sides.length - 1] += sign;
+    }
+    return { text: word.textContent, from: sides[1] === '50%' ? 'left' : 'right' };
+  });
+  return { moved, lefts, fills };
+}"""
+
+
+class DirectionTests(unittest.TestCase):
+    def test_reveal_and_karaoke_follow_the_reading_direction(self) -> None:
+        with easing_curves.library_page() as page:
+            for text, rtl in (
+                ("Welcome to the shop", False),
+                (SCRIPT_LINES["hi"], False),
+                (SCRIPT_LINES["ar"], True),
+                (SCRIPT_LINES["he"], True),
+            ):
+                with self.subTest(text):
+                    found: Any = page.evaluate(ANIMATE, text)
+                    self.assertEqual(found["lefts"], sorted(found["lefts"], reverse=rtl))
+                    self.assertIn("rotate(-" if rtl else "rotate(", found["moved"][0])
+                    self.assertEqual("rotate(-" in found["moved"][0], rtl)
+                    self.assertNotEqual(found["moved"][0], found["moved"][-1])
+                    self.assertEqual({item["from"] for item in found["fills"]}, {"right" if rtl else "left"})
+
+    def test_a_latin_word_in_a_hebrew_line_fills_from_the_left(self) -> None:
+        with easing_curves.library_page() as page:
+            found: Any = page.evaluate(ANIMATE, f"{SCRIPT_LINES['he']} ZAWStudio 2026")
+            fills = {item["text"]: item["from"] for item in found["fills"]}
+            self.assertEqual((fills["ZAWStudio"], fills["2026"]), ("left", "left"))
+            self.assertEqual(fills[SCRIPT_LINES["he"].split()[0]], "right")
+
+
 class ScriptTests(unittest.TestCase):
     def test_split_lines_look_like_the_same_lines_of_a_web_page(self) -> None:
         with easing_curves.library_page() as page:
