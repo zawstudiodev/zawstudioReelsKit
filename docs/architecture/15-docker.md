@@ -39,7 +39,14 @@ The container does not see the fonts of your computer. It has only DejaVu and th
 
 Build or copy one image, and use computers with the same processor type. The video encoder takes its number of threads from the number of processors, so give both containers the same processors, for example `--cpuset-cpus=0-3`. To move an image without a registry, use `docker save` and `docker load`.
 
-**Not checked yet:** nobody has built this image or compared frames from two computers.
+What this gives depends on the engine of the film. It was measured on 2026-12-31 on one x86 computer, with two containers of one image:
+
+| Film | Engine | Result |
+|---|---|---|
+| `examples/text-film` | `ffmpeg` | all 300 frames identical with `--cpuset-cpus=0-3`; another number of processors gives other frames |
+| `examples/animated-film`, draft | `motion` | **frames are not identical**: a small part of the Chromium captures differs by a few pixels on each run, also with `--workers 1` |
+
+So an animated film looks the same, but a checksum of its frames does not prove anything. The workflow [`docker.yml`](../../.github/workflows/docker.yml) builds the image on x86 and ARM runners, looks for private files and tokens, renders two films from `examples/`, and compares the frames of the text film on a second runner.
 
 ## What is in the image
 
