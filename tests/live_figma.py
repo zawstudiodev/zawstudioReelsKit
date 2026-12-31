@@ -82,7 +82,7 @@ class FigmaFilmTests(LiveTestCase):
             contextlib.redirect_stdout(output),
             contextlib.redirect_stderr(output),
             mock.patch.object(figma, "download", answer),
-            mock.patch.dict(os.environ, {"REELS_FIGMA_TOKEN": "figd_0123456789abcdef"}),
+            mock.patch.dict(os.environ, {"REELS_FIGMA_TOKEN": "x" * 16}),
         ):
             self.assertEqual(main(arguments), 0, output.getvalue())
 
