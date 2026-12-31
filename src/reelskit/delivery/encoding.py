@@ -97,7 +97,7 @@ def bitrate_arguments(quality: Quality, bitrate: int) -> tuple[list[str], bool]:
     return ["-c:v", encoder, "-cpu-used", speed, "-row-mt", "1", *rate], True
 
 
-def video_arguments(fps: float, size: Size, quality: Quality) -> list[str]:
+def video_arguments(fps: float, size: Size, quality: Quality, buffer_s: float = 2) -> list[str]:
     """Encoder settings shared by all engines: a bitrate cap and closed two-second groups of pictures.
 
     ffmpeg reports a film without a single frame as an error, not as a success.
@@ -105,7 +105,7 @@ def video_arguments(fps: float, size: Size, quality: Quality) -> list[str]:
     return [
         *("-abort_on", "empty_output"),
         *_codec_arguments(quality, size),
-        *("-maxrate", f"{size.peak_mbps}M", "-bufsize", f"{size.peak_mbps * 2}M"),
+        *("-maxrate", f"{size.peak_mbps}M", "-bufsize", f"{size.peak_mbps * buffer_s:g}M"),
         *(
             "-pix_fmt",
             "nv12" if quality.encoder == "h264_qsv" else _pixels(quality.depth),
