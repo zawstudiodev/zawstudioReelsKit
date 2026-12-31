@@ -1,1 +1,0 @@
-`reels render --quality auto` measures its samples with a small rate buffer, so that a grainy film no longer reports a quality that the whole file does not reach, and composes the soundtrack of an animated film once for all samples.
