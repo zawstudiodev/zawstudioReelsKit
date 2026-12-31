@@ -420,6 +420,7 @@ You add two files once:
 
 - **No missing tile.** Before every picture the renderer waits until MapLibre has loaded and drawn all tiles. A tile that is missing, damaged or outside the file stops the film with its name, so no picture has a gray hole.
   `reels check` names a map file that cannot be read.
+- **Edge pixels can change.** Two renders of one real map looked the same, but the pixels on the edges of streets were not equal, so `reels verify` fails on such a film.
 - **The credit is always there.** The text comes from the map file, for example `© OpenStreetMap`, and stands above the interface of the platform. When the film hides it, makes it smaller than 20 px or moves it out of the map or the safe area, the render stops.
   Without a name in the file the film needs `credit`.
 - **Styles.** The kit knows the layers of [Protomaps](https://docs.protomaps.com/basemaps/layers) and [OpenMapTiles](https://openmaptiles.org/schema/). Change the colors in the CSS of the film with `--map-land`, `--map-water`, `--map-green`, `--map-building`, `--map-road`, `--map-main`, `--map-border`,
