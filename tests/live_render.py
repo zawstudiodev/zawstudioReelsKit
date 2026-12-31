@@ -2188,7 +2188,9 @@ class ClipTests(LiveTestCase):
         squares = "drawbox=x=0:y=0:w=80:h=80:color=black:t=fill,drawbox=x=560:y=280:w=80:h=80:color=black:t=fill"
         clip = self.video("screen.mp4", squares, source="color=white:s=640x360:r=30:d=4")
         points = [[0, 0, 0, 2], [2, 640, 360, 2]]
-        self.write("work/projects/clips/data/clicks.json", [dict(zip(("time", "x", "y", "zoom"), p)) for p in points])
+        names = ("time", "x", "y", "zoom")
+        clicks = [dict(zip(names, point, strict=True)) for point in points]
+        self.write("work/projects/clips/data/clicks.json", json.dumps(clicks))
         self.film({"start": 0, "end": 4, "clip": {"file": clip, "focus": "work/projects/clips/data/clicks.json"}})
         out = self.render()[1]
         for moment, corner in ((0.5, (0, 0)), (3.5, (719, 1279))):
