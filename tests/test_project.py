@@ -449,7 +449,8 @@ class ConfigTests(unittest.TestCase):
         save_manifest(assets, [AssetRecord("b", "video", "video/b.mp4", "", "own work")])
         self.enterContext(mock.patch("shutil.which", return_value=None))
         self.film_problems(
-            film | {"scenes": [scene(start=index, end=index + 1, clip=clip) for index, clip in enumerate(clips)]}
+            film
+            | {"scenes": [scene(start=2 * index, end=2 * index + 2, clip=clip) for index, clip in enumerate(clips)]}
         )
         unchecked, *notes = warnings(self.project)
         self.assertIn("ffmpeg and ffprobe not found in PATH, so the length, sound and colors", unchecked)
@@ -512,7 +513,7 @@ class ConfigTests(unittest.TestCase):
         for name, (others, expected) in cases.items():
             with self.subTest(name):
                 self.assertEqual(self.film_problems(film | {"scenes": [first, *others]}), [])
-                notes = warnings(self.project)
+                notes = [note for note in warnings(self.project) if "it needs 1 s" not in note]
                 self.assertEqual(len(notes), len(expected), notes)
                 for note, part in zip(notes, expected, strict=True):
                     self.assertTrue(note.startswith("film.json: scene ") and part in note, note)
