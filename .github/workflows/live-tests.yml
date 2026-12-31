@@ -43,7 +43,7 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
-          extras: motion,ci
+          extras: motion,code,ci
           media: "true"
 
       - name: Render, listen and look

@@ -2682,10 +2682,12 @@ const show = code(scene, data, {
 | `morph` | the old version turns into the new one: tokens that stay move, the others fade out or in |
 | `theme` | colors `background`, `name`, `keyword`, `string`, `comment`, `number`, `call`, `punct`, `mark` and `font` |
 
-Every state depends only on the time, so the same frame is the same in two renders. The colors come from a
-small highlighter in the kit for Python, JavaScript and TypeScript, and JSON. Other files show strings and
-numbers only. It reads the text and does not parse it, so a rare construction, such as a regular expression
-with a quote in it, can get the wrong color. The colors are computed by `reels code`, not by the page.
+Every state depends only on the time, so the same frame is the same in two renders.
+
+The colors come from [Pygments](https://pygments.org) (BSD-2-Clause), which is not a part of the core. Install it with
+the `code` extra: `python -m pip install "zawstudioReelsKit[code]"`. Without it `reels code` says so and writes the
+words in one color, and typing, highlights and changes work the same. The colors are computed by `reels code`, not
+by the page.
 
 The text is as large as the longest line allows, between 34 and 48 pixels. `reels code` warns when a line has
 more than 40 characters, because it does not fit into the safe width of a phone screen at a readable size.
