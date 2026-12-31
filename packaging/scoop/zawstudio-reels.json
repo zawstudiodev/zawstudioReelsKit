@@ -1,5 +1,5 @@
 {
-    "version": "0.3.4",
+    "version": "0.3.5",
     "description": "Tools and agent skills for producing vertical 9:16 reels",
     "homepage": "https://github.com/zawstudiodev/zawstudioReelsKit",
     "license": "MIT",
@@ -7,9 +7,9 @@
         "ffmpeg",
         "python"
     ],
-    "url": "https://github.com/zawstudiodev/zawstudioReelsKit/archive/refs/tags/v0.3.4.zip",
-    "hash": "d558a10fdf9d1e026433b509352594a42f2fd1f1a8931cd46d09dd118877e37d",
-    "extract_dir": "zawstudioReelsKit-0.3.4",
+    "url": "https://github.com/zawstudiodev/zawstudioReelsKit/archive/refs/tags/v0.3.5.zip",
+    "hash": "f8dec34ca45ee63a0e842f91958a0b001be658e895ebcd4cc2f9521db70852d0",
+    "extract_dir": "zawstudioReelsKit-0.3.5",
     "installer": {
         "script": [
             "python -m venv \"$dir\\venv\"",
