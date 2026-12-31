@@ -77,7 +77,7 @@ class PreviewBrowserTests(LiveTestCase):
             if found == wanted:
                 return time.monotonic() - started
             page.wait_for_timeout(20)
-        self.fail(f"{found!r} instead of {wanted!r} after {seconds} s")
+        raise self.failureException(f"{found!r} instead of {wanted!r} after {seconds} s")
 
     def in_film(self, page: Page, value: str) -> Any:
         return page.frame_locator("#film").locator("body").evaluate(value, timeout=100)
