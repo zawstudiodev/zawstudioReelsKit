@@ -54,6 +54,7 @@ class SpeedFilterTest(unittest.TestCase):
                 "scenes": [{"start": 0, "end": 2, "clip": {"file": Path(__file__).name, "speed": [[0, 1], [1, 0.25]]}}],
             }
         )
+        self.enterContext(mock.patch("reelskit.film.clips._missing_programs", return_value=[]))
         with mock.patch("reelskit.film.clips.read_source", return_value=source(rate=60.0)):
             [note] = clip_notes(spec, Path(__file__).parent)
         self.assertIn("has 60 fps, so slow motion invents frames. Without them the lowest speed is 0.5", note)
