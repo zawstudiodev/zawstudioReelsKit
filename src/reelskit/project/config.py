@@ -313,8 +313,7 @@ def _film_notes(spec: film.FilmSpec) -> list[str]:
     advice = {file: scan if Path(file).exists() else f"put it back, {scan}" for file in unlicensed}
     notes += _readability_notes(spec)
     if spec.mask:
-        shown = [block.text for block in spec.blocks.values()]
-        notes += mask.notes(spec.mask, shown)
+        notes += mask.notes(spec.mask)
     return notes + [f"{file} has no license in an asset manifest, {steps}" for file, steps in advice.items()]
 
 

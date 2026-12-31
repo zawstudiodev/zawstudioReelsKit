@@ -1683,6 +1683,35 @@ class TextFilmTests(PaletteTestCase):
                 self.assertLess(difference_level(other, [stem for stem in stems if "music" not in stem.name]), -35)
                 self.assertEqual(picture_stream(film), picture_stream(other))
 
+    def test_a_masked_word_is_neither_shown_nor_heard_in_the_rendered_files(self) -> None:
+        self.track("voice.wav", "anull", seconds=4, frequency=300)
+        words = [{"text": "Call", "start": 0, "end": 0.8}, {"text": "Anna", "start": 1, "end": 2}]
+        style = {"file": "captions.json", "size": 60, "y": 1400, "color": "#FFFFFF"}
+        source = self.root / "work/projects/text/data/film.json"
+        pictures = {}
+        for name, sound in (("Anna", "bleep"), ("****", "")):
+            captions = [{"start": 0, "end": 3, "text": f"Call {name}", "words": [words[0], words[1] | {"text": name}]}]
+            self.write("captions.json", {"captions": captions})
+            scenes = [self.film["scenes"][0] | {"text": f"Meet {name}"}, self.film["scenes"][1]]
+            film = self.film | {"scenes": scenes, "captions": style, "voice": {"file": "voice.wav"}}
+            self.write("work/projects/text/data/film.json", film)
+            if sound:
+                self.write("work/projects/text/data/mask.json", {"words": [name], "sound": sound})
+            else:
+                (source.parent / "mask.json").unlink()
+            self.reels("render", self.project, "--stems", "--quality", "draft", "--size", "720p")
+            out = self.project / "out/text.mp4"
+            pictures[name] = raw_pictures(out, (90, 160))
+            if sound:
+                tone = self.tone_levels(1000)
+                spoken = self.tone_levels(300)
+                stem = sound_levels(out.with_suffix(".voice.wav"), "anull")
+        self.assertLess(max(spoken[110:190]), max(spoken[20:80]) - 30)
+        self.assertGreater(min(tone[110:190]), max(tone[20:80]) + 20)
+        self.assertLess(max(stem[110:190]), -80)
+        self.assertGreater(min(stem[20:80]), -40)
+        self.assertEqual(pictures["Anna"], pictures["****"])
+
     def tone_levels(self, tone: int) -> list[float]:
         band = ",".join([f"bandpass=f={tone}:width_type=q:w=6"] * 3)
         return sound_levels(self.project / "out/text.mp4", band)
