@@ -140,13 +140,14 @@ def make(
         write_wav(file, Speech(samples, rate))
         if found := _too_long(number, scene, len(samples) / rate):
             notes.append(found)
-    _mark(folder, files, voice.model)
+    mark(folder, files, voice.model)
     path = data / CAPTIONS_NAME
     save(path, captions)
     return Result(files, path, [scene.start for scene in scenes], notes)
 
 
-def _mark(folder: Path, files: list[Path], model: str) -> None:
+def mark(folder: Path, files: list[Path], model: str) -> None:
+    """Note in the manifest of the folder that a speech model made these files."""
     if (folder / assets.MANIFEST_NAME).is_file():
         names = {file.name for file in files}
         assets.save_manifest(folder, [item for item in assets.load_manifest(folder) if item.path not in names])

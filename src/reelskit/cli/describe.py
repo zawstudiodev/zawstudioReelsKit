@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 from reelskit.cli import console
@@ -12,10 +13,13 @@ from reelskit.delivery.footage import probe
 from reelskit.delivery.output import replacing
 from reelskit.delivery.runner import run_ffmpeg
 from reelskit.delivery.video_input import sound_input, video_input
-from reelskit.project import captions, description
+from reelskit.film.spec import VOICE, load_spec
+from reelskit.film.tracks import all_tracks, start_of
+from reelskit.project import captions, description, voice_over
 from reelskit.project.results import claim_results, finished_film
 from reelskit.schema import read_object
 from reelskit.sound import pauses as speech_pauses
+from reelskit.sound import tts
 from reelskit.sound.levels import STEPS_PER_S
 from reelskit.sound.loudness import SILENCE_LUFS, TRUE_PEAK_DB, analyse
 from reelskit.standards import DUCK_ATTACK_S, DUCK_DB, DUCK_RELEASE_S, TARGET_LUFS
@@ -43,6 +47,29 @@ def _spoken(recording: Path, start: float, duration: float) -> list[description.
     return [(max(begin - start, 0), end - start) for begin, end in spans if end > max(begin, start)]
 
 
+def _sounds(film: Path) -> tuple[list[tuple[Path, float, float]], bool]:
+    """Return every voice of a text film and whether a clip of it has sound, which may hold speech too.
+
+    A voice is its file, where the file is read from and when it starts in the film.
+    """
+    if not film.is_file():
+        return [], False
+    data = read_object(film)
+    tracks = data.get("tracks")
+    spoken = isinstance(tracks, list) and any(isinstance(item, dict) and item.get("role") == VOICE for item in tracks)
+    scenes = data.get("scenes")
+    clips = isinstance(scenes, list) and any(isinstance(item, dict) and item.get("clip") for item in scenes)
+    if not (spoken or clips or data.get("voice")):
+        return [], False
+    spec = load_spec(film)
+    voices = [
+        (Path.cwd() / track.file, track.start_s, start_of(track, spec))
+        for track in all_tracks(spec)
+        if track.role == VOICE
+    ]
+    return voices, any(scene.clip and scene.clip.volume for scene in spec.scenes)
+
+
 def _speech(project: Path, args: argparse.Namespace, duration: float) -> list[description.Span]:
     """Gather the speech of a film from every place that knows it. Without any of them nothing is guessed."""
     spans: list[description.Span] = []
@@ -50,11 +77,17 @@ def _speech(project: Path, args: argparse.Namespace, duration: float) -> list[de
     if args.speech:
         spans += _spoken(args.speech, 0, duration)
         known = True
-    film = project / "data" / "film.json"
-    if film.is_file() and isinstance(voice := read_object(film).get("voice"), dict):
-        spans += _spoken(Path(str(voice.get("file"))), float(voice.get("start_s", 0)), duration)
+    voices, loud_clips = _sounds(project / "data" / "film.json")
+    for file, start_s, at in voices:
+        spans += [(begin + at, end + at) for begin, end in _spoken(file, start_s, duration - at)]
         known = True
-    if (written := project / "data" / "captions.json").is_file():
+    written = project / "data" / "captions.json"
+    if loud_clips and not (written.is_file() or args.speech or args.no_speech):
+        raise ValueError(
+            "a clip of film.json has sound and there are no captions, so its speech is not known. Add captions, "
+            "give a recording with --speech, or add --no-speech when nobody speaks in the clips"
+        )
+    if written.is_file():
         spans += [(item.start, item.end) for item in captions.load(written) if item.kind == "speech"]
         known = True
     if not known and not args.no_speech:
@@ -63,6 +96,31 @@ def _speech(project: Path, args: argparse.Namespace, duration: float) -> list[de
             "or add --no-speech when nobody speaks in the film"
         )
     return spans
+
+
+def _read_aloud(
+    project: Path, args: argparse.Namespace, items: tuple[description.Description, ...]
+) -> tuple[description.Description, ...]:
+    """Let the local voice-over read every description that has no recording of its own."""
+    script = project / "data" / voice_over.FILE_NAME
+    written = read_object(script) if script.is_file() else {}
+    language = args.language or str(written.get("language") or "en-us")
+    preset = args.voice or written.get("voice")
+    voice = tts.PROVIDERS[args.provider](args.voice_model, language, str(preset) if preset else None)
+    folder = project / description.VOICE_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    result: list[description.Description] = []
+    made: list[Path] = []
+    for number, item in enumerate(items, 1):
+        if item.file is None:
+            file = folder / f"description-{number:02}.wav"
+            tts.write_wav(file, voice.say(item.text))
+            made.append(file)
+            item = replace(item, file=file.relative_to(project).as_posix())
+        result.append(item)
+    if made:
+        voice_over.mark(folder, made, voice.model)
+    return tuple(result)
 
 
 def _volume(spans: list[description.Span]) -> str:
@@ -119,6 +177,8 @@ def _describe(args: argparse.Namespace) -> int:
         console.success(f"{len(free)} pauses for a description in {film.name}")
         return 0
     items = description.load(project)
+    if args.voice_model:
+        items = _read_aloud(project, args, items)
     placed: list[tuple[description.Description, Path, float]] = []
     problems = 0
     busy = 0.0
@@ -159,4 +219,13 @@ def register(commands: Commands) -> None:
     command.add_argument("--film", type=Path, help="finished film (default: the one of the project in out/)")
     command.add_argument("--speech", type=Path, help="recording of the voice of the film, to find its pauses")
     command.add_argument("--no-speech", action="store_true", help="nobody speaks in the film")
+    command.add_argument(
+        "--voice-model",
+        type=Path,
+        metavar="FOLDER",
+        help="read descriptions without a recording with a local speech model from this folder",
+    )
+    command.add_argument("--provider", choices=sorted(tts.PROVIDERS), default="kokoro", help="local speech model")
+    command.add_argument("--voice", help="name of a preset voice of the model")
+    command.add_argument("--language", help="language of the descriptions (default: of data/script.json, or en-us)")
     command.set_defaults(handler=_describe)

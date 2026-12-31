@@ -7,10 +7,12 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import support  # noqa: F401
 from reelskit.cli.app import main
 from reelskit.project import description
+from reelskit.sound import tts
 
 
 class PlanTests(unittest.TestCase):
@@ -66,6 +68,49 @@ class DescribeTests(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertIn("cover speech", output)
         self.assertFalse((self.project / "out" / "demo.described.mp4").exists())
+
+    def film(self, clip: Path | None = None, **fields: object) -> None:
+        scene: dict[str, object] = {"start": 0, "end": 6, "text": "Sample", "size": 90, "y": 900}
+        if clip:
+            scene["clip"] = {"file": clip.as_posix(), "volume": 1}
+        content = {"duration_s": 6, "fps": 30, "size": [1080, 1920], "background": "#000000", "font": "font.ttf"}
+        content |= {"scenes": [scene], **fields}
+        (self.project / "data" / "film.json").write_text(json.dumps(content), "utf-8")
+
+    def test_a_voice_track_is_speech_from_its_own_start(self) -> None:
+        voice = self.project / "data" / "voice.wav"
+        self.make("-f", "lavfi", "-i", "sine=f=400:d=2", "-af", "apad=pad_dur=1", voice)
+        self.film(tracks=[{"file": voice.as_posix(), "role": "voice", "at": 3}])
+        code, output = self.describe("--propose")
+        self.assertEqual(code, 0, output)
+        self.assertIn("0.00 s to    2.80 s", output)
+        self.assertNotIn("3.00 s to", output)
+
+    def test_a_clip_with_sound_is_not_taken_for_silence(self) -> None:
+        clip = self.project / "data" / "clip.mp4"
+        self.make("-i", self.project / "out" / "demo.mp4", "-c", "copy", clip)
+        self.film(clip)
+        code, output = self.describe("--propose")
+        self.assertNotEqual(code, 0)
+        self.assertIn("a clip of film.json has sound", output)
+
+    def test_a_local_voice_reads_a_sentence_without_a_recording(self) -> None:
+        class Voice:
+            model = "test voice"
+
+            def __init__(self, folder: Path, language: str, voice: str | None = None) -> None:
+                self.language = language
+
+            def say(self, text: str) -> tts.Speech:
+                return tts.Speech([0.2, -0.2] * 4000, 16000)
+
+        with patch.dict(tts.PROVIDERS, {"kokoro": Voice}):
+            code, output = self.describe("--no-speech", "--voice-model", "models")
+        self.assertEqual(code, 0, output)
+        self.assertIn("2 of 2 descriptions", output)
+        folder = self.project / "data" / "description_voice"
+        self.assertEqual([file.name for file in folder.glob("*.wav")], ["description-02.wav"])
+        self.assertIn("ai-generated", (folder / "manifest.json").read_text("utf-8"))
 
     def test_unknown_speech_is_not_guessed(self) -> None:
         code, output = self.describe("--propose")
