@@ -2984,6 +2984,9 @@ Write `{headline}` in the scene texts of `film.json`. An animated film reads `fi
 
 A firewall may ask whether Python may accept connections. Allow it for private networks only.
 
+On 2026-12-31 an independent reader, ZXing, read the codes of 300 sample addresses and one code in the form that the
+terminal shows. This reads a picture that was made by a script. **Nobody has scanned a code with a phone yet.**
+
 ## Results of published films
 
 `reels results import stats.csv` reads a CSV file that a platform exported. The columns can be separated by commas, semicolons or tabs. It needs the views and the title or the link of each video, and reads the average watch time and the shares when the file has them. It knows common English headers. `--column views=Seen` names another header; the names are `title`, `link`, `views`, `watch` and `shares`. The platform comes from the link, or from `--platform`.
