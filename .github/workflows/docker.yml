@@ -58,6 +58,8 @@ jobs:
           "${run[@]}" reels render examples/text-film
           test -s "${RUNNER_TEMP}/work/results/animated-film/animated-film.mp4"
           "${run[@]}" ffmpeg -v error -i work/results/text-film/text-film.mp4 -map 0:v -f framemd5 - > "${RUNNER_TEMP}/frames/text-film.md5"
+          lscpu | sed -n 's/^Model name: *//p' > "${RUNNER_TEMP}/frames/cpu.txt"
+          test -s "${RUNNER_TEMP}/frames/cpu.txt"
 
       - name: Save the image for the second computer
         run: docker save zawstudio-reels | gzip -1 > "${RUNNER_TEMP}/frames/image.tar.gz"
@@ -89,8 +91,18 @@ jobs:
         run: |
           docker load < "${RUNNER_TEMP}/first/image.tar.gz"
           mkdir -p "${RUNNER_TEMP}/work"
-          run=(docker run --rm --cpuset-cpus=0-3 --user "$(id -u):$(id -g)" -v "${RUNNER_TEMP}/work:/reels/work" zawstudio-reels)
+          run=(docker run --rm --shm-size=1g --cpuset-cpus=0-3 --user "$(id -u):$(id -g)" -v "${RUNNER_TEMP}/work:/reels/work" zawstudio-reels)
           "${run[@]}" reels render examples/text-film
           "${run[@]}" ffmpeg -v error -i work/results/text-film/text-film.mp4 -map 0:v -f framemd5 - > "${RUNNER_TEMP}/second.md5"
-          diff "${RUNNER_TEMP}/first/text-film.md5" "${RUNNER_TEMP}/second.md5"
-          lscpu | grep "Model name"
+          first="$(cat "${RUNNER_TEMP}/first/cpu.txt")"
+          second="$(lscpu | sed -n 's/^Model name: *//p')"
+          echo "Processor of the first computer: ${first}"
+          echo "Processor of the second computer: ${second}"
+          frames=("${RUNNER_TEMP}/first/text-film.md5" "${RUNNER_TEMP}/second.md5")
+          if [ "${first}" = "${second}" ]; then
+            diff "${frames[@]}"
+          elif diff -q "${frames[@]}"; then
+            echo "::notice::the processors differ and the frames are identical"
+          else
+            echo "::warning::the processors differ and so do the frames, which says nothing about one processor type"
+          fi
