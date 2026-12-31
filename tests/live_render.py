@@ -840,7 +840,8 @@ WRONG_MAPS: tuple[tuple[dict[str, Any], str], ...] = (
     ({"look": ".map-credit { display: none }"}, HIDDEN_CREDIT),
     ({"look": ".map-credit { opacity: 0 }"}, HIDDEN_CREDIT),
     ({"look": ".map-credit { font-size: 9px }"}, "the credit of the map has 9 px, use at least 20 px"),
-    ({"look": ".map-credit { left: 0 }"}, "the credit of the map leaves the map or the margin of 130 px"),
+    ({"look": ".map-credit { left: 0 }"}, "the credit of the map leaves the map or the free area"),
+    ({"look": ".map-credit { bottom: 600px }"}, "the free area (288 px at the top, 672 px at the bottom"),
     (
         {"library": "./broken.mjs"},
         "MapLibre cannot start its worker, so copy maplibre-gl-worker.mjs into the folder of maplibre-gl.mjs",

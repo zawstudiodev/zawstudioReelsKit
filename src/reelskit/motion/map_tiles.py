@@ -5,7 +5,6 @@ A map file is one PMTiles archive, version 3: https://github.com/protomaps/PMTil
 
 from __future__ import annotations
 
-import gzip
 import json
 import math
 import re
@@ -35,6 +34,9 @@ _TILE_KINDS = {1: VECTOR, 2: RASTER, 3: RASTER, 4: RASTER, 5: RASTER}
 _DEGREE = 10_000_000
 _TOUCH = 1e-6
 _MOST_STEPS = 4
+_MOST_UNPACKED = 32 * 2**20
+_GZIP_WINDOW = 31
+_PLACE = re.compile(r"(\d{1,3})/(\d{1,10})/(\d{1,10})")
 _TAG = re.compile(r"<[^>]*>")
 _DAMAGED = (
     ArithmeticError,
@@ -86,6 +88,8 @@ class MapFile(NamedTuple):
 
 
 def _read(path: Path, part: Part) -> bytes:
+    if part.start + part.length > path.stat().st_size:
+        raise EOFError
     with path.open("rb") as file:
         file.seek(part.start)
         content = file.read(part.length)
@@ -95,7 +99,13 @@ def _read(path: Path, part: Part) -> bytes:
 
 
 def _unpacked(content: bytes, is_packed: bool) -> bytes:
-    return gzip.decompress(content) if is_packed else content
+    if not is_packed:
+        return content
+    unpacker = zlib.decompressobj(_GZIP_WINDOW)
+    found = unpacker.decompress(content, _MOST_UNPACKED)
+    if not unpacker.eof:
+        raise EOFError
+    return found
 
 
 def _plain_text(credit: object) -> str:
@@ -218,8 +228,7 @@ def _find(source: MapFile, number: int) -> Part | None:
 def read_tile(source: MapFile, zoom: int, x: int, y: int) -> bytes:
     """Return one tile. An empty place inside a vector map is normal, everything else that is missing is an error."""
     name = source.path.name
-    size = 1 << zoom
-    if not (0 <= x < size and 0 <= y < size and source.zooms[0] <= zoom <= source.zooms[1]):
+    if not (source.zooms[0] <= zoom <= source.zooms[1] and 0 <= x < 1 << zoom and 0 <= y < 1 << zoom):
         raise MapFileError(f"{name} has no tile {zoom}/{x}/{y}")
     if not _is_covered(source.bounds, zoom, x, y):
         advice = "cut a larger area out of the full map, or show the route closer with zoom"
@@ -244,7 +253,9 @@ def answer(file: Path, address: str) -> tuple[str, bytes] | None:
     try:
         source = open_map(file)
         if TILE_REQUEST in query:
-            zoom, x, y = map(int, query[TILE_REQUEST].split("/"))
+            if not (place := _PLACE.fullmatch(query[TILE_REQUEST])):
+                raise MapFileError(f"{file.name} was asked for a tile that is not written as zoom/x/y")
+            zoom, x, y = map(int, place.groups())
             return TILE_TYPE, read_tile(source, zoom, x, y)
         found = {name: getattr(source, name) for name in ("kind", "zooms", "bounds", "credit", "layers")}
     except MapFileError as error:

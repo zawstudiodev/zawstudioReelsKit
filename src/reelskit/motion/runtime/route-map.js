@@ -88,7 +88,7 @@ async function load(file) {
 }
 
 async function ask(file, question) {
-  const answer = await load(`${file}?${question}`);
+  const answer = await load(`${file}?${new URLSearchParams(question)}`);
   if (!answer.headers.get('Content-Type').startsWith('application/json')) return answer.arrayBuffer();
   const { error, ...found } = await answer.json();
   if (error) throw new Error(error);
@@ -220,10 +220,14 @@ function placeOf(node) {
   return { left, top, right: left + node.offsetWidth, bottom: top + node.offsetHeight };
 }
 
+function coveredSides() {
+  const isPhone = innerHeight > innerWidth * 1.7;
+  return isPhone ? COVERED : { top: MARGIN, bottom: MARGIN };
+}
+
 function freeArea(node) {
   const place = placeOf(node);
-  const isPhone = innerHeight > innerWidth * 1.7;
-  const [top, bottom] = isPhone ? [COVERED.top, COVERED.bottom] : [MARGIN, MARGIN];
+  const { top, bottom } = coveredSides();
   return {
     left: Math.max(0, MARGIN - place.left),
     right: Math.max(0, place.right - innerWidth + MARGIN),
@@ -240,12 +244,16 @@ function checkCredit(node, credit, fail) {
   const [map, box] = [placeOf(node), placeOf(credit)];
   const size = parseFloat(getComputedStyle(credit).fontSize);
   if (size < SMALLEST_CREDIT) fail(`the credit of the map has ${size} px, use at least ${SMALLEST_CREDIT} px`);
+  const { top, bottom } = coveredSides();
   const isInside =
     box.left >= Math.max(map.left, MARGIN) &&
     box.right <= Math.min(map.right, innerWidth - MARGIN) &&
-    box.top >= Math.max(map.top, MARGIN) &&
-    box.bottom <= Math.min(map.bottom, innerHeight - MARGIN);
-  if (!isInside) fail(`the credit of the map leaves the map or the margin of ${MARGIN} px, change left and bottom of .map-credit`);
+    box.top >= Math.max(map.top, top) &&
+    box.bottom <= Math.min(map.bottom, innerHeight - bottom);
+  if (!isInside) {
+    const room = `${top} px at the top, ${bottom} px at the bottom and ${MARGIN} px at the sides`;
+    fail(`the credit of the map leaves the map or the free area (${room}), change left and bottom of .map-credit`);
+  }
 }
 
 const WORKER = 'Worker failed to load';

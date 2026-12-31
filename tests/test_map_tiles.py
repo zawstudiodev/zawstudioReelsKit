@@ -88,6 +88,28 @@ class MapFileTests(unittest.TestCase):
         message = r"town.pmtiles is damaged or was not fully copied, tile 2/3/0 cannot be read"
         self.assertRaisesRegex(MapFileError, message, read_tile, source, 2, 3, 0)
 
+    def test_length_larger_than_the_file_is_refused_without_reading_it(self) -> None:
+        good = map_file(TILES)
+        for place in (16, 32):
+            with self.subTest(place=place):
+                wrong = good[:place] + (2**62).to_bytes(8, "little") + good[place + 8 :]
+                self.assert_refused("is damaged or was not fully copied", wrong)
+
+    def test_part_that_unpacks_to_too_much_is_refused(self) -> None:
+        source = open_map(self.save(map_file({(0, 0, 0): bytes(32 * 2**20 + 1)})))
+        self.assertRaisesRegex(MapFileError, "tile 0/0/0 cannot be read", read_tile, source, 0, 0, 0)
+
+    def test_tile_request_that_is_not_a_place_gets_a_reason(self) -> None:
+        file = self.save(map_file(TILES))
+        for asked in ("a/b/c", "2/1", "-1/0/0", "999/0/0", "1" * 5000 + "/0/0"):
+            with self.subTest(asked[:20]):
+                found = answer(file, f"/town.pmtiles?map-tile={asked}")
+                assert found is not None
+                self.assertIn("error", json.loads(found[1]))
+        found = answer(file, "/town.pmtiles?map-tile=2%2F1%2F3")
+        assert found is not None
+        self.assertEqual(found[1], b"1/3")
+
     def test_file_replaced_within_the_same_moment_is_read_again(self) -> None:
         for tiles, credit in ((TILES, "Old"), (TILES | {(2, 0, 0): b"a longer tile"}, "New")):
             source = open_map(self.save(map_file(tiles, attribution=credit)))
