@@ -395,7 +395,9 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 
 The files `reel.json`, `motion.json`, `film.json`, `captions.json` and `timeline.json` have a [JSON Schema](https://json-schema.org/). With it an editor completes the names of the fields and their allowed values, explains each field and marks a wrong value while you type.
 
-Set it up once in the folder that you open in VS Code. It then works without an extension and without the internet for all projects in this folder whose files name no schema. First save the schemas:
+A project made by `reels init`, also with `--from-script` or `--from-photos`, or by `reels audiogram` needs no setup. Its `schemas/` folder holds the schemas, and each data file that these commands write names one in the field `$schema`, such as `"../schemas/reel.schema.json"`. The kit ignores this field. It works without an extension and without the internet. After an update of reels, save the schemas again with `reels schema --out work/projects/my-film/schemas`, because a new version can know more fields.
+
+For files that name no schema, set it up once in the folder that you open in VS Code. First save the schemas:
 
 ```bash
 reels schema --out schemas
@@ -415,9 +417,9 @@ Then connect them in `.vscode/settings.json`:
 }
 ```
 
-Save the schemas again after an update of reels, because a new version can know more fields.
-A data file can also name its schema itself in the field `$schema`. The kit ignores this field.
-`reels init` puts the address on the project page there, such as `https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v1/motion.schema.json`, so an editor with the internet needs no setup after the project page is published. An editor reads this field before the settings above. To work without the internet, replace the address with a relative path, such as `../../../../schemas/motion.schema.json`, or remove the line.
+A field `$schema` in a file takes precedence over these settings.
+
+The schemas also have an address on the project page, such as `https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v1/motion.schema.json`. It answers only after the project page is published. VS Code does not trust this domain by default, so it loads a schema from there only after you accept it in the setting `json.schemaDownload.trustedDomains`. A project made by an older version names this address. Replace it with `../schemas/motion.schema.json` and save the schemas into the project.
 
 The schemas use draft 7, the newest one with full [support in VS Code](https://code.visualstudio.com/docs/languages/json) (checked on 2026-12-25).
 

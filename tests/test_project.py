@@ -279,7 +279,7 @@ class ConfigTests(unittest.TestCase):
         captions.save(texts, captions.load(texts))
         save_manifest(self.project, load_manifest(self.project))
         saved = [path for path in self.project.rglob("*") if path.is_file()]
-        self.assertEqual(len(saved), 9)
+        self.assertEqual(len(saved), 11)
         self.assertEqual(
             [path.name for path in saved if path.read_bytes().startswith(BOM_UTF8)], ["captions.backup-1.json"]
         )
