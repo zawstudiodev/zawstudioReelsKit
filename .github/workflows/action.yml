@@ -58,4 +58,6 @@ jobs:
       - name: Require that the margin check stopped the action
         env:
           OUTCOME: ${{ steps.bad.outcome }}
-        run: test "${OUTCOME}" = failure
+        run: |
+          test "${OUTCOME}" = failure
+          grep -Fx '::error title=reels::title: left edge at 0 px, minimum is 130 px' "${RUNNER_TEMP}"/reels-*-action-bad.log
