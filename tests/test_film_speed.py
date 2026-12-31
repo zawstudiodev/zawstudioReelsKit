@@ -1,9 +1,11 @@
 import unittest
+import unittest.mock as mock
 from itertools import pairwise
 from pathlib import Path
 
-from reelskit.film.clips import _at_speed, chains, invented_frames
+from reelskit.film.clips import _at_speed, chains, clip_notes, invented_frames
 from reelskit.film.scene import Clip
+from reelskit.film.spec import FilmSpec
 from reelskit.film.speed import speed_of
 from test_film_clips import part, source
 
@@ -40,6 +42,21 @@ class SpeedFilterTest(unittest.TestCase):
         self.assertIsNone(invented_frames(speed_of(2), 30, 30))
         graph = chains([part(video=source(rate=30.0, file=Path("a.mp4")), speed=0.5)], 0, (1080, 1920), 30)[0]
         self.assertIn("minterpolate=fps=60.0000", graph)
+
+    def test_the_warning_names_the_lowest_speed_without_invented_frames(self) -> None:
+        spec = FilmSpec.from_dict(
+            {
+                "duration_s": 2,
+                "fps": 30,
+                "size": [1080, 1920],
+                "background": "#000000",
+                "font": __file__,
+                "scenes": [{"start": 0, "end": 2, "clip": {"file": Path(__file__).name, "speed": [[0, 1], [1, 0.25]]}}],
+            }
+        )
+        with mock.patch("reelskit.film.clips.read_source", return_value=source(rate=60.0)):
+            [note] = clip_notes(spec, Path(__file__).parent)
+        self.assertIn("has 60 fps, so slow motion invents frames. Without them the lowest speed is 0.5", note)
 
     def test_sound_keeps_its_pitch_and_is_silent_in_a_ramp(self) -> None:
         self.assertIn("atempo=2", _at_speed(speed_of(2), 2))

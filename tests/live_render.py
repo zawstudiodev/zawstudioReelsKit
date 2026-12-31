@@ -60,6 +60,7 @@ from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg, libplacebo, stabilize
 from reelskit.film.font import load_font
 from reelskit.film.spec import load_spec
+from reelskit.film.speed import speed_of
 from reelskit.loopback import LoopbackServer
 from reelskit.motion import render as motion
 from reelskit.motion.camera import MotionError
@@ -1910,6 +1911,34 @@ class ClipTests(LiveTestCase):
             with self.subTest(cover=moment, size=size):
                 self.reels("cover", self.project, "--at", str(moment), "--size", size)
                 self.assertEqual(self.numbers(self.project / "out/cover.png"), [expected[round(moment * 30)]])
+
+    def test_a_speed_ramp_follows_its_points_and_keeps_the_sound_in_sync(self) -> None:
+        bursts = {700: 0.5, 1900: 3.75}
+        sound = "+".join(f"0.5*sin(2*PI*{tone}*t)*between(t,{at},{at + 0.1})" for tone, at in bursts.items())
+        file = self.root / self.video("counted.mp4", self.NUMBERS, source="color=black:s=144x256:r=60:d=4.25")
+        clip = file.with_name("ramp.mp4")
+        made = run(
+            *("ffmpeg", "-v", "error", "-y", "-i", file, "-f", "lavfi", "-i", f"aevalsrc='{sound}':s=48000:d=4.25"),
+            *("-c:v", "copy", "-c:a", "pcm_s16le", "-f", "mov", clip),
+        )
+        self.assertEqual(made.returncode, 0, made.stderr)
+        points = [[0, 2], [1, 2], [2, 0.5]]
+        used = {"file": clip.relative_to(self.root).as_posix(), "speed": points, "volume": 1}
+        self.film({"start": 0, "end": 3.9, "clip": used})
+        output, out = self.render()
+        self.assertNotIn("invents frames", output)
+        curve, shown = speed_of(points), self.numbers(out)
+        self.assertEqual(len(shown), 117)
+        for frame, number in enumerate(shown):
+            self.assertAlmostEqual(number, curve.source(frame / 30) * 60, delta=2, msg=f"frame {frame}")
+        steps = [after - before for before, after in itertools.pairwise(shown)]
+        self.assertGreaterEqual(min(steps), 1)
+        self.assertLessEqual(max(abs(after - before) for before, after in itertools.pairwise(steps)), 1)
+        for tone, at in bursts.items():
+            with self.subTest(tone=tone):
+                levels = sound_levels(out, ",".join([f"bandpass=f={tone}:width_type=q:w=6"] * 3))
+                heard = next(step / 100 for step, level in enumerate(levels) if level > max(levels) - 12)
+                self.assertAlmostEqual(heard, curve.output(at, 3.9), delta=0.04)
 
     def test_sheet_shows_the_clip_and_the_caption_of_each_moment(self) -> None:
         file = self.video("bars.mp4", self.NUMBERS)
