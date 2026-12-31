@@ -1993,6 +1993,7 @@ Read the list and change what you like. `reels cut` without --remove-silence mak
 - **What is quiet.** The limit is 35 dB below the loud parts of the voice. In a room with steady noise it is 6 dB above the noise. When the noise is less than 18 dB below the loud parts of the voice, no pause is found, because quiet ends of words would go too. `--threshold -30` sets your own limit in dB of full scale.
 - **What stays.** Only pauses of 0.6 s or more are cut, and 0.2 s of each one stays before and after the words. Change this with `--min-pause` and `--margin`. A smaller margin can cut the end of a quiet word.
 - **Loud breathing, music and other people** count as sound, so a pause with them stays.
+- **What the defaults were tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each): the cuts took 0.2 to 11.2 s out and none of the parts that a speech detector calls speech. This is not a listening test and says nothing about a noisy phone recording, so read the list and watch the clip.
 
 After such a cut the picture of the person jumps. `reels cut <folder> --zoom-cuts` enlarges every second part 1.08 times where a recording jumps, so the jump looks like a change of the shot.
 Add `--zoom-cuts` to every `reels cut` of the project, because a cut without it has no zoom.
