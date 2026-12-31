@@ -810,13 +810,13 @@ const [first, second] = [picture('#000', '#444'), picture('#fff', '#bbb')];
 const stage = document.getElementById('stage');
 const shown = transitionTypes.map((type, index) => {
   const box = el(stage, 'div.turn');
-  return { box, draw: transition(box, first, second, { type, at: index * 0.5 + 0.1, duration: 0.3 }) };
+  return { box, draw: transition(box, first, second, { type, at: index * 0.3 + 0.05, duration: 0.2 }) };
 });
 const always = (t) => shown.forEach(({ box, draw }, index) => {
-  box.style.display = Math.min(Math.floor(t * 2), shown.length - 1) === index ? 'block' : 'none';
+  box.style.display = Math.min(Math.floor(t * 60 / 18 + 1e-6), shown.length - 1) === index ? 'block' : 'none';
   draw(t);
 });
-createFilm({ duration: 5, scenes: [], always });
+createFilm({ duration: 3, scenes: [], always });
 """
 ONE_CLIP_FILM = """
 import { clip, createFilm } from 'motion';
@@ -2479,7 +2479,7 @@ class MotionFilmTests(LiveTestCase):
     def test_ten_transitions_blur_at_60_fps_and_end_on_the_second_picture(self) -> None:
         self.write("work/projects/motion/film/film.js", TEN_TRANSITIONS_FILM)
         self.write("work/projects/motion/film/style.css", "body { margin: 0; } .turn { position: absolute; inset: 0; }")
-        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 5, "fps": 60})
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "fps": 60, "samples": 4})
         films = {}
         for name, options in (("blurred", ("--workers", "1")), ("split", ("--workers", "3"))):
             films[name] = self.root / f"{name}.mp4"
@@ -2494,26 +2494,26 @@ class MotionFilmTests(LiveTestCase):
                 "--out",
                 films[name],
             )
-        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 5, "fps": 60, "samples": 1})
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "fps": 60, "samples": 1})
         films["sharp"] = self.root / "sharp.mp4"
         self.reels("render", self.project, "--size", "720p", "--skip-loudness", "--no-cache", "--out", films["sharp"])
         blurred, split, sharp = (raw_pictures(films[name], (90, 160)) for name in ("blurred", "split", "sharp"))
-        self.assertEqual((len(blurred), len(split), len(sharp)), (300, 300, 300))
+        self.assertEqual((len(blurred), len(split), len(sharp)), (180, 180, 180))
 
         def apart(one: bytes, two: bytes) -> float:
             return sum(abs(a - b) for a, b in zip(one, two, strict=True)) / len(one)
 
         for index in range(10):
             with self.subTest(transition=index):
-                start = index * 30
-                before, after = blurred[start + 2], blurred[start + 27]
+                start = index * 18
+                before, after = blurred[start + 1], blurred[start + 16]
                 self.assertLess(apart(before, blurred[0]), 3, "it does not start with the first picture")
                 self.assertGreater(apart(before, after), 150, "it does not end with the second picture")
-                middle = blurred[start + 15]
+                middle = blurred[start + 9]
                 self.assertGreater(min(apart(middle, before), apart(middle, after)), 10, "no move in the middle")
-                moving = range(start + 6, start + 24)
+                moving = range(start + 4, start + 14)
                 self.assertGreater(max(apart(blurred[n], sharp[n]) for n in moving), 1, "no motion blur")
-                self.assertLess(max(apart(blurred[n], split[n]) for n in range(start, start + 30)), 1)
+                self.assertLess(max(apart(blurred[n], split[n]) for n in range(start, start + 18)), 1)
 
     def test_new_project_renders_without_any_change(self) -> None:
         self.assertNotIn("[WARN]", self.reels("check", self.project, "--deep"))
