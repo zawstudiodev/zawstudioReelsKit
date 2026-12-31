@@ -6,3 +6,5 @@ d2a3897f14759e3515e1bb5d8a5ba71ff3ec3b19:tests/test_cli.py:generic-api-key:168
 # Made-up Figma token in the import tests
 747bcc840013dc872a30c8a5cc5f383f06e33b1c:tests/test_cli_import.py:generic-api-key:17
 f225f3851d913efc2b5f493885cec3007d484371:tests/test_cli_import.py:generic-api-key:16
+# Made-up Figma token in the live import test
+7a4f9620248a9d25a3ca0fc8e267f006646d180c:tests/live_figma.py:generic-api-key:85
