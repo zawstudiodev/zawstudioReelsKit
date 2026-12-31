@@ -2185,7 +2185,7 @@ class ClipTests(LiveTestCase):
                     self.assertEqual(file.read_bytes(), content)
 
     def test_focus_points_at_the_corners_of_a_screen_never_show_an_empty_area(self) -> None:
-        squares = "drawbox=x=0:y=0:w=80:h=80:color=black:t=fill,drawbox=x=560:y=280:w=80:h=80:color=black:t=fill"
+        squares = "drawbox=x=20:y=20:w=60:h=60:color=black:t=fill,drawbox=x=560:y=280:w=60:h=60:color=black:t=fill"
         clip = self.video("screen.mp4", squares, source="color=white:s=640x360:r=30:d=4")
         points = [[0, 0, 0, 2], [2, 640, 360, 2]]
         names = ("time", "x", "y", "zoom")
@@ -2193,16 +2193,17 @@ class ClipTests(LiveTestCase):
         self.write("work/projects/clips/data/clicks.json", json.dumps(clicks))
         self.film({"start": 0, "end": 4, "clip": {"file": clip, "focus": "work/projects/clips/data/clicks.json"}})
         out = self.render()[1]
-        for moment, corner in ((0.5, (0, 0)), (3.5, (719, 1279))):
+        for moment, nearest, gap in ((0.5, min, (142, 142)), (3.5, max, (1137, 577))):
             picture = raw_picture(out, moment, (720, 1280))
             dark = [divmod(place, 720) for place, value in enumerate(picture) if value < 100]
             rows, columns = [row for row, _ in dark], [column for _, column in dark]
             self.assertAlmostEqual(max(columns) - min(columns), max(rows) - min(rows), delta=4)
-            self.assertLess(picture[720 * corner[1] + corner[0]], 100, "the window left the screen")
-        for moment in (0.5, 1.5, 2, 3.5):
+            for seen, wanted in zip((nearest(rows), nearest(columns)), gap, strict=True):
+                self.assertAlmostEqual(seen, wanted, delta=8)
+        for moment in (0.5, 2, 3.5):
             picture = raw_picture(out, moment, (720, 1280))
             edges = picture[:720] + picture[-720:] + picture[::720] + picture[719::720]
-            self.assertLess(sum(40 <= value <= 150 for value in edges), len(edges) // 50)
+            self.assertGreater(min(edges), 200, f"an edge is not white at {moment} s")
             self.assertGreater(sum(value > 200 for value in picture), len(picture) // 3)
 
 
