@@ -1853,6 +1853,46 @@ class TextFilmTests(PaletteTestCase):
         self.assertTrue(pictures[0] == pictures[1], "a character without a warning draws something")
 
 
+GREEN_SCREEN_FILM = """
+import { clip, createFilm, el } from 'motion';
+
+const stage = document.getElementById('stage');
+el(stage, 'div.scene');
+const play = clip(el(stage, 'div.person'), '../assets/screen.mp4', { matte: '../assets/screen.matte.mp4' });
+createFilm({ duration: 3, scenes: [], always: play });
+"""
+
+
+class GreenScreenTests(LiveTestCase):
+    def test_a_subject_on_a_green_screen_stands_in_front_of_an_html_scene(self) -> None:
+        self.reels("init", "motion")
+        project = self.root / "work/projects/motion"
+        clip = self.write("work/projects/motion/assets/screen.mp4", "")
+        source = "color=0x00ff00:s=360x640:r=30:d=3,drawbox=x=90:y=200:w=180:h=300:color=0xc02020:t=fill"
+        made = run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", clip)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assertIn("mask noted", self.reels("matte", clip, "--key", "green"))
+        self.write("work/projects/motion/film/film.js", GREEN_SCREEN_FILM)
+        self.write(
+            "work/projects/motion/film/style.css",
+            "body { margin: 0; } .scene, .person { position: absolute; inset: 0; } .scene { background: #2040c0; }",
+        )
+        page = "work/projects/motion/film/index.html"
+        self.write("work/projects/motion/data/motion.json", {"page": page, "duration": 3})
+        out = self.root / "person.mp4"
+        self.reels("render", project, "--size", "720p", "--to", "0.5", "--skip-loudness", "--out", out)
+        pixels = raw_pictures(out, (72, 128), "rgb24")[7]
+
+        def color(x: int, y: int) -> tuple[int, ...]:
+            start = (y * 72 + x) * 3
+            return tuple(pixels[start : start + 3])
+
+        for point, expected in (((36, 70), (192, 32, 32)), ((5, 5), (32, 64, 192)), ((36, 115), (32, 64, 192))):
+            with self.subTest(point=point):
+                for seen, wanted in zip(color(*point), expected, strict=True):
+                    self.assertAlmostEqual(seen, wanted, delta=16)
+
+
 class ClipTests(LiveTestCase):
     """The test clips draw the number of each frame as eight black or white bars, so every film frame is compared."""
 

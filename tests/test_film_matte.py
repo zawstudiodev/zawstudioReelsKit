@@ -53,6 +53,22 @@ class MatteTest(unittest.TestCase):
             self.assertEqual([item["path"] for item in entries], ["video/me.mp4", "video/me.matte.mp4"])
             self.assertEqual((entries[1]["license"], entries[1]["model_license"]), ("own", "Apache-2.0"))
 
+    def test_the_model_license_is_noted_for_a_clip_without_an_entry(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            assets = root / "work" / "assets"
+            (assets / "video").mkdir(parents=True)
+            clip = assets / "video" / "me.mp4"
+            matte_file(clip).write_bytes(b"mask")
+            made = {"model": "u2net", "model_license": "Apache-2.0"}
+            outside = root / "me.mp4"
+            matte_file(outside).write_bytes(b"mask")
+            self.assertIsNone(note_matte(outside, matte_file(outside), made, root))
+            self.assertEqual(note_matte(clip, matte_file(clip), made, root), "work/assets/manifest.json")
+            (entry,) = json.loads((assets / "manifest.json").read_text(encoding="utf-8"))["assets"]
+            self.assertEqual((entry["path"], entry["model_license"]), ("video/me.matte.mp4", "Apache-2.0"))
+            self.assertEqual(entry.get("license", ""), "")
+
     def test_the_animated_film_joins_picture_and_mask(self) -> None:
         cut = Cut("clip", Path("a.mp4"), 0, 1, 30, (0,), matte=Path("a.matte.mp4"))
         recording = Recording(640, 360, pixels=(640, 360))
