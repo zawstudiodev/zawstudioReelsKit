@@ -2496,7 +2496,7 @@ class MotionFilmTests(LiveTestCase):
             )
         self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 5, "fps": 60, "samples": 1})
         films["sharp"] = self.root / "sharp.mp4"
-        self.reels("render", self.project, "--size", "720p", "--skip-loudness", "--out", films["sharp"])
+        self.reels("render", self.project, "--size", "720p", "--skip-loudness", "--no-cache", "--out", films["sharp"])
         blurred, split, sharp = (raw_pictures(films[name], (90, 160)) for name in ("blurred", "split", "sharp"))
         self.assertEqual((len(blurred), len(split), len(sharp)), (300, 300, 300))
 
