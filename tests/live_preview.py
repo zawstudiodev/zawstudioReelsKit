@@ -91,7 +91,7 @@ class PreviewBrowserTests(LiveTestCase):
         self.assertEqual((head[:8], struct.unpack(">II", head[16:24])), (b"\x89PNG\r\n\x1a\n", (720, 1280)))
         return saved
 
-    def test_animated_film_reloads_within_a_second_at_the_same_moment_and_saves_the_frame(self) -> None:
+    def test_animated_film_reloads_at_the_same_moment_and_saves_the_frame(self) -> None:
         self.reels("init", "animated")
         project = self.root / "work/projects/animated"
         self.write("work/projects/animated/film/index.html", PAGE)
@@ -119,7 +119,7 @@ class PreviewBrowserTests(LiveTestCase):
         self.assertGreater(blue, 200)
         self.assertLess(max(red, green), 60)
 
-    def test_text_film_shows_a_saved_change_within_a_second_and_saves_the_frame(self) -> None:
+    def test_text_film_shows_a_saved_change_and_saves_the_frame(self) -> None:
         self.reels("init", "text")
         project = self.root / "work/projects/text"
         (project / "data/motion.json").unlink()
