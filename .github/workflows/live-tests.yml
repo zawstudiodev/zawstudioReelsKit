@@ -73,7 +73,7 @@ jobs:
             "https://github.com/contentauth/c2pa-rs/releases/download/c2patool-v${VERSION}/${archive}"
           echo "${digest}  ${archive}" | "${check[@]}" --check -
           case "${asset}" in
-            *.zip) unzip -q "${archive}" 'c2patool/c2patool*' ;;
+            *.zip) python -m zipfile -e "${archive}" . && chmod +x c2patool/c2patool* ;;
             *) tar -xzf "${archive}" c2patool/c2patool ;;
           esac
           c2patool/c2patool --version
