@@ -73,7 +73,7 @@ from reelskit.project.sound_picture import ALERT, WIDTH
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
-from reelskit.standards import FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE, SAFE_MARGIN
+from reelskit.standards import ANIMATIONS, FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE, SAFE_MARGIN
 from support import ROOT, load_script, movements
 from test_motion_timeline import MISTAKES, SEQUENCES
 
@@ -1205,6 +1205,30 @@ class TextFilmTests(PaletteTestCase):
                 self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--skip-picture-check")
                 video = probe(self.project / "out/text.mp4")["video"]
                 self.assertEqual(video["nb_frames"], str(6 * fps))
+
+    def test_six_animations_bring_in_two_lines_and_end_with_the_whole_text(self) -> None:
+        text = {"text": "First line\nSecond line", "size": 90, "y": 800}
+        scenes = [
+            text | {"start": 2.5 * n, "end": 2.5 * (n + 1), "enter": kind, "exit": kind, "enter_s": 0.5, "exit_s": 0.5}
+            for n, kind in enumerate(ANIMATIONS)
+        ]
+        self.write("work/projects/text/data/film.json", self.film | {"duration_s": 15, "scenes": scenes})
+        self.assertNotIn("it needs 1 s", self.reels("check", self.project))
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--skip-picture-check")
+        out = self.project / "out/text.mp4"
+        self.assertEqual(probe(out)["video"]["nb_frames"], "450")
+
+        def ink(moment: float) -> int:
+            return sum(value > 128 for value in raw_picture(out, moment, (270, 480)))
+
+        for number, kind in enumerate(ANIMATIONS):
+            with self.subTest(kind=kind):
+                whole = ink(2.5 * number + 1.25)
+                self.assertGreater(whole, 300)
+                self.assertAlmostEqual(ink(2.5 * number + 0.7), whole, delta=whole // 50)
+                self.assertAlmostEqual(ink(2.5 * number + 1.8), whole, delta=whole // 50)
+                if kind != "none":
+                    self.assertLess(ink(2.5 * number + 0.1), whole)
 
     def test_progress_counts_the_frames_of_a_film_and_of_a_preview(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
