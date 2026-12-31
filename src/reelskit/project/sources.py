@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from reelskit.delivery.freshness import project_files
+from reelskit.delivery.freshness import input_files
 from reelskit.project.assets import sha256_file
 from reelskit.project.used_assets import linked_files
 
@@ -87,7 +87,7 @@ def _commit(project: Path) -> str | None:
 def snapshot(project: Path, root: Path) -> Sources:
     """Hash the project files and the files that they use."""
     project, root = Path(os.path.abspath(project)), Path(os.path.abspath(root))
-    files = list(project_files(project))
+    files = list(input_files(project))
     commit = _commit(project)
     changed = commit is not None and bool(_git(project, "status", "--porcelain", "--", "."))
     return Sources(_sums(files, project), _sums(_assets(project, files, root), root), commit, changed)
