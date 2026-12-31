@@ -1,1 +1,1 @@
-Sound captions of the `minimal` style, which had the thinnest outline of the caption styles, have a stronger one, and `reels check` also warns about an animated film whose only sounds are `cue()` calls and that has no captions.
+Sound captions of the `minimal` style, which had the thinnest outline of the caption styles, have a stronger one, and `reels check` also warns about an animated film whose only sounds are `cue()` calls and that has no captions. A new project from a template gets this warning too, because its blocks play sounds.
