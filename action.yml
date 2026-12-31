@@ -31,7 +31,6 @@ runs:
         python-version: "3.14"
         update-environment: false
 
-    # hashFiles() fails when a repository runs this action from its own folder, and it cannot read outside the workspace.
     - id: kit
       name: Hash the dependencies of the kit
       shell: bash
