@@ -31,12 +31,20 @@ runs:
         python-version: "3.14"
         update-environment: false
 
+    # hashFiles() fails when a repository runs this action from its own folder, and it cannot read outside the workspace.
+    - id: kit
+      name: Hash the dependencies of the kit
+      shell: bash
+      env:
+        KIT: ${{ github.action_path }}
+      run: echo "hash=$(sha256sum "${KIT}/pyproject.toml" | cut -c1-64)" >> "${GITHUB_OUTPUT}"
+
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.cache/pip
           ~/.cache/ms-playwright
-        key: reels-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ hashFiles(format('{0}/pyproject.toml', github.action_path)) }}
+        key: reels-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.kit.outputs.hash }}
 
     - name: Install ffmpeg, fonts, the kit and Chromium
       shell: bash
@@ -83,7 +91,7 @@ runs:
           "${PROJECT}" --command "${COMMAND}" --quality "${QUALITY}" --base "${BASE}" --out "${RUNNER_TEMP}/${NAME}" | tee "${RUNNER_TEMP}/${NAME}.log"
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: always()
+      if: always() && steps.files.outputs.name != ''
       with:
         name: ${{ steps.files.outputs.name }}
         path: ${{ runner.temp }}/${{ steps.files.outputs.name }}
