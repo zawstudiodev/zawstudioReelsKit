@@ -1872,6 +1872,10 @@ class GreenScreenTests(LiveTestCase):
         made = run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", clip)
         self.assertEqual(made.returncode, 0, made.stderr)
         self.assertIn("mask noted", self.reels("matte", clip, "--key", "green"))
+        manifest = json.loads((project / "assets/manifest.json").read_text(encoding="utf-8"))
+        (entry,) = manifest["assets"]
+        self.assertEqual((entry["path"], entry["method"]), ("screen.matte.mp4", "chromakey green"))
+        self.assertNotIn("model_license", entry)
         self.write("work/projects/motion/film/film.js", GREEN_SCREEN_FILM)
         self.write(
             "work/projects/motion/film/style.css",

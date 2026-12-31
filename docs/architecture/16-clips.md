@@ -111,9 +111,10 @@ A clip with `matte` cannot use `stabilize`. The text engine (`film.json`) has no
 green edge, because the colors of the picture are not corrected.
 
 The mask gets an entry in the manifest of the clip, with the license of the clip and, for a model, the fields `model`,
-`model_license` and `model_origin`. A clip without an entry has an unknown license: its mask is noted without one, in the nearest `manifest.json` above it
-or in a new one in its `assets` folder. A clip outside both is not noted, and `reels matte` says so. The licenses below are the ones of the repositories that published the
-models, checked 2026-12-29. They do not say which terms the training pictures have, so read them before commercial work.
+`model_license` and `model_origin`. A clip without an entry has an unknown license: its mask is noted without one, in
+the nearest `manifest.json` above it or in a new one in its `assets` folder. A clip outside both is not noted, and
+`reels matte` says so. The licenses below are the ones of the repositories that published the models, checked
+2026-12-29. They do not say which terms the training pictures have, so read them before commercial work.
 
 | Model | License | Use |
 |---|---|---|
