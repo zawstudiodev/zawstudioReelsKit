@@ -77,7 +77,7 @@ def clean(source: Path, out: Path, strength: str, model: Path | None = None) -> 
     content = run_ffmpeg(*opened, *mono, folder=folder)
     processed = levels(array("h", content[: len(content) // 2 * 2]))
     gain = min(max(before.voice - processed.voice, -VOICE_MAX_GAIN_DB), VOICE_MAX_GAIN_DB)
-    chain += [f"volume={gain:.2f}dB", "alimiter=limit=0.89:level=false", "aresample=48000"]
+    chain += [f"volume={gain:.2f}dB", "alimiter=limit=0.89:level=false:latency=1", "aresample=48000"]
     with replacing(out) as target:
         arguments = [*opened, "-map", "0:a:0", "-af", ",".join(chain)]
         if out.suffix.lower() in PICTURE_TYPES:
