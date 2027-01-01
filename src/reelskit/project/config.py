@@ -19,6 +19,7 @@ from reelskit.film.enlargement import enlargement_notes
 from reelskit.film.providers import get_provider
 from reelskit.film.track_checks import track_notes
 from reelskit.film.validation import contrast_notes, font_notes, overlapping_texts, reading_notes, validate_film
+from reelskit.motion import map_tiles
 from reelskit.motion import spec as motion
 from reelskit.motion.page import font_files
 from reelskit.project import (
@@ -355,6 +356,7 @@ def warnings(project_dir: Path, ratio: Ratio | None = None, given: params.Given 
     notes += ai_label.notes(project_dir, Path.cwd())
     if spec:
         notes += [f"film.json: {note}" for note in _film_notes(spec) + _source_notes(project_dir, spec)]
+    notes += map_tiles.notes(project_dir / "data" / "motion.json", Path.cwd())
     return (
         notes
         + length_notes(project_dir, _written_fps(project_dir))
