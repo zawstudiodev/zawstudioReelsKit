@@ -121,7 +121,8 @@ def camera_path(seen: Sequence[tuple[float, float, float]], window: float) -> li
         camera = min(max(camera, x - dead), x + dead)
         held.append((at, camera))
     reach = FOLLOW_SMOOTH_S / 2
-    smooth = [(at, statistics.fmean(x for near, x in held if abs(near - at) <= reach)) for at, _ in held]
+    mean = [(at, statistics.fmean(x for near, x in held if abs(near - at) <= reach)) for at, _ in held]
+    smooth = [(at, min(max(value, x - dead), x + dead)) for (at, value), (_, x, _) in zip(mean, seen, strict=True)]
     tolerance = window * FOLLOW_TOLERANCE
     keys = _simplified(smooth, tolerance)
     while len(keys) > MAX_FOLLOW_POINTS:

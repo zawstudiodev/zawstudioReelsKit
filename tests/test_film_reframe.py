@@ -11,7 +11,13 @@ from reelskit.film.reframe import TwoPeopleError, camera_path, face_detector, su
 from reelskit.film.scene import Clip
 from reelskit.film.speed import Speed
 from reelskit.film.window import keys, points_of, saved_path, window_filters
-from reelskit.standards import FOLLOW_SHAPE, MAX_FOLLOW_POINTS, SAFE_MARGIN
+from reelskit.standards import (
+    FOLLOW_DEAD_ZONE,
+    FOLLOW_SHAPE,
+    FOLLOW_TOLERANCE,
+    MAX_FOLLOW_POINTS,
+    SAFE_MARGIN,
+)
 
 SCREEN = (1920, 1080)
 PHONE = (1080, 1920)
@@ -36,6 +42,13 @@ class ReframeTest(unittest.TestCase):
         self.assertLessEqual(len(path), MAX_FOLLOW_POINTS)
         for at, x, _ in seen:
             self.assertLess(abs(camera_at(path, at) - x), WINDOW * (0.5 - SAFE_MARGIN / PHONE[0]))
+
+    def test_the_camera_does_not_fall_behind_a_person_who_speeds_up(self) -> None:
+        seen = [(step / 4, 700 - step * step * 8.0, 500.0) for step in range(9)]
+        path = camera_path(seen, WINDOW)
+        reach = WINDOW * (FOLLOW_DEAD_ZONE + FOLLOW_TOLERANCE) + 1
+        for at, x, _ in seen:
+            self.assertLessEqual(abs(camera_at(path, at) - x), reach)
 
     def test_small_movements_do_not_move_the_camera(self) -> None:
         seen = [(step / 4, 900 + step % 3 * 15, 500) for step in range(20)]
