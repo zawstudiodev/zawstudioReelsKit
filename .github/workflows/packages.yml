@@ -44,7 +44,7 @@ jobs:
           Start-Sleep -Seconds 3
           python scripts/package_manifests.py $version --from http://127.0.0.1:8000 --out "$trial\old"
 
-          python -c "import pathlib, re; [p.write_text(re.sub(r'(?m)^((?:__)?version(?:__)? = ).+', r'\g<1>\x22999.0.0\x22', p.read_text('utf-8')), 'utf-8') for p in map(pathlib.Path, ('pyproject.toml', 'src/reelskit/__init__.py'))]"
+          python -c "import pathlib, re; [p.write_text(re.sub(r'(?m)^((?:__)?version(?:__)? = ).+', lambda found: found[1] + '\x22999.0.0\x22', p.read_text('utf-8')), 'utf-8') for p in map(pathlib.Path, ('pyproject.toml', 'src/reelskit/__init__.py'))]"
           git -c user.name=ci -c user.email=ci@localhost commit --quiet --all --message 'A newer version for the update'
           git archive --format=zip --prefix="zawstudioReelsKit-999.0.0/" -o "$trial\v999.0.0.zip" HEAD
           git archive --format=tar.gz --prefix="zawstudioReelsKit-999.0.0/" -o "$trial\v999.0.0.tar.gz" HEAD
