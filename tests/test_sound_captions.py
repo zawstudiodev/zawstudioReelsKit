@@ -91,6 +91,31 @@ class ProjectTest(unittest.TestCase):
         script.write_text("cue(0.5, 'pop');\n", "utf-8")
         self.assertEqual(len(self.notes()), 1)
 
+    def test_check_warns_when_a_countdown_ticks(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        self.write("motion.json", {"page": "film.html", "duration": 3})
+        page = self.project / "film.html"
+        page.write_text("countdown(stage, Math.round(3), { at: 1 });\n", "utf-8")
+        self.assertEqual(self.notes(), [])
+        page.write_text("countdown(stage, Math.round(3), {\n  at: 1,\n  tick: 'tick',\n});\n", "utf-8")
+        self.assertEqual(len(self.notes()), 1)
+
+    def test_check_warns_about_the_sound_of_a_composition(self) -> None:
+        self.enterContext(contextlib.chdir(self.project))
+        (self.project / "data" / "motion.json").unlink()
+        self.write("film.json", {"duration_s": 3, "composition": "film/index.html"})
+        (self.project / "film" / "node_modules").mkdir(parents=True)
+        (self.project / "film" / "node_modules" / "player.js").write_text("<audio>", "utf-8")
+        page = self.project / "film" / "index.html"
+        page.write_text('<video src="a.mp4" muted></video>', "utf-8")
+        self.assertEqual(self.notes(), [])
+        for sound in ('<audio src="a.mp3"></audio>', '<video src="a.mp4"></video>', "<OffthreadVideo src={clip} />"):
+            with self.subTest(sound=sound):
+                page.write_text(sound, "utf-8")
+                self.assertEqual(len(self.notes()), 1)
+        self.write("captions.json", {"captions": [{"start": 0, "end": 2, "text": "[music]", "kind": "sound"}]})
+        self.assertEqual(self.notes(), [])
+
     def test_suggestions_change_no_file(self) -> None:
         before = sorted(self.project.rglob("*"))
         output = io.StringIO()
