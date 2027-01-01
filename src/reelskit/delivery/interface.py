@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import shutil
-import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -195,7 +194,7 @@ def save_overlay(interface: str, text: str, out: Path) -> list[str]:
 
     Return the characters that the font of the picture cannot draw, such as emoji. Each is shown as a dot.
     """
-    overlay, words = _draw(INTERFACES[interface], unicodedata.normalize("NFC", text))
+    overlay, words = _draw(INTERFACES[interface], text)
     font = choose_font(word.text for word in words)
     missing = load_font(font).missing("".join(word.text for word in words))
     dots = str.maketrans(dict.fromkeys(missing, _NOT_DRAWN))
