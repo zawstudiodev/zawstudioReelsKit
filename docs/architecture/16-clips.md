@@ -37,6 +37,11 @@ is left out. The camera arrives at a point at its second, moves for up to 0.6 s 
 The zoom 1 is the largest window of that shape. A window never leaves the picture, so near an edge the point is not in
 its middle. `focus` needs the fit `cover`, follows `from_s` and `speed`, and takes at most 60 points.
 
+In a 9:16 film a 1920×1080 recording gives a window about 608 pixels of the screen wide at the zoom 1, 405 at 1.5 and
+304 at the default 2, and everything in it is shown 1.8, 2.7 and 3.6 times as large on a 1080 pixels wide film. What is
+wider than the window is cut at the sides. Give such a point a smaller zoom. A line of text or a code block wider than
+608 pixels does not fit at any zoom, so make the browser or editor window narrower before you record it.
+
 The value can also be the path of a JSON file, so a click log can be corrected by hand:
 
 ```json
