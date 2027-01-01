@@ -65,6 +65,20 @@ class CleanTests(unittest.TestCase):
         self.assertAlmostEqual(after.voice, before.voice, delta=1)
         self.assertAlmostEqual(after.noise, before.noise, delta=3)
 
+    def test_the_cleaned_sound_is_not_late(self) -> None:
+        source, click = self.folder / "click.wav", RATE
+        samples = [0] * (RATE * 2)
+        samples[click] = 16000
+        with wave.open(str(source), "wb") as file:
+            file.setnchannels(1)
+            file.setsampwidth(2)
+            file.setframerate(RATE)
+            file.writeframes(struct.pack(f"<{len(samples)}h", *samples))
+        voice.clean(source, self.folder / "out.wav", "normal")
+        with wave.open(str(self.folder / "out.wav"), "rb") as file:
+            written = struct.unpack(f"<{file.getnframes()}h", file.readframes(file.getnframes()))
+        self.assertAlmostEqual(max(range(len(written)), key=lambda index: abs(written[index])), click, delta=2)
+
 
 if __name__ == "__main__":
     unittest.main()

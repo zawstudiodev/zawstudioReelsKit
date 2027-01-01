@@ -37,6 +37,11 @@ is left out. The camera arrives at a point at its second, moves for up to 0.6 s 
 The zoom 1 is the largest window of that shape. A window never leaves the picture, so near an edge the point is not in
 its middle. `focus` needs the fit `cover`, follows `from_s` and `speed`, and takes at most 60 points.
 
+In a 9:16 film a 1920×1080 recording gives a window about 608 pixels of the screen wide at the zoom 1, 405 at 1.5 and
+304 at the default 2, and everything in it is shown 1.8, 2.7 and 3.6 times as large on a 1080 pixels wide film. What is
+wider than the window is cut at the sides. Give such a point a smaller zoom. A line of text or a code block wider than
+608 pixels does not fit at any zoom, so make the browser or editor window narrower before you record it.
+
 The value can also be the path of a JSON file, so a click log can be corrected by hand:
 
 ```json
@@ -63,7 +68,9 @@ the middle of the window. The camera moves evenly between two points, so two poi
 
 `reels reframe work/assets/video/talk.mp4 --project projects/demo` writes the path and sets `fit` and `reframe` in
 `film.json`. It looks for faces 4 times a second with the Haar cascade of OpenCV (`reframe` extra), ignores small
-movements and smooths the rest. A saved path stays unless you add `--replace`. When the clip shows two people, the
+movements and smooths the rest. At the moments it looks, the smoothed path is at most 12 % of the window width
+from the face, also when the person speeds up. Writing it with few points can add 2 % of the width, and more when
+that would still take over 120 points. A saved path stays unless you add `--replace`. When the clip shows two people, the
 command stops and asks for `--person left` or `--person right`. The render reads only the file, so it is the same
 every time.
 

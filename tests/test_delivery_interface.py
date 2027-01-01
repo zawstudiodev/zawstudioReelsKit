@@ -1,6 +1,7 @@
 import contextlib
 import io
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -45,16 +46,47 @@ class OptionsTest(unittest.TestCase):
                 self.assertIn(message, output)
 
 
+def highest_text(folder: Path, platform: str, text: str) -> int:
+    """Return the first row, in the lower part left of the buttons, that the interface writes on."""
+    overlay = folder / "interface.png"
+    interface.save_overlay(platform, text, overlay)
+    command = ["ffmpeg", "-v", "error", "-i", str(overlay), "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
+    pixels = subprocess.run(command, capture_output=True, check=True).stdout
+    for row in range(interface.HEIGHT // 2, interface.HEIGHT):
+        start = row * interface.WIDTH * 4
+        if max(pixels[start : start + 900 * 4 : 4]) > 200:
+            return row
+    raise AssertionError("the interface has no text")
+
+
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is needed")
 class PictureTest(unittest.TestCase):
     def test_overlay_and_picture(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
-            overlay = interface.save_overlay("instagram", "Fresh bread today", folder / "interface.png")
+            overlay = folder / "interface.png"
+            self.assertEqual(interface.save_overlay("instagram", "Fresh bread today", overlay), [])
             picture = interface.save_picture("instagram", overlay, [(overlay, 0.25), (overlay, 0.75)], folder / "p.png")
             header = picture.read_bytes()[:24]
             size = tuple(int.from_bytes(header[start : start + 4]) for start in (16, 20))
             self.assertEqual(size, (2 * interface.SHOWN_WIDTH + interface.GAP, interface.SHOWN_HEIGHT))
+
+    def test_a_long_description_hides_more_of_the_film(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            for platform in interface.INTERFACES:
+                with self.subTest(platform=platform):
+                    short = highest_text(folder, platform, "Bread")
+                    long = highest_text(folder, platform, "bread " * 200)
+                    self.assertGreater(short - long, 2 * 40)
+
+    def test_characters_without_a_drawing_become_dots(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            emoji, dot = folder / "emoji.png", folder / "dot.png"
+            self.assertEqual(interface.save_overlay("tiktok", "Bread \U0001f35e\ufe0f", emoji), ["\U0001f35e"])
+            self.assertEqual(interface.save_overlay("tiktok", "Bread \u2022\ufe0f", dot), [])
+            self.assertEqual(emoji.read_bytes(), dot.read_bytes())
 
 
 if __name__ == "__main__":

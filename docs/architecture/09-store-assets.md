@@ -390,8 +390,8 @@ reels stock search "coffee" --source pexels --kind video
 reels stock add 12345
 ```
 
-- The first command shows the [terms](https://www.pexels.com/terms-of-service/) and asks you to accept them. `--yes` accepts without a question.
+- The first command shows the [terms](https://www.pexels.com/terms-of-service/) and asks you to accept them. `--yes` accepts without a question. The terms are printed also with `--yes` and `--quiet`.
 - `search` saves a contact sheet to `work/stock/search.html`, with the credit for Pexels and each author.
-- `add` saves the file to `work/assets` with its author, page, license `Pexels License` and date in `manifest.json`. A file marked CC0 on its page gets the same entry, correct it by hand if you need that.
+- `add` saves the file to `work/assets` with its author, page, license `Pexels License` and date in `manifest.json`. A file marked CC0 on its page gets the same entry, correct it by hand if you need that. A file for which Pexels names no author or no author page is not added.
 - Requests are sent only by these two commands. Pexels allows 200 an hour and 20,000 a month by default, and the commands print how many are left this month.
 - Freesound is not supported: its free API is only for non-commercial use, see its [API terms](https://freesound.org/docs/api/terms_of_use.html).

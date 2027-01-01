@@ -45,9 +45,9 @@ python scripts/package_manifests.py 1.2.3
 ```
 
 The workflow `packages.yml` tests both on a pull request that changes them. It makes archives of the commit, writes the
-two files for these archives, installs `reels`, makes and checks a film, removes `reels` and compares `work/` before and
-after. To do the same on your computer, serve archives named `v1.2.3.tar.gz` and `v1.2.3.zip` from a folder and write
-the files into another one:
+two files for these archives, installs `reels`, makes, checks and renders a film, updates `reels` to a trial version
+999.0.0, removes it and compares `work/` before and after. To do the same on your computer, serve archives named
+`v1.2.3.tar.gz` and `v1.2.3.zip` from a folder and write the files into another one:
 
 ```sh
 python -m http.server --bind 127.0.0.1 --directory archives 8000
@@ -56,13 +56,8 @@ python scripts/package_manifests.py 1.2.3 --from http://127.0.0.1:8000 --out tri
 
 Removal deletes only the folder of the package. Your `work/` folder lies where you made it and stays.
 
-Scoop also installs from the address of the manifest, so Windows users need no bucket:
-
-```powershell
-scoop install https://raw.githubusercontent.com/zawstudiodev/zawstudioReelsKit/master/packaging/scoop/zawstudio-reels.json
-```
-
-Homebrew installs only from a tap, so macOS users have no short way yet.
+With Scoop you need no clone and no bucket, because it installs from the address of the manifest. The one command is in
+the [README](../README.md#windows). Homebrew installs only from a tap, so macOS users have no short way yet.
 
 To publish, put the formula into a tap repository (`homebrew-<name>`, folder `Formula/`) and the manifest into a
 bucket repository. Then the install is one command: `brew install <owner>/<tap>/zawstudio-reels`, or

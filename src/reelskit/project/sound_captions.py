@@ -14,7 +14,12 @@ from reelskit.sound.cues import Cue
 from reelskit.standards import SOUND_REPEAT_S
 
 MUSIC_TEXT = "[music]"
-CUE_CALL = re.compile(r"(?<![\w$])cue\(")
+CUE_CALL = re.compile(r"(?<![\w$])(cue\(|countdown\((?:[^()]|\([^()]*\))*?\btick\b)")
+COMPOSITION_SOUND = re.compile(
+    r"<(?:audio|Audio|Html5Audio)\b|data-has-audio=[\"']true"
+    r"|<(?:video|Video|OffthreadVideo|Html5Video)\b(?![^>]*\bmuted\b)"
+)
+COMPOSITION_FILES = (".html", ".js", ".mjs", ".jsx", ".ts", ".tsx")
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,11 +37,26 @@ def has_sound(spec: MotionSpec | FilmSpec) -> bool:
 
 
 def page_calls_cue(page: Path) -> bool:
-    """Tell without a browser if a film page asks for sounds: it or a script beside it calls ``cue()``."""
+    """Tell without a browser if a film page asks for sounds.
+
+    It or a script beside it calls ``cue()``, or ``countdown()`` with a ``tick``.
+    """
     if not page.is_file():
         return False
     scripts = [page, *page.parent.rglob("*.js"), *page.parent.rglob("*.mjs")]
     return any(CUE_CALL.search(file.read_text("utf-8", errors="replace")) for file in scripts)
+
+
+def composition_has_sound(page: Path) -> bool:
+    """Tell if a HyperFrames or Remotion composition has an audio element or a video that is not muted."""
+    if not page.is_file():
+        return False
+    for folder, folders, names in page.parent.walk():
+        folders[:] = [name for name in folders if name != "node_modules"]
+        for file in (folder / name for name in names if name.endswith(COMPOSITION_FILES)):
+            if COMPOSITION_SOUND.search(file.read_text("utf-8", errors="replace")):
+                return True
+    return False
 
 
 def from_cues(cues: Sequence[Cue]) -> list[Suggestion]:

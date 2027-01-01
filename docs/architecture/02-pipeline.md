@@ -634,6 +634,12 @@ Titles, captions and lower thirds of an animated film (`motion.json`) can be sav
 
 The alpha is **straight, not premultiplied**, in all three. When your editor asks how to read it, choose straight or unmatted. Motion blur is averaged premultiplied and then turned back, so edges in motion do not get dark borders.
 
+**Checked with the engine of a video editor.** On 2027-01-01 a script laid a 720p title from each of the three forms
+over a plain colored clip with `melt` of Shotcut 26.11.15 for Windows, once with the `qtblend` and once with the
+`frei0r.cairoblend` transition. At one frame with motion blur and a soft shadow, each result was compared with straight
+alpha compositing of the PNG frame: at 99% of the pixels no color channel differed by more than 1 of 255. Nobody opened
+the files in the window of an editor, and no other editor was tried.
+
 The page must leave the background clear: remove `background` from `html`, `body` and every element that fills the whole frame. The render looks at the page every quarter of a second and stops with the name of the first such element with a solid color or a solid gradient. It also takes five pictures of the film and stops when all of them are fully opaque, which finds a background that a canvas, a picture or a pseudo-element paints. A background that covers only a part of the film passes, so look at the result over a bright and a dark picture.
 
 `--size`, `--fps`, `--quality`, `--from` and `--to` work as in other renders, and `--quality` changes only the motion blur. The checks of a finished film, `--stems`, `--max-size`, `--keep`, `--codec` and `--quality auto` are for MP4 files and are refused. A text film (`film.json`) always has a background.
@@ -1094,7 +1100,8 @@ finished film with the interface and the sound, at 540 x 960, as `out/interface-
 The interface has tabs, buttons, an account called `Your account`, a progress bar and a navigation bar. It has no
 logo, name, font or picture of a platform and no invented numbers. The description is the text of `publish.<platform>.md`
 or `publish.md`, with up to four lines for TikTok and three for the others, so a long one covers more of the film.
-Without such a file it is a sample text, and the command says so. Only a 9:16 film can be shown.
+Without such a file it is a sample text, and the command says so. A character that the font of the picture cannot
+draw, such as an emoji, is shown as a dot, and the command says so. Only a 9:16 film can be shown.
 
 The places of the parts follow the covered zones of the platform and the usual layout of these apps. **Nobody has
 compared them with current screenshots yet**, and the apps change them without notice. The picture is for a
@@ -2011,7 +2018,7 @@ Read the list and change what you like. `reels cut` without --remove-silence mak
 - **What is quiet.** The limit is 35 dB below the loud parts of the voice. In a room with steady noise it is 6 dB above the noise. When the noise is less than 18 dB below the loud parts of the voice, no pause is found, because quiet ends of words would go too. `--threshold -30` sets your own limit in dB of full scale.
 - **What stays.** Only pauses of 0.6 s or more are cut, and 0.2 s of each one stays before and after the words. Change this with `--min-pause` and `--margin`. A smaller margin can cut the end of a quiet word.
 - **Loud breathing, music and other people** count as sound, so a pause with them stays.
-- **What the defaults were tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each): the cuts took 0.2 to 11.2 s out and none of the parts that a speech detector (Silero VAD) calls speech. The word times of Whisper small did not fully agree: in two of the recordings, cuts overlapped words by up to 0.73 s. These word times stretch into pauses, and nobody has checked the overlaps by ear. This is not a listening test and says nothing about a noisy phone recording, so read the list and watch the clip.
+- **What the defaults were tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each): the cuts took 0.2 to 11.2 s out and none of the parts that a speech detector (Silero VAD) calls speech. The word times of Whisper small did not fully agree: in two of the recordings, cuts overlapped words by up to 0.73 s. These word times stretch into pauses, and nobody has checked the overlaps by ear. A second run compared what Whisper medium writes down for the recording and for the clip: the clip had as many words in three readings (119, 165 and 201) and one more in the fourth (144 against 143). 1 to 4 places were written differently in each reading, the closest 0.3 s from a join, and nobody listened to them. `reels cut --remove-silence` found no pause of 0.6 s or more in any clip under the limit of its recording. This is not a listening test and says nothing about a noisy phone recording, so read the list and watch the clip.
 
 After such a cut the picture of the person jumps. `reels cut <folder> --zoom-cuts` enlarges every second part 1.08 times where a recording jumps, so the jump looks like a change of the shot.
 Add `--zoom-cuts` to every `reels cut` of the project, because a cut without it has no zoom.
@@ -2311,8 +2318,11 @@ A caption with `"kind": "sound"` describes a sound for viewers who cannot hear i
   thinner than that of the other styles, and `box` shows the current word on a plate instead. Without a `style`, the CSS
   of the page decides. A text film takes its color and `box_color` from the captions, which `reels contrast` checks.
 - `reels check` warns when a film has sound that it can see in the files and shows no captions. In a text film these are
-  the audio, music, voice, tracks and clips. In an animated film these are a `score` in `motion.json` and `cue()` calls
-  in the page or a script beside it. It does not see the sound of a composition or the `tick` sounds of `countdown()`.
+  the audio, music, voice, tracks and clips. In an animated film these are a `score` in `motion.json`, `cue()` calls and
+  `countdown()` with a `tick` in the page or a script beside it. In a HyperFrames or Remotion composition these are an
+  audio element and a video that is not `muted`, in the files of its folder. The kit cannot see the captions that a
+  composition draws, so keep their text in `data/captions.json`, which ends the warning. The check reads the code and
+  does not run it, so it misses a sound that a script creates in another way.
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
 
@@ -2968,7 +2978,7 @@ Write brand names and special words, one on each line, in `work/dictionary.txt`,
 
 `reels import figma <link> --frame "Offer" --project work/projects/offer` reads one frame and writes a film page with one element for each layer, `data/figma-offer.json` with the name and position of each layer, and `data/motion.json` when the project has none. The layers fade in one after another for 8 seconds. Change `film/figma-offer.js` to animate them in another way. This command is the only one that talks to Figma. It needs a personal access token with the scope `file_content:read` in `REELS_FIGMA_TOKEN`.
 
-Vector layers become SVG files and pictures become PNG files. A text layer stays text when the font of its family and weight is in `work/assets/fonts` and it has one solid color and one style. Otherwise it is saved as a picture and the command says so. The files go to `work/assets/brand/figma/` with the link as their source in `manifest.json`. Check yourself that you may use them.
+Vector layers become SVG files and pictures become PNG files. A text layer stays text when the font of its family, weight and slant is in `work/assets/fonts` and it has one solid color and one style. A variable font covers all weights, and italic text needs an italic file, such as `Inter-Italic.ttf`. Underline, strikethrough and vertical alignment are kept. Otherwise the layer is saved as a picture and the command says so. The files go to `work/assets/brand/figma/` with the link as their source in `manifest.json`. Check yourself that you may use them.
 
 Color and text styles of the file go to `work/assets/brand/theme.json`. A theme that is already there stays, and the styles go to `figma-theme.json` beside it. The command warns when the frame is not 1080 × 1920 and when text leaves the safe area. Blend modes, masks between layers and backgrounds that are not one color are not carried over.
 
@@ -3077,5 +3087,7 @@ This is help with a chore, not legal advice. The kit does not know what the law 
 
 `captions` is `stars` (default) or `first-letter`, `sound` is `mute` (default) or `bleep`. Upper and lower case do not matter, and a word must match as a whole: list its other forms too. Every render, preview and still masks the captions and the texts of the scenes, `reels export`, `reels kit` and the timeline export write masked SRT files, and the sound of the film is silent or bleeped at the word, with a short fade. The files of `--stems`, the film without music among them, are always silent there, without a bleep. `captions.json` and the recordings are never changed.
 
-The times come from the word times of the captions. A word without an exact time covers more (up to the whole caption) and gets a warning. `reels mask <project>` lists every masked moment: listen to each, because a speech model can set a time slightly wrong. The whole sound is muted at that moment, music too. Not masked: the recordings, post texts, metadata, and what is written inside a video picture. An animated film or a composition cannot be masked, so `reels check` refuses a `mask.json` there.
+The times come from the word times of the captions. A word without an exact time covers more (up to the whole caption) and gets a warning. `reels mask <project>` lists every masked moment: listen to each, because a speech model can set a time slightly wrong. The whole sound is muted at that moment, music too.
+
+In a check on 32 words of Polish and English readings, with word times of Whisper medium, the sound inside every listed word time was digital silence. A second transcription with the same model still wrote 2 of the words at their masked moment, because their start had been set too late. Nobody listened to the films, so this says what the model wrote, not what a person hears. To correct such a word, make its `start` or `end` in `captions.json` wider, run `reels mask` again, render and listen. After the start of the two words was moved 0.35 and 0.15 s earlier, the model no longer wrote them. It also wrote a third listed word, `przez`, at 7.9 s of one film, away from its masked moment at 23.7 s. That word was not widened, and nobody checked by ear what is said at either place. Not masked: the recordings, post texts, metadata, and what is written inside a video picture. An animated film or a composition cannot be masked, so `reels check` refuses a `mask.json` there.
 

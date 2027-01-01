@@ -58,6 +58,14 @@ playwright install chromium
 reels doctor
 ```
 
+With [Scoop](https://scoop.sh) you need no clone and no bucket. This one command installs `reels` with Python and ffmpeg:
+
+```powershell
+scoop install https://raw.githubusercontent.com/zawstudiodev/zawstudioReelsKit/master/packaging/scoop/zawstudio-reels.json
+```
+
+Animated films, such as the sample film of `reels init`, also need Chromium. Scoop prints the command for it after the install. `scoop uninstall zawstudio-reels` removes the program and leaves your `work/` folder.
+
 ### macOS
 
 Uses [Homebrew](https://brew.sh). The plain `ffmpeg` formula cannot draw text, so the kit needs `ffmpeg-full`.

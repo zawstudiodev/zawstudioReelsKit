@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -135,7 +134,7 @@ def _brief_answers(args: argparse.Namespace) -> dict[str, str]:
     named = {key: getattr(args, key) for key in (*_ANSWER_OPTIONS, "platform")}
     answers |= {key: answer(key, value) for key, value in named.items() if value is not None}
     if args.ask:
-        if json_output.active() is None and not quiet.active() and sys.stdin.isatty():
+        if json_output.active() is None and not quiet.active() and console.typed_input():
             _ask(answers)
         else:
             console.show("No questions were asked without a terminal: give the answers with options or --answers")

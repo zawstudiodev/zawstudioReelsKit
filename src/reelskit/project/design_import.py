@@ -34,7 +34,14 @@ _WEIGHTS = {
     800: ("extrabold",),
     900: ("black", "heavy"),
 }
-_VARIABLE_WORDS = frozenset({"variable", "variablefontwght", "wght", "vf"})
+_VARIABLE_WORDS = frozenset(
+    {"variable", "variablefontwght", "variablefontopszwght", "variablefontwdthwght", "wght", "vf"}
+)
+_ITALIC_VARIABLE_WORDS = frozenset(
+    {joined for word in _VARIABLE_WORDS for joined in (f"italic{word}", f"{word}italic")}
+)
+_DECORATIONS = {"UNDERLINE": "underline", "STRIKETHROUGH": "line-through"}
+_VERTICAL = {"CENTER": "center", "BOTTOM": "flex-end"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,15 +72,20 @@ def _plain(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-def find_font(root: Path, family: str, weight: int) -> Path | None:
-    """Return the font file in ``work/assets/fonts`` for this family and weight, or None."""
+def find_font(root: Path, family: str, weight: int, italic: bool = False) -> Path | None:
+    """Return the font file in ``work/assets/fonts`` for this family, weight and slant, or None."""
     folder = root / ASSETS / "fonts"
     wanted = _plain(family)
     if not wanted or not folder.is_dir():
         return None
     files = sorted(path for path in folder.rglob("*") if path.suffix.lower() in FONT_TYPES)
     rest = {path: _plain(path.stem)[len(wanted) :] for path in files if _plain(path.stem).startswith(wanted)}
-    for words in (_WEIGHTS.get(weight, ()), _VARIABLE_WORDS):
+    static = _WEIGHTS.get(weight, ())
+    variable = _VARIABLE_WORDS
+    if italic:
+        static = tuple(f"{word}italic" for word in static)
+        variable = _ITALIC_VARIABLE_WORDS
+    for words in (static, variable):
         if found := next((path for path, word in rest.items() if word in words), None):
             return found
     return None
@@ -177,13 +189,15 @@ def _keeps_text(node: Mapping[str, Any], root: Path) -> Path | None:
     plain = style.get("textCase", "ORIGINAL") == "ORIGINAL" and not _paints(node, "effects")
     if not (simple and plain) or _paints(node, "strokes") or node.get("rotation"):
         return None
-    return find_font(root, str(style.get("fontFamily", "")), int(style.get("fontWeight", 400)))
+    weight = int(style.get("fontWeight", 400))
+    return find_font(root, str(style.get("fontFamily", "")), weight, bool(style.get("italic")))
 
 
 def _text_style(node: Mapping[str, Any], font: str) -> dict[str, str]:
     style = node["style"]
     values = {
         "fontFamily": font,
+        "fontWeight": str(int(style.get("fontWeight", 400))),
         "fontSize": f"{style['fontSize']:g}px",
         "color": _hex(_paints(node)[0], float(node.get("opacity", 1))),
         "textAlign": str(style.get("textAlignHorizontal", "LEFT")).lower().replace("justified", "justify"),
@@ -191,6 +205,12 @@ def _text_style(node: Mapping[str, Any], font: str) -> dict[str, str]:
     }
     if height := style.get("lineHeightPx"):
         values["lineHeight"] = f"{height:g}px"
+    if decoration := _DECORATIONS.get(str(style.get("textDecoration"))):
+        values["textDecoration"] = decoration
+    if place := _VERTICAL.get(str(style.get("textAlignVertical"))):
+        box = node["absoluteBoundingBox"]
+        values |= {"height": f"{box['height']:g}px", "display": "flex", "flexDirection": "column"}
+        values["justifyContent"] = place
     return values
 
 
@@ -267,25 +287,33 @@ def _tag(element: ET.Element) -> str:
     return element.tag.rpartition("}")[2]
 
 
-def _font_rule(family: str, font: Path, weight: int) -> ET.Element:
+def _font_rule(family: str, font: Path, weight: int, slant: str) -> ET.Element:
     style = ET.Element(f"{{{SVG}}}style")
     data = b64encode(font.read_bytes()).decode()
     name = family.replace("\\", "").replace('"', "")
     source = f"url(data:font/{font.suffix[1:]};base64,{data})"
-    style.text = f'@font-face {{ font-family: "{name}"; font-weight: {weight}; src: {source} }}'
+    style.text = f'@font-face {{ font-family: "{name}"; font-weight: {weight}; font-style: {slant}; src: {source} }}'
     return style
 
 
 def _svg_text(frame: Frame, layer: ET.Element, name: str, root: Path) -> tuple[list[ET.Element], list[str]]:
     """Return the font rules that the text of one layer needs, and what to warn about."""
-    rules: dict[tuple[str, int], ET.Element] = {}
+    rules: dict[tuple[str, int, str], ET.Element] = {}
     warnings: list[str] = []
     for text in (element for element in layer.iter() if _tag(element) == "text"):
         family = text.get("font-family", "").split(",")[0].strip().strip("'\"")
         raw = text.get("font-weight", "400")
         weight = {"normal": 400, "bold": 700}.get(raw, int(raw) if raw.isdigit() else 400)
-        if font := find_font(root, family, weight):
-            rules[(family, weight)] = _font_rule(family, font, weight)
+        slant = "italic" if text.get("font-style") in ("italic", "oblique") else "normal"
+        font = find_font(root, family, weight, slant == "italic")
+        if not font and slant == "italic" and (upright := find_font(root, family, weight)):
+            rules[(family, weight, "normal")] = _font_rule(family, upright, weight, "normal")
+            warnings.append(
+                f"the italic font of {family} is not in work/assets/fonts, so the browser slants the upright one "
+                f"in layer '{name}'"
+            )
+        elif font:
+            rules[(family, weight, slant)] = _font_rule(family, font, weight, slant)
         else:
             warnings.append(
                 f"the font {family or 'of a text'} is not in work/assets/fonts, so layer '{name}' can look different, "
@@ -383,7 +411,8 @@ const nodes = scene.layers.map((layer) => {
     node.textContent = layer.text;
     Object.assign(node.style, layer.style, { fontFamily: `"${layer.style.fontFamily}"` });
     const family = layer.style.fontFamily;
-    const face = new FontFace(family, `url("NAME/fonts/${encodeURIComponent(family)}")`);
+    const source = `url("NAME/fonts/${encodeURIComponent(family)}")`;
+    const face = new FontFace(family, source, { weight: layer.style.fontWeight });
     document.fonts.add(face);
     fonts.push(face.load());
   } else {

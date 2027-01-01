@@ -698,6 +698,7 @@ CATALOGUE = (
     ("frames.incomplete", r"^\w+ drew \d+ of \d+ frames$"),
     ("watch.waiting", r"^Watching .+, Ctrl\+C ends it\.$"),
     ("interface.sample_text", r"so the description in the picture is a sample text$"),
+    ("interface.characters", r"cannot draw some characters of the description"),
     ("interface.picture", r"moments under a neutral \S+ interface: "),
     ("interface.video", r"s with the interface: "),
     ("file.saved", r"^saved .+?: (?P<file>[^\n]+)"),

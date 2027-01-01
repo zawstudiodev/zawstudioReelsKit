@@ -118,6 +118,14 @@ def show(text: str, /, **values: object) -> None:
         report.add_text(text)
 
 
+def required(text: str) -> None:
+    """Print a text that a person must be able to read, also with ``--quiet``, which drops the normal output."""
+    if quiet.active() and json_output.active() is None:
+        print(text, file=sys.stderr)
+    else:
+        show(text)
+
+
 def provide(**values: object) -> None:
     """Give structured values to the ``data`` of ``--json``. Without the option it does nothing."""
     if report := json_output.active():
@@ -143,6 +151,20 @@ def wrote(path: Path) -> None:
     """Name a written file for ``--json`` when no message such as ``saved ...: <path>`` names it."""
     if report := json_output.active():
         report.add_file(str(path))
+
+
+def typed_input() -> bool:
+    """Tell whether a person can type answers. On Windows the empty device ``NUL`` also says it is a terminal."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return False
+    if sys.platform == "win32":
+        import ctypes
+        import msvcrt
+
+        mode = ctypes.c_ulong()
+        handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+    return True
 
 
 def confirmed(question: str, nothing: str) -> bool:
