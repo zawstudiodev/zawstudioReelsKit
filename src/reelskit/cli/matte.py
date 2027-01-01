@@ -9,13 +9,29 @@ from reelskit.film.matte import MODELS, key_matte, matte_file, model_matte, remb
 from reelskit.project import assets
 
 
+def _folder_without_entry(root: Path, mask: Path) -> Path | None:
+    """Return the nearest folder above the mask that has a manifest, or else the nearest folder of assets."""
+    inside = [folder for folder in mask.parents if folder.is_relative_to(root)]
+    listed = next((folder for folder in inside if (folder / assets.MANIFEST_NAME).is_file()), None)
+    return listed or next((folder for folder in inside if folder.name == "assets"), None)
+
+
 def note_matte(clip: Path, out: Path, made_with: dict[str, str], root: Path) -> str | None:
-    """Write the mask into the manifest that lists the clip, and return the path of that manifest."""
+    """Write the mask into the manifest of the clip and return the path of that manifest.
+
+    A clip without an entry has an unknown license, so the entry of its mask gets none. It goes into the nearest
+    manifest above the mask, or into a new one in the folder of assets.
+    """
     found = assets.find_record(root, clip.resolve())
-    if found is None:
-        return None
-    manifest, original = found
-    folder = root.resolve() / manifest.parent
+    if found is not None:
+        manifest, original = found
+        folder = root.resolve() / manifest.parent
+        terms, origin = original.license, original.path
+    else:
+        if (near := _folder_without_entry(root.resolve(), out.resolve())) is None:
+            return None
+        folder, manifest = near, near.relative_to(root.resolve()) / assets.MANIFEST_NAME
+        terms, origin = "", clip.name
     path = out.resolve().relative_to(folder).as_posix()
     records = [record for record in assets.load_manifest(folder) if record.path != path]
     assets.save_manifest(folder, records)
@@ -24,8 +40,8 @@ def note_matte(clip: Path, out: Path, made_with: dict[str, str], root: Path) -> 
         "video",
         path,
         assets.sha256_file(out),
-        license=original.license,
-        source=f"made by reels matte from {original.path}",
+        license=terms,
+        source=f"made by reels matte from {origin}",
         extra=dict(made_with),
     )
     assets.append(folder, [entry])
@@ -50,7 +66,9 @@ def _matte(args: argparse.Namespace) -> int:
     console.success(f"mask saved: {out}")
     console.wrote(out)
     if (manifest := note_matte(clip, out, made_with, Path.cwd())) is None:
-        console.warning("the clip has no manifest entry, so the mask got none either")
+        console.warning(
+            f"the clip is in no folder with a {assets.MANIFEST_NAME} or named assets, so the mask is not noted"
+        )
     else:
         console.success(f"mask noted in {manifest}")
     return 0

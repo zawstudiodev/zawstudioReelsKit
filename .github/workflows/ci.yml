@@ -137,7 +137,7 @@ jobs:
   installed:
     name: Installed package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -166,6 +166,22 @@ jobs:
           "${scripts}/reels" skills list
           "${scripts}/reels" init clean-test
           "${scripts}/reels" check work/projects/clean-test
+          "${scripts}/python" "${GITHUB_WORKSPACE}/scripts/outside_clone.py"
+
+      - name: Render a first film with the installed wheel
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu
+          python -m venv "${RUNNER_TEMP}/film"
+          wheel="$(echo "${RUNNER_TEMP}"/dist/*.whl)"
+          "${RUNNER_TEMP}/film/bin/python" -m pip install --quiet "${wheel}[motion]"
+          "${RUNNER_TEMP}/film/bin/python" -m playwright install --with-deps chromium
+          mkdir "${RUNNER_TEMP}/first"
+          cd "${RUNNER_TEMP}/first"
+          "${RUNNER_TEMP}/film/bin/reels" init my-film
+          "${RUNNER_TEMP}/film/bin/reels" render work/projects/my-film
+          test -s work/projects/my-film/out/my-film.mp4
 
   passed:
     name: CI passed

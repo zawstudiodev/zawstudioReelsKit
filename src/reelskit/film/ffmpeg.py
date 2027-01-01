@@ -432,8 +432,14 @@ def _collect_inputs(spec: FilmSpec, root: Path, folder: Path, parts: Sequence[Pa
 def soundtrack(spec: FilmSpec, root: Path, parts: Sequence[Part]) -> Iterator[Track | None]:
     """Yield the sound of the film with its hidden words muted or bleeped."""
     with _mixed(spec, root, parts) as track:
-        added = masking.sound_filters(spec.mask) if spec.mask else ""
-        yield replace(track, filters=f"{track.filters},{added}") if track and added else track
+        yield _censored(track, spec.mask) if track and spec.mask and spec.mask.moments else track
+
+
+def _censored(track: Track, mask: masking.Mask) -> Track:
+    """Mask the sound of the film. The sounds that ``--stems`` saves are only muted, so no bleep is added twice."""
+    muted = masking.sound_filters(replace(mask, sound="mute"))
+    sources = tuple(replace(item, filters=f"{item.filters},{muted}") for item in track.sources or (track,))
+    return replace(track, filters=f"{track.filters},{masking.sound_filters(mask)}", sources=sources)
 
 
 @contextmanager

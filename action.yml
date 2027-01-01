@@ -31,12 +31,19 @@ runs:
         python-version: "3.14"
         update-environment: false
 
+    - id: kit
+      name: Hash the dependencies of the kit
+      shell: bash
+      env:
+        KIT: ${{ github.action_path }}
+      run: echo "hash=$(sha256sum "${KIT}/pyproject.toml" | cut -c1-64)" >> "${GITHUB_OUTPUT}"
+
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
           ~/.cache/pip
           ~/.cache/ms-playwright
-        key: reels-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ hashFiles(format('{0}/pyproject.toml', github.action_path)) }}
+        key: reels-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.kit.outputs.hash }}
 
     - name: Install ffmpeg, fonts, the kit and Chromium
       shell: bash
@@ -59,6 +66,16 @@ runs:
         "${RUNNER_TEMP}/reels-venv/bin/python" -m pip install --quiet --disable-pip-version-check "${source}"
         "${RUNNER_TEMP}/reels-venv/bin/playwright" install --with-deps chromium
 
+    - id: files
+      name: Name the files of the run after the project
+      shell: bash
+      env:
+        PROJECT: ${{ inputs.project }}
+        NAME: reels-${{ github.job }}-${{ strategy.job-index }}
+      run: |
+        slug="$(printf '%s' "${PROJECT%/}" | tr -c 'A-Za-z0-9._-' '-')"
+        echo "name=${NAME}-${slug}" >> "${GITHUB_OUTPUT}"
+
     - name: Check and render the project
       shell: bash
       env:
@@ -67,14 +84,15 @@ runs:
         QUALITY: ${{ inputs.quality }}
         BASE: ${{ github.event.pull_request.base.sha }}
         KIT: ${{ github.action_path }}
+        NAME: ${{ steps.files.outputs.name }}
       run: |
         PATH="${RUNNER_TEMP}/reels-venv/bin:${PATH}" "${RUNNER_TEMP}/reels-venv/bin/python" -I "${KIT}/scripts/action_run.py" \
-          "${PROJECT}" --command "${COMMAND}" --quality "${QUALITY}" --base "${BASE}" --out "${RUNNER_TEMP}/reels-run"
+          "${PROJECT}" --command "${COMMAND}" --quality "${QUALITY}" --base "${BASE}" --out "${RUNNER_TEMP}/${NAME}" | tee "${RUNNER_TEMP}/${NAME}.log"
 
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      if: always()
+      if: always() && steps.files.outputs.name != ''
       with:
-        name: reels-${{ github.job }}-${{ strategy.job-index }}
-        path: ${{ runner.temp }}/reels-run
+        name: ${{ steps.files.outputs.name }}
+        path: ${{ runner.temp }}/${{ steps.files.outputs.name }}
         if-no-files-found: ignore
         retention-days: 7

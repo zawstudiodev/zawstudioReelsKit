@@ -395,7 +395,9 @@ Footage uses up most of the 256 colors, so a small logo over it can look differe
 
 The files `reel.json`, `motion.json`, `film.json`, `captions.json` and `timeline.json` have a [JSON Schema](https://json-schema.org/). With it an editor completes the names of the fields and their allowed values, explains each field and marks a wrong value while you type.
 
-Set it up once in the folder that you open in VS Code. It then works without an extension and without the internet for all projects in this folder whose files name no schema. First save the schemas:
+A project made by `reels init`, also with `--from-script` or `--from-photos`, or by `reels audiogram` needs no setup. Its `schemas/` folder holds the schemas, and each data file that these commands write names one in the field `$schema`, such as `"../schemas/reel.schema.json"`. The kit ignores this field. It works without an extension and without the internet. After an update of reels, save the schemas again with `reels schema --out work/projects/my-film/schemas`, because a new version can know more fields.
+
+For files that name no schema, set it up once in the folder that you open in VS Code. First save the schemas:
 
 ```bash
 reels schema --out schemas
@@ -415,9 +417,9 @@ Then connect them in `.vscode/settings.json`:
 }
 ```
 
-Save the schemas again after an update of reels, because a new version can know more fields.
-A data file can also name its schema itself in the field `$schema`. The kit ignores this field.
-`reels init` puts the address on the project page there, such as `https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v1/motion.schema.json`, so an editor with the internet needs no setup after the project page is published. An editor reads this field before the settings above. To work without the internet, replace the address with a relative path, such as `../../../../schemas/motion.schema.json`, or remove the line.
+A field `$schema` in a file takes precedence over these settings.
+
+The schemas also have an address on the project page, such as `https://zawstudiodev.github.io/zawstudioReelsKit/schemas/v1/motion.schema.json`. It answers only after the project page is published. VS Code does not trust this domain by default, so it loads a schema from there only after you accept it in the setting `json.schemaDownload.trustedDomains`. A project made by an older version names this address. Replace it with `../schemas/motion.schema.json` and save the schemas into the project.
 
 The schemas use draft 7, the newest one with full [support in VS Code](https://code.visualstudio.com/docs/languages/json) (checked on 2026-12-25).
 
@@ -592,11 +594,27 @@ reels render work/projects/talk
 reels render work/projects/launch --codec hevc --depth 10
 ```
 
-`--depth 10` saves the film as 10-bit HEVC or AV1 with the same BT.709 tags, and next to it `<name>.8bit.mp4` in H.264 for players that cannot show 10 bits. It helps against bands in dark gradients, because the change from RGB to the limited range of video loses no step and the encoder rounds four times finer. In a test, a dark gradient from #000000 to #202020 kept 106 brightness levels in the 10-bit file and 27 in the 8-bit one.
+`--depth 10` saves the film as 10-bit HEVC or AV1 with the same BT.709 tags, and next to it `<name>.8bit.mp4` in H.264 for players that cannot show 10 bits. It helps against bands in dark gradients, because the change from RGB to the limited range of video loses no step and the encoder rounds four times finer. In a test, a dark gradient from #000000 to #202020 kept 102 brightness levels in the 10-bit file and 28 in the 8-bit one, and the widest band was half as high.
 
-- **The drawing stays 8-bit.** ffmpeg draws the film in RGB with 8 bits per channel, so a gradient has no more steps than before. Noise is still the better cure for many films.
+![A dark gradient saved with 8 bits on the left and with 10 bits on the right](../assets/depth-bands.png)
+
+*Left 8 bits, right 10 bits: HEVC from the same gradient, stored brightness made six times stronger so that the bands show. In the film itself the difference is smaller. `python scripts/depth_picture.py` draws the picture again.*
+
+- **The drawing stays 8-bit.** ffmpeg draws the film in RGB with 8 bits per channel, so the source of a gradient has no more steps than before, and the finer steps above come from the encoder. Noise is still the better cure for many films.
 - **Text films only.** A film drawn by a browser (`motion.json`, HyperFrames, Remotion) is refused, because the kit captures the browser as pictures with 8 bits. `--max-size` is refused too.
 - **No HDR.** The kit does not make HLG or PQ films.
+
+### HDR after upload
+
+This matters only for an HDR file that another tool made, because the films of the kit are standard color (SDR). Only what the platforms say themselves is listed, with the day when each row was checked.
+
+| Platform | HDR after upload | Source | Checked |
+|---|---|---|---|
+| YouTube | kept: PQ or HLG with Rec. 2020 and 10 or 12 bits, other screens get SDR | [Upload HDR videos](https://support.google.com/youtube/answer/7126552) | 2026-12-31 |
+| Instagram and Facebook Reels | kept: a video in HDR from the camera roll of a phone plays in HDR, other devices get SDR. Dolby Vision data of iPhone videos is kept in the Instagram app for iOS | [HDR video for Reels](https://engineering.fb.com/2023/07/17/video-engineering/hdr-video-reels-meta/) (2023), [Dolby Vision](https://engineering.fb.com/2025/11/17/ios/enhancing-hdr-on-instagram-for-ios-with-dolby-vision/) (2025) | 2026-12-31 |
+| TikTok, LinkedIn, X, Pinterest, Snapchat, Threads | not known, no statement of the platform was found | | 2026-12-31 |
+
+Upload one short HDR test and watch it on an HDR phone before you count on it.
 
 ## A transparent overlay
 
@@ -1220,7 +1238,7 @@ The pictures lie over the boxes and the logo and under the texts, in the order o
 | `pop` | grows from a smaller size, a little past its size, and settles | shrinks while it fades out |
 | `none` | there at once | stays until the end (default of `exit`) |
 
-`enter_s` and `exit_s` set the seconds, up to 10. Without them `fade`, `slide-up` and `pop` take `fade_s`, on the way out `fade_out_s` if it is set, and `typewriter` and `words` follow the length of the text. A plate fades with its text and keeps the size of the whole line. `reels check` warns when a text with an animation, or with its own `fade_s` or `fade_out_s`, is complete on screen for less than 1 s. A Hebrew or Arabic line is typed from its right edge.
+`enter_s` and `exit_s` set the seconds, up to 10. Without them `fade`, `slide-up` and `pop` take `fade_s`, on the way out `fade_out_s` if it is set, and `typewriter` and `words` follow the length of the text. A plate fades with its text and keeps the size of the whole line. `reels check` warns when a text is complete on screen for less than 1 s. This includes the default fade, so a scene with default settings needs at least 1.4 s. Fine print is not counted. A Hebrew or Arabic line is typed from its right edge.
 
 ```json
 {"start": 0, "end": 4, "text": "Three steps\nto a better morning", "y": 800, "enter": "words", "exit": "slide-up"}
@@ -1993,6 +2011,7 @@ Read the list and change what you like. `reels cut` without --remove-silence mak
 - **What is quiet.** The limit is 35 dB below the loud parts of the voice. In a room with steady noise it is 6 dB above the noise. When the noise is less than 18 dB below the loud parts of the voice, no pause is found, because quiet ends of words would go too. `--threshold -30` sets your own limit in dB of full scale.
 - **What stays.** Only pauses of 0.6 s or more are cut, and 0.2 s of each one stays before and after the words. Change this with `--min-pause` and `--margin`. A smaller margin can cut the end of a quiet word.
 - **Loud breathing, music and other people** count as sound, so a pause with them stays.
+- **What the defaults were tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each): the cuts took 0.2 to 11.2 s out and none of the parts that a speech detector (Silero VAD) calls speech. The word times of Whisper small did not fully agree: in two of the recordings, cuts overlapped words by up to 0.73 s. These word times stretch into pauses, and nobody has checked the overlaps by ear. This is not a listening test and says nothing about a noisy phone recording, so read the list and watch the clip.
 
 After such a cut the picture of the person jumps. `reels cut <folder> --zoom-cuts` enlarges every second part 1.08 times where a recording jumps, so the jump looks like a change of the shot.
 Add `--zoom-cuts` to every `reels cut` of the project, because a cut without it has no zoom.
@@ -2288,7 +2307,12 @@ A caption with `"kind": "sound"` describes a sound for viewers who cannot hear i
   A text film draws them at 80% of the caption size.
 - `reels captions work/projects/launch --suggest-sounds` lists the music, the sound tracks and the `cue()` sounds of the film page with their
   times. It changes no file. Hits inside a `score.py` that are not cues have no names, so it cannot list them.
-- `reels check` warns when a film has a sound and shows no captions.
+- In an animated film with a caption `style`, the letters of a sound have a dark outline. The outline of `minimal` is
+  thinner than that of the other styles, and `box` shows the current word on a plate instead. Without a `style`, the CSS
+  of the page decides. A text film takes its color and `box_color` from the captions, which `reels contrast` checks.
+- `reels check` warns when a film has sound that it can see in the files and shows no captions. In a text film these are
+  the audio, music, voice, tracks and clips. In an animated film these are a `score` in `motion.json` and `cue()` calls
+  in the page or a script beside it. It does not see the sound of a composition or the `tick` sounds of `countdown()`.
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
 
@@ -2920,6 +2944,7 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 - `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
 - `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
 - Echo of a room is not reduced.
+- **What the default strength was tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each). In the two with quiet pauses (about -70 dB) the noise level changed by less than 0.5 dB. With white noise added to all four, the noise in the pauses dropped by 11 to 16 dB and the voice level changed by at most 0.1 dB. These are measurements, not a listening test: they do not say whether the voice sounds metallic, so listen to the result.
 
 ## QR code and ending card
 
@@ -2986,6 +3011,9 @@ Write `{headline}` in the scene texts of `film.json`. An animated film reads `fi
 
 A firewall may ask whether Python may accept connections. Allow it for private networks only.
 
+On 2026-12-31 an independent reader, ZXing, read the codes of 300 sample addresses and one code in the form that the
+terminal shows. This reads a picture that was made by a script. **Nobody has scanned a code with a phone yet.**
+
 ## Results of published films
 
 `reels results import stats.csv` reads a CSV file that a platform exported. The columns can be separated by commas, semicolons or tabs. It needs the views and the title or the link of each video, and reads the average watch time and the shares when the file has them. It knows common English headers. `--column views=Seen` names another header; the names are `title`, `link`, `views`, `watch` and `shares`. The platform comes from the link, or from `--platform`.
@@ -3037,7 +3065,7 @@ This is help with a chore, not legal advice. The kit does not know what the law 
 - `reels assets note ID --origin recorded|drawn|ai-generated|ai-edited --tool <name>` notes how a shared file was made. Without an origin, a noted tool, model, prompt or seed counts as AI.
 - `reels check` warns when a film uses such a file and `reel.json` has no decision, and proposes a text for the post (`pl` or `en`, by `language`). Save the decision as `"ai_label"`: `"in-film"`, `"in-post"` or `"not-needed"`. A film without AI material gets no message. Only files with an entry in a manifest are known.
 - A label in a text film: `"ai_label": {"text": "Made with AI", "start": 0, "end": 3, "y": 240}` in `film.json`. Without `end` it stays to the last frame. An animated film shows its own label in its page.
-- `reels sign FILM --cert chain.pem --key key.pem --project <project>` writes `<film>.signed.mp4` with [c2patool](https://github.com/contentauth/c2pa-rs), which you install yourself. You need your own certificate. The certificate and the key stay outside the folder where you run `reels`; only their paths go to a temporary file that is deleted after signing. No time stamp is asked from a server. Check the result with a C2PA tool that did not sign it, for example `c2patool <film>.signed.mp4` on another computer.
+- `reels sign FILM --cert chain.pem --key key.pem --project <project>` writes `<film>.signed.mp4` with [c2patool](https://github.com/contentauth/c2pa-rs), which you install yourself. You need your own certificate. The certificate and the key stay outside the folder where you run `reels`; only their paths go to a temporary file that is deleted after signing. No time stamp is asked from a server. The content credentials say that the film is a composite of several elements, or with `--project` and AI material that generative AI was used in it. A certificate that no list of trusted signers knows is reported as `signingCredential.untrusted`, while the signature and the file hash are still checked. Check the result with a C2PA tool that did not sign it, for example `c2patool <film>.signed.mp4` on another computer.
 
 ## Masked words
 
@@ -3047,7 +3075,7 @@ This is help with a chore, not legal advice. The kit does not know what the law 
 {"words": ["surname", "600 100 200"], "captions": "stars", "sound": "bleep"}
 ```
 
-`captions` is `stars` (default) or `first-letter`, `sound` is `mute` (default) or `bleep`. Upper and lower case do not matter, and a word must match as a whole: list its other forms too. Every render, preview and still masks the captions, `reels export`, `reels kit` and the timeline export write masked SRT files, and the sound of the film is silent at the word, with a short fade. `captions.json` and the recordings are never changed.
+`captions` is `stars` (default) or `first-letter`, `sound` is `mute` (default) or `bleep`. Upper and lower case do not matter, and a word must match as a whole: list its other forms too. Every render, preview and still masks the captions and the texts of the scenes, `reels export`, `reels kit` and the timeline export write masked SRT files, and the sound of the film is silent or bleeped at the word, with a short fade. The files of `--stems`, the film without music among them, are always silent there, without a bleep. `captions.json` and the recordings are never changed.
 
-The times come from the word times of the captions. A word without an exact time covers more (up to the whole caption) and gets a warning. `reels mask <project>` lists every masked moment: listen to each, because a speech model can set a time slightly wrong. The whole sound is muted at that moment, music too. Not masked: the recordings, `--stems` files, texts of scenes (warned), post texts, metadata, and what is written inside a video picture. An animated film or a composition cannot be masked, so `reels check` refuses a `mask.json` there.
+The times come from the word times of the captions. A word without an exact time covers more (up to the whole caption) and gets a warning. `reels mask <project>` lists every masked moment: listen to each, because a speech model can set a time slightly wrong. The whole sound is muted at that moment, music too. Not masked: the recordings, post texts, metadata, and what is written inside a video picture. An animated film or a composition cannot be masked, so `reels check` refuses a `mask.json` there.
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import re
 import shutil
@@ -41,6 +42,23 @@ class ActionTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("::error title=reels::", out.getvalue())
         self.assertIn("Checks: failed", summary)
+
+    def test_a_failed_margin_check_names_the_element_and_the_edge(self) -> None:
+        with work_folder() as root:
+            self.addCleanup(os.chdir, Path.cwd())
+            os.chdir(root)
+            shutil.copytree(ROOT / "templates" / "project", "film")
+            reel = Path("film/data/reel.json")
+            content = json.loads(reel.read_text(encoding="utf-8"))
+            content["elements"][0]["x"] = 0
+            reel.write_text(json.dumps(content), encoding="utf-8")
+            out = io.StringIO()
+            paths = {"PYTHONPATH": str(ROOT / "src"), "GITHUB_STEP_SUMMARY": str(root / "summary.md")}
+            with mock.patch.dict(os.environ, paths), contextlib.redirect_stdout(out):
+                code = action_run.run(Path("film"), "check", "draft", root / "out", "", REELS)
+            os.chdir(ROOT)
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=reels::title: left edge at 0 px, minimum is 130 px", out.getvalue())
 
     def test_annotation_stays_on_one_line(self) -> None:
         self.assertEqual(action_run.annotation("error", "50%\nx"), "::error title=reels::50%25%0Ax")

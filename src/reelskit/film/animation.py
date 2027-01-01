@@ -56,9 +56,8 @@ def exit_length(block: Scene) -> float:
 
 
 def reading_note(block: Scene) -> str | None:
-    """Say that an animated text is complete for too short a time. Fine print is not read."""
-    plain = block.enter == "fade" and block.exit == "none" and block.fade_s == DEFAULT_FADE_S and not block.fade_out_s
-    if block.fine_print or plain or not any(line.strip() for line in block.lines):
+    """Say that a text is complete for too short a time, also with the default fade. Fine print is not read."""
+    if block.fine_print or not any(line.strip() for line in block.lines):
         return None
     whole = block.end - block.start - enter_length(block) - exit_length(block)
     if whole >= MIN_READING_S - 1e-6:

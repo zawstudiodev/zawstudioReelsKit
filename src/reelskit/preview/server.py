@@ -9,7 +9,6 @@ import contextlib
 import json
 import secrets
 import subprocess
-import sys
 import threading
 from dataclasses import asdict
 from http import HTTPStatus
@@ -29,10 +28,16 @@ from reelskit.motion.spec import MotionSpec
 from reelskit.motion.spec import load_spec as load_motion
 from reelskit.preview import timeline
 from reelskit.preview.film_page import PreviewFilm
+from reelskit.preview.worker import Worker
 from reelskit.project.captions import load as load_captions
 from reelskit.project.results import claim_results, finished_film
 from reelskit.project.scaffold import run_folder
-from reelskit.standards import PREVIEW_FRAME_TIMEOUT_S, PREVIEW_MAX_BODY_BYTES
+from reelskit.standards import (
+    PREVIEW_FRAME_TIMEOUT_S,
+    PREVIEW_MAX_BODY_BYTES,
+    PREVIEW_POLL_S,
+    PREVIEW_SETTLE_S,
+)
 from reelskit.work_folder import work_folder
 
 ASSETS = {
@@ -61,6 +66,7 @@ class Preview:
         self._history = timeline.History()
         self._writing = threading.Lock()
         self._saving = threading.Lock()
+        self._worker = Worker()
 
     @property
     def animated(self) -> bool:
@@ -86,7 +92,9 @@ class Preview:
             self._spec, self.problem = spec, ""
 
     def watch(self, home: str) -> None:
-        watcher = Watcher(self.project, self.root)
+        if not self.animated:
+            self._worker.prepare()
+        watcher = Watcher(self.project, self.root, poll_s=PREVIEW_POLL_S, settle_s=PREVIEW_SETTLE_S)
 
         def follow() -> None:
             while True:
@@ -170,10 +178,9 @@ class Preview:
         duration = self._spec.duration if self.animated else self._spec.duration_s
         if not 0 <= second <= duration:
             raise ValueError(f"the second must be from 0 to {duration:g}")
-        command = [sys.executable, "-m", "reelskit", "cover", str(self.project), "--at", f"{second:.3f}"]
-        command += ["--size", "720p", "--out", str(out), "--quiet"]
+        command = ["cover", str(self.project), "--at", f"{second:.3f}", "--size", "720p", "--out", str(out), "--quiet"]
         with self._lock:
-            done = subprocess.run(command, capture_output=True, timeout=PREVIEW_FRAME_TIMEOUT_S, check=False)
+            done = self._worker.run(command, PREVIEW_FRAME_TIMEOUT_S)
         if done.returncode != 0 or not out.is_file():
             raise RuntimeError((done.stderr or done.stdout).decode("utf-8", "replace").strip()[-600:])
         return out
@@ -198,6 +205,7 @@ class Preview:
     def close(self) -> None:
         if self.film:
             self.film.close()
+        self._worker.close()
         self._temporary.close()
 
 

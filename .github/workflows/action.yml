@@ -1,0 +1,63 @@
+name: GitHub Action
+
+on:
+  pull_request:
+    paths:
+      - action.yml
+      - scripts/action_run.py
+      - src/**
+      - templates/**
+      - pyproject.toml
+      - .github/workflows/action.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sample:
+    name: Check sample projects with the action
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Make a sound project and one with a title outside the margins
+        run: |
+          python -m venv "${RUNNER_TEMP}/init"
+          "${RUNNER_TEMP}/init/bin/pip" install --quiet .
+          "${RUNNER_TEMP}/init/bin/reels" init action-good
+          "${RUNNER_TEMP}/init/bin/reels" init action-bad
+          sed -i 's/"elements": \[\]/"elements": [{"name": "title", "x": 0, "width": 700, "y": 760, "height": 240}]/' \
+            work/projects/action-bad/data/reel.json
+          grep -q '"name": "title"' work/projects/action-bad/data/reel.json
+
+      - name: Check a sound project
+        uses: ./
+        with:
+          project: work/projects/action-good
+
+      - name: Check the project outside the margins
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          project: work/projects/action-bad
+
+      - name: Require that the margin check stopped the action
+        env:
+          OUTCOME: ${{ steps.bad.outcome }}
+        run: |
+          test "${OUTCOME}" = failure
+          grep -Fx '::error title=reels::title: left edge at 0 px, minimum is 130 px' "${RUNNER_TEMP}"/reels-*-action-bad.log

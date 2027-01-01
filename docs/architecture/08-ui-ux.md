@@ -876,8 +876,6 @@ A new command needs no code for this, because every message that it prints with 
 | `voice.too_long` | `scene 2: the voice takes 5.2 s and the scene 4 s; cut about 3 words or make the scene at least 5.4 s long` |
 | `mask.inexact` | `mask.json: no exact time of a hidden word at 0:02.000, so the sound of a longer part is covered` |
 | `mask.not_found` | `mask.json: not found in the captions, so their sound stays: anna` |
-| `mask.scene_text` | `mask.json: a text of a scene holds a hidden word, and only captions are masked` |
-| `mask.stems` | `mask.json: the files of --stems are not masked` |
 | `other` | every message without a code of its own |
 
 ## Progress of a render
@@ -935,7 +933,11 @@ dashboard: it shows no list of projects, no statistics and no settings, and ever
 `reels preview <project>` prints an address on `127.0.0.1`. Its template is in `src/reelskit/preview/page/`.
 
 1. **A small bar.** Play, one frame back and forward, a time slider, the safe zones of the platform and `Save PNG`.
-2. **A saved change shows at once.** The page loads the film again and stays at the same second.
+2. **A saved change shows sooner.** The page loads the film again and stays at the same second. The preview
+   looks at the files every 0.1 s and waits for 0.2 s without a further save, less than `reels watch` does.
+   For a text film one `reels` process waits for the next frame, because starting it takes longer than drawing it.
+   `tests/live_preview.py` asks in Chromium for a middle time of three saves under a second, which does not
+   promise it for every save, and saves a frame as PNG.
 3. **The film is drawn as the engine draws it.** An animated film runs live in the page. A text film is drawn frame by frame
    with `reels cover`, so playing it is not smooth. `Save PNG` always uses `reels cover` and writes to `out/`.
 4. **Sound** comes from the finished film in `out/`, and for a text film without one from its `audio` track. It is as old as
@@ -955,6 +957,8 @@ by a number. The project still has no dashboard, and the same change can always 
 - Only the digits of that number change: the rest of the file stays byte for byte. A time outside the film, an end before
   its start and a file that the kit cannot read afterwards are refused. Captions in SRT or VTT are not changed.
 - `Undo` takes back the changes of this session, the newest first, and leaves a file that was changed since.
+- The timeline waits with drawing itself again until the edge that is being dragged is let go. `tests/live_preview_timeline.py`
+  drags edges with the mouse in Chromium and reads `git diff` of the project.
 - Only the preview page can write: it sends a secret of its server, and the origin is checked.
 
 The live page differs from a render: video clips of `clip()` stay empty, `film.audio()` returns silence, and there is no
