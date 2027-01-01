@@ -7,6 +7,7 @@ from reelskit.delivery import watching
 from reelskit.delivery.freshness import inputs
 from reelskit.delivery.watching import LIST_S, POLL_S, SETTLE_S, ChangedError, Watcher
 from reelskit.project.workspace import THEME
+from reelskit.standards import PREVIEW_POLL_S, PREVIEW_SETTLE_S
 from support import touch
 
 
@@ -52,6 +53,12 @@ class WatcherTests(TestCase):
         watcher.wait()
         self.assertEqual(self.clock.now, last + SETTLE_S)
         watcher.require_unchanged()
+
+    def test_preview_notices_a_change_in_under_half_a_second(self) -> None:
+        watcher = Watcher(self.project, self.root, poll_s=PREVIEW_POLL_S, settle_s=PREVIEW_SETTLE_S)
+        self.clock.plan = [(1, self.save("projects/reel/film/index.html", b"new"))]
+        watcher.wait()
+        self.assertLess(self.clock.now - 1, 0.5)
 
     def test_change_during_a_run_stops_it_and_starts_the_next_one(self) -> None:
         watcher = self.watcher()

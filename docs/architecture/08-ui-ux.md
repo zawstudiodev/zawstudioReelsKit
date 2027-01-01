@@ -933,7 +933,11 @@ dashboard: it shows no list of projects, no statistics and no settings, and ever
 `reels preview <project>` prints an address on `127.0.0.1`. Its template is in `src/reelskit/preview/page/`.
 
 1. **A small bar.** Play, one frame back and forward, a time slider, the safe zones of the platform and `Save PNG`.
-2. **A saved change shows at once.** The page loads the film again and stays at the same second.
+2. **A saved change shows sooner.** The page loads the film again and stays at the same second. The preview
+   looks at the files every 0.1 s and waits for 0.2 s without a further save, less than `reels watch` does.
+   For a text film one `reels` process waits for the next frame, because starting it takes longer than drawing it.
+   `tests/live_preview.py` asks in Chromium for a middle time of three saves under a second, which does not
+   promise it for every save, and saves a frame as PNG.
 3. **The film is drawn as the engine draws it.** An animated film runs live in the page. A text film is drawn frame by frame
    with `reels cover`, so playing it is not smooth. `Save PNG` always uses `reels cover` and writes to `out/`.
 4. **Sound** comes from the finished film in `out/`, and for a text film without one from its `audio` track. It is as old as
