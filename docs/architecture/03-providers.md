@@ -510,7 +510,7 @@ Without `seconds`, the times of the scene with the same number in `film.json` co
 
 | Provider | Model | State |
 |---|---|---|
-| `kokoro` (extra `voice`) | Kokoro 1.0, Apache 2.0, through `kokoro-onnx` (Python 3.13 and 3.14) | tested only with a stand-in, not with the real model |
+| `kokoro` (extra `voice`) | Kokoro 1.0, Apache 2.0, through `kokoro-onnx` (Python 3.13 and 3.14) | English (`en-us`) files made with the real model on Windows; nobody has judged how they sound |
 
-Put `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the kokoro-onnx releases into one folder and give it with `--voice-model`. Kokoro has no Polish. No model is recommended for Polish until a person has judged its quality. Chatterbox (MIT) has no provider yet. The command uses only the preset voices of a model: copying the voice of a real person is not a feature.
+Put `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the kokoro-onnx releases into one folder and give it with `--voice-model`. Kokoro has no Polish. No model is recommended for Polish until a person has judged its quality. Chatterbox (MIT) has no provider yet. The command uses only the preset voices of a model: copying the voice of a real person is not a feature. `--voice` takes the name of a preset voice, and another name, such as a file of a recording, is refused.
 

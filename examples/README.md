@@ -33,6 +33,9 @@ Each film is saved in the `out/` folder of its example, which git ignores.
 7. **Other shapes.** `reels render examples/text-film --ratio 1:1` makes a square film from the same texts. `4:5` and `16:9` work too.
 8. **Cover.** `reels cover examples/animated-film --at 7.9 --grid` saves a sharp picture for the profile.
 
+[Accessibility of the example films](../docs/accessibility-examples.md) shows what a tool measured in these films and what
+still needs a person.
+
 ## Make it yours
 
 Copy a folder to `work/projects/<name>/` and correct the paths in `data/`: `font` and the `file` of the captions in `film.json`, or `page` and `score` in `motion.json`. In the animated film, change the font address in `film/style.css` to `/examples/assets/fonts/ArchivoBlack-Regular.ttf` or to your own font. The copy may read `examples/assets/`, because `allow_folders` in its `motion.json` names that folder.

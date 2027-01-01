@@ -11,6 +11,7 @@ from urllib.parse import quote
 from reelskit.delivery.loop_preview import is_loop_preview
 from reelskit.project import beats
 from reelskit.project.used_assets import CODE_TYPES, linked_files
+from reelskit.schema import SCHEMA_FOLDER
 
 RESULTS = "out"
 HIDDEN = (".", "~$")
@@ -59,6 +60,11 @@ def project_files(project: Path) -> Iterator[Path]:
     yield from closed
 
 
+def input_files(project: Path) -> Iterator[Path]:
+    """Yield the project files that can change a film. The saved schemas only help an editor."""
+    return (file for file in project_files(project) if file.parent != project / SCHEMA_FOLDER)
+
+
 def _text(path: Path) -> str:
     with suppress(OSError):
         return path.read_text(encoding="utf-8", errors="replace")
@@ -75,7 +81,7 @@ def inputs(project: Path, root: Path) -> Iterator[Path]:
     Next to the folders there are also notes and results, so there only code counts, and files that the code names.
     The beats count only when the code names them too, because ``reels beats`` saves them for every film.
     """
-    files = list(project_files(project))
+    files = list(input_files(project))
     code = {path for path in files if path.suffix.lower() in CODE_TYPES}
     text = "\n".join(map(_text, code))
     extra = {beats.path_of(project), *(path for path in files if path.parent == project and path not in code)}

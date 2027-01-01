@@ -47,8 +47,17 @@ class Watcher:
     ``LIST_S`` seconds, for a missing file that is saved outside of the project.
     """
 
-    def __init__(self, project: Path, root: Path, extra: Iterable[Path] = (), ignored: Iterable[Path] = ()) -> None:
+    def __init__(
+        self,
+        project: Path,
+        root: Path,
+        extra: Iterable[Path] = (),
+        ignored: Iterable[Path] = (),
+        poll_s: float = POLL_S,
+        settle_s: float = SETTLE_S,
+    ) -> None:
         self._project, self._root = project, root
+        self._poll_s, self._settle_s = poll_s, settle_s
         self._extra = (root / THEME, *extra)
         self._ignored = set(map(os.path.abspath, ignored))
         self._list()
@@ -78,12 +87,12 @@ class Watcher:
     def wait(self) -> None:
         """Wait for a change, and then until no file has changed for a moment, so that several files count once."""
         while (found := self._look()) == self._known:
-            time.sleep(POLL_S)
+            time.sleep(self._poll_s)
             if time.monotonic() - self._listed_at >= LIST_S:
                 self._list()
-        settled = time.monotonic() + SETTLE_S
+        settled = time.monotonic() + self._settle_s
         while time.monotonic() < settled:
-            time.sleep(POLL_S)
+            time.sleep(self._poll_s)
             if (newer := self._look()) != found:
-                found, settled = newer, time.monotonic() + SETTLE_S
+                found, settled = newer, time.monotonic() + self._settle_s
         self._known = found

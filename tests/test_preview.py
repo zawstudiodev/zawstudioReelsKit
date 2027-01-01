@@ -10,7 +10,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from reelskit import __version__
 from reelskit.preview.server import PreviewServer
+from reelskit.preview.worker import Worker
 from support import touch
 
 PROJECT = Path("work/projects/reel")
@@ -69,6 +71,30 @@ class PreviewTest(unittest.TestCase):
         self.assertNotEqual(first, second)
         self.assertTrue(first.is_file() and second.is_file())
 
+    def test_the_same_change_without_the_timeline_gives_the_same_project(self) -> None:
+        captions = PROJECT / "data" / "captions.json"
+        before = b'{"captions": [{"start": 1,  "end": 3.5, "text": "Hello"}]}\n'
+        by_hand = before.replace(b"3.5", b"3")
+
+        def files() -> dict[Path, bytes]:
+            return {path: path.read_bytes() for path in PROJECT.rglob("*") if path.is_file()}
+
+        def shown() -> tuple[float, int]:
+            with urllib.request.urlopen(f"{self.server.address}/state") as answer:
+                state = json.load(answer)
+            return state["tracks"]["captions"][0]["end"], state["undo"]
+
+        touch(captions, before)
+        touch(captions, by_hand)
+        edited = files()
+        self.assertEqual(shown(), (3, 0))
+        self.assertEqual(files(), edited)
+
+        touch(captions, before)
+        change = {"index": 0, "field": "end", "value": 3}
+        self.server.preview.edit({"track": "captions", "changes": [change]})
+        self.assertEqual(files(), edited)
+
     def test_only_the_preview_page_can_write(self) -> None:
         url = f"{self.server.address}/save"
         token = {"X-Reels-Token": self.server.token}
@@ -109,6 +135,15 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual(captions.read_bytes(), before.replace(b'"start": 0.3', b'"start": 0.5'))
         self.assertEqual(self.status(f"{self.server.address}/undo", own, b"{}"), 200)
         self.assertEqual(captions.read_bytes(), before)
+
+    def test_waiting_process_runs_one_command_and_a_new_one_waits(self) -> None:
+        worker = Worker()
+        self.addCleanup(worker.close)
+        worker.prepare()
+        for _ in range(2):
+            done = worker.run(["version"], 60)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn(__version__, done.stdout.decode())
 
 
 if __name__ == "__main__":

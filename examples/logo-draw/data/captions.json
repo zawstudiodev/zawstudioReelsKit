@@ -1,0 +1,7 @@
+{
+  "captions": [
+    { "start": 0.1, "end": 1.6, "text": "[whoosh]", "kind": "sound" },
+    { "start": 2, "end": 2.9, "text": "[pop]", "kind": "sound" },
+    { "start": 3, "end": 4.2, "text": "[click]", "kind": "sound" }
+  ]
+}

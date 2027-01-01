@@ -1,4 +1,5 @@
 import json
+import socket
 import tempfile
 import unittest
 import unittest.mock as mock
@@ -87,6 +88,19 @@ class VoiceOverTests(unittest.TestCase):
             code = main(["voice", str(self.project), "--voice-model", str(self.project)])
         self.assertEqual(code, 0)
         self.assertIn('"role": "voice"', output.getvalue())
+
+    def test_command_opens_no_network_connection(self) -> None:
+        refused = OSError("the script must not leave the computer")
+        with (
+            mock.patch.dict(tts.PROVIDERS, {"kokoro": mock.Mock(return_value=FakeVoice())}),
+            mock.patch.object(socket.socket, "connect", side_effect=refused) as connect,
+            mock.patch.object(socket.socket, "sendto", side_effect=refused) as send,
+            mock.patch("socket.getaddrinfo", side_effect=refused) as resolve,
+            quiet(),
+        ):
+            code = main(["voice", str(self.project), "--voice-model", str(self.project)])
+        self.assertEqual(code, 0)
+        self.assertEqual((connect.call_count, send.call_count, resolve.call_count), (0, 0, 0))
 
 
 class KokoroTests(unittest.TestCase):
