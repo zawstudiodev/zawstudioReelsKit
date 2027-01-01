@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [0.3.6] - 2027-01-01
 
+### Added
+
+- `reels describe` reads a description without a recording with the local voice-over when you add `--voice-model FOLDER`.
+- `routeMap()` shows a map in an animated film and moves a marker along a GPX or GeoJSON route, without any network. The render waits for every map tile and stops when the credit of the map is hidden.
+
 ### Changed
 
 - The accessibility report of the example films covers all of them except the Remotion one, and the safe area point of the accessibility review skill names its source.
@@ -18,6 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - CI installs the kit with the Homebrew formula and the Scoop manifest and removes it again, and `package_manifests.py` can write them for a trial from a local archive.
 - The documentation of `share-local` says how its QR code was checked.
 - The ten shader transitions are now checked in a full render at 60 fps with motion blur, with one and with three workers.
+- The syntax colors of `reels code` now come from Pygments, an optional extra named `code`. Without it the code has one color; install the extra to keep the colors.
+- A live test with the Rive web runtime checks that a character changes its state at the same frame in every render, with one and with three workers. Set `REELS_TEST_RIVE` to run it.
 
 ### Fixed
 
@@ -33,6 +40,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reels check` warns about a text that is complete for less than 1 s also when the scene uses the default fade.
 - A clip with `focus` or the fit `follow` keeps its proportions when its place has another shape than the video, such as a 16:9 clip in a 9:16 film. It was stretched and cut a second time.
 - `reels preview` shows a saved change sooner, because it now waits less before it reads the project again and has a process ready for the next frame of a text film.
+- `reels describe` also treats the voice tracks of `film.json` as speech, and no longer takes a clip with sound and no captions for silence.
+- A word of Latin letters or digits inside a right-to-left caption now fills from the left in the `karaoke` style, and the documentation lists the tested scripts.
 
 ## [0.3.5] - 2026-12-30
 
