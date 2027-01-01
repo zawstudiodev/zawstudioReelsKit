@@ -2311,8 +2311,11 @@ A caption with `"kind": "sound"` describes a sound for viewers who cannot hear i
   thinner than that of the other styles, and `box` shows the current word on a plate instead. Without a `style`, the CSS
   of the page decides. A text film takes its color and `box_color` from the captions, which `reels contrast` checks.
 - `reels check` warns when a film has sound that it can see in the files and shows no captions. In a text film these are
-  the audio, music, voice, tracks and clips. In an animated film these are a `score` in `motion.json` and `cue()` calls
-  in the page or a script beside it. It does not see the sound of a composition or the `tick` sounds of `countdown()`.
+  the audio, music, voice, tracks and clips. In an animated film these are a `score` in `motion.json`, `cue()` calls and
+  `countdown()` with a `tick` in the page or a script beside it. In a HyperFrames or Remotion composition these are an
+  audio element and a video that is not `muted`, in the files of its folder. The kit cannot see the captions that a
+  composition draws, so keep their text in `data/captions.json`, which ends the warning. The check reads the code and
+  does not run it, so it misses a sound that a script creates in another way.
 
 After a new cut of the voice-over the saved captions do not have to be imported again:
 

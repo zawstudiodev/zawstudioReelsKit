@@ -253,7 +253,11 @@ def _speaker_notes(texts: Path, items: list[captions.Caption], background: str |
 def _silent_notes(project_dir: Path, spec: film.FilmSpec | None, texts: Path) -> list[str]:
     """Warn when a film has a sound and shows no captions, so viewers without sound miss it."""
     engine = project_dir / "data" / "motion.json"
-    if spec is not None:
+    advice = "add them with `reels captions`, --suggest-sounds lists the sounds"
+    if spec is not None and spec.composition is not None:
+        shown, sounds = texts.is_file(), sound_captions.composition_has_sound(Path.cwd() / spec.composition)
+        advice = "show them in the composition and keep their text in data/captions.json"
+    elif spec is not None:
         shown, sounds = spec.captions is not None, sound_captions.has_sound(spec)
     else:
         data = settings.read_json(engine) if engine.is_file() else {}
@@ -262,7 +266,6 @@ def _silent_notes(project_dir: Path, spec: film.FilmSpec | None, texts: Path) ->
         shown, sounds = texts.is_file(), bool(data.get("score")) or cues
     if shown or not sounds:
         return []
-    advice = "add them with `reels captions`, --suggest-sounds lists the sounds"
     return [f"the film has sound but no captions, {advice}"]
 
 
