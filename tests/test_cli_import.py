@@ -137,6 +137,36 @@ class ImportTests(unittest.TestCase):
         self.assertIn("--replace", output)
         self.assertNotEqual(code, 0)
 
+    def test_italic_text_takes_only_an_italic_font(self) -> None:
+        fonts = self.root / "work" / "assets" / "fonts"
+        self.assertIsNone(design_import.find_font(self.root, "Sample Sans", 700, italic=True))
+        for name in ("SampleSans-BoldItalic.ttf", "Other-Italic-VariableFont_wght.ttf"):
+            (fonts / name).write_bytes(b"font")
+        for family, weight, expected in (("Sample Sans", 700, "SampleSans-BoldItalic.ttf"), ("Other", 300, None)):
+            found = design_import.find_font(self.root, family, weight, italic=True)
+            self.assertEqual(found and found.name, expected or "Other-Italic-VariableFont_wght.ttf")
+        self.assertIsNone(design_import.find_font(self.root, "Other", 300))
+
+    def test_text_keeps_weight_decoration_and_vertical_alignment(self) -> None:
+        children: Any = FRAME["children"]
+        title = children[2]
+        style = title["style"] | {"textDecoration": "UNDERLINE", "textAlignVertical": "BOTTOM"}
+        frame = FRAME | {"children": [title | {"style": style}]}
+        imported = design_import.from_figma(frame, self.root, lambda ids, kind: {})
+        kept = imported.frame.layers[0].style
+        self.assertEqual((kept["fontWeight"], kept["textDecoration"]), ("700", "underline"))
+        self.assertEqual((kept["justifyContent"], kept["height"]), ("flex-end", "100px"))
+        slanted = frame | {"children": [title | {"style": style | {"italic": True}}]}
+        imported = design_import.from_figma(slanted, self.root, lambda ids, kind: {i: b"<svg/>" for i in ids})
+        self.assertEqual(imported.frame.layers[0].kind, "svg")
+
+    def test_italic_text_of_an_svg_says_when_the_italic_font_is_missing(self) -> None:
+        italic = SVG.replace('font-size="80"', 'font-size="80" font-style="italic" font-weight="700"')
+        (self.root / "offer.svg").write_text(italic, encoding="utf-8")
+        code, output = self.run_import("offer.svg")
+        self.assertEqual(code, 0, output)
+        self.assertIn("italic font of Sample Sans", output)
+
     def test_other_size_and_other_links(self) -> None:
         self.assertIn("not 1080", design_import.size_warnings(1000, 1000)[0])
         with self.assertRaises(ValueError):

@@ -20,6 +20,7 @@ SHAPE_SVG = (
     b'<rect width="300" height="300" fill="red"/></svg>'
 )
 TITLE_BOX = (200, 1400, 600, 160)
+LOW_BOX = (200, 1150, 600, 200)
 
 
 def bounds(x: float, y: float, width: float, height: float) -> dict[str, float]:
@@ -53,6 +54,15 @@ FRAME = {
             "absoluteBoundingBox": bounds(*TITLE_BOX),
             "fills": paint(1, 1, 1),
             "style": {"fontFamily": "Test", "fontWeight": 400, "fontSize": 120},
+        },
+        {
+            "id": "1:5",
+            "name": "Note",
+            "type": "TEXT",
+            "characters": "HHHH",
+            "absoluteBoundingBox": bounds(*LOW_BOX),
+            "fills": paint(1, 1, 1),
+            "style": {"fontFamily": "Test", "fontWeight": 400, "fontSize": 60, "textAlignVertical": "BOTTOM"},
         },
     ],
 }
@@ -91,7 +101,7 @@ class FigmaFilmTests(LiveTestCase):
         self.import_frame()
         project = self.root / "work/projects/offer"
         scene = json.loads((project / "data/figma-offer.json").read_text(encoding="utf-8"))
-        self.assertEqual([layer["kind"] for layer in scene["layers"]], ["svg", "png", "text"])
+        self.assertEqual([layer["kind"] for layer in scene["layers"]], ["svg", "png", "text", "text"])
         options = ("--from", "0", "--to", "1.5", "--quality", "draft", "--size", "720p", "--workers", "1")
         film = self.root / "offer.mp4"
         self.reels("render", project, *options, "--out", film)
@@ -106,6 +116,14 @@ class FigmaFilmTests(LiveTestCase):
         inside = [(x, y) for x in range(left, left + width, 4) for y in range(top, top + height, 4)]
         self.assertGreater(sum(min(color) > 200 for color in shown_colors(film, 1.4, inside)), 100)
         self.assertLess(max(map(max, shown_colors(film, 0.1, inside))), 30)
+        left, top, width, height = LOW_BOX
+        halves = [
+            [(x, y) for x in range(left, left + width, 4) for y in range(start, start + height // 2, 4)]
+            for start in (top, top + height // 2)
+        ]
+        upper, lower = (sum(min(color) > 200 for color in shown_colors(film, 1.4, half)) for half in halves)
+        self.assertEqual(upper, 0)
+        self.assertGreater(lower, 20)
 
     def assert_near(self, shown: tuple[int, ...], expected: tuple[int, ...]) -> None:
         self.assertLess(max(abs(a - b) for a, b in zip(shown, expected, strict=True)), 30, (shown, expected))
