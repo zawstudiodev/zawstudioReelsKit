@@ -30,7 +30,7 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
-          extras: dev,motion,ci
+          extras: dev,motion,code,ci
 
       - name: Lint the code
         run: ruff check --output-format=github .
@@ -69,7 +69,7 @@ jobs:
 
       - uses: ./.github/actions/setup
         with:
-          extras: dev,motion,ci
+          extras: dev,motion,code,ci
           python-version: ${{ matrix.python }}
 
       - name: Run the unit tests with coverage

@@ -634,6 +634,12 @@ Titles, captions and lower thirds of an animated film (`motion.json`) can be sav
 
 The alpha is **straight, not premultiplied**, in all three. When your editor asks how to read it, choose straight or unmatted. Motion blur is averaged premultiplied and then turned back, so edges in motion do not get dark borders.
 
+**Checked with the engine of a video editor.** On 2027-01-01 a script laid a 720p title from each of the three forms
+over a plain colored clip with `melt` of Shotcut 26.11.15 for Windows, once with the `qtblend` and once with the
+`frei0r.cairoblend` transition. At one frame with motion blur and a soft shadow, each result was compared with straight
+alpha compositing of the PNG frame: at 99% of the pixels no color channel differed by more than 1 of 255. Nobody opened
+the files in the window of an editor, and no other editor was tried.
+
 The page must leave the background clear: remove `background` from `html`, `body` and every element that fills the whole frame. The render looks at the page every quarter of a second and stops with the name of the first such element with a solid color or a solid gradient. It also takes five pictures of the film and stops when all of them are fully opaque, which finds a background that a canvas, a picture or a pseudo-element paints. A background that covers only a part of the film passes, so look at the result over a bright and a dark picture.
 
 `--size`, `--fps`, `--quality`, `--from` and `--to` work as in other renders, and `--quality` changes only the motion blur. The checks of a finished film, `--stems`, `--max-size`, `--keep`, `--codec` and `--quality auto` are for MP4 files and are refused. A text film (`film.json`) always has a background.
