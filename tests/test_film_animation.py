@@ -54,7 +54,12 @@ class AnimationTests(unittest.TestCase):
         short = scene(start=0, end=2, text="a long line of words that is typed", enter="typewriter")
         spec = film_spec(duration_s=2, scenes=[short])
         self.assertIn("it needs 1 s", reading_notes(spec)[0])
-        self.assertEqual(reading_notes(film_spec(duration_s=2, scenes=[scene(start=0, end=1)])), [])
+        self.assertEqual(reading_notes(film_spec(duration_s=2, scenes=[scene(start=0, end=1.4)])), [])
+
+    def test_the_default_fade_counts_too(self) -> None:
+        spec = film_spec(duration_s=2, scenes=[scene(start=0, end=1)])
+        self.assertIn("on screen for 0.6 s", reading_notes(spec)[0])
+        self.assertEqual(reading_notes(film_spec(duration_s=2, scenes=[scene(start=0, end=1, fine_print=True)])), [])
 
     def test_a_right_to_left_line_is_typed_from_its_right_edge(self) -> None:
         hebrew = scene(start=0, end=4, text="\u05e9\u05dc\u05d5\u05dd", enter="typewriter")

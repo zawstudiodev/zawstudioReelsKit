@@ -52,8 +52,17 @@ def _scene(style: Captions, caption: captions.Caption, speaker: captions.Speaker
     )
 
 
+def _masked(scene: Scene, mask: masking.Mask) -> Scene:
+    texts = tuple(replace(block, text=masking.hidden(block.text, mask)) for block in scene.texts)
+    return replace(scene, text=masking.hidden(scene.text, mask), texts=texts)
+
+
 def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
-    """Add the captions as the last scenes, which paints them above everything else."""
+    """Add the captions as the last scenes, which paints them above everything else.
+
+    The words of ``mask.json`` are hidden in the captions and in the texts of the scenes.
+    """
+    scenes = spec.scenes if spec.mask is None else tuple(_masked(scene, spec.mask) for scene in spec.scenes)
     shown: tuple[CaptionScene, ...] = ()
     if style := spec.captions:
         content = captions.load_file(root / style.file)
@@ -64,9 +73,9 @@ def with_captions(spec: FilmSpec, root: Path) -> FilmSpec:
         shown = tuple(_scene(style, caption, speakers.get(caption.speaker or "")) for caption in items)
     if spec.ai_label:
         shown += (_label(spec.ai_label, spec.duration_s),)
-    if not shown:
+    if not shown and scenes == spec.scenes:
         return spec
-    return replace(spec, scenes=spec.scenes + shown, captions=None, ai_label=None)
+    return replace(spec, scenes=scenes + shown, captions=None, ai_label=None)
 
 
 def _label(label: AiLabel, duration: float) -> CaptionScene:

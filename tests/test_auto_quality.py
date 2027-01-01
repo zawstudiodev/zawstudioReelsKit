@@ -12,11 +12,12 @@ from pathlib import Path
 
 from reelskit.cli import app, auto_quality
 from reelskit.delivery import auto_quality as search
-from reelskit.delivery.profiles import SIZES
+from reelskit.delivery.encoding import video_arguments
+from reelskit.delivery.profiles import QUALITIES, SIZES
 from reelskit.delivery.settings import Settings
 from reelskit.delivery.timing import Span
 from reelskit.motion.spec import MotionSpec
-from reelskit.standards import AUTO_SHUTTER_SAMPLES
+from reelskit.standards import AUTO_BUFFER_S, AUTO_SHUTTER_SAMPLES
 
 
 class SamplesTest(unittest.TestCase):
@@ -58,6 +59,25 @@ class SearchTest(unittest.TestCase):
         self.assertEqual((found.crf, found.reached), (12, False))
 
 
+class MeasureTest(unittest.TestCase):
+    def test_candidates_are_encoded_with_a_small_rate_buffer(self) -> None:
+        commands: list[list[str]] = []
+
+        def ffmpeg(*arguments: object, folder: Path | None = None) -> bytes:
+            commands.append([str(argument) for argument in arguments])
+            if folder:
+                (folder / "xpsnr.log").write_text("n:    1  XPSNR y: 41.0\n", encoding="utf-8")
+            return b""
+
+        size = SIZES["1080p"]
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(search, "run_ffmpeg", ffmpeg):
+            search.search([search.Sample(Path("sample.mp4"), 0)], 30, size, "h264", Path(folder))
+        encode = commands[0]
+        self.assertEqual(encode[encode.index("-bufsize") + 1], f"{size.peak_mbps * AUTO_BUFFER_S:g}M")
+        whole = video_arguments(30, size, QUALITIES["standard"])
+        self.assertEqual(whole[whole.index("-bufsize") + 1], f"{size.peak_mbps * 2}M")
+
+
 class SampleRenderTest(unittest.TestCase):
     def test_samples_of_an_animated_film_are_drawn_without_motion_blur(self) -> None:
         args = argparse.Namespace(project_dir=Path("film"), ratio=None)
@@ -69,10 +89,14 @@ class SampleRenderTest(unittest.TestCase):
             unittest.mock.patch.object(auto_quality, "with_target", lambda spec, target: spec),
             unittest.mock.patch("reelskit.cli.params.given", return_value={}),
             unittest.mock.patch("reelskit.motion.render.render") as render,
+            unittest.mock.patch("reelskit.motion.render.prepare_sound", return_value=(None, {})) as sound,
         ):
-            _, _, draw = auto_quality._sample_renderer(args, Path("data/motion.json"), settings)
+            _, _, draw = auto_quality._sample_renderer(args, Path("data/motion.json"), settings, Path("folder"))
             draw(Path("sample.mp4"), Span(0, 30, 30))
+            draw(Path("other.mp4"), Span(60, 90, 30))
         self.assertEqual(render.call_args.args[0].samples, AUTO_SHUTTER_SAMPLES)
+        self.assertEqual(render.call_args.kwargs["prepared"], (None, {}))
+        sound.assert_called_once()
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and search.measurable(), "needs ffmpeg with the xpsnr filter")

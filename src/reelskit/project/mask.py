@@ -1,4 +1,4 @@
-"""Hides the words of ``data/mask.json`` in captions and finds the moments at which they are spoken."""
+"""Hides the words of ``data/mask.json`` in captions and scene texts and finds the moments at which they are spoken."""
 
 from __future__ import annotations
 
@@ -140,8 +140,8 @@ def listed(mask: Mask) -> list[str]:
     return [f"{clock(item.start)} to {clock(item.end)} '{item.words}' ({exact[item.exact]})" for item in mask.moments]
 
 
-def notes(mask: Mask, texts: Sequence[str]) -> list[str]:
-    """Return what the mask cannot cover or cannot time. ``texts`` are the other texts on the screen."""
+def notes(mask: Mask) -> list[str]:
+    """Return what the mask cannot cover or cannot time."""
     found: list[str] = []
     if inexact := [item for item in mask.moments if not item.exact]:
         places = ", ".join(clock(item.start) for item in inexact)
@@ -149,6 +149,4 @@ def notes(mask: Mask, texts: Sequence[str]) -> list[str]:
     heard = {item.words for item in mask.moments}
     if missing := [" ".join(phrase) for phrase in mask.phrases if " ".join(phrase) not in heard]:
         found.append(f"mask.json: not found in the captions, so their sound stays: {', '.join(missing)}")
-    if any(next(_matches(_tokens(text), mask.phrases), None) for text in texts):
-        found.append("mask.json: a text of a scene holds a hidden word, and only captions are masked")
     return found

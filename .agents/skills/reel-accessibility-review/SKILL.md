@@ -23,7 +23,7 @@ render. Change files of the project only when the user agrees. Publish nothing.
 | Contrast of text | 4.5:1, or 3:1 for text of 72 px or more, which the kit counts as large | `reels contrast <project>` | change the color or put a plate behind the text | [WCAG 1.4.3][contrast] |
 | Flashes | no more than 3 flashes in one second over a large area | `reels flashing <project>` | slow the change, make the area smaller or the change weaker | [WCAG 2.3.1][flashes] |
 | Reading time | 20 characters a second, 17 in Polish | `reels captions <project>` | shorten the text or show it longer | Netflix [English][netflix-en] and [Polish][netflix-pl] style guides |
-| Text under the app interface | inside the safe area of the kit | `reels check <project> --deep`, `reels frames <project> --zones` | move the text | rule of the kit, not an accessibility standard |
+| Text under the app interface | inside the safe area of the kit | `reels check <project> --deep`, `reels frames <project> --zones` | move the text | the [covered zones of the apps][zones], not an accessibility standard |
 
 Contrast and `check --deep` see only text that the browser can measure. Text in a canvas, a picture or a video is judged by eye.
 `reels spell <project>` finds misprints, which matter to screen readers, but it needs hunspell for words.
@@ -59,4 +59,5 @@ An example of the measured part: [accessibility of the example films](../../../d
 [color]: https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html
 [background]: https://www.w3.org/WAI/WCAG22/Understanding/low-or-no-background-audio.html
 [netflix-en]: https://partnerhelp.netflixstudios.com/hc/en-us/articles/217350977-English-USA-Timed-Text-Style-Guide
+[zones]: ../../../docs/research.md#6-zones-covered-by-the-apps
 [netflix-pl]: https://partnerhelp.netflixstudios.com/hc/en-us/articles/216787928-Polish-Timed-Text-Style-Guide

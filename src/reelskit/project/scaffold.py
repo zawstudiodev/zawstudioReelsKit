@@ -13,7 +13,8 @@ from reelskit.defaults import choose
 from reelskit.delivery.profiles import AUTO
 from reelskit.project.brief import brief_text, seconds
 from reelskit.project.config import default_config
-from reelskit.schema import SCHEMA_FIELD, read_object, schema_address
+from reelskit.project.json_schema import save_schema
+from reelskit.schema import SCHEMA_FIELD, SCHEMA_FOLDER, read_object, schema_name
 
 FOLDERS = ("assets", "data", "film", "out", "video")
 PACKED_SAMPLE = Path("project") / "sample"
@@ -46,9 +47,20 @@ def write_json(path: Path, content: dict[str, Any]) -> None:
     path.write_text(json.dumps(content, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def named_data(path: Path, content: dict[str, Any]) -> dict[str, Any]:
+    """Return a data file of a project that names its schema for the editor. A schema that it already names stays.
+
+    The schema lies in the project, because VS Code loads no schema from an address that the user has not trusted.
+    """
+    local = f"../{SCHEMA_FOLDER}/{schema_name(path.name)}"
+    named = {SCHEMA_FIELD: local} | content
+    if named[SCHEMA_FIELD] == local:
+        save_schema(path.name, path.parent.parent / SCHEMA_FOLDER)
+    return named
+
+
 def write_data(path: Path, content: dict[str, Any]) -> None:
-    """Write a data file of a project that names its schema for the editor. A schema that it already names stays."""
-    write_json(path, {SCHEMA_FIELD: schema_address(path.name)} | content)
+    write_json(path, named_data(path, content))
 
 
 def new_folder(projects_root: Path, slug: str) -> Path:

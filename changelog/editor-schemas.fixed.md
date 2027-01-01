@@ -1,0 +1,1 @@
+A new project keeps its JSON Schema files in `schemas/` and names them by a relative path, so VS Code completes and checks its data files without any setup. Before this, VS Code refused to load the schema from its web address.

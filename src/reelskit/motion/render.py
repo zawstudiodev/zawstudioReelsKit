@@ -408,6 +408,12 @@ def heard(spec: MotionSpec, root: Path, cues: Sequence[Cue] = ()) -> dict[str, o
         return {} if track is None else audio_data.measure_file(track.file, spec.fps, spec.duration)
 
 
+def prepare_sound(spec: MotionSpec, root: Path, folder: Path) -> tuple[Track | None, dict[str, object]]:
+    """Compose the soundtrack into ``folder`` and measure what the page may read of it."""
+    audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
+    return audio, {} if audio is None else audio_data.measure_file(audio.file, spec.fps, spec.duration)
+
+
 def render(
     spec: MotionSpec,
     root: Path,
@@ -424,16 +430,16 @@ def render(
     on_animations: AnimationReport | None = None,
     cache: RenderCache | None = None,
     on_reuse: ReuseReport | None = None,
+    prepared: tuple[Track | None, dict[str, object]] | None = None,
 ) -> Path:
     """Render the animated film, or one span of it, with its soundtrack to a social-ready MP4."""
     _require_tools()
     span = span or Span(0, spec.frames, spec.fps)
     with replacing(out) as target, work_folder() as folder:
         progress.start("sound")
-        audio = compose_track(spec, root, folder / "score.wav", read_cues(spec, root))
+        audio, sound = prepared or prepare_sound(spec, root, folder)
         if on_sound is not None:
             on_sound(audio)
-        sound = {} if audio is None else audio_data.measure_file(audio.file, spec.fps, spec.duration)
         if sound:
             audio_data.save(sound, out.parent)
         progress.start("frames", len(span.frames), later=JOINING_SHARE / spec.samples)

@@ -876,8 +876,6 @@ A new command needs no code for this, because every message that it prints with 
 | `voice.too_long` | `scene 2: the voice takes 5.2 s and the scene 4 s; cut about 3 words or make the scene at least 5.4 s long` |
 | `mask.inexact` | `mask.json: no exact time of a hidden word at 0:02.000, so the sound of a longer part is covered` |
 | `mask.not_found` | `mask.json: not found in the captions, so their sound stays: anna` |
-| `mask.scene_text` | `mask.json: a text of a scene holds a hidden word, and only captions are masked` |
-| `mask.stems` | `mask.json: the files of --stems are not masked` |
 | `other` | every message without a code of its own |
 
 ## Progress of a render
@@ -955,6 +953,8 @@ by a number. The project still has no dashboard, and the same change can always 
 - Only the digits of that number change: the rest of the file stays byte for byte. A time outside the film, an end before
   its start and a file that the kit cannot read afterwards are refused. Captions in SRT or VTT are not changed.
 - `Undo` takes back the changes of this session, the newest first, and leaves a file that was changed since.
+- The timeline waits with drawing itself again until the edge that is being dragged is let go. `tests/live_preview_timeline.py`
+  drags edges with the mouse in Chromium and reads `git diff` of the project.
 - Only the preview page can write: it sends a secret of its server, and the origin is checked.
 
 The live page differs from a render: video clips of `clip()` stay empty, `film.audio()` returns silence, and there is no
