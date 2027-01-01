@@ -1,1 +1,1 @@
-`reels reframe` keeps up with a person who speeds up: the smoothed camera path no longer falls behind the face by more than the movements it ignores. Paths that were saved before stay as they are, write them again with `--replace`.
+`reels reframe` keeps up with a person who speeds up: smoothing no longer leaves the camera further from the face than 12 % of the window width, before the path is reduced to a few points, which can add a little. Paths that were saved before stay as they are, write them again with `--replace`.

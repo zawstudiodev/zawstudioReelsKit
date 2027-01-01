@@ -22,7 +22,7 @@ CROWD = (
 
 @unittest.skipUnless(importlib.util.find_spec("cv2"), "the reframe extra is not installed")
 class FollowFootageTests(LiveTestCase):
-    """Real people, from the sample videos of Intel (CC BY 4.0). They are downloaded and never kept in the kit."""
+    """Real people, from the sample videos of Intel (CC BY 4.0). Nothing of them is committed to the kit."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -37,6 +37,7 @@ class FollowFootageTests(LiveTestCase):
         self.assertEqual(hashlib.sha256(data).hexdigest(), digest, name)
         download = self.root / "download" / name
         download.parent.mkdir(exist_ok=True)
+        self.addCleanup(download.unlink, missing_ok=True)
         download.write_bytes(data)
         clip = self.write(f"work/assets/video/{name}", "")
         cut = ("ffmpeg", "-v", "error", "-y", "-ss", str(start), "-i", download, "-t", str(length))

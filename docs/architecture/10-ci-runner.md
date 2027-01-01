@@ -51,7 +51,7 @@ python -m unittest discover -s tests -p "live_*.py"
 
 `tests/live_follow.py` checks `reels reframe` on real people and needs the `reframe` extra, else it is skipped. It
 downloads two of the [sample videos of Intel](https://github.com/intel-iot-devkit/sample-videos) (CC BY 4.0) from a
-fixed commit, checks their SHA-256 and keeps them only for the length of the test.
+fixed commit, checks their SHA-256 and deletes the downloads after each test. When `REELS_LIVE_OUTPUT` is set, as in CI, the parts cut from them and the films stay there, and a failed run uploads them as an artifact.
 
 Set `REELS_LIVE_OUTPUT` to a folder to keep the films. When a live test fails in GitHub Actions, its films are available for three days as an artifact of the run.
 
