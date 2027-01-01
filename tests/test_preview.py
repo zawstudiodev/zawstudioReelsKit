@@ -10,7 +10,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from reelskit import __version__
 from reelskit.preview.server import PreviewServer
+from reelskit.preview.worker import Worker
 from support import touch
 
 PROJECT = Path("work/projects/reel")
@@ -133,6 +135,15 @@ class PreviewTest(unittest.TestCase):
         self.assertEqual(captions.read_bytes(), before.replace(b'"start": 0.3', b'"start": 0.5'))
         self.assertEqual(self.status(f"{self.server.address}/undo", own, b"{}"), 200)
         self.assertEqual(captions.read_bytes(), before)
+
+    def test_waiting_process_runs_one_command_and_a_new_one_waits(self) -> None:
+        worker = Worker()
+        self.addCleanup(worker.close)
+        worker.prepare()
+        for _ in range(2):
+            done = worker.run(["version"], 60)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn(__version__, done.stdout.decode())
 
 
 if __name__ == "__main__":

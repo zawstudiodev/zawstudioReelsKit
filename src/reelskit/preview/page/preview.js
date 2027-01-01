@@ -257,7 +257,7 @@ async function poll() {
   } catch {
     $('problem').textContent = 'The preview has ended. Start reels preview again.';
   }
-  setTimeout(poll, 200);
+  setTimeout(poll, 100);
 }
 
 addEventListener('message', (event) => {
