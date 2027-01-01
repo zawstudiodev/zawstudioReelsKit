@@ -552,6 +552,7 @@ A new command needs no code for this, because every message that it prints with 
 | `frames.incomplete` | `hyperframes drew 2 of 3 frames` |
 | `watch.waiting` | `Watching work/projects/my-film, Ctrl+C ends it.` |
 | `interface.sample_text` | `no publish.tiktok.md or publish.md, so the description in the picture is a sample text` |
+| `interface.characters` | `the font of the picture cannot draw some characters of the description, such as emoji, so each of them is shown as a dot` |
 | `interface.picture` | `saved 4 moments under a neutral tiktok interface: out/interface-tiktok.png` |
 | `interface.video` | `saved the first 15 s with the interface: out/interface-tiktok.mp4` |
 | `file.saved` | `saved the cover, 1080p (1080 x 1920): out/cover.png` |

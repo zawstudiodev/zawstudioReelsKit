@@ -50,7 +50,12 @@ def save(args: argparse.Namespace, frames: FrameSaver) -> int:
         raise ValueError("the length of the film is not known, set it in the data of the project")
     text = _post_text(project, platform)
     with work_folder("reels-interface-") as folder:
-        overlay = interface.save_overlay(platform, text, folder / "interface.png")
+        overlay = folder / "interface.png"
+        if interface.save_overlay(platform, text, overlay):
+            console.warning(
+                "the font of the picture cannot draw some characters of the description, such as emoji, "
+                "so each of them is shown as a dot"
+            )
         moments = [(file, second / length) for second, file in frames(folder).items()]
         interface.save_picture(platform, overlay, moments, out.absolute())
         console.success(f"saved {len(moments)} moments under a neutral {platform} interface: {out}")
