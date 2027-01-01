@@ -4,6 +4,7 @@
 - Length: 5 seconds
 - Tone: calm, one movement at a time
 - Materials: none, the logo and the icons are drawn for this example
+- Captions: the three sound effects are named as sound captions
 - Main idea in one sentence: a few lines of `draw()`, `morph()` and `along()` are enough for a logo ending
 
 | Seconds | Picture | Sound |

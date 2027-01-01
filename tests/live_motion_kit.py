@@ -255,6 +255,29 @@ class CameraTests(unittest.TestCase):
                     self.assertTrue(found["still"])
 
 
+SOUND_LOOKS = """async (style) => {
+  const kit = await import('/src/reelskit/motion/runtime/motion.js');
+  document.body.innerHTML = '';
+  const list = [{ start: 0, end: 2, text: '[upbeat music]', kind: 'sound' }];
+  kit.captions(document.body, list, { style })(1);
+  const look = getComputedStyle(document.querySelector('p.caption.sound'));
+  const [size, stroke] = [parseFloat(look.fontSize), parseFloat(look.webkitTextStrokeWidth)];
+  return { size, visible: stroke / 2, slant: look.fontStyle, fill: look.color, edge: look.webkitTextStrokeColor };
+}"""
+
+
+class SoundCaptionTests(unittest.TestCase):
+    def test_every_preset_shows_sounds_large_outlined_and_unlike_speech(self) -> None:
+        with easing_curves.library_page() as page:
+            for style in ("minimal", "karaoke", "pop", "box", "typewriter"):
+                with self.subTest(style):
+                    look: Any = page.evaluate(SOUND_LOOKS, style)
+                    self.assertEqual(look["slant"], "italic")
+                    self.assertGreaterEqual(look["size"], 48)
+                    self.assertGreaterEqual(look["visible"], 2)
+                    self.assertEqual((look["fill"], look["edge"]), ("rgb(255, 255, 255)", "rgb(20, 18, 15)"))
+
+
 class ScriptTests(unittest.TestCase):
     def test_split_lines_look_like_the_same_lines_of_a_web_page(self) -> None:
         with easing_curves.library_page() as page:

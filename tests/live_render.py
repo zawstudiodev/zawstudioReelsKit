@@ -25,6 +25,7 @@ from pathlib import Path
 from statistics import fmean
 from typing import Any, override
 
+import test_depth
 from live_support import (
     DASH_LIST,
     STOPPED_COMMAND,
@@ -60,6 +61,7 @@ from reelskit.delivery.timing import Span
 from reelskit.film import ffmpeg, libplacebo, stabilize
 from reelskit.film.font import load_font
 from reelskit.film.spec import load_spec
+from reelskit.film.speed import speed_of
 from reelskit.loopback import LoopbackServer
 from reelskit.motion import render as motion
 from reelskit.motion.camera import MotionError
@@ -72,7 +74,7 @@ from reelskit.project.sound_picture import ALERT, WIDTH
 from reelskit.project.timeline import read_timeline
 from reelskit.sound.levels import STEPS_PER_S, loud_places, measure
 from reelskit.sound.loudness import analyse
-from reelskit.standards import FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE, SAFE_MARGIN
+from reelskit.standards import ANIMATIONS, FILL_BRIGHTNESS, KERNING_RESERVE, LAYOUT_SIZE, SAFE_MARGIN
 from support import ROOT, load_script, movements
 from test_motion_timeline import MISTAKES, SEQUENCES
 
@@ -794,6 +796,30 @@ const slow = clip(low, '../assets/numbers.mp4', { at: 15.42 / 30, from: 1, speed
 const scene = { root: low, from: 75.32 / 30, to: 4, update: (local, t) => slow(t) };
 createFilm({ duration: 4, scenes: [scene], always: whole });
 """
+TEN_TRANSITIONS_FILM = """
+import { createFilm, el, transition, transitionTypes } from 'motion';
+
+const picture = (ground, mark) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 180, height: 320 });
+  const pen = canvas.getContext('2d');
+  pen.fillStyle = ground;
+  pen.fillRect(0, 0, 180, 320);
+  pen.fillStyle = mark;
+  for (let y = 0; y < 320; y += 40) for (let x = (y / 40) % 2 * 20; x < 180; x += 40) pen.fillRect(x, y, 20, 40);
+  return canvas;
+};
+const [first, second] = [picture('#000', '#444'), picture('#fff', '#bbb')];
+const stage = document.getElementById('stage');
+const shown = transitionTypes.map((type, index) => {
+  const box = el(stage, 'div.turn');
+  return { box, draw: transition(box, first, second, { type, at: index * 0.3 + 0.05, duration: 0.2 }) };
+});
+const always = (t) => shown.forEach(({ box, draw }, index) => {
+  box.style.display = Math.min(Math.floor(t * 60 / 18 + 1e-6), shown.length - 1) === index ? 'block' : 'none';
+  draw(t);
+});
+createFilm({ duration: 3, scenes: [], always });
+"""
 ONE_CLIP_FILM = """
 import { clip, createFilm } from 'motion';
 
@@ -1180,6 +1206,30 @@ class TextFilmTests(PaletteTestCase):
                 self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--skip-picture-check")
                 video = probe(self.project / "out/text.mp4")["video"]
                 self.assertEqual(video["nb_frames"], str(6 * fps))
+
+    def test_six_animations_bring_in_two_lines_and_end_with_the_whole_text(self) -> None:
+        text = {"text": "First line\nSecond line", "size": 90, "y": 800}
+        scenes = [
+            text | {"start": 2.5 * n, "end": 2.5 * (n + 1), "enter": kind, "exit": kind, "enter_s": 0.5, "exit_s": 0.5}
+            for n, kind in enumerate(ANIMATIONS)
+        ]
+        self.write("work/projects/text/data/film.json", self.film | {"duration_s": 15, "scenes": scenes})
+        self.assertNotIn("it needs 1 s", self.reels("check", self.project))
+        self.reels("render", self.project, "--quality", "draft", "--size", "720p", "--skip-picture-check")
+        out = self.project / "out/text.mp4"
+        self.assertEqual(probe(out)["video"]["nb_frames"], "450")
+
+        def ink(moment: float) -> int:
+            return sum(value > 128 for value in raw_picture(out, moment, (270, 480)))
+
+        for number, kind in enumerate(ANIMATIONS):
+            with self.subTest(kind=kind):
+                whole = ink(2.5 * number + 1.25)
+                self.assertGreater(whole, 300)
+                self.assertAlmostEqual(ink(2.5 * number + 0.7), whole, delta=whole // 50)
+                self.assertAlmostEqual(ink(2.5 * number + 1.8), whole, delta=whole // 50)
+                if kind != "none":
+                    self.assertLess(ink(2.5 * number + 0.1), whole)
 
     def test_progress_counts_the_frames_of_a_film_and_of_a_preview(self) -> None:
         self.write("work/projects/text/data/film.json", self.film)
@@ -1683,6 +1733,35 @@ class TextFilmTests(PaletteTestCase):
                 self.assertLess(difference_level(other, [stem for stem in stems if "music" not in stem.name]), -35)
                 self.assertEqual(picture_stream(film), picture_stream(other))
 
+    def test_a_masked_word_is_neither_shown_nor_heard_in_the_rendered_files(self) -> None:
+        self.track("voice.wav", "anull", seconds=4, frequency=300)
+        words = [{"text": "Call", "start": 0, "end": 0.8}, {"text": "Anna", "start": 1, "end": 2}]
+        style = {"file": "captions.json", "size": 60, "y": 1400, "color": "#FFFFFF"}
+        source = self.root / "work/projects/text/data/film.json"
+        pictures = {}
+        for name, sound in (("Anna", "bleep"), ("****", "")):
+            captions = [{"start": 0, "end": 3, "text": f"Call {name}", "words": [words[0], words[1] | {"text": name}]}]
+            self.write("captions.json", {"captions": captions})
+            scenes = [self.film["scenes"][0] | {"text": f"Meet {name}"}, self.film["scenes"][1]]
+            film = self.film | {"scenes": scenes, "captions": style, "voice": {"file": "voice.wav"}}
+            self.write("work/projects/text/data/film.json", film)
+            if sound:
+                self.write("work/projects/text/data/mask.json", {"words": [name], "sound": sound})
+            else:
+                (source.parent / "mask.json").unlink()
+            self.reels("render", self.project, "--stems", "--quality", "draft", "--size", "720p")
+            out = self.project / "out/text.mp4"
+            pictures[name] = raw_pictures(out, (90, 160))
+            if sound:
+                tone = self.tone_levels(1000)
+                spoken = self.tone_levels(300)
+                stem = sound_levels(out.with_suffix(".voice.wav"), "anull")
+        self.assertLess(max(spoken[110:190]), max(spoken[20:80]) - 30)
+        self.assertGreater(min(tone[110:190]), max(tone[20:80]) + 20)
+        self.assertLess(max(stem[110:190]), -80)
+        self.assertGreater(min(stem[20:80]), -40)
+        self.assertEqual(pictures["Anna"], pictures["****"])
+
     def tone_levels(self, tone: int) -> list[float]:
         band = ",".join([f"bandpass=f={tone}:width_type=q:w=6"] * 3)
         return sound_levels(self.project / "out/text.mp4", band)
@@ -1862,6 +1941,16 @@ createFilm({ duration: 3, scenes: [], always: play });
 """
 
 
+GREEN_SCREEN_FILM = """
+import { clip, createFilm, el } from 'motion';
+
+const stage = document.getElementById('stage');
+el(stage, 'div.scene');
+const play = clip(el(stage, 'div.person'), '../assets/screen.mp4', { matte: '../assets/screen.matte.mp4' });
+createFilm({ duration: 3, scenes: [], always: play });
+"""
+
+
 @unittest.skipUnless(
     (RIVE_KIT / "canvas_advanced_single.mjs").is_file() and (RIVE_KIT / "birb.riv").is_file(),
     "set REELS_TEST_RIVE to a folder with canvas_advanced_single.mjs and birb.riv of the Rive web runtime",
@@ -1897,6 +1986,40 @@ class RiveRenderTests(LiveTestCase):
 def furthest(first: list[bytes], second: list[bytes]) -> list[int]:
     """Return the largest difference of two pictures at each frame."""
     return [max(abs(a - b) for a, b in zip(*pair, strict=True)) for pair in zip(first, second, strict=True)]
+
+
+class GreenScreenTests(LiveTestCase):
+    def test_a_subject_on_a_green_screen_stands_in_front_of_an_html_scene(self) -> None:
+        self.reels("init", "motion")
+        project = self.root / "work/projects/motion"
+        clip = self.write("work/projects/motion/assets/screen.mp4", "")
+        source = "color=0x00ff00:s=360x640:r=30:d=3,drawbox=x=90:y=200:w=180:h=300:color=0xc02020:t=fill"
+        made = run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", clip)
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assertIn("mask noted", self.reels("matte", clip, "--key", "green"))
+        manifest = json.loads((project / "assets/manifest.json").read_text(encoding="utf-8"))
+        (entry,) = manifest["assets"]
+        self.assertEqual((entry["path"], entry["method"]), ("screen.matte.mp4", "chromakey green"))
+        self.assertNotIn("model_license", entry)
+        self.write("work/projects/motion/film/film.js", GREEN_SCREEN_FILM)
+        self.write(
+            "work/projects/motion/film/style.css",
+            "body { margin: 0; } .scene, .person { position: absolute; inset: 0; } .scene { background: #2040c0; }",
+        )
+        page = "work/projects/motion/film/index.html"
+        self.write("work/projects/motion/data/motion.json", {"page": page, "duration": 3})
+        out = self.root / "person.mp4"
+        self.reels("render", project, "--size", "720p", "--to", "0.5", "--skip-loudness", "--out", out)
+        pixels = raw_pictures(out, (72, 128), "rgb24")[7]
+
+        def color(x: int, y: int) -> tuple[int, ...]:
+            start = (y * 72 + x) * 3
+            return tuple(pixels[start : start + 3])
+
+        for point, expected in (((36, 70), (192, 32, 32)), ((5, 5), (32, 64, 192)), ((36, 115), (32, 64, 192))):
+            with self.subTest(point=point):
+                for seen, wanted in zip(color(*point), expected, strict=True):
+                    self.assertAlmostEqual(seen, wanted, delta=16)
 
 
 class ClipTests(LiveTestCase):
@@ -1935,6 +2058,25 @@ class ClipTests(LiveTestCase):
         pictures = [picture[-8:] for picture in raw_pictures(file, (8, 4))]
         return [sum((value > 128) << bit for bit, value in enumerate(bars)) for bars in pictures]
 
+    def test_a_window_on_a_wide_clip_keeps_the_shapes_and_every_render_is_the_same(self) -> None:
+        square = "drawbox=x=100:y=130:w=100:h=100:color=white:t=fill"
+        clip = self.video("wide.mp4", square, source="color=black:s=640x360:r=30:d=3")
+        self.write("work/projects/clips/data/reframe.json", {"clips": {clip: [[0, 150, 180], [3, 150, 180]]}})
+        follow = {"file": clip, "fit": "follow", "reframe": "work/projects/clips/data/reframe.json"}
+        for name, own in (("follow", follow), ("focus", {"file": clip, "focus": [[0, 150, 180, 1]]})):
+            with self.subTest(name):
+                self.film({"start": 0, "end": 3, "clip": own})
+                out = self.render()[1]
+                first = out.read_bytes()
+                picture = raw_picture(out, 1, (720, 1280))
+                white = [divmod(place, 720) for place, value in enumerate(picture) if value > 128]
+                rows, columns = [row for row, _ in white], [column for _, column in white]
+                width, height = max(columns) - min(columns) + 1, max(rows) - min(rows) + 1
+                self.assertAlmostEqual(width, 356, delta=4)
+                self.assertAlmostEqual(height, 356, delta=4)
+                self.assertAlmostEqual((min(columns) + max(columns)) / 2, 360, delta=4)
+                self.assertEqual(self.render()[1].read_bytes(), first)
+
     def test_held_clip_keeps_one_picture_until_the_end_of_its_scene(self) -> None:
         clip = self.video("held.mp4", self.NUMBERS, source="color=black:s=144x256:r=30:d=4")
         self.film({"start": 0, "end": 3, "clip": {"file": clip, "hold": 0.5}})
@@ -1956,6 +2098,34 @@ class ClipTests(LiveTestCase):
             with self.subTest(cover=moment, size=size):
                 self.reels("cover", self.project, "--at", str(moment), "--size", size)
                 self.assertEqual(self.numbers(self.project / "out/cover.png"), [expected[round(moment * 30)]])
+
+    def test_a_speed_ramp_follows_its_points_and_keeps_the_sound_in_sync(self) -> None:
+        bursts = {700: 0.5, 1900: 3.75}
+        sound = "+".join(f"0.5*sin(2*PI*{tone}*t)*between(t,{at},{at + 0.1})" for tone, at in bursts.items())
+        file = self.root / self.video("counted.mp4", self.NUMBERS, source="color=black:s=144x256:r=60:d=4.25")
+        clip = file.with_name("ramp.mp4")
+        made = run(
+            *("ffmpeg", "-v", "error", "-y", "-i", file, "-f", "lavfi", "-i", f"aevalsrc='{sound}':s=48000:d=4.25"),
+            *("-c:v", "copy", "-c:a", "pcm_s16le", "-f", "mov", clip),
+        )
+        self.assertEqual(made.returncode, 0, made.stderr)
+        points = [[0, 2], [1, 2], [2, 0.5]]
+        used = {"file": clip.relative_to(self.root).as_posix(), "speed": points, "volume": 1}
+        self.film({"start": 0, "end": 3.9, "clip": used})
+        output, out = self.render()
+        self.assertNotIn("invents frames", output)
+        curve, shown = speed_of(points), self.numbers(out)
+        self.assertEqual(len(shown), 117)
+        for frame, number in enumerate(shown):
+            self.assertAlmostEqual(number, curve.source(frame / 30) * 60, delta=2, msg=f"frame {frame}")
+        steps = [after - before for before, after in itertools.pairwise(shown)]
+        self.assertGreaterEqual(min(steps), 1)
+        self.assertLessEqual(max(abs(after - before) for before, after in itertools.pairwise(steps)), 1)
+        for tone, at in bursts.items():
+            with self.subTest(tone=tone):
+                levels = sound_levels(out, ",".join([f"bandpass=f={tone}:width_type=q:w=6"] * 3))
+                heard = next(step / 100 for step, level in enumerate(levels) if level > max(levels) - 12)
+                self.assertAlmostEqual(heard, curve.output(at, 3.9), delta=0.04)
 
     def test_sheet_shows_the_clip_and_the_caption_of_each_moment(self) -> None:
         file = self.video("bars.mp4", self.NUMBERS)
@@ -2230,6 +2400,28 @@ class ClipTests(LiveTestCase):
                     self.assertIn("and the render would replace it. Choose another --out", output)
                     self.assertEqual(file.read_bytes(), content)
 
+    def test_focus_points_at_the_corners_of_a_screen_never_show_an_empty_area(self) -> None:
+        squares = "drawbox=x=20:y=20:w=60:h=60:color=black:t=fill,drawbox=x=560:y=280:w=60:h=60:color=black:t=fill"
+        clip = self.video("screen.mp4", squares, source="color=white:s=640x360:r=30:d=4")
+        points = [[0, 0, 0, 2], [2, 640, 360, 2]]
+        names = ("time", "x", "y", "zoom")
+        clicks = [dict(zip(names, point, strict=True)) for point in points]
+        self.write("work/projects/clips/data/clicks.json", json.dumps(clicks))
+        self.film({"start": 0, "end": 4, "clip": {"file": clip, "focus": "work/projects/clips/data/clicks.json"}})
+        out = self.render()[1]
+        for moment, nearest, gap in ((0.5, min, (142, 142)), (3.5, max, (1137, 577))):
+            picture = raw_picture(out, moment, (720, 1280))
+            dark = [divmod(place, 720) for place, value in enumerate(picture) if value < 100]
+            rows, columns = [row for row, _ in dark], [column for _, column in dark]
+            self.assertAlmostEqual(max(columns) - min(columns), max(rows) - min(rows), delta=4)
+            for seen, wanted in zip((nearest(rows), nearest(columns)), gap, strict=True):
+                self.assertAlmostEqual(seen, wanted, delta=8)
+        for moment in (0.5, 2, 3.5):
+            picture = raw_picture(out, moment, (720, 1280))
+            edges = picture[:720] + picture[-720:] + picture[::720] + picture[719::720]
+            self.assertGreater(min(edges), 200, f"an edge is not white at {moment} s")
+            self.assertGreater(sum(value > 200 for value in picture), len(picture) // 3)
+
 
 class CutTests(LiveTestCase):
     """The recording shows the number of each frame and beeps at the start of every second."""
@@ -2491,12 +2683,118 @@ class ReviewPageTests(LiveTestCase):
         self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1), "rgb24"), 4)
 
 
+TITLE_OVERLAY = """
+import { createFilm, el } from 'motion';
+
+const stage = document.getElementById('stage');
+const bar = el(stage, 'div.bar');
+el(stage, 'div.shadow');
+createFilm({ duration: 3, scenes: [], always: (t) => { bar.style.transform = `translateX(${(t % 1) * 900}px)`; } });
+"""
+TITLE_STYLE = """
+body { margin: 0; }
+.bar { position: absolute; left: 0; top: 600px; width: 180px; height: 240px; background: #fff; }
+.shadow { position: absolute; left: 340px; top: 1200px; width: 400px; height: 200px; background: #fff;
+  box-shadow: 0 0 80px #000; }
+"""
+
+
+class TransparentOverlayTests(LiveTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.reels("init", "motion")
+        self.project = self.root / "work/projects/motion"
+        self.write("work/projects/motion/film/style.css", TITLE_STYLE)
+        self.write("work/projects/motion/film/film.js", TITLE_OVERLAY)
+        spec = {"page": "work/projects/motion/film/index.html", "duration": 3, "samples": 8}
+        self.write("work/projects/motion/data/motion.json", spec)
+
+    def frame(self, file: Path, number: int) -> bytes:
+        decoder = ("-c:v", "libvpx-vp9") if file.suffix == ".webm" else ()
+        command = ["ffmpeg", "-v", "error", *decoder, "-i", str(file), "-vf", f"select=eq(n\\,{number}),format=rgba"]
+        command += ["-frames:v", "1", "-f", "rawvideo", "-"]
+        return subprocess.run(command, capture_output=True, check=True).stdout
+
+    def test_blurred_edges_and_soft_shadows_stay_clean_in_every_format(self) -> None:
+        width = 720
+        for name in ("title.mov", "title.webm", "frames"):
+            with self.subTest(name=name):
+                out = self.root / name
+                output = self.reels(
+                    "render", self.project, "--transparent", "--size", "720p", "--to", "0.6", "--out", out
+                )
+                self.assertIn("straight (not premultiplied) alpha", output)
+                if out.suffix:
+                    file, number = out, 15
+                else:
+                    file, number = out / "frame_000015.png", 0
+                picture = self.frame(file, number)
+                self.assertEqual(len(picture), 720 * 1280 * 4)
+                pixels = [picture[start : start + 4] for start in range(0, len(picture), 4)]
+                self.assertEqual(pixels[0][3], 0, "the background is not clear")
+                edge = [pixel for pixel in pixels[480 * width : 480 * width + width] if 25 < pixel[3] < 230]
+                self.assertGreater(len(edge), 10, "no motion blur")
+                darkest = min(min(pixel[:3]) for pixel in edge)
+                self.assertGreater(darkest, 225, "dark edges around the moving shape")
+                below = [pixels[row * width + 360] for row in range(950, 1010)]
+                alphas = [pixel[3] for pixel in below]
+                self.assertGreater(len(set(alphas)), 8, "the shadow has no soft edge")
+                self.assertTrue(all(max(pixel[:3]) < 30 for pixel in below if pixel[3] > 40))
+
+    def test_a_solid_background_is_refused_and_its_element_named(self) -> None:
+        self.write(
+            "work/projects/motion/film/style.css",
+            TITLE_STYLE + "#stage { position: fixed; inset: 0; background: #123456; }",
+        )
+        output = self.reels("render", self.project, "--transparent", code=2)
+        self.assertIn("<main> (main#stage)", output)
+
+
 class MotionFilmTests(LiveTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.reels("init", "motion")
         self.project = self.root / "work/projects/motion"
         self.page = "work/projects/motion/film/index.html"
+
+    def test_ten_transitions_blur_at_60_fps_and_end_on_the_second_picture(self) -> None:
+        self.write("work/projects/motion/film/film.js", TEN_TRANSITIONS_FILM)
+        self.write("work/projects/motion/film/style.css", "body { margin: 0; } .turn { position: absolute; inset: 0; }")
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "fps": 60, "samples": 4})
+        films = {}
+        for name, options in (("blurred", ("--workers", "1")), ("split", ("--workers", "3"))):
+            films[name] = self.root / f"{name}.mp4"
+            self.reels(
+                "render",
+                self.project,
+                "--size",
+                "720p",
+                "--skip-loudness",
+                "--no-cache",
+                *options,
+                "--out",
+                films[name],
+            )
+        self.write("work/projects/motion/data/motion.json", {"page": self.page, "duration": 3, "fps": 60, "samples": 1})
+        films["sharp"] = self.root / "sharp.mp4"
+        self.reels("render", self.project, "--size", "720p", "--skip-loudness", "--no-cache", "--out", films["sharp"])
+        blurred, split, sharp = (raw_pictures(films[name], (90, 160)) for name in ("blurred", "split", "sharp"))
+        self.assertEqual((len(blurred), len(split), len(sharp)), (180, 180, 180))
+
+        def apart(one: bytes, two: bytes) -> float:
+            return sum(abs(a - b) for a, b in zip(one, two, strict=True)) / len(one)
+
+        for index in range(10):
+            with self.subTest(transition=index):
+                start = index * 18
+                before, after = blurred[start + 1], blurred[start + 16]
+                self.assertLess(apart(before, blurred[0]), 3, "it does not start with the first picture")
+                self.assertGreater(apart(before, after), 150, "it does not end with the second picture")
+                middle = blurred[start + 9]
+                self.assertGreater(min(apart(middle, before), apart(middle, after)), 10, "no move in the middle")
+                moving = range(start + 4, start + 14)
+                self.assertGreater(max(apart(blurred[n], sharp[n]) for n in moving), 1, "no motion blur")
+                self.assertLess(max(apart(blurred[n], split[n]) for n in range(start, start + 18)), 1)
 
     def test_new_project_renders_without_any_change(self) -> None:
         self.assertNotIn("[WARN]", self.reels("check", self.project, "--deep"))
@@ -4106,6 +4404,10 @@ class FootageTests(LiveTestCase):
         self.assertIn("Settings: 24 fps (recommended)", output)
         self.assertEqual(probe(project / "out/clip.preview.mp4")["video"]["nb_frames"], "12")
         self.assertNotIn("[WARN]", self.reels("cover", project, "--at", "1", "--size", "720p"))
+
+
+class DepthRenderTests(test_depth.DepthTests):
+    """The depth tests need ffmpeg, which CI installs only for the live tests."""
 
 
 if __name__ == "__main__":

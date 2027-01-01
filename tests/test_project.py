@@ -279,7 +279,7 @@ class ConfigTests(unittest.TestCase):
         captions.save(texts, captions.load(texts))
         save_manifest(self.project, load_manifest(self.project))
         saved = [path for path in self.project.rglob("*") if path.is_file()]
-        self.assertEqual(len(saved), 9)
+        self.assertEqual(len(saved), 11)
         self.assertEqual(
             [path.name for path in saved if path.read_bytes().startswith(BOM_UTF8)], ["captions.backup-1.json"]
         )
@@ -449,7 +449,8 @@ class ConfigTests(unittest.TestCase):
         save_manifest(assets, [AssetRecord("b", "video", "video/b.mp4", "", "own work")])
         self.enterContext(mock.patch("shutil.which", return_value=None))
         self.film_problems(
-            film | {"scenes": [scene(start=index, end=index + 1, clip=clip) for index, clip in enumerate(clips)]}
+            film
+            | {"scenes": [scene(start=2 * index, end=2 * index + 2, clip=clip) for index, clip in enumerate(clips)]}
         )
         unchecked, *notes = warnings(self.project)
         self.assertIn("ffmpeg and ffprobe not found in PATH, so the length, sound and colors", unchecked)
@@ -489,10 +490,10 @@ class ConfigTests(unittest.TestCase):
                 [scene(start=3.5, end=9, size=100, y=899)],
                 ["1 and scene 2: the texts overlap from 3.5 to 4 s"],
             ),
-            "smaller text inside": ([scene(end=1, size=40, y=850)], ["1 and scene 2: the texts overlap from 0 to 1 s"]),
+            "smaller text inside": ([scene(end=2, size=40, y=850)], ["1 and scene 2: the texts overlap from 0 to 2 s"]),
             "second line": ([scene(size=100, y=700, text="A\nB")], ["1 and scene 2: the texts overlap from 0 to 2 s"]),
             "not only neighbours": (
-                [scene(size=50, y=900), scene(start=1, size=60, y=880)],
+                [scene(size=50, y=900), scene(start=1, end=3, size=60, y=880)],
                 ["1 and scene 3", "2 and scene 3"],
             ),
             "right below": ([scene(end=4, size=100, y=900)], []),

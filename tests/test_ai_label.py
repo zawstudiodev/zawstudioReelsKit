@@ -129,6 +129,11 @@ class SignTests(unittest.TestCase):
         self.assertNotIn("SECRET", json.dumps(self.seen))
         self.assertEqual(self.seen["assertions"][0]["data"]["actions"][0]["digitalSourceType"], sign.AI_SOURCE)
 
+    def test_names_a_source_type_without_ai_material_too(self) -> None:
+        with mock.patch("reelskit.delivery.sign.subprocess.run", self.fake):
+            sign.sign("c2patool", self.film, self.cert, self.key, "es256", False, self.project)
+        self.assertEqual(self.seen["assertions"][0]["data"]["actions"][0]["digitalSourceType"], sign.MIXED_SOURCE)
+
     def test_refuses_a_key_in_the_project(self) -> None:
         key = touch(self.project / "key.pem")
         with self.assertRaisesRegex(ValueError, "outside"):

@@ -14,6 +14,7 @@ from reelskit.delivery.profiles import QUALITIES, Quality, Size
 from reelskit.delivery.runner import require_ffmpeg, run_ffmpeg
 from reelskit.delivery.timing import Span
 from reelskit.standards import (
+    AUTO_BUFFER_S,
     AUTO_CRFS,
     AUTO_MAX_SAMPLES,
     AUTO_SAMPLE_S,
@@ -73,10 +74,11 @@ def frame_scores(stats: str) -> list[float]:
 
 
 def _measure(samples: Sequence[Sample], fps: int, size: Size, quality: Quality, folder: Path) -> Measured:
+    """Encode with a small rate buffer. A full one lets a short sample use far more than the bitrate cap of the film."""
     scores, worst = [], (XPSNR_CEILING_DB, 0.0)
     for sample in samples:
         encoded = folder / "candidate.mp4"
-        run_ffmpeg("-i", sample.file, "-an", *video_arguments(fps, size, quality), encoded)
+        run_ffmpeg("-i", sample.file, "-an", *video_arguments(fps, size, quality, AUTO_BUFFER_S), encoded)
         compare = f"xpsnr=stats_file={_STATS}"
         run_ffmpeg("-i", encoded, "-i", sample.file, "-lavfi", compare, "-f", "null", "-", folder=folder)
         frames = frame_scores((folder / _STATS).read_text(encoding="utf-8", errors="replace"))

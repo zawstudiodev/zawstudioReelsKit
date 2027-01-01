@@ -286,7 +286,8 @@ def _focus(part: Part, size: tuple[int, int], fps: int) -> list[str]:
     speed, length = speed_of(clip.speed), part.moving(fps) / fps
     follow = clip.reframe is not None
     path = keys(part.points, part.source.upright_size, place, speed, clip.from_s, length, follow)
-    return window_filters(path, fps, follow)
+    stretched = f"scale={place[0]}:{place[1]}:flags=bicubic+accurate_rnd+full_chroma_int"
+    return [*window_filters(path, fps, follow), stretched, "setsar=1"]
 
 
 def _boomerang(clip: Clip, fps: int, number: int) -> list[str]:
@@ -470,7 +471,7 @@ def _speed_notes(spec: FilmSpec, root: Path) -> list[str]:
         if invented_frames(speed_of(scene.clip.speed), rate, spec.fps):
             notes.append(
                 f"scene {index}: the clip {scene.clip.file} has {rate:.4g} fps, so slow motion invents frames. "
-                f"Without them the lowest speed is {rate / spec.fps:.3g}"
+                f"Without them the lowest speed is {min(spec.fps / rate, 1):.3g}"
             )
     return notes
 

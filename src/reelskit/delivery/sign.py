@@ -10,7 +10,9 @@ from pathlib import Path
 from reelskit.work_folder import work_folder
 
 ALGORITHMS = ("es256", "es384", "es512", "ps256", "ps384", "ps512", "ed25519")
-AI_SOURCE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
+SOURCE_TYPES = "http://cv.iptc.org/newscodes/digitalsourcetype/"
+AI_SOURCE = f"{SOURCE_TYPES}compositeWithTrainedAlgorithmicMedia"
+MIXED_SOURCE = f"{SOURCE_TYPES}composite"
 TIMEOUT_S = 300
 MISSING = "c2patool is not installed, get it from https://github.com/contentauth/c2pa-rs and put it on PATH"
 
@@ -23,9 +25,7 @@ def find_tool() -> str:
 
 def manifest(certificate: Path, key: Path, algorithm: str, with_ai: bool) -> dict[str, object]:
     """Name the certificate and the key by path, so that the key itself is never copied."""
-    action: dict[str, object] = {"action": "c2pa.created"}
-    if with_ai:
-        action["digitalSourceType"] = AI_SOURCE
+    action = {"action": "c2pa.created", "digitalSourceType": AI_SOURCE if with_ai else MIXED_SOURCE}
     return {
         "alg": algorithm,
         "private_key": str(key.resolve()),

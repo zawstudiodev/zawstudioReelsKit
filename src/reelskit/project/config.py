@@ -257,7 +257,9 @@ def _silent_notes(project_dir: Path, spec: film.FilmSpec | None, texts: Path) ->
         shown, sounds = spec.captions is not None, sound_captions.has_sound(spec)
     else:
         data = settings.read_json(engine) if engine.is_file() else {}
-        shown, sounds = texts.is_file(), bool(data.get("score"))
+        page = data.get("page")
+        cues = isinstance(page, str) and sound_captions.page_calls_cue(Path.cwd() / page)
+        shown, sounds = texts.is_file(), bool(data.get("score")) or cues
     if shown or not sounds:
         return []
     advice = "add them with `reels captions`, --suggest-sounds lists the sounds"
@@ -311,8 +313,7 @@ def _film_notes(spec: film.FilmSpec) -> list[str]:
     advice = {file: scan if Path(file).exists() else f"put it back, {scan}" for file in unlicensed}
     notes += _readability_notes(spec)
     if spec.mask:
-        shown = [block.text for block in spec.blocks.values()]
-        notes += mask.notes(spec.mask, shown)
+        notes += mask.notes(spec.mask)
     return notes + [f"{file} has no license in an asset manifest, {steps}" for file, steps in advice.items()]
 
 
