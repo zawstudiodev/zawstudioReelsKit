@@ -145,6 +145,20 @@ def wrote(path: Path) -> None:
         report.add_file(str(path))
 
 
+def typed_input() -> bool:
+    """Tell whether a person can type answers. On Windows the empty device ``NUL`` also says it is a terminal."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return False
+    if sys.platform == "win32":
+        import ctypes
+        import msvcrt
+
+        mode = ctypes.c_ulong()
+        handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+    return True
+
+
 def confirmed(question: str, nothing: str) -> bool:
     """Ask a question that needs a yes. ``nothing`` tells what did not happen when nobody can answer."""
     answer = None

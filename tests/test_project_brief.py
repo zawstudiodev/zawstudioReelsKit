@@ -1,5 +1,8 @@
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -9,6 +12,7 @@ from unittest.mock import patch
 from reelskit.cli.app import main
 from reelskit.project import brief
 from reelskit.schema import SpecError
+from support import ROOT
 
 
 class BriefTests(unittest.TestCase):
@@ -56,9 +60,19 @@ class BriefTests(unittest.TestCase):
         asked.assert_not_called()
         self.assertNotIn("target_seconds", config)
 
+    def test_no_questions_when_input_is_the_empty_device(self) -> None:
+        command = [sys.executable, "-m", "reelskit", "init", "spring", "--projects-root", str(self.root), "--ask"]
+        environment = os.environ | {"PYTHONPATH": str(ROOT / "src"), "PYTHONUTF8": "1"}
+        done = subprocess.run(
+            command, stdin=subprocess.DEVNULL, env=environment, capture_output=True, encoding="utf-8", check=False
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("No questions were asked without a terminal", done.stdout)
+        self.assertNotIn(brief.QUESTIONS[0].question, done.stdout)
+
     def test_a_wrong_answer_is_asked_again(self) -> None:
         typed = ["more views", "", "", "long", "45", "Instagram", "follow"]
-        with patch("sys.stdin.isatty", return_value=True), patch("builtins.input", side_effect=typed):
+        with patch("reelskit.cli.console.typed_input", return_value=True), patch("builtins.input", side_effect=typed):
             config, text = self.init("--ask")
         self.assertEqual((config["target_seconds"], config["platform"]), (45, "instagram"))
         self.assertIn("- Next action: follow\n", text)
