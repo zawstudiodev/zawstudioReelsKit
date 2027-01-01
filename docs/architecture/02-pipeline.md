@@ -2942,7 +2942,7 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 - `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
 - `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
 - Echo of a room is not reduced.
-- **What the default strength was tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each). In the two with quiet pauses (about -70 dB) the noise level changed by less than 0.5 dB. With white noise added to all four, the noise in the pauses dropped by 11 to 16 dB and the voice level changed by at most 0.1 dB. These are measurements, not a listening test: they do not say whether the voice sounds metallic, so listen to the result.
+- **What the default strength was tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each). In the two with quiet pauses (about -70 dB) the noise level changed by less than 0.5 dB, and in the louder half of their 32 ms windows, measured in seven frequency bands and after the overall change of level, 95% of the values moved by less than 1 dB. With white noise added to all four, the noise in the pauses dropped by 11 to 16 dB and the voice level changed by at most 0.1 dB. These are measurements, not a listening test: they do not say whether the voice sounds metallic, so listen to the result.
 
 ## QR code and ending card
 
