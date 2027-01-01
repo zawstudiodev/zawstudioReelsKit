@@ -1,8 +1,8 @@
 class ZawstudioReels < Formula
   desc "Tools and agent skills for producing vertical 9:16 reels"
   homepage "https://github.com/zawstudiodev/zawstudioReelsKit"
-  url "https://github.com/zawstudiodev/zawstudioReelsKit/archive/refs/tags/v0.3.4.tar.gz"
-  sha256 "be063737a1cae6d5412ff81cc2585591a92b3bb0b4e9a6fa58f5b18b2f36bb39"
+  url "https://github.com/zawstudiodev/zawstudioReelsKit/archive/refs/tags/v0.3.6.tar.gz"
+  sha256 "a5735f15c8eb5573daf93b685cd182e06a94f09da68e1aa045a88855e1388af0"
   license "MIT"
 
   depends_on "ffmpeg-full"
