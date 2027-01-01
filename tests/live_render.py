@@ -1932,6 +1932,15 @@ class TextFilmTests(PaletteTestCase):
         self.assertTrue(pictures[0] == pictures[1], "a character without a warning draws something")
 
 
+RIVE_KIT = Path(os.environ.get("REELS_TEST_RIVE", "rive-kit-not-given"))
+RIVE_FILM = """
+import { createFilm, rive } from 'motion';
+
+const play = rive(document.getElementById('stage'), '../assets/birb.riv', { inputs: INPUTS });
+createFilm({ duration: 3, scenes: [], always: play });
+"""
+
+
 GREEN_SCREEN_FILM = """
 import { clip, createFilm, el } from 'motion';
 
@@ -1940,6 +1949,43 @@ el(stage, 'div.scene');
 const play = clip(el(stage, 'div.person'), '../assets/screen.mp4', { matte: '../assets/screen.matte.mp4' });
 createFilm({ duration: 3, scenes: [], always: play });
 """
+
+
+@unittest.skipUnless(
+    (RIVE_KIT / "canvas_advanced_single.mjs").is_file() and (RIVE_KIT / "birb.riv").is_file(),
+    "set REELS_TEST_RIVE to a folder with canvas_advanced_single.mjs and birb.riv of the Rive web runtime",
+)
+class RiveRenderTests(LiveTestCase):
+    def render(self, name: str, inputs: str, workers: int) -> list[bytes]:
+        self.write("work/projects/motion/film/film.js", RIVE_FILM.replace("INPUTS", inputs))
+        out = self.root / f"{name}.mp4"
+        options = ("--size", "720p", "--skip-loudness", "--no-cache", "--workers", str(workers), "--out", out)
+        self.reels("render", self.root / "work/projects/motion", *options)
+        return raw_pictures(out, (90, 160))
+
+    def test_a_character_changes_its_state_at_the_same_frame_in_every_render(self) -> None:
+        self.reels("init", "motion")
+        project = self.root / "work/projects/motion"
+        for source, target in (("canvas_advanced_single.mjs", "film/vendor/rive"), ("birb.riv", "assets")):
+            (project / target).mkdir(parents=True, exist_ok=True)
+            shutil.copy(RIVE_KIT / source, project / target / source)
+        page = "work/projects/motion/film/index.html"
+        self.write("work/projects/motion/data/motion.json", {"page": page, "duration": 3, "samples": 4})
+        dance = "[[1.5, 'dance', true]]"
+        resting = self.render("resting", "[]", 1)
+        one, again, three = (self.render(name, dance, workers) for name, workers in (("a", 1), ("b", 1), ("c", 3)))
+        self.assertEqual(len(one), 90)
+        self.assertLessEqual(max(furthest(one, again)), 8, "a second render drew other pictures")
+        self.assertLessEqual(max(furthest(one, three)), 8, "three workers drew other pictures than one")
+        for film in (one, again, three):
+            changed = [number for number, difference in enumerate(furthest(film, resting)) if difference > 40]
+            self.assertTrue(changed, "the input changed nothing")
+            self.assertIn(changed[0], range(45, 49), "the change is not at the moment of the input")
+
+
+def furthest(first: list[bytes], second: list[bytes]) -> list[int]:
+    """Return the largest difference of two pictures at each frame."""
+    return [max(abs(a - b) for a, b in zip(*pair, strict=True)) for pair in zip(first, second, strict=True)]
 
 
 class GreenScreenTests(LiveTestCase):
