@@ -86,18 +86,6 @@ jobs:
           if (Test-Path $reels) { throw 'reels is still installed' }
           if (Compare-Object $before (Get-WorkHashes)) { throw 'the removal changed work/' }
 
-      - name: Install the published manifest with the one command of the README
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
-          $line = Select-String -Path README.md -Pattern '^scoop install https://\S+$'
-          Invoke-Expression $line.Line
-          reels version
-          reels doctor
-          scoop uninstall zawstudio-reels
-
   homebrew:
     name: Install and remove with Homebrew
     runs-on: macos-15

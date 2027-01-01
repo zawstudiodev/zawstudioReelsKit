@@ -58,7 +58,7 @@ playwright install chromium
 reels doctor
 ```
 
-With [Scoop](https://scoop.sh) you need no clone. This one command installs `reels` with Python and ffmpeg:
+With [Scoop](https://scoop.sh) you need no clone and no bucket. This one command installs `reels` with Python and ffmpeg:
 
 ```powershell
 scoop install https://raw.githubusercontent.com/zawstudiodev/zawstudioReelsKit/master/packaging/scoop/zawstudio-reels.json
