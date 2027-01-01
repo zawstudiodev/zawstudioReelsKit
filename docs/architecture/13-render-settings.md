@@ -206,19 +206,31 @@ When the first and last sample of a frame are identical, nothing moves and the s
 
 `reels render <project> --quality auto` chooses the CRF for this film instead of taking a fixed number. It first renders short samples without loss, a tenth of the film and at least one second, with one shutter sample per frame, so an animated film has no motion blur in them. It encodes them with several CRF values and compares each with its original by XPSNR. The candidates have a rate buffer of a quarter of a second, because a full buffer lets a short sample use far more than the bitrate limit of the size and look better than the film will. It then renders the whole film with the standard motion blur and the highest tried CRF that keeps the weakest sample at 40 dB or more. The values are 12 to 28, a higher one gives a smaller file.
 
-The command prints the chosen CRF, the measured value, the weakest frame of the samples with its time, and the extra time. Only the samples are measured, so a hard moment between them can be weaker. Heavy grain can stay below 40 dB even at CRF 12, because the bitrate limit of the size holds the file back; a warning says so. The extra time depends on the film and can be more than half of the render time, because the samples need their own browser, soundtrack and encodes.
+The command prints the chosen CRF, the measured value, the weakest frame of the samples with its time, and the extra time. Only the samples are measured, so a hard moment between them can be weaker. Heavy grain can stay below 40 dB even at CRF 12, because the bitrate limit of the size holds the file back; a warning says so. The extra time depends on the film, because the samples need their own browser, soundtrack and encodes. It can be more than the whole render of a short film.
 
 Measured on 2026-12-31 on one Windows computer with 16 threads, 1080p, 30 fps. The quality of the whole film is XPSNR against the same film rendered without loss:
 
-| Film | `standard` | `auto` | Extra time of `auto`, share of the render |
-|---|---|---|---|
-| [text-film](../../examples/text-film/), 10 s | 0.40 MB, 58.7 dB | 0.30 MB, 47.6 dB | 118 to 138% |
-| [animated-film](../../examples/animated-film/), 12 s | 1.70 MB, 53.7 dB | 1.01 MB, 45.4 dB | 81% |
-| [logo-draw](../../examples/logo-draw/), 5 s | 0.16 MB, 57.6 dB | 0.08 MB, 49.9 dB | 73 to 152% |
-| a gradient with light grain, 10 s | 4.66 MB, 38.0 dB | 33.65 MB, 41.1 dB | 66% |
-| the same with twice the grain | 33.08 MB, 37.6 dB | 33.20 MB, 37.7 dB, warns | 56 to 60% |
+| Film | `standard` | `auto` |
+|---|---|---|
+| [text-film](../../examples/text-film/), 10 s | 0.40 MB, 58.7 dB | 0.30 MB, 47.6 dB |
+| [animated-film](../../examples/animated-film/), 12 s | 1.70 MB, 53.7 dB | 1.01 MB, 45.4 dB |
+| [logo-draw](../../examples/logo-draw/), 5 s | 0.16 MB, 57.6 dB | 0.08 MB, 49.9 dB |
+| a gradient with light grain, 10 s | 4.66 MB, 38.0 dB | 33.65 MB, 41.1 dB |
+| the same with twice the grain | 33.08 MB, 37.6 dB | 33.20 MB, 37.7 dB, warns |
 
 The grain was made with the `noise` filter of ffmpeg on the brightness, strength 3 and 6.
+
+Extra time of `auto` on 2027-01-01, on one Windows computer with 16 threads that also ran other work, each film rendered from scratch with `--no-cache`:
+
+| Film | Runs | Extra time, seconds | Share of the render |
+|---|---|---|---|
+| animated-film | 3 | 10 to 21 | 13 to 29% |
+| logo-draw | 3 | 10 to 14 | 40 to 41% |
+| text-film | 3 | 5 to 7 | 104 to 140% |
+| light grain | 2 | 10 | 40 to 42% |
+| twice the grain | 2 | 11 to 13 | 46 to 54% |
+
+An animated film that is rendered again takes its frames from the [cache](#continuing-a-render), so the render is short and the share is higher: 112 to 143% for animated-film and logo-draw in two runs each. A text film draws its frames quickly, so its share is high in every run.
 
 An ffmpeg without the `xpsnr` filter renders with `standard` quality and says so. `--quality auto` works only for the whole film in `reels render`, not in `reel.json`.
 
