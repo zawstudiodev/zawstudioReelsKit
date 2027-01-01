@@ -63,7 +63,7 @@ jobs:
             git -C $bucket -c user.name=ci -c user.email=ci@localhost commit --quiet --message $age
           }
           Publish-Manifest old
-          scoop bucket add trial $bucket
+          scoop bucket add trial "file:///$($bucket.Replace('\', '/'))"
           scoop install trial/zawstudio-reels
 
           $reels = "$env:USERPROFILE\scoop\shims\reels.exe"
