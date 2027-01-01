@@ -1094,7 +1094,8 @@ finished film with the interface and the sound, at 540 x 960, as `out/interface-
 The interface has tabs, buttons, an account called `Your account`, a progress bar and a navigation bar. It has no
 logo, name, font or picture of a platform and no invented numbers. The description is the text of `publish.<platform>.md`
 or `publish.md`, with up to four lines for TikTok and three for the others, so a long one covers more of the film.
-Without such a file it is a sample text, and the command says so. Only a 9:16 film can be shown.
+Without such a file it is a sample text, and the command says so. A character that the font of the picture cannot
+draw, such as an emoji, is shown as a dot, and the command says so. Only a 9:16 film can be shown.
 
 The places of the parts follow the covered zones of the platform and the usual layout of these apps. **Nobody has
 compared them with current screenshots yet**, and the apps change them without notice. The picture is for a

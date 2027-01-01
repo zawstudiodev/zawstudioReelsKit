@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import shutil
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from reelskit.delivery.runner import run_ffmpeg
 from reelskit.delivery.video_input import picture_input, video_input
+from reelskit.film.font import load_font
 from reelskit.project.canvas import choose_font, text_width, wrap
 from reelskit.work_folder import work_folder
 
@@ -24,6 +26,7 @@ SAMPLE_TEXT = (
 _TEXT_LEFT, _TEXT_WIDTH, _TEXT_SIZE, _LINE = 36, 820, 36, 48
 _BUTTON_X, _SHADE_TOP = 1000, 1150
 _WHITE = (255, 255, 255, 235)
+_NOT_DRAWN = "\u2022"
 
 type Shape = Callable[[float, float], bool]
 
@@ -187,19 +190,24 @@ def _draw(layout: Layout, text: str) -> tuple[Overlay, list[_Words]]:
     return overlay, words
 
 
-def save_overlay(interface: str, text: str, out: Path) -> Path:
-    """Save the interface with this post text as a transparent PNG."""
-    overlay, words = _draw(INTERFACES[interface], text)
+def save_overlay(interface: str, text: str, out: Path) -> list[str]:
+    """Save the interface with this post text as a transparent PNG.
+
+    Return the characters that the font of the picture cannot draw, such as emoji. Each is shown as a dot.
+    """
+    overlay, words = _draw(INTERFACES[interface], unicodedata.normalize("NFC", text))
     font = choose_font(word.text for word in words)
+    missing = load_font(font).missing("".join(word.text for word in words))
+    dots = str.maketrans(dict.fromkeys(missing, _NOT_DRAWN))
     source = ("-f", "rawvideo", "-pix_fmt", "rgba", "-video_size", f"{WIDTH}x{HEIGHT}", "-i", "-")
     with work_folder("reels-interface-") as folder:
         shutil.copyfile(font, folder / "font")
         for index, word in enumerate(words):
-            (folder / f"{index}.txt").write_text(word.text, encoding="utf-8")
+            (folder / f"{index}.txt").write_text(word.text.translate(dots), encoding="utf-8")
         filters = ",".join(word.filter(f"{index}.txt") for index, word in enumerate(words))
         result = ("-vf", filters, "-frames:v", "1", "-update", "1", "-pix_fmt", "rgba", out.absolute())
         run_ffmpeg(*source, *result, data=bytes(overlay.pixels), folder=folder)
-    return out
+    return missing
 
 
 def _progress(layout: Layout) -> int:
