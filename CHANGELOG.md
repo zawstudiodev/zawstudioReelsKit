@@ -32,6 +32,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Sound captions of the `minimal` style, which had the thinnest outline of the caption styles, have a stronger one, and `reels check` also warns about an animated film whose only sounds are `cue()` calls and that has no captions. A new project from a template gets this warning too, because its blocks play sounds.
 - `reels check` warns about a text that is complete for less than 1 s also when the scene uses the default fade.
 - A clip with `focus` or the fit `follow` keeps its proportions when its place has another shape than the video, such as a 16:9 clip in a 9:16 film. It was stretched and cut a second time.
+- `reels preview` shows a saved change sooner, because it now waits less before it reads the project again and has a process ready for the next frame of a text film.
 
 ## [0.3.5] - 2026-12-30
 
