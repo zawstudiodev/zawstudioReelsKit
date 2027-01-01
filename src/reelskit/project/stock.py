@@ -77,6 +77,8 @@ def add(root: Path, item: pexels.Item) -> assets.AssetRecord:
     suffix = Path(urllib.parse.urlsplit(item.file).path).suffix.lower()
     if assets.kind_of(Path(f"file{suffix}")) != item.kind:
         raise ValueError(f"Pexels gave a {item.kind} of the unknown file type '{suffix}'")
+    if not item.author.strip() or not item.author_page.startswith("https://"):
+        raise ValueError(f"nothing was added, because Pexels named no author or author page for this file: {item.page}")
     folder = root / workspace.ASSETS
     if any(record.source == item.page for record in assets.load_manifest(folder)):
         raise ValueError(f"nothing was added, because this Pexels file is listed already: {item.page}")

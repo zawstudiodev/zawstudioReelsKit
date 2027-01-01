@@ -95,6 +95,20 @@ class StockTests(unittest.TestCase):
             self.assertIn("REELS_PEXELS_TOKEN", self.run_command("stock", "search", "a", "--yes")[1])
         self.assertEqual(self.fake.asked, [])
 
+    def test_quiet_shows_the_terms_before_they_are_recorded(self) -> None:
+        code, text = self.run_command("--quiet", "stock", "search", "coffee", "--yes")
+        self.assertEqual(code, 0, text)
+        self.assertIn("Terms of Pexels", text)
+        self.assertNotIn("requests left", text)
+
+    def test_a_file_without_an_author_is_not_added(self) -> None:
+        for missing in ({"photographer": None}, {"photographer": " "}, {"photographer_url": ""}):
+            with self.subTest(missing), mock.patch.dict(PHOTO, missing):
+                code, text = self.run_command("stock", "add", "7", "--kind", "photo", "--yes")
+                self.assertEqual(code, 2, text)
+                self.assertIn("named no author", text)
+                self.assertEqual(assets.load_manifest(self.root / workspace.ASSETS), [])
+
     def test_video_takes_the_smallest_file_that_fills_the_frame(self) -> None:
         files = [
             {"file_type": "video/mp4", "width": side, "height": side // 2, "link": str(side)}
