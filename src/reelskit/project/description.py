@@ -10,6 +10,7 @@ from reelskit.schema import build, read_object
 from reelskit.standards import DESCRIPTION_MARGIN_S, DESCRIPTION_MIN_PAUSE_S, DESCRIPTION_WORDS_PER_S
 
 FILE = Path("data") / "description.json"
+VOICE_FOLDER = Path("data") / "description_voice"
 
 type Span = tuple[float, float]
 

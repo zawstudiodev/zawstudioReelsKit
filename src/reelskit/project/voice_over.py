@@ -140,13 +140,14 @@ def make(
         write_wav(file, Speech(samples, rate))
         if found := _too_long(number, scene, len(samples) / rate):
             notes.append(found)
-    _mark(folder, files, voice.model)
+    mark(folder, files, voice.model)
     path = data / CAPTIONS_NAME
     save(path, captions)
     return Result(files, path, [scene.start for scene in scenes], notes)
 
 
-def _mark(folder: Path, files: list[Path], model: str) -> None:
+def mark(folder: Path, files: list[Path], model: str) -> None:
+    """Note in the manifest of the folder that a speech model made these files."""
     if (folder / assets.MANIFEST_NAME).is_file():
         names = {file.name for file in files}
         assets.save_manifest(folder, [item for item in assets.load_manifest(folder) if item.path not in names])
@@ -155,3 +156,19 @@ def _mark(folder: Path, files: list[Path], model: str) -> None:
     for record in assets.load_manifest(folder):
         if record.path in {file.name for file in files}:
             assets.note_origin(folder, record.id, values)
+
+
+def forget(folder: Path, prefix: str, keep: set[str]) -> None:
+    """Delete the files of the voice-over whose names start with ``prefix`` and that no longer belong to the film."""
+    if not (folder / assets.MANIFEST_NAME).is_file():
+        return
+    records = assets.load_manifest(folder)
+    stale = {
+        item.path
+        for item in records
+        if item.extra.get("tool") == "reels voice" and item.path.startswith(prefix) and item.path not in keep
+    }
+    for name in stale:
+        (folder / name).unlink(missing_ok=True)
+    if stale:
+        assets.save_manifest(folder, [item for item in records if item.path not in stale])

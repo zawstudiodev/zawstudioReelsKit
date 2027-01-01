@@ -17,7 +17,7 @@ work/
     .cache/            pictures of video clips, only during a render
   assets/              files shared by all reels
     manifest.json      list with licenses and sums
-    animations/ brand/ fonts/ luts/ models/ music/ photos/ video/ copy/
+    animations/ brand/ fonts/ luts/ maps/ models/ music/ photos/ video/ copy/
     brand/theme.json   colors, fonts, sizes and logos of the brand
   analytics/           events.jsonl
   .cache/stabilize/    measured movement of shaky clips, can be deleted at any time
@@ -54,10 +54,10 @@ where `reels` runs, so for a folder outside of it the message after `init` names
 | Field | Rule |
 |---|---|
 | `id` | unique; `scan` adds the file type or a number when two files share a name, and never changes an id you already have, also when the file moves |
-| `kind` | `animation`, `brand`, `font`, `lut`, `model`, `music`, `photo`, `video` or `copy` |
+| `kind` | `animation`, `brand`, `font`, `lut`, `map`, `model`, `music`, `photo`, `video` or `copy` |
 | `path` | relative, without `..` or a drive |
 | `sha256` | sum of the file, compared on every check |
-| `license` | required for `animation`, `font`, `model`, `music`, `photo` and `video` |
+| `license` | required for `animation`, `font`, `map`, `model`, `music`, `photo` and `video` |
 | `source` | where the file comes from |
 | `author` | optional, but `reels credits` needs it for a license such as CC BY |
 | `title` | optional; without it `reels credits` uses the file name |

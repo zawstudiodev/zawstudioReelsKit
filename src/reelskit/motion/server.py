@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, cast, override
 
 from reelskit.loopback import LoopbackServer
+from reelskit.motion import map_tiles
 from reelskit.motion.access import Access, Refused, film_access
 from reelskit.motion.spec import MotionSpec
 
@@ -66,6 +67,18 @@ class FileHandler(http.server.SimpleHTTPRequestHandler):
         else:
             return True
         return False
+
+    @override
+    def do_GET(self) -> None:
+        if (answer := map_tiles.answer(self._file, self.path)) is None:
+            super().do_GET()
+            return
+        kind, content = answer
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
 
     @override
     def translate_path(self, path: str) -> str:
