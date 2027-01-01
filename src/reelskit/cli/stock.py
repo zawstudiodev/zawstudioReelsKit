@@ -16,7 +16,7 @@ def _client(args: argparse.Namespace) -> pexels.Client:
     client = pexels.Client(load_token(args.source))
     root = Path.cwd()
     if not stock.accepted(root):
-        console.show(stock.TERMS)
+        console.required(stock.TERMS)
         if not args.yes and not console.confirmed("Accept these terms?", "nothing was downloaded"):
             raise ValueError("the terms of Pexels were not accepted, so nothing was downloaded")
         stock.accept(root)

@@ -118,6 +118,14 @@ def show(text: str, /, **values: object) -> None:
         report.add_text(text)
 
 
+def required(text: str) -> None:
+    """Print a text that a person must be able to read, also with ``--quiet``, which drops the normal output."""
+    if quiet.active() and json_output.active() is None:
+        print(text, file=sys.stderr)
+    else:
+        show(text)
+
+
 def provide(**values: object) -> None:
     """Give structured values to the ``data`` of ``--json``. Without the option it does nothing."""
     if report := json_output.active():
