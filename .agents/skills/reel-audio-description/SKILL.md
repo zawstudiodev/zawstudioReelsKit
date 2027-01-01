@@ -15,7 +15,8 @@ Say what a viewer must see to understand the film, and nothing more.
 2. `reels describe work/projects/<slug> --propose` shows where a sentence fits and how many words it can have. Add
    `--speech <file>` for a voice that the command does not know, and `--no-speech` only when nobody speaks.
 3. Write `data/description.json`. The user approves the sentences.
-4. The user records each sentence, or gives the recordings. Do not imitate the voice of a real person.
+4. The user records each sentence, gives the recordings, or asks for a preset voice of the local speech model with
+   `--voice-model <folder>`. Do not imitate the voice of a real person.
 5. `reels describe work/projects/<slug>` and fix every warning by shortening or moving a sentence.
 6. Listen to the whole described film. Say that a blind viewer has not tried it, unless one has.
 
