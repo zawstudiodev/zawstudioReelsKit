@@ -2706,10 +2706,12 @@ const show = code(scene, data, {
 | `morph` | the old version turns into the new one: tokens that stay move, the others fade out or in |
 | `theme` | colors `background`, `name`, `keyword`, `string`, `comment`, `number`, `call`, `punct`, `mark` and `font` |
 
-Every state depends only on the time, so the same frame is the same in two renders. The colors come from a
-small highlighter in the kit for Python, JavaScript and TypeScript, and JSON. Other files show strings and
-numbers only. It reads the text and does not parse it, so a rare construction, such as a regular expression
-with a quote in it, can get the wrong color. The colors are computed by `reels code`, not by the page.
+Every state depends only on the time, so the same frame is the same in two renders.
+
+The colors come from [Pygments](https://pygments.org) (BSD-2-Clause), which is not a part of the core. Install it with
+the `code` extra: `python -m pip install "zawstudioReelsKit[code]"`. Without it `reels code` says so and writes the
+words in one color, and typing, highlights and changes work the same. The colors are computed by `reels code`, not
+by the page.
 
 The text is as large as the longest line allows, between 34 and 48 pixels. `reels code` warns when a line has
 more than 40 characters, because it does not fit into the safe width of a phone screen at a readable size.
@@ -2942,7 +2944,7 @@ The filters of FFmpeg run in this order: a low cut (`highpass`), noise reduction
 - `--strength light|normal|strong` chooses how much noise is taken away. A strong setting can make a voice sound like a phone call, so listen to the result.
 - `--model <file.rnnn>` uses an RNNoise model with the `arnndn` filter of FFmpeg instead of `afftdn`. The kit downloads no model.
 - Echo of a room is not reduced.
-- **What the default strength was tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each). In the two with quiet pauses (about -70 dB) the noise level changed by less than 0.5 dB, and in the louder half of their 32 ms windows, measured in seven frequency bands and after the overall change of level, 95% of the values moved by less than 1 dB. With white noise added to all four, the noise in the pauses dropped by 11 to 16 dB and the voice level changed by at most 0.1 dB. These are measurements, not a listening test: they do not say whether the voice sounds metallic, so listen to the result.
+- **What the default strength was tried on.** Two Polish and two English readings of LibriVox (public domain, 75 s of each). In the two with quiet pauses (about -70 dB) the noise level changed by less than 0.5 dB. With white noise added to all four, the noise in the pauses dropped by 11 to 16 dB and the voice level changed by at most 0.1 dB. These are measurements, not a listening test: they do not say whether the voice sounds metallic, so listen to the result.
 
 ## QR code and ending card
 
@@ -2980,9 +2982,9 @@ A blind viewer does not know what the screen shows. `reels describe work/project
 {"descriptions": [{"at": 0.5, "text": "A baker takes bread out of the oven.", "file": "data/description-1.wav"}]}
 ```
 
-`at` is a second of the film and `file` is your recording of the sentence, from the folder of the project. The kit has no local voice-over, so it cannot read the text for you. `reels describe work/projects/my-film` then writes `out/<name>.described.mp4` beside the film, with the film lowered by 12 dB under each description, and `out/<name>.described.txt` with all sentences and their times for the post. The normal film stays as it is.
+`at` is a second of the film and `file` is your recording of the sentence, from the folder of the project. A sentence without a `file` can be read by the local voice-over: add `--voice-model FOLDER` with the model files of `reels voice`, see [voice-over](03-providers.md). The recordings go to `data/description_voice/`, are marked as AI-made in the manifest of that folder and are made again on every run. The language comes from `--language`, else from `data/script.json`, else it is `en-us`. `reels describe work/projects/my-film` then writes `out/<name>.described.mp4` beside the film, with the film lowered by 12 dB under each description, and `out/<name>.described.txt` with all sentences and their times for the post. The normal film stays as it is.
 
-Speech is taken from the `voice` of `film.json`, from the speech captions in `data/captions.json` and from `--speech <file>`, a recording of the voice that starts with the film. When there is none of these, add `--no-speech` if nobody speaks, or the command stops. A description that would cover speech, lasts longer than its pause or overlaps the one before is left out with a warning, and the command returns 1.
+Speech is taken from the `voice` of `film.json`, from its `tracks` with the role `voice`, at the time each one starts, from the speech captions in `data/captions.json` and from `--speech <file>`, a recording of the voice that starts with the film. A clip of `film.json` with a `volume` above 0 may speak too, so without captions and `--speech` the command asks for `--no-speech`. When there is none of these, add `--no-speech` if nobody speaks, or the command stops. A description that would cover speech, lasts longer than its pause or overlaps the one before is left out with a warning, and the command returns 1.
 
 ## Several languages
 
