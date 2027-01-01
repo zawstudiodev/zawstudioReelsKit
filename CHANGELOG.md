@@ -4,6 +4,57 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.6] - 2027-01-01
+
+### Added
+
+- `reels describe` reads a description without a recording with the local voice-over when you add `--voice-model FOLDER`.
+- `routeMap()` shows a map in an animated film and moves a marker along a GPX or GeoJSON route, without any network. The render waits for every map tile and stops when the credit of the map is hidden.
+
+### Changed
+
+- The accessibility report of the example films covers all of them except the Remotion one, and the safe area point of the accessibility review skill names its source.
+- The artifact of a GitHub Action run is named `reels-<job>-<index>-<project folder>` and no longer `reels-<job>-<index>`, so one job can check two projects. Change a step that downloads it by name.
+- The documentation of `--codec` says how HEVC and AV1 play in the Firefox and WebKit engines.
+- The documentation of 10-bit films shows the difference of the bands on a picture and says which platforms keep HDR after upload.
+- The Docker image documentation says which films give identical frames: text films do, animated films do not yet.
+- `scripts/eval_skills.py` needs `--cost-per-run` together with `--agent`, so the cost of a run is always shown before it starts.
+- The words of `data/mask.json` are now hidden in the texts of the scenes too, and the files of `--stems`, the film without music among them, are silent at them.
+- CI installs the kit with the Homebrew formula and the Scoop manifest and removes it again, and `package_manifests.py` can write them for a trial from a local archive.
+- The documentation of `share-local` says how its QR code was checked.
+- The ten shader transitions are now checked in a full render at 60 fps with motion blur, with one and with three workers.
+- The syntax colors of `reels code` now come from Pygments, an optional extra named `code`. Without it the code has one color; install the extra to keep the colors.
+- A live test with the Rive web runtime checks that a character changes its state at the same frame in every render, with one and with three workers. Set `REELS_TEST_RIVE` to run it.
+- The documentation gives new measurements of the extra time of `--quality auto`: for a short text film or a render from the cache it is longer than the render itself.
+- The documentation of `--codec` says how HEVC and AV1 played in the release build of Firefox and in Chrome for Testing on one Windows computer.
+- The Docker documentation records the comparison of text film frames between two computers: identical on two ARM runners with the same processor, different on x86 runners with different processors.
+- The README shows the one command that installs `reels` with Scoop, and CI also tests an update and a render with Scoop and Homebrew.
+- The documentation of `--transparent` says how its three forms came out when the engine of the Shotcut video editor laid them over another clip.
+
+### Fixed
+
+- The GitHub Action no longer fails at its cache step when a repository runs it from its own folder with `uses: ./`.
+- `reels render --quality auto` measures its samples with a small rate buffer, so that a grainy film no longer reports a quality that the whole file does not reach, and composes the soundtrack of an animated film once for all samples.
+- With `pipx` and similar tools, the message about a missing Chromium now names a command that works, through the Python of the kit.
+- A new project keeps its JSON Schema files in `schemas/` and names them by a relative path, so VS Code completes and checks its data files without any setup. Before this, VS Code refused to load the schema from its web address.
+- The warning about slow motion now shows the lowest speed that needs no invented frames: a clip of 60 fps in a film of 30 fps goes down to 0.5, not 2.
+- `reels matte` writes the license of the model to `manifest.json` also when the clip has no entry there.
+- A dragged edge on the preview timeline is no longer lost when the film finishes loading during the drag.
+- The C2PA credentials of `reels sign` name the source of every film, so that c2patool no longer reports a film without AI material as invalid.
+- Sound captions of the `minimal` style, which had the thinnest outline of the caption styles, have a stronger one, and `reels check` also warns about an animated film whose only sounds are `cue()` calls and that has no captions. A new project from a template gets this warning too, because its blocks play sounds.
+- `reels check` warns about a text that is complete for less than 1 s also when the scene uses the default fade.
+- A clip with `focus` or the fit `follow` keeps its proportions when its place has another shape than the video, such as a 16:9 clip in a 9:16 film. It was stretched and cut a second time.
+- `reels preview` shows a saved change sooner, because it now waits less before it reads the project again and has a process ready for the next frame of a text film.
+- `reels describe` also treats the voice tracks of `film.json` as speech, and no longer takes a clip with sound and no captions for silence.
+- A word of Latin letters or digits inside a right-to-left caption now fills from the left in the `karaoke` style, and the documentation lists the tested scripts.
+- reels init --ask asks no questions on Windows when the input is the empty device NUL, as in scripts and agent tools.
+- reels import figma keeps the weight of a variable font, underline, strikethrough and vertical alignment of a text, and uses an italic font for italic text.
+- `reels reframe` keeps up with a person who speeds up: smoothing no longer leaves the camera further from the face than 12 % of the window width, before the path is reduced to a few points, which can add a little. Paths that were saved before stay as they are, write them again with `--replace`.
+- The picture of `reels frames --interface` shows a dot for an emoji or another character that its font cannot draw, instead of an empty box, and the command says so.
+- `reels check` also warns about a film without captions when its only sounds are the ticks of `countdown()` or the audio and video of a HyperFrames or Remotion composition.
+- `reels stock` prints the Pexels terms before it records them also with `--quiet --yes`, and `reels stock add` adds no file without an author and an author page.
+- `reels voice-clean` no longer makes the sound of the new file 5 ms late.
+
 ## [0.3.5] - 2026-12-30
 
 ### Added
