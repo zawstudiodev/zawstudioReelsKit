@@ -46,7 +46,18 @@ What this gives depends on the engine of the film. It was measured on 2026-12-31
 | `examples/text-film` | `ffmpeg` | all 300 frames identical with `--cpuset-cpus=0-3`; another number of processors gives other frames |
 | `examples/animated-film`, draft | `motion` | **frames are not identical**: a small part of the Chromium captures differs by a few pixels on each run, also with `--workers 1` |
 
-So an animated film looks the same, but a checksum of its frames does not prove anything. The workflow [`docker.yml`](../../.github/workflows/docker.yml) builds the image on x86 and ARM runners, looks for private files and tokens, renders two films from `examples/`, and compares the frames of the text film on a second runner. Different frames fail the workflow when both runners have the same processor model. With two models it only warns.
+So an animated film looks the same, but a checksum of its frames does not prove anything.
+
+The text film was also compared between two computers, in [a run of 2026-12-31](https://github.com/zawstudiodev/zawstudioReelsKit/actions/runs/53043796030) on GitHub runners, which loaded the same image with `--cpuset-cpus=0-3`:
+
+| Runners | Processors of the two computers | Frames of the text film |
+|---|---|---|
+| ARM | both Neoverse-N2 | all 300 identical |
+| x86 | AMD EPYC 9V74 and AMD EPYC 7763 | different |
+
+Animated films were not compared between two computers.
+
+The workflow [`docker.yml`](../../.github/workflows/docker.yml) builds the image on x86 and ARM runners, looks for private files and tokens, renders two films from `examples/`, and compares the frames of the text film on a second runner. Different frames fail the workflow when both runners have the same processor model. With two models it only warns.
 
 ## What is in the image
 
