@@ -59,14 +59,15 @@ class SchemaCommandTests(unittest.TestCase):
         self.assertIn(f"saved the schema of captions.json: {Path('new', 'schemas', 'captions.schema.json')}", text)
         self.assertEqual([path.name for path in Path("new", "schemas").iterdir()], ["captions.schema.json"])
 
-    def test_a_new_project_names_its_published_schemas_and_can_name_others(self) -> None:
+    def test_a_new_project_holds_the_schemas_that_its_files_name(self) -> None:
         self.run_reels("init", "my-film")
         self.run_reels("check", str(PROJECT))
         for file in ("reel.json", "motion.json"):
             path = PROJECT / "data" / file
             document = json.loads(path.read_bytes())
-            self.assertEqual(document["$schema"], schema_address(file))
-            named = document | {"$schema": f"../../../../schemas/{schema_name(file)}"}
+            self.assertEqual(document["$schema"], f"../schemas/{schema_name(file)}")
+            self.assertEqual(json.loads((path.parent / document["$schema"]).read_bytes()), build_schema(file))
+            named = document | {"$schema": schema_address(file)}
             path.write_text(json.dumps(named), encoding="utf-8")
         self.run_reels("check", str(PROJECT))
 

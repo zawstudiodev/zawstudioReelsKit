@@ -87,6 +87,15 @@ PATHS = """async () => {
 }"""
 
 
+SILENT_FILM_WARNING = (
+    "[WARN] the film has sound but no captions, add them with `reels captions`, --suggest-sounds lists the sounds"
+)
+
+
+def warnings(output: str) -> list[str]:
+    return [line for line in output.splitlines() if line.startswith("[WARN]")]
+
+
 class HelperTests(LiveTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -177,7 +186,7 @@ class CatalogueTests(LiveTestCase):
             path.write_text(json.dumps(content), encoding="utf-8")
         output = self.reels("check", project, "--deep")
         self.assertIn("safe area", output)
-        self.assertNotIn("[WARN]", output)
+        self.assertEqual(warnings(output), [SILENT_FILM_WARNING])
         self.reels("contrast", project)
 
     def test_sliver_that_a_wipe_leaves_is_not_measured(self) -> None:
@@ -214,6 +223,6 @@ createFilm({ duration: 16, scenes, ready: document.fonts.ready });
             with self.subTest(template.name):
                 self.reels("init", template.name, "--template", template.name)
                 project = Path("work/projects") / template.name
-                self.assertNotIn("[WARN]", self.reels("check", project, "--deep"))
+                self.assertEqual(warnings(self.reels("check", project, "--deep")), [SILENT_FILM_WARNING])
                 self.reels("contrast", project)
                 self.reels("render", project, "--from", "0", "--to", "1", "--quality", "draft", "--size", "720p")

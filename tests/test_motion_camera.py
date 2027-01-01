@@ -5,7 +5,14 @@ from urllib.parse import urljoin
 
 from reelskit.motion import camera as motion_camera
 from reelskit.motion.animations import Animations
-from reelskit.motion.camera import CAPTURE_ATTEMPTS, CHROMIUM_FIX, SEEK_TIMEOUT_MS, Camera, MotionError
+from reelskit.motion.camera import (
+    CAPTURE_ATTEMPTS,
+    CHROMIUM_FIX,
+    SEEK_TIMEOUT_MS,
+    Camera,
+    MotionError,
+    chromium_fix,
+)
 from reelskit.motion.spec import MotionSpec
 from reelskit.project.params import Value, page_script
 from reelskit.sound.cues import Cue
@@ -144,7 +151,11 @@ class BrowserTests(unittest.TestCase):
     def start(self, system: str, message: str) -> str:
         playwright = mock.Mock()
         playwright.chromium.launch.side_effect = Exception(message)
-        with mock.patch("sys.platform", system), self.assertRaises(MotionError) as caught:
+        with (
+            mock.patch("shutil.which", return_value="playwright"),
+            mock.patch("sys.platform", system),
+            self.assertRaises(MotionError) as caught,
+        ):
             Camera(playwright, "http://127.0.0.1", MotionSpec("a.html", 1))
         return str(caught.exception)
 
@@ -158,6 +169,12 @@ class BrowserTests(unittest.TestCase):
         message = self.start("linux", "BrowserType.launch: Host system is missing dependencies")
         self.assertIn("does not start. Run: playwright install --with-deps chromium", message)
         self.assertIn("Host system is missing dependencies", message)
+
+    def test_without_playwright_on_the_path_the_command_names_the_python_of_the_kit(self) -> None:
+        with mock.patch("shutil.which", return_value=None):
+            for python, shown in (("/venv/bin/python", "/venv/bin/python"), ("/a b/python", '"/a b/python"')):
+                with self.subTest(python=python), mock.patch("sys.executable", python):
+                    self.assertEqual(chromium_fix("darwin"), f"{shown} -m playwright install chromium")
 
 
 class ExposureTests(unittest.TestCase):

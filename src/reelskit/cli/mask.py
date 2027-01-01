@@ -8,7 +8,7 @@ from reelskit.cli.arguments import Commands
 from reelskit.film.spec import load_spec
 from reelskit.project import mask
 
-UNMASKED = "the recordings, --stems files and texts outside the film and its captions stay as they are"
+UNMASKED = "the recordings, post texts, metadata and what is inside a video picture stay as they are"
 
 
 def _mask(args: argparse.Namespace) -> int:
@@ -23,7 +23,7 @@ def _mask(args: argparse.Namespace) -> int:
         raise ValueError("the film has no captions, so no word can be masked: add captions with word times")
     for line in mask.listed(found):
         console.show(line)
-    notes = mask.notes(found, [block.text for block in spec.blocks.values()])
+    notes = mask.notes(found)
     for note in notes:
         console.warning(note)
     console.provide(moments=[item._asdict() for item in found.moments], notes=notes)
@@ -32,6 +32,6 @@ def _mask(args: argparse.Namespace) -> int:
 
 
 def register(commands: Commands) -> None:
-    parser = commands.add_parser("mask", help="list the moments that data/mask.json hides in the captions and sound")
+    parser = commands.add_parser("mask", help="list the moments that data/mask.json hides in the texts and sound")
     parser.add_argument("project_dir", type=Path, help="project with data/mask.json")
     parser.set_defaults(handler=_mask)

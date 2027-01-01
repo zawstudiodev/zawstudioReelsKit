@@ -34,11 +34,10 @@ class MaskTests(unittest.TestCase):
         for caption, span in ((open_ended, (0.5, 1.0)), (Caption(0.0, 1.5, "Call Anna today."), (0.0, 1.5))):
             found = tuple(mask.moments([caption], MASK))
             self.assertEqual((found[0].start, found[0].end, found[0].exact), (*span, False))
-            self.assertEqual(identify(mask.notes(mask.Mask(MASK.phrases, moments=found), [])[0])[0], "mask.inexact")
+            self.assertEqual(identify(mask.notes(mask.Mask(MASK.phrases, moments=found))[0])[0], "mask.inexact")
 
-    def test_missing_word_and_scene_text_are_reported(self) -> None:
-        notes = mask.notes(MASK, ["Meet Anna"])
-        self.assertEqual([identify(note)[0] for note in notes], ["mask.not_found", "mask.scene_text"])
+    def test_missing_word_is_reported(self) -> None:
+        self.assertEqual([identify(note)[0] for note in mask.notes(MASK)], ["mask.not_found"])
 
     def test_file_is_checked_and_captions_are_read_masked(self) -> None:
         with tempfile.TemporaryDirectory() as folder:

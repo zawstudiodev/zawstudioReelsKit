@@ -16,7 +16,8 @@ python scripts/eval_skills.py reel-hook-writer --agent "claude -p" --cost-per-ru
 
 Every task runs several times (`--runs`, 3 by default) with the skill and without it, and each line shows both pass rates.
 A run passes when all its facts are true. The command shows the number of calls and the cost, then asks before it starts.
-The kit knows no price of a model, so the cost is calculated only from `--cost-per-run`.
+The kit knows no price of a model, so the cost is calculated only from `--cost-per-run`. With `--agent` this option
+is required, so no run starts before its cost is shown. Give `0` for a model that costs nothing.
 
 A paid model runs only by hand. No test and no workflow starts it.
 
