@@ -10,12 +10,15 @@ from reelskit.cli import console
 from reelskit.cli.arguments import Commands
 from reelskit.delivery.output import replacing
 from reelskit.motion import code_tokens
+from reelskit.motion.render import packages_fix
 from reelskit.standards import MAX_CODE_LINE_CHARS
 
 
 def prepare(args: argparse.Namespace) -> int:
     """Read the chosen lines and write their colored tokens as JSON. The source files stay unchanged."""
     language = args.language or code_tokens.SUFFIXES.get(args.file.suffix.lower(), "text")
+    if language != "text" and code_tokens.highlighter(language) is None:
+        console.warning(f"no syntax colors, because the package pygments is missing. Run: {packages_fix('code')}")
     versions = [code_tokens.read_tokens(args.file, code_tokens.parse_lines(args.lines), language)]
     if args.before is not None:
         old = code_tokens.read_tokens(args.before, code_tokens.parse_lines(args.before_lines), language)

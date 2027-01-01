@@ -46,6 +46,7 @@ Goal: a film where everything has weight, depth and a reason to move.
    | `cue(at, 'whoosh', { strength })` | the sound of a movement, called while the page loads, see the skill `reel-sound-design` |
    | `countdown(parent, seconds, { at, tick })` | the numbers down to 1 before a launch or an offer, `tick` names a sound |
    | `clip(parent, file, { at, from, duration, speed, stabilize })` | a video inside the film, `stabilize: true` for a shaky one, see `docs/architecture/03-providers.md` |
+   | `routeMap(parent, { library, file, route, at, duration, follow })` | a map from a local file with a marker that moves along a GPX or GeoJSON route |
    | `compare(parent, before, after, { at, duration, labels })` | a wipe from one picture to another |
    | `lottie(parent, file, { at, speed, loop })` | a `.lottie` or `.json` animation from a designer. The user adds the player, see `docs/architecture/03-providers.md` |
    | `device(parent, { type, screen })` | a phone, tablet, laptop or browser around a screenshot, a clip or an element |

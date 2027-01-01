@@ -17,11 +17,11 @@ The whole `work/` folder is private. Details: `docs/architecture/09-store-assets
 For one new file, `reels assets add <file> --license <name> --source <url>` does steps 2 to 4. Add `--kind brand` for a logo.
 Use only the license that the user or the source states.
 
-1. Choose the kind: `animation`, `brand`, `font`, `music`, `photo`, `video` or `copy`.
-2. Put the file in `animations/`, `brand/`, `fonts/`, `music/`, `photos/`, `video/` or `copy/`.
+1. Choose the kind: `animation`, `brand`, `font`, `map`, `music`, `photo`, `video` or `copy`.
+2. Put the file in `animations/`, `brand/`, `fonts/`, `maps/`, `music/`, `photos/`, `video/` or `copy/`.
 3. Run `reels assets scan` to build the entries with SHA-256 sums. If it prints `[WARN] skipped`, move that file to the
    folder it names and scan again: a skipped file has no entry, so nothing checks its license.
-4. Fill in `license` (name and link) and `source` in the manifest. Animations, fonts, music, photos and video require a license.
+4. Fill in `license` (name and link) and `source` in the manifest. Animations, fonts, maps, music, photos and video require a license.
    Add `author` when the license asks for a credit, because `reels credits` writes it from there.
 5. Run `reels assets verify`. It must print `[OK]`.
    When the license ends on a date, add `"expires": "YYYY-MM-DD"`, and `reels check` warns about it.
