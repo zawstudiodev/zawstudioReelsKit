@@ -2683,6 +2683,26 @@ class ReviewPageTests(LiveTestCase):
         self.assertLess(picture_distance((film, 1), (self.project / "out/text.mp4", 1), "rgb24"), 4)
 
 
+CODE_FILM = """
+import { code, createFilm, el } from 'motion';
+
+const scene = el(document.getElementById('stage'), 'section.scene');
+const data = await (await fetch('code.json')).json();
+const show = code(scene, data, { morph: { at: 0.5, duration: 1 } });
+createFilm({ duration: 2, scenes: [{ root: scene, from: 0, to: 2, update: show }], ready: document.fonts.ready });
+"""
+CODE_VERSIONS = (
+    "def total(items):\n    return sum(items)\n",
+    "def total(items, tax):\n    check(tax)\n    return sum(items)\n",
+)
+SHOWN_TOKENS = """(time) => {
+  window.film.seek(time);
+  return [...document.querySelectorAll('.code span')].map((node) => {
+    const [, column, row] = node.style.transform.match(/translate\\(([\\d.]+)ch, ([\\d.]+)px\\)/);
+    return [node.textContent, Number(column), Number(row), Number(node.style.opacity)];
+  });
+}"""
+
 TITLE_OVERLAY = """
 import { createFilm, el } from 'motion';
 
@@ -2756,6 +2776,37 @@ class MotionFilmTests(LiveTestCase):
         self.reels("init", "motion")
         self.project = self.root / "work/projects/motion"
         self.page = "work/projects/motion/film/index.html"
+
+    def test_change_between_two_versions_of_code_moves_every_token_on_its_own(self) -> None:
+        old, new = (
+            self.write(f"work/projects/motion/{name}.py", text) for name, text in zip("ab", CODE_VERSIONS, strict=True)
+        )
+        data = self.project / "film/code.json"
+        self.reels("code", new, "--before", old, "--out", data)
+        self.write("work/projects/motion/film/film.js", CODE_FILM)
+        line = json.loads(data.read_text(encoding="utf-8"))["size"] * 1.5
+        page = self.film_page()
+        page.wait_for_function("window.film")
+        before, middle, after = (page.evaluate(SHOWN_TOKENS, time) for time in (0.4, 1, 1.9))
+
+        def shown(tokens: list[list[Any]], word: str) -> list[tuple[float, float, float]]:
+            return [(column, round(row / line, 2), seen) for text, column, row, seen in tokens if text == word]
+
+        self.assertEqual(shown(before, "return"), [(4, 1, 1)])
+        self.assertEqual(shown(middle, "return"), [(4, 1.5, 1)])
+        self.assertEqual(shown(after, "return"), [(4, 2, 1)])
+        self.assertEqual([seen for *_, seen in shown(before, "tax")], [0, 0])
+        self.assertEqual([seen for *_, seen in shown(middle, "tax")], [0, 0])
+        self.assertEqual([seen for *_, seen in shown(after, "tax")], [1, 1])
+        films = []
+        for workers in ("1", "2"):
+            self.reels(
+                "render", self.project, "--quality", "draft", "--size", "720p", "--no-cache", "--workers", workers
+            )
+            made = run("ffmpeg", "-v", "error", "-i", self.project / "out/motion.mp4", "-an", "-f", "framemd5", "-")
+            self.assertEqual(made.returncode, 0, made.stderr)
+            films.append(made.stdout)
+        self.assertEqual(*films)
 
     def test_ten_transitions_blur_at_60_fps_and_end_on_the_second_picture(self) -> None:
         self.write("work/projects/motion/film/film.js", TEN_TRANSITIONS_FILM)

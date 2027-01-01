@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import builtins
-import keyword
+import importlib
 import re
 from collections.abc import Iterator
 from difflib import SequenceMatcher
@@ -21,47 +20,70 @@ SUFFIXES = {
     ".tsx": "javascript",
     ".json": "json",
 }
-_JS = (
-    "as async await break case catch class const continue default delete do else enum export extends false finally for "
-    "from function if implements import in instanceof interface let new null of return static super switch this throw "
-    "true try type typeof undefined var void while yield"
+_KINDS = (
+    ("Token.Comment", "comment"),
+    ("Token.Literal.String", "string"),
+    ("Token.Name.Tag", "string"),
+    ("Token.Literal.Number", "number"),
+    ("Token.Keyword", "keyword"),
+    ("Token.Operator.Word", "keyword"),
+    ("Token.Name.Builtin.Pseudo", "name"),
+    ("Token.Name.Builtin", "call"),
+    ("Token.Name.Function", "call"),
+    ("Token.Name.Class", "call"),
+    ("Token.Punctuation", "punct"),
+    ("Token.Operator", "punct"),
 )
-_KEYWORDS = {
-    "python": frozenset(keyword.kwlist) | {"match", "case", "type"},
-    "javascript": frozenset(_JS.split()),
-    "json": frozenset({"true", "false", "null"}),
-    "text": frozenset[str](),
-}
-_BUILTINS = frozenset(name for name in dir(builtins) if not name.startswith("_"))
-_QUOTED = r""""(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
-_COMMENTS = {"python": r"\#[^\n]*", "javascript": r"//[^\n]*|/\*[\s\S]*?\*/", "json": r"(?!)", "text": r"(?!)"}
-_STRINGS = {
-    "python": rf"""(?:\b[rRbBuUfFtT]{{1,2}})?(?:\"\"\"[\s\S]*?\"\"\"|'''[\s\S]*?'''|{_QUOTED})""",
-    "javascript": rf"""`(?:\\.|[^`\\])*`|{_QUOTED}""",
-    "json": _QUOTED,
-    "text": _QUOTED,
-}
+_WHOLE = frozenset({"comment", "string"})
+_PIECE = re.compile(r"\s+|\w+|[^\w\s]")
 
 Token = tuple[str, str]
 
 
-def _pattern(language: str) -> re.Pattern[str]:
-    return re.compile(
-        rf"(?P<comment>{_COMMENTS[language]})|(?P<string>{_STRINGS[language]})"
-        r"|(?P<number>\b\d[\w.]*)|(?P<name>[^\W\d]\w*)|(?P<space>\s+)|(?P<punct>[^\w\s])"
-    )
+def highlighter(language: str) -> Any:
+    """Return the lexer of Pygments for a language, or None without the ``code`` extra."""
+    try:
+        lexers: Any = importlib.import_module("pygments.lexers")
+    except ImportError:
+        return None
+    return lexers.get_lexer_by_name(language, stripnl=False, ensurenl=False)
+
+
+def _colored(text: str, language: str) -> Iterator[Token]:
+    """Yield the tokens of the highlighter, with the pieces of one string or comment joined."""
+    lexer = highlighter(language)
+    if lexer is None:
+        yield text, "name"
+        return
+    held, held_kind = "", ""
+    for found, value in lexer.get_tokens(text):
+        kind = next((kind for prefix, kind in _KINDS if str(found).startswith(prefix)), "name")
+        if held and (kind != held_kind or kind not in _WHOLE):
+            yield held, held_kind
+            held = ""
+        held, held_kind = held + value, kind
+    if held:
+        yield held, held_kind
 
 
 def tokenize(text: str, language: str) -> Iterator[Token]:
-    """Yield (text, kind) pairs that together give the whole text back."""
-    for found in _pattern(language).finditer(text):
-        kind, value = found.lastgroup or "punct", found.group()
-        if kind == "name":
-            if value in _KEYWORDS[language]:
-                kind = "keyword"
-            elif text[found.end() :].startswith("(") or (language == "python" and value in _BUILTINS):
-                kind = "call"
-        yield value, kind
+    """Yield (text, kind) pairs that together give the whole text back.
+
+    Strings, comments, numbers and keywords stay whole. Other text is split into words and single marks, so a change
+    between two versions moves each of them on its own, also without colors.
+    """
+    colored = language != "text" and highlighter(language) is not None
+    end = 0
+    for value, kind in _colored(text, language):
+        end += len(value)
+        if kind not in ("name", "punct"):
+            yield value, kind
+            continue
+        for piece in _PIECE.finditer(value):
+            word = piece.group()
+            after = text[end - len(value) + piece.end() :]
+            called = colored and kind == "name" and word[0].isidentifier() and after.startswith("(")
+            yield word, "call" if called else kind
 
 
 def parse_lines(value: str | None) -> tuple[int, int] | None:
