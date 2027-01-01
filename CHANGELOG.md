@@ -25,6 +25,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The ten shader transitions are now checked in a full render at 60 fps with motion blur, with one and with three workers.
 - The syntax colors of `reels code` now come from Pygments, an optional extra named `code`. Without it the code has one color; install the extra to keep the colors.
 - A live test with the Rive web runtime checks that a character changes its state at the same frame in every render, with one and with three workers. Set `REELS_TEST_RIVE` to run it.
+- The documentation gives new measurements of the extra time of `--quality auto`: for a short text film or a render from the cache it is longer than the render itself.
+- The documentation of `--codec` says how HEVC and AV1 played in the release build of Firefox and in Chrome for Testing on one Windows computer.
+- The Docker documentation records the comparison of text film frames between two computers: identical on two ARM runners with the same processor, different on x86 runners with different processors.
+- The README shows the one command that installs `reels` with Scoop, and CI also tests an update and a render with Scoop and Homebrew.
+- The documentation of `--transparent` says how its three forms came out when the engine of the Shotcut video editor laid them over another clip.
 
 ### Fixed
 
@@ -42,6 +47,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - `reels preview` shows a saved change sooner, because it now waits less before it reads the project again and has a process ready for the next frame of a text film.
 - `reels describe` also treats the voice tracks of `film.json` as speech, and no longer takes a clip with sound and no captions for silence.
 - A word of Latin letters or digits inside a right-to-left caption now fills from the left in the `karaoke` style, and the documentation lists the tested scripts.
+- reels init --ask asks no questions on Windows when the input is the empty device NUL, as in scripts and agent tools.
+- reels import figma keeps the weight of a variable font, underline, strikethrough and vertical alignment of a text, and uses an italic font for italic text.
+- `reels reframe` keeps up with a person who speeds up: smoothing no longer leaves the camera further from the face than 12 % of the window width, before the path is reduced to a few points, which can add a little. Paths that were saved before stay as they are, write them again with `--replace`.
+- The picture of `reels frames --interface` shows a dot for an emoji or another character that its font cannot draw, instead of an empty box, and the command says so.
+- `reels check` also warns about a film without captions when its only sounds are the ticks of `countdown()` or the audio and video of a HyperFrames or Remotion composition.
+- `reels stock` prints the Pexels terms before it records them also with `--quiet --yes`, and `reels stock add` adds no file without an author and an author page.
+- `reels voice-clean` no longer makes the sound of the new file 5 ms late.
 
 ## [0.3.5] - 2026-12-30
 
